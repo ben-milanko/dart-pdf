@@ -4,7 +4,13 @@ import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart'
-    show ValueListenable, immutable, kIsWeb, listEquals, visibleForTesting;
+    show
+        ValueListenable,
+        immutable,
+        kIsWeb,
+        listEquals,
+        setEquals,
+        visibleForTesting;
 import 'package:flutter/gestures.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/physics.dart';
@@ -485,6 +491,68 @@ class PdfViewerController extends ChangeNotifier {
     _viewRotation = next;
     _state?._onViewRotationChanged();
     notifyListeners();
+  }
+
+  Set<int>? _visiblePages;
+
+  /// The zero-based pages the viewer lays out, or null (the default) for
+  /// every page - a page filter.
+  ///
+  /// A page left out is not drawn at all: the pages either side of it close
+  /// up, the scroll range and scrollbar cover only the pages shown, and
+  /// next/previous page, the page field, [jumpToPage] and a link to a hidden
+  /// page land on the nearest page that is shown (the first one after it,
+  /// else the last one before it). Indices are never renumbered - page 7 is
+  /// still `6` and still labelled "7" - so annotations, search results and
+  /// [currentPage] keep meaning what they always do. [pageCount] stays the
+  /// document's page count.
+  ///
+  /// Indices outside the document are ignored. A set that leaves no page of
+  /// the document shows every page: an empty filter result is the host's to
+  /// present, not a blank viewer's. The set is copied; changing the one passed
+  /// in afterwards does nothing until it is assigned again.
+  ///
+  /// Changing it keeps the reader where they were: the page at the top of the
+  /// viewport stays there when it is still shown, otherwise the nearest shown
+  /// page takes its place. A structural edit (insert, delete, reorder) does
+  /// not remap the set - indices refer to the current page order, so the host
+  /// re-applies its filter after such an edit.
+  Set<int>? get visiblePages => _visiblePages;
+
+  set visiblePages(Set<int>? pages) {
+    final next = pages == null ? null : Set<int>.unmodifiable(pages);
+    if (setEquals(next, _visiblePages)) return;
+    final anchor = _state?._captureViewport();
+    _visiblePages = next;
+    _state?._onVisiblePagesChanged(anchor);
+    _notifySafely();
+  }
+
+  /// Whether [visiblePages] is hiding any page of the document right now -
+  /// false with no filter, and false for a set that names every page or none
+  /// of them (both show every page).
+  bool get hasPageFilter {
+    final state = _state;
+    if (state != null) return state._loadedPageSet != null && state._filtered;
+    final pages = _visiblePages;
+    if (pages == null) return false;
+    // no viewer has reported a page count yet: take the set at its word
+    if (_pageCount <= 0) return pages.any((page) => page >= 0);
+    final named = pages.where((page) => page >= 0 && page < _pageCount).length;
+    return named > 0 && named < _pageCount;
+  }
+
+  /// Whether page [index] is laid out under [visiblePages]. Always true with
+  /// no filter set.
+  bool isPageVisible(int index) {
+    final state = _state;
+    if (state != null) return state._isShown(index);
+    final pages = _visiblePages;
+    if (pages == null || pages.contains(index)) return true;
+    // a set naming no page of the document shows every page (with no page
+    // count reported yet, the set is taken at its word)
+    if (_pageCount <= 0) return !pages.any((page) => page >= 0);
+    return !pages.any((page) => page >= 0 && page < _pageCount);
   }
 
   /// Current zoom, in logical pixels per PDF point: 1 is actual size
@@ -4133,7 +4201,8 @@ class _PdfViewerState extends State<PdfViewer>
         final destination = item.destination;
         if (destination != null &&
             destination.pageIndex >= 0 &&
-            destination.pageIndex < _pages.length) {
+            destination.pageIndex < _pages.length &&
+            _isShown(destination.pageIndex)) {
           final page = destination.pageIndex;
           var offset = _mainOffsetOf(page);
           final box = _pages[page].cropBox;
@@ -4422,34 +4491,172 @@ class _PdfViewerState extends State<PdfViewer>
   bool get _facing => widget.pageLayout.facing;
   bool get _coverPage => widget.pageLayout.coverPage;
 
+  // --- shown pages ---
+  //
+  // [PdfViewerController.visiblePages] filters the pages that lay out. The
+  // slots below walk *display positions* - 0 … [_shownCount) - and map each
+  // to the page it shows, so a hidden page simply has no slot and the pages
+  // either side of it close up. Page indices themselves never change. With
+  // no filter, position and page coincide.
+
+  Set<int>? _shownSource;
+  int _shownSourceCount = -1;
+
+  /// Display position → page, ascending, or null while every page shows.
+  List<int>? _shownList;
+
+  /// Page → display position (-1 when hidden), or null with no filter.
+  List<int>? _shownPositions;
+
+  /// Re-derives the display positions when the filter or the page count
+  /// changed since the last read. Cheap to call on every lookup: the common
+  /// case is two identity checks.
+  void _resolveShown() {
+    final source = _controller._visiblePages;
+    final count = _loadedPageSet == null ? 0 : _pages.length;
+    if (identical(source, _shownSource) && count == _shownSourceCount) return;
+    _shownSource = source;
+    _shownSourceCount = count;
+    _shownList = null;
+    _shownPositions = null;
+    if (source == null) return;
+    final list = [
+      for (final page in source)
+        if (page >= 0 && page < count) page,
+    ]..sort();
+    // nothing of this document left (or all of it): show every page
+    if (list.isEmpty || list.length == count) return;
+    final positions = List<int>.filled(count, -1);
+    for (var i = 0; i < list.length; i++) {
+      positions[list[i]] = i;
+    }
+    _shownList = list;
+    _shownPositions = positions;
+  }
+
+  /// Whether a page filter is hiding any page.
+  bool get _filtered {
+    _resolveShown();
+    return _shownList != null;
+  }
+
+  /// The number of pages laid out.
+  int get _shownCount {
+    _resolveShown();
+    return _shownList?.length ?? _pages.length;
+  }
+
+  /// The page at display [position].
+  int _pageAtPosition(int position) {
+    _resolveShown();
+    return _shownList?[position] ?? position;
+  }
+
+  /// Whether [page] is laid out.
+  bool _isShown(int page) {
+    _resolveShown();
+    final positions = _shownPositions;
+    if (positions == null) return true;
+    return page >= 0 && page < positions.length && positions[page] >= 0;
+  }
+
+  /// [page]'s display position - or, for a hidden page, that of the first
+  /// shown page after it (the last shown page when none follows).
+  int _positionOf(int page) {
+    _resolveShown();
+    final list = _shownList;
+    if (list == null) return page;
+    final positions = _shownPositions!;
+    if (page >= 0 && page < positions.length && positions[page] >= 0) {
+      return positions[page];
+    }
+    var lo = 0, hi = list.length;
+    while (lo < hi) {
+      final mid = (lo + hi) >> 1;
+      if (list[mid] < page) {
+        lo = mid + 1;
+      } else {
+        hi = mid;
+      }
+    }
+    return math.min(lo, list.length - 1);
+  }
+
+  /// [page] when it is shown, else the shown page navigation lands on in
+  /// its place (see [_positionOf]).
+  int _nearestShown(int page) => _pageAtPosition(_positionOf(page));
+
+  /// The filter changed: relay the pages out and put back the reading
+  /// position [anchor] captured under the old layout, on the nearest shown
+  /// page when its own page is now hidden.
+  void _onVisiblePagesChanged(PdfViewport? anchor) {
+    if (!mounted) return;
+    void relayout() {
+      if (!mounted) return;
+      setState(() {});
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted || _loadedPageSet == null || _pages.isEmpty) return;
+        if (anchor != null) {
+          final page = _nearestShown(anchor.page);
+          _restoreViewport(page == anchor.page
+              ? anchor
+              : PdfViewport(page: page, left: anchor.left, zoom: anchor.zoom));
+        }
+        _controller._bumpViewport();
+        _updateCurrentPage();
+      });
+    }
+
+    // the host may set the filter from a build; rebuilding is only legal
+    // once that build is done
+    if (SchedulerBinding.instance.schedulerPhase ==
+        SchedulerPhase.persistentCallbacks) {
+      SchedulerBinding.instance.addPostFrameCallback((_) => relayout());
+    } else {
+      relayout();
+    }
+  }
+
   /// The number of scroll slots (list items).
   int get _slotCount {
-    final n = _pages.length;
+    final n = _shownCount;
     if (!_facing || n == 0) return n;
     return _coverPage ? 1 + n ~/ 2 : (n + 1) ~/ 2;
   }
 
-  /// The slot page [page] lays out in.
+  /// The slot page [page] lays out in (a hidden page: the slot of the page
+  /// navigation lands on in its place).
   int _slotOf(int page) {
-    if (!_facing) return page;
-    return _coverPage ? (page + 1) ~/ 2 : page ~/ 2;
+    final position = _positionOf(page);
+    if (!_facing) return position;
+    return _coverPage ? (position + 1) ~/ 2 : position ~/ 2;
   }
 
-  /// The first and last page of [slot] (equal for a lone page).
-  int _slotFirstPage(int slot) {
+  /// The display positions of [slot]'s first and last page (equal for a lone
+  /// page). Walk a slot's pages with these and [_pageAtPosition]: under a
+  /// filter the two pages of a spread need not be consecutive pages.
+  int _slotFirstPosition(int slot) {
     if (!_facing) return slot;
     return _coverPage ? (slot == 0 ? 0 : 2 * slot - 1) : 2 * slot;
   }
 
-  int _slotLastPage(int slot) {
-    final first = _slotFirstPage(slot);
+  int _slotLastPosition(int slot) {
+    final first = _slotFirstPosition(slot);
     if (!_facing || (_coverPage && slot == 0)) return first;
-    return math.min(first + 1, _pages.length - 1);
+    return math.min(first + 1, _shownCount - 1);
   }
+
+  /// The first and last page of [slot] (equal for a lone page).
+  int _slotFirstPage(int slot) => _pageAtPosition(_slotFirstPosition(slot));
+
+  int _slotLastPage(int slot) => _pageAtPosition(_slotLastPosition(slot));
 
   /// Whether [page] sits left of a facing layout's spine. A lone page keeps
   /// its side: the cover on the right, an unpaired last page on the left.
-  bool _isLeftPage(int page) => _coverPage ? page.isOdd : page.isEven;
+  bool _isLeftPage(int page) {
+    final position = _positionOf(page);
+    return _coverPage ? position.isOdd : position.isEven;
+  }
 
   /// [slot]'s extent along the main axis at layout zoom [zoom] (the current
   /// one by default), without the spacing before it. A vertical spread is as
@@ -4490,12 +4697,17 @@ class _PdfViewerState extends State<PdfViewer>
         : last;
   }
 
-  /// Every page's main-axis start (list space), in one walk.
+  /// Every page's main-axis start (list space), in one walk. A page hidden
+  /// by [PdfViewerController.visiblePages] has no place and reads 0 - test
+  /// [_isShown] first.
   List<double> _pageMainStarts() {
     final starts = List<double>.filled(_pages.length, 0);
     var start = 0.0;
     for (var slot = 0; slot < _slotCount; slot++) {
-      for (var i = _slotFirstPage(slot); i <= _slotLastPage(slot); i++) {
+      for (var position = _slotFirstPosition(slot);
+          position <= _slotLastPosition(slot);
+          position++) {
+        final i = _pageAtPosition(position);
         starts[i] = start + _mainInSlot(i);
       }
       start += _slotMain(slot) + widget.pageSpacing;
@@ -4648,7 +4860,7 @@ class _PdfViewerState extends State<PdfViewer>
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted || !_scroll.hasClients || _viewWidth <= 0) return;
       if (_pages.isEmpty) return;
-      final page = anchor.page.clamp(0, _pages.length - 1);
+      final page = _nearestShown(anchor.page.clamp(0, _pages.length - 1));
       final target = placePdfViewport(anchor, page, _ViewerViewportLayout(this),
               scale: 1,
               layoutZoom: _layoutZoom,
@@ -4706,7 +4918,7 @@ class _PdfViewerState extends State<PdfViewer>
     final viewStart = _scroll.offset - matrix.storage[_mainTranslate] / scale;
     final viewEnd = viewStart + _mainView / scale;
     final center = viewStart + _mainView / (2 * scale);
-    var current = _pages.length - 1;
+    var current = _slotLastPage(_slotCount - 1);
     var found = false;
     var first = -1;
     var last = -1;
@@ -4719,7 +4931,10 @@ class _PdfViewerState extends State<PdfViewer>
     var offset = 0.0;
     for (var slot = 0; slot < _slotCount; slot++) {
       final slotStart = offset;
-      for (var i = _slotFirstPage(slot); i <= _slotLastPage(slot); i++) {
+      for (var position = _slotFirstPosition(slot);
+          position <= _slotLastPosition(slot);
+          position++) {
+        final i = _pageAtPosition(position);
         final start = slotStart + _mainInSlot(i);
         final main = _pageMain(i);
         // The page's own extent decides visibility; the spacing that follows
@@ -4810,10 +5025,11 @@ class _PdfViewerState extends State<PdfViewer>
   /// The page a next/previous-page command lands on: [delta] pages on in a
   /// continuous layout, [delta] spreads on in a facing one - stepping a
   /// single page would only move between the two halves of the spread
-  /// already on screen.
+  /// already on screen. Under a page filter the steps are over the pages
+  /// shown.
   int _steppedPage(int delta) {
     final current = _controller.currentPage;
-    if (!_facing || _pages.isEmpty) return current + delta;
+    if ((!_facing && !_filtered) || _pages.isEmpty) return current + delta;
     final slot = (_slotOf(current.clamp(0, _pages.length - 1)) + delta)
         .clamp(0, _slotCount - 1);
     return _slotFirstPage(slot);
@@ -4825,7 +5041,8 @@ class _PdfViewerState extends State<PdfViewer>
     Curve curve = Curves.easeInOut,
   }) async {
     if (!_scroll.hasClients) return;
-    final targetIndex = index.clamp(0, _pages.length - 1);
+    if (_pages.isEmpty) return;
+    final targetIndex = _nearestShown(index.clamp(0, _pages.length - 1));
     _jumpFocusPage = targetIndex;
     _work.focus = targetIndex;
     final target = _mainOffsetOf(targetIndex) + _zoomWindowMain;
@@ -4969,7 +5186,7 @@ class _PdfViewerState extends State<PdfViewer>
       return;
     }
     if (_pages.isEmpty) return;
-    final page = viewport.page.clamp(0, _pages.length - 1);
+    final page = _nearestShown(viewport.page.clamp(0, _pages.length - 1));
     final (z, _) = _zoomParts(viewport.zoom);
     if (z != _layoutZoom) {
       // the new layout's scroll extents exist only after this frame; setState
@@ -5013,6 +5230,9 @@ class _PdfViewerState extends State<PdfViewer>
   Future<void> _showRect(int index, PdfRect rect) async {
     if (!_scroll.hasClients || _viewWidth <= 0 || _pages.isEmpty) return;
     index = index.clamp(0, _pages.length - 1);
+    // a page the filter hides has nowhere to frame a rect on: land on the
+    // page shown in its place instead
+    if (!_isShown(index)) return _jumpToPage(index);
     // transform zoom rides on fit-width pages (see _zoomTo); leave a
     // zoomed-out layout first, then let the new scroll extents settle
     if (_layoutZoom < 1) {
@@ -5069,6 +5289,7 @@ class _PdfViewerState extends State<PdfViewer>
   Future<void> _revealRect(int index, PdfRect rect) async {
     if (!_scroll.hasClients || _viewWidth <= 0 || _pages.isEmpty) return;
     if (index < 0 || index >= _pages.length) return;
+    if (!_isShown(index)) return _jumpToPage(index);
     final box = _pages[index].cropBox;
     if (box.width <= 0 || box.height <= 0) return;
     final geometry = PdfPageGeometry(
@@ -5440,7 +5661,10 @@ class _PdfViewerState extends State<PdfViewer>
   /// The visible part of page [index]'s laid-out area, as fractions of
   /// the page (0–1, y-down), or null while the page is off-screen.
   Rect? _visibleFractionOf(int index) {
-    if (_viewWidth <= 0 || !_scroll.hasClients || index >= _pages.length) {
+    if (_viewWidth <= 0 ||
+        !_scroll.hasClients ||
+        index >= _pages.length ||
+        !_isShown(index)) {
       return null;
     }
     final frame = _viewportFrame;
@@ -5509,7 +5733,10 @@ class _PdfViewerState extends State<PdfViewer>
       final slotMain = _slotMain(slot);
       if (contentMain < mainStart) return false; // the spacing before it
       if (contentMain <= mainStart + slotMain) {
-        for (var i = _slotFirstPage(slot); i <= _slotLastPage(slot); i++) {
+        for (var position = _slotFirstPosition(slot);
+            position <= _slotLastPosition(slot);
+            position++) {
+          final i = _pageAtPosition(position);
           final pageStart = mainStart + _mainInSlot(i);
           final crossStart = _crossInsetOf(i);
           if (contentMain >= pageStart &&
@@ -6674,8 +6901,13 @@ class _PdfViewerState extends State<PdfViewer>
   }
 
   void _scrollToDestination(PdfDestination destination) {
-    if (!_scroll.hasClients) return;
+    if (!_scroll.hasClients || _pages.isEmpty) return;
     final index = destination.pageIndex.clamp(0, _pages.length - 1);
+    // a destination on a hidden page lands on the page shown in its place
+    if (!_isShown(index)) {
+      _jumpToPage(index);
+      return;
+    }
     var target = _mainOffsetOf(index) + _zoomWindowMain;
     final box = _pages[index].cropBox;
     // The destination's main-axis offset into the page: a /FitH-style top
@@ -8867,8 +9099,9 @@ class _PdfViewerState extends State<PdfViewer>
           _pendingViewport = null;
           _appliedInitialFit = true;
           _layoutZoom = _zoomParts(pending.zoom).$1;
-          final page =
-              _pages.isEmpty ? 0 : pending.page.clamp(0, _pages.length - 1);
+          final page = _pages.isEmpty
+              ? 0
+              : _nearestShown(pending.page.clamp(0, _pages.length - 1));
           WidgetsBinding.instance.addPostFrameCallback((_) {
             if (mounted && _scroll.hasClients) _placeViewport(pending, page);
           });
@@ -8986,43 +9219,49 @@ class _PdfViewerState extends State<PdfViewer>
             predictStrokes: widget.predictStrokes,
             onRasterStateChanged: _setPageRasterReady,
           );
-      Widget continuous(int index) => KeyedSubtree(
-            // Stable indirect page identity is the reconciliation key. A pure
-            // reorder can therefore move the already-rastered State with its
-            // page. Insert/remove/import full fallbacks replace the namespace,
-            // so no State can cross a structural boundary that was not
-            // verified as an identity-preserving permutation. Direct/broken
-            // page objects fall back to the slot epoch.
-            key: _PdfViewerPageKey(_tileCacheNamespace, pageIdentity(index)),
-            child: Padding(
-              padding: _horizontal
-                  ? EdgeInsets.only(left: index == 0 ? 0 : widget.pageSpacing)
-                  : EdgeInsets.only(top: index == 0 ? 0 : widget.pageSpacing),
-              // each page lays out at its real size relative to the
-              // reference page (times the layout zoom), centred on the cross
-              // axis - so pages keep their true sizes instead of stretching
-              // to the viewport
-              child: Center(
-                // An annotation is not confined to the crop box, and the
-                // editor paints the part that hangs off the paper - so a
-                // press out in the margin has to reach the page's editing
-                // layer. This is the outermost box that would otherwise
-                // refuse it: FractionallySizedBox sizes itself to the page,
-                // so the slack Center leaves around it is nobody's. Above it
-                // the item's own boxes span the viewport and forward hit
-                // tests without a size gate of their own, which is what
-                // bounds the reach to this page. See [PdfEditingReach].
-                child: _editingReach(
-                  index,
-                  child: FractionallySizedBox(
-                    widthFactor: _horizontal ? null : _crossFactor(index),
-                    heightFactor: _horizontal ? _crossFactor(index) : null,
-                    child: pageView(index),
-                  ),
+      // [slot] is the list item; under a page filter it need not be the page
+      // it shows, and only the first slot goes without leading spacing.
+      Widget continuous(int slot) {
+        final index = _pageAtPosition(slot);
+        return KeyedSubtree(
+          // Stable indirect page identity is the reconciliation key. A pure
+          // reorder can therefore move the already-rastered State with its
+          // page. Insert/remove/import full fallbacks replace the namespace,
+          // so no State can cross a structural boundary that was not
+          // verified as an identity-preserving permutation. Direct/broken
+          // page objects fall back to the slot epoch.
+          key: _PdfViewerPageKey(_tileCacheNamespace, pageIdentity(index)),
+          child: Padding(
+            padding: _horizontal
+                ? EdgeInsets.only(left: slot == 0 ? 0 : widget.pageSpacing)
+                : EdgeInsets.only(top: slot == 0 ? 0 : widget.pageSpacing),
+            // each page lays out at its real size relative to the
+            // reference page (times the layout zoom), centred on the cross
+            // axis - so pages keep their true sizes instead of stretching
+            // to the viewport
+            child: Center(
+              // An annotation is not confined to the crop box, and the
+              // editor paints the part that hangs off the paper - so a
+              // press out in the margin has to reach the page's editing
+              // layer. This is the outermost box that would otherwise
+              // refuse it: FractionallySizedBox sizes itself to the page,
+              // so the slack Center leaves around it is nobody's. Above it
+              // the item's own boxes span the viewport and forward hit
+              // tests without a size gate of their own, which is what
+              // bounds the reach to this page. See [PdfEditingReach].
+              child: _editingReach(
+                index,
+                child: FractionallySizedBox(
+                  widthFactor: _horizontal ? null : _crossFactor(index),
+                  heightFactor: _horizontal ? _crossFactor(index) : null,
+                  child: pageView(index),
                 ),
               ),
             ),
-          );
+          ),
+        );
+      }
+
       // A facing layout's slot is a spread: its pages sit at the exact
       // offsets the geometry helpers report (_crossInsetOf/_mainInSlot), so
       // hit-testing, selection and overlays agree with what is painted. The
@@ -9030,7 +9269,15 @@ class _PdfViewerState extends State<PdfViewer>
       // The reach wraps each page directly - Positioned sizes it to the page,
       // and the unclipped Stack spans the slot, as Center does above.
       Widget spread(int slot) {
-        final first = _slotFirstPage(slot), last = _slotLastPage(slot);
+        final first = _slotFirstPage(slot);
+        Widget placed(int i) => Positioned(
+              key: _PdfViewerPageKey(_tileCacheNamespace, pageIdentity(i)),
+              left: _horizontal ? _mainInSlot(i) : _crossInsetOf(i),
+              top: _horizontal ? _crossInsetOf(i) : _mainInSlot(i),
+              width: _pageWidth(i),
+              height: _pageHeight(i),
+              child: _editingReach(i, child: pageView(i)),
+            );
         return KeyedSubtree(
           key: _PdfViewerPageKey(_tileCacheNamespace, pageIdentity(first)),
           child: Padding(
@@ -9040,16 +9287,12 @@ class _PdfViewerState extends State<PdfViewer>
             child: Stack(
               clipBehavior: Clip.none,
               children: [
-                for (var i = first; i <= last; i++)
-                  Positioned(
-                    key:
-                        _PdfViewerPageKey(_tileCacheNamespace, pageIdentity(i)),
-                    left: _horizontal ? _mainInSlot(i) : _crossInsetOf(i),
-                    top: _horizontal ? _crossInsetOf(i) : _mainInSlot(i),
-                    width: _pageWidth(i),
-                    height: _pageHeight(i),
-                    child: _editingReach(i, child: pageView(i)),
-                  ),
+                // under a page filter a spread's pages need not be
+                // consecutive, so walk display positions
+                for (var position = _slotFirstPosition(slot);
+                    position <= _slotLastPosition(slot);
+                    position++)
+                  placed(_pageAtPosition(position)),
               ],
             ),
           ),
@@ -9084,7 +9327,7 @@ class _PdfViewerState extends State<PdfViewer>
             return null;
           }
           final page = pageIndexByIdentity[key.pageIdentity];
-          return page == null ? null : _slotOf(page);
+          return page == null || !_isShown(page) ? null : _slotOf(page);
         },
         // the tail is screen-sized: divide out the settled zoom window so it
         // doesn't magnify with the pages (see _trailingScale)
@@ -11742,7 +11985,7 @@ class _ViewerViewportLayout implements PdfViewportLayout {
       }
       mainStart += slotMain + state.widget.pageSpacing;
     }
-    return state._pages.length - 1;
+    return state._slotLastPage(state._slotCount - 1);
   }
 
   @override
@@ -11815,6 +12058,7 @@ class _PdfViewerBackgroundHost implements PdfBackgroundHost {
     final starts = _s._pageMainStarts();
     final spacing = _s.widget.pageSpacing;
     return (i) {
+      if (!_s._isShown(i)) return false;
       final height = _s._pageMain(i) + spacing;
       final top = i < starts.length ? starts[i] : 0.0;
       return top + height >= nearTop && top <= nearBottom;
