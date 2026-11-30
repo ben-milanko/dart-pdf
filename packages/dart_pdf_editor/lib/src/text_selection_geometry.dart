@@ -6,9 +6,51 @@ import 'package:pdf_graphics/pdf_graphics.dart';
 typedef _IndexedRect<T> = ({int index, PdfRect rect, T value});
 
 class _LineBand<T> {
-  _LineBand(_IndexedRect<T> first) : members = [first];
+  _LineBand(_IndexedRect<T> first)
+      : members = [first],
+        _top0 = first.rect.top,
+        _bottom0 = first.rect.bottom,
+        minCenter = (first.rect.top + first.rect.bottom) / 2,
+        maxCenter = (first.rect.top + first.rect.bottom) / 2,
+        minHeight = first.rect.height,
+        maxHeight = first.rect.height;
 
   final List<_IndexedRect<T>> members;
+  final double _top0;
+  final double _bottom0;
+  bool uniformVertical = true;
+  double minCenter;
+  double maxCenter;
+  double minHeight;
+  double maxHeight;
+
+  bool accepts(PdfRect candidate, double candCenter, double candHeight) {
+    if (uniformVertical) {
+      return _sameLine(members.first.rect, candidate);
+    }
+    if (candHeight > minHeight * 2 || maxHeight > candHeight * 2) return false;
+    final maxAllowedDelta = math.min(maxHeight, candHeight) * 0.35;
+    if ((minCenter - candCenter).abs() > maxAllowedDelta &&
+        (maxCenter - candCenter).abs() > maxAllowedDelta) {
+      return false;
+    }
+    for (final member in members) {
+      if (!_sameLine(member.rect, candidate)) return false;
+    }
+    return true;
+  }
+
+  void add(_IndexedRect<T> item, double itemCenter, double itemHeight) {
+    members.add(item);
+    if (uniformVertical &&
+        (item.rect.top != _top0 || item.rect.bottom != _bottom0)) {
+      uniformVertical = false;
+    }
+    if (itemCenter < minCenter) minCenter = itemCenter;
+    if (itemCenter > maxCenter) maxCenter = itemCenter;
+    if (itemHeight < minHeight) minHeight = itemHeight;
+    if (itemHeight > maxHeight) maxHeight = itemHeight;
+  }
 }
 
 /// How far apart, in line heights, two fragments of one line may sit and
@@ -61,12 +103,23 @@ List<List<_IndexedRect<T>>> _lineBands<T>(
         (index: i, rect: bounds(input[i]), value: input[i]),
   ]..sort(_physicalOrder);
   final bands = <_LineBand<T>>[];
+  var firstActive = 0;
   for (final candidate in valid) {
+    final rect = candidate.rect;
+    final candCenter = (rect.top + rect.bottom) / 2;
+    final candHeight = rect.height;
+    // `valid` is sorted descending by center Y: once a band's lowest center is
+    // more than `band.maxHeight * 0.35` above `candCenter`, neither `candidate`
+    // nor any later item can ever satisfy `_sameLine` with that band.
+    while (firstActive < bands.length &&
+        bands[firstActive].minCenter - candCenter >
+            bands[firstActive].maxHeight * 0.35) {
+      firstActive++;
+    }
     _LineBand<T>? eligible;
-    for (final band in bands) {
-      if (band.members.every(
-        (member) => _sameLine(member.rect, candidate.rect),
-      )) {
+    for (var b = firstActive; b < bands.length; b++) {
+      final band = bands[b];
+      if (band.accepts(rect, candCenter, candHeight)) {
         eligible = band;
         break;
       }
@@ -74,7 +127,7 @@ List<List<_IndexedRect<T>>> _lineBands<T>(
     if (eligible == null) {
       bands.add(_LineBand<T>(candidate));
     } else {
-      eligible.members.add(candidate);
+      eligible.add(candidate, candCenter, candHeight);
     }
   }
   final groups = [for (final band in bands) ..._gapClusters(band)]

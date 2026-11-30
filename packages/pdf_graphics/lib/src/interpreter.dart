@@ -345,6 +345,7 @@ class PdfInterpreter {
       {required this.cos,
       required this.device,
       bool scanImagesOnly = false,
+      bool textOnly = false,
       this.resolveOverprint = true,
       this.overprintMaxDimension = 384,
       this.collectCharOffsets = false,
@@ -352,6 +353,7 @@ class PdfInterpreter {
       : assert(overprintMaxDimension > 0),
         _scanImagesOnly = scanImagesOnly,
         _scanImages = scanImagesOnly,
+        _textOnly = textOnly,
         _colorContext = PdfColorContext.forDocument(cos) {
     _state = _GraphicsState(_colorContext);
   }
@@ -359,6 +361,15 @@ class PdfInterpreter {
   final CosDocument cos;
 
   final PdfColorContext _colorContext;
+  late final PdfColorSpace _deviceGraySpace = PdfColorSpace.parse(
+      cos, const CosName('DeviceGray'),
+      colorContext: _colorContext);
+  late final PdfColorSpace _deviceRgbSpace = PdfColorSpace.parse(
+      cos, const CosName('DeviceRGB'),
+      colorContext: _colorContext);
+  late final PdfColorSpace _deviceCmykSpace = PdfColorSpace.parse(
+      cos, const CosName('DeviceCMYK'),
+      colorContext: _colorContext);
 
   /// The render target. Mutable only for the record-once/replay-per-tile
   /// path (#524), which briefly redirects the walk into a
@@ -492,8 +503,17 @@ class PdfInterpreter {
   // for the page being interpreted.
   final bool _scanImagesOnly;
 
+  // When true (text extraction without image collection), skip path building,
+  // painting, color/shading/image work, and glyph-outline parsing.
+  final bool _textOnly;
+
   late _GraphicsState _state;
   final List<_GraphicsState> _stateStack = [];
+  // Last scaled stroke emitted by [_paint], keyed by immutable (ctm, stroke)
+  // identity to avoid repeated sqrt + copyWith + dashArray allocation on CAD.
+  PdfMatrix? _lastStrokeCtm;
+  PdfStroke? _lastStroke;
+  PdfStroke? _lastScaledStroke;
   // Parsed content operations keyed by stream identity, so a form XObject,
   // annotation appearance, soft-mask group, tiling pattern, or Type3 CharProc
   // drawn more than once in a render (including the image-collect pass plus the
@@ -506,6 +526,29 @@ class PdfInterpreter {
   final Map<CosStream, IccProfile?> _iccCache = {};
   bool _paintingLuminosityMask = false;
   final List<bool> _visibilityStack = [];
+  int _hiddenDepth = 0;
+
+  void _clearVisibility() {
+    _visibilityStack.clear();
+    _hiddenDepth = 0;
+  }
+
+  void _pushVisibility(bool visible) {
+    _visibilityStack.add(visible);
+    if (!visible) _hiddenDepth++;
+  }
+
+  void _popVisibility() {
+    if (_visibilityStack.isEmpty) return;
+    if (!_visibilityStack.removeLast()) _hiddenDepth--;
+  }
+
+  void _unwindVisibility(int depth) {
+    while (_visibilityStack.length > depth) {
+      if (!_visibilityStack.removeLast()) _hiddenDepth--;
+    }
+  }
+
   // Marked-content id stack, kept in lockstep with [_visibilityStack]: one
   // entry per BDC/BMC, holding that sequence's /MCID (null when it declares
   // none). The current MCID for a text run is the innermost non-null entry -
@@ -585,7 +628,7 @@ class PdfInterpreter {
   /// list once and use [drawPageOperations] for each pass instead.
   void drawPageContent(PdfPage page, Uint8List content, {int? operationLimit}) {
     _state = _GraphicsState(_colorContext);
-    _visibilityStack.clear();
+    _clearVisibility();
     _mcidStack.clear();
     _pageBox = page.mediaBox;
     _beginOverprint(page);
@@ -610,7 +653,7 @@ class PdfInterpreter {
   /// content once and feeds the same [operations] to both passes.
   void drawPageOperations(PdfPage page, List<ContentOperation> operations) {
     _state = _GraphicsState(_colorContext);
-    _visibilityStack.clear();
+    _clearVisibility();
     _mcidStack.clear();
     _pageBox = page.mediaBox;
     _beginOverprint(page);
@@ -641,7 +684,7 @@ class PdfInterpreter {
       throw ArgumentError.value(yieldInterval, 'yieldInterval', 'must be > 0');
     }
     _state = _GraphicsState(_colorContext);
-    _visibilityStack.clear();
+    _clearVisibility();
     _mcidStack.clear();
     _pageBox = page.mediaBox;
     _beginOverprint(page);
@@ -689,7 +732,7 @@ class PdfInterpreter {
   PdfPageContentWalk beginPageContent(PdfPage page, Uint8List content,
       {int? operationLimit}) {
     _state = _GraphicsState(_colorContext);
-    _visibilityStack.clear();
+    _clearVisibility();
     _mcidStack.clear();
     _pageBox = page.mediaBox;
     _beginOverprint(page);
@@ -715,9 +758,7 @@ class PdfInterpreter {
         if (mask != null) _finalizeSoftMask(mask);
       }
     } finally {
-      while (_visibilityStack.length > previousVisibilityDepth) {
-        _visibilityStack.removeLast();
-      }
+      _unwindVisibility(previousVisibilityDepth);
       while (_mcidStack.length > previousVisibilityDepth) {
         _mcidStack.removeLast();
       }
@@ -1487,9 +1528,7 @@ class PdfInterpreter {
       while (_stateStack.length > savedStackDepth) {
         _stateStack.removeLast();
       }
-      while (_visibilityStack.length > savedVisibilityDepth) {
-        _visibilityStack.removeLast();
-      }
+      _unwindVisibility(savedVisibilityDepth);
       while (_mcidStack.length > savedVisibilityDepth) {
         _mcidStack.removeLast();
       }
@@ -1508,9 +1547,7 @@ class PdfInterpreter {
     try {
       _runOps(ops, resources, formDepth);
     } finally {
-      while (_visibilityStack.length > previousVisibilityDepth) {
-        _visibilityStack.removeLast();
-      }
+      _unwindVisibility(previousVisibilityDepth);
       while (_mcidStack.length > previousVisibilityDepth) {
         _mcidStack.removeLast();
       }
@@ -1526,9 +1563,7 @@ class PdfInterpreter {
     try {
       _runCursorOps(cursor, resources, formDepth);
     } finally {
-      while (_visibilityStack.length > previousVisibilityDepth) {
-        _visibilityStack.removeLast();
-      }
+      _unwindVisibility(previousVisibilityDepth);
       while (_mcidStack.length > previousVisibilityDepth) {
         _mcidStack.removeLast();
       }
@@ -1544,9 +1579,7 @@ class PdfInterpreter {
     try {
       await _runOpsAsync(ops, resources, formDepth, yieldInterval);
     } finally {
-      while (_visibilityStack.length > previousVisibilityDepth) {
-        _visibilityStack.removeLast();
-      }
+      _unwindVisibility(previousVisibilityDepth);
       while (_mcidStack.length > previousVisibilityDepth) {
         _mcidStack.removeLast();
       }
@@ -1709,8 +1742,69 @@ class PdfInterpreter {
       case 0x77: // w
         if (count < 1) return false;
         _setLineWidth(_z(n[0]));
+      case 0x4a: // J
+        if (count < 1) return false;
+        if (!_textOnly) {
+          _state.stroke = _state.stroke.copyWith(cap: _z(n[0]).toInt());
+        }
+      case 0x6a: // j
+        if (count < 1) return false;
+        if (!_textOnly) {
+          _state.stroke = _state.stroke.copyWith(join: _z(n[0]).toInt());
+        }
+      case 0x4d: // M
+        if (count < 1) return false;
+        if (!_textOnly) {
+          _state.stroke = _state.stroke.copyWith(miterLimit: _z(n[0]));
+        }
+
+      // --- color ---
+      case 0x67: // g
+        if (count < 1) return false;
+        if (!_type3ColorLocked) {
+          if (_textOnly) {
+            _state.fillPattern = null;
+          } else {
+            _setGrayFill(_z(n[0]));
+          }
+        }
+      case 0x47: // G
+        if (count < 1) return false;
+        if (!_type3ColorLocked && !_textOnly) _setGrayStroke(_z(n[0]));
+      case 0x6772: // rg
+        if (count < 3) return false;
+        if (!_type3ColorLocked) {
+          if (_textOnly) {
+            _state.fillPattern = null;
+          } else {
+            _setRgbFill(_z(n[0]), _z(n[1]), _z(n[2]));
+          }
+        }
+      case 0x4752: // RG
+        if (count < 3) return false;
+        if (!_type3ColorLocked && !_textOnly) {
+          _setRgbStroke(_z(n[0]), _z(n[1]), _z(n[2]));
+        }
+      case 0x6b: // k
+        if (count < 4) return false;
+        if (!_type3ColorLocked) {
+          if (_textOnly) {
+            _state.fillPattern = null;
+          } else {
+            _setCmykFill(_z(n[0]), _z(n[1]), _z(n[2]), _z(n[3]));
+          }
+        }
+      case 0x4b: // K
+        if (count < 4) return false;
+        if (!_type3ColorLocked && !_textOnly) {
+          _setCmykStroke(_z(n[0]), _z(n[1]), _z(n[2]), _z(n[3]));
+        }
 
       // --- text state and positioning ---
+      case 0x5442: // BT
+        _beginText();
+      case 0x5445: // ET
+        _endText();
       case 0x6454: // Td
         if (count < 2) return false;
         _textLineMove(_z(n[0]), _z(n[1]));
@@ -1721,6 +1815,8 @@ class PdfInterpreter {
         if (count < 6) return false;
         _setTextMatrix(
             _z(n[0]), _z(n[1]), _z(n[2]), _z(n[3]), _z(n[4]), _z(n[5]));
+      case 0x2a54: // T*
+        _textLineMove(0, -_state.leading);
       case 0x4c54: // TL
         if (count < 1) return false;
         _setLeading(_z(n[0]));
@@ -1736,6 +1832,9 @@ class PdfInterpreter {
       case 0x7354: // Ts
         if (count < 1) return false;
         _setTextRise(_z(n[0]));
+      case 0x7254: // Tr
+        if (count < 1) return false;
+        _state.renderMode = _z(n[0]).toInt();
 
       default:
         return false;
@@ -1910,83 +2009,37 @@ class PdfInterpreter {
 
       // --- color ---
       case 'g':
-        _state.fillOperands = null;
-        _state.fillSpace = PdfColorSpace.parse(cos, const CosName('DeviceGray'),
-            colorContext: _colorContext);
-        _state.fillColor = _paintingLuminosityMask
-            ? PdfColor.gray(_num(o, 0))
-            : _colorContext.deviceGray(_num(o, 0),
-                intent: _state.renderingIntent);
-        _state.fillInk = _overprint == null ? null : _grayInk(_num(o, 0));
-        _state.fillBlendInk = _state.fillInk;
-        _state.fillPattern = null;
+        if (_textOnly) {
+          _state.fillPattern = null;
+        } else {
+          _setGrayFill(_num(o, 0));
+        }
       case 'G':
-        _state.strokeOperands = null;
-        _state.strokeSpace = PdfColorSpace.parse(
-            cos, const CosName('DeviceGray'),
-            colorContext: _colorContext);
-        _state.strokeColor = _paintingLuminosityMask
-            ? PdfColor.gray(_num(o, 0))
-            : _colorContext.deviceGray(_num(o, 0),
-                intent: _state.renderingIntent);
-        _state.strokeInk = _overprint == null ? null : _grayInk(_num(o, 0));
-        _state.strokeBlendInk = _state.strokeInk;
+        if (!_textOnly) _setGrayStroke(_num(o, 0));
       case 'rg':
-        _state.fillOperands = null;
-        _state.fillSpace = PdfColorSpace.parse(cos, const CosName('DeviceRGB'),
-            colorContext: _colorContext);
-        final fillRgb = [_num(o, 0), _num(o, 1), _num(o, 2)];
-        _state.fillColor = _maskColorFromValues(
-            fillRgb, PdfColor(fillRgb[0], fillRgb[1], fillRgb[2]));
-        _state.fillInk = null;
-        _state.fillBlendInk = null;
-        _state.fillPattern = null;
+        if (_textOnly) {
+          _state.fillPattern = null;
+        } else {
+          _setRgbFill(_num(o, 0), _num(o, 1), _num(o, 2));
+        }
       case 'RG':
-        _state.strokeOperands = null;
-        _state.strokeSpace = PdfColorSpace.parse(
-            cos, const CosName('DeviceRGB'),
-            colorContext: _colorContext);
-        final strokeRgb = [_num(o, 0), _num(o, 1), _num(o, 2)];
-        _state.strokeColor = _maskColorFromValues(
-            strokeRgb, PdfColor(strokeRgb[0], strokeRgb[1], strokeRgb[2]));
-        _state.strokeInk = null;
-        _state.strokeBlendInk = null;
+        if (!_textOnly) _setRgbStroke(_num(o, 0), _num(o, 1), _num(o, 2));
       case 'k':
-        _state.fillOperands = null;
-        _state.fillSpace = PdfColorSpace.parse(cos, const CosName('DeviceCMYK'),
-            colorContext: _colorContext);
-        final fillCmyk = [_num(o, 0), _num(o, 1), _num(o, 2), _num(o, 3)];
-        _state.fillColor = _maskColorFromValues(
-            fillCmyk,
-            _colorContext.deviceCmyk(
-                fillCmyk[0], fillCmyk[1], fillCmyk[2], fillCmyk[3],
-                intent: _state.renderingIntent));
-        _state.fillInk = _overprint == null
-            ? null
-            : _cmykInk(_num(o, 0), _num(o, 1), _num(o, 2), _num(o, 3));
-        _state.fillBlendInk = _state.fillInk;
-        _state.fillPattern = null;
+        if (_textOnly) {
+          _state.fillPattern = null;
+        } else {
+          _setCmykFill(_num(o, 0), _num(o, 1), _num(o, 2), _num(o, 3));
+        }
       case 'K':
-        _state.strokeOperands = null;
-        _state.strokeSpace = PdfColorSpace.parse(
-            cos, const CosName('DeviceCMYK'),
-            colorContext: _colorContext);
-        final strokeCmyk = [_num(o, 0), _num(o, 1), _num(o, 2), _num(o, 3)];
-        _state.strokeColor = _maskColorFromValues(
-            strokeCmyk,
-            _colorContext.deviceCmyk(
-                strokeCmyk[0], strokeCmyk[1], strokeCmyk[2], strokeCmyk[3],
-                intent: _state.renderingIntent));
-        _state.strokeInk = _overprint == null
-            ? null
-            : _cmykInk(_num(o, 0), _num(o, 1), _num(o, 2), _num(o, 3));
-        _state.strokeBlendInk = _state.strokeInk;
+        if (!_textOnly) {
+          _setCmykStroke(_num(o, 0), _num(o, 1), _num(o, 2), _num(o, 3));
+        }
       case 'cs':
         // Selecting a fill space clears the pattern (tracked while scanning);
         // the space's tint/ICC machinery only matters for resolving colours,
         // which scanning skips.
         _state.fillPattern = null;
-        if (_scanImages) break;
+        if (_scanImages || _textOnly) break;
         // The colorants belong to the colour, not the space: a space selected
         // but not yet given components must not keep the previous space's
         // colorant reading (a stale one would overprint the wrong channels).
@@ -1996,16 +2049,16 @@ class PdfInterpreter {
         _state.fillSpace = PdfColorSpace.parse(cos, o.isEmpty ? null : o[0],
             resources: resources, iccCache: _iccCache);
       case 'CS':
-        if (_scanImages) break;
+        if (_scanImages || _textOnly) break;
         _state.strokeInk = null;
         _state.strokeBlendInk = null;
         _state.strokeOperands = null;
         _state.strokeSpace = PdfColorSpace.parse(cos, o.isEmpty ? null : o[0],
             resources: resources, iccCache: _iccCache);
       case 'sc' || 'scn':
-        // The fill pattern is tracked even while scanning - a tiling pattern
-        // fill runs the cell content (which can draw images). The resolved
-        // fill colour, though, is never needed when only collecting images.
+        // The fill pattern is tracked even while scanning / text-only - a
+        // tiling pattern fill runs the cell content (which can draw images or
+        // text). The resolved fill colour is skipped in both modes.
         _state.fillPattern = null;
         if (o.isNotEmpty && o.last is CosName) {
           _state.fillOperands = null;
@@ -2017,7 +2070,7 @@ class PdfInterpreter {
           ];
           _state.fillInk = null;
           _state.fillBlendInk = null;
-        } else if (!_scanImages) {
+        } else if (!_scanImages && !_textOnly) {
           _state.fillOperands = List<CosObject>.unmodifiable(o);
           _state.fillColor = _resolveScn(_state.fillSpace, o, _state.fillColor);
           _state.fillInk = _overprint == null
@@ -2028,6 +2081,7 @@ class PdfInterpreter {
               : _resolveBlendInk(_state.fillSpace, o, _state.fillBlendInk);
         }
       case 'SC' || 'SCN':
+        if (_textOnly) break;
         // Stroke colour never affects which images are drawn.
         if (_scanImages) break;
         if (o.isNotEmpty && o.last is CosName) {
@@ -2052,20 +2106,9 @@ class PdfInterpreter {
 
       // --- text ---
       case 'BT':
-        _textMatrix = PdfMatrix.identity;
-        _lineMatrix = PdfMatrix.identity;
-        _textClipPending = false;
-        _textClipSegments.clear();
+        _beginText();
       case 'ET':
-        if (_textClipPending) {
-          // §9.4.1: combine the accumulated glyph outlines (nonzero rule)
-          // and intersect with the current clip. No outlines → empty path
-          // → everything painted afterward is clipped away.
-          device.clipPath(
-              PdfPath(List.of(_textClipSegments)), PdfFillRule.nonzero);
-          _textClipPending = false;
-          _textClipSegments.clear();
-        }
+        _endText();
       case 'Tf':
         _setFont(resources, o);
       case 'Td':
@@ -2113,13 +2156,13 @@ class PdfInterpreter {
             } else if (_state.font?.isVertical ?? false) {
               // Vertical writing: the adjustment moves the pen along y.
               final shift = -_numOf(item) / 1000 * _state.fontSize;
-              _textMatrix = PdfMatrix.translation(0, shift).concat(_textMatrix);
+              _textMatrix = _textMatrix.preTranslated(0, shift);
             } else {
               final shift = -_numOf(item) /
                   1000 *
                   _state.fontSize *
                   _state.horizontalScale;
-              _textMatrix = PdfMatrix.translation(shift, 0).concat(_textMatrix);
+              _textMatrix = _textMatrix.preTranslated(shift, 0);
             }
           }
         }
@@ -2128,21 +2171,23 @@ class PdfInterpreter {
       case 'Do':
         if (_contentVisible) _doXObject(resources, o, formDepth);
       case 'BI':
-        if (_contentVisible) _drawInlineImage(resources, o);
+        if (_contentVisible && !_textOnly) _drawInlineImage(resources, o);
 
       case 'sh':
         // Shadings are gradients/meshes - never images.
-        if (_contentVisible && !_scanImages) _applyShading(resources, o);
+        if (_contentVisible && !_scanImages && !_textOnly) {
+          _applyShading(resources, o);
+        }
 
       // --- marked content, compatibility, Type3 metrics ---
       case 'BDC':
-        _visibilityStack.add(_markedContentVisible(resources, o));
+        _pushVisibility(_markedContentVisible(resources, o));
         _mcidStack.add(_markedContentMcid(resources, o));
       case 'BMC':
-        _visibilityStack.add(true);
+        _pushVisibility(true);
         _mcidStack.add(null);
       case 'EMC':
-        if (_visibilityStack.isNotEmpty) _visibilityStack.removeLast();
+        _popVisibility();
         if (_mcidStack.isNotEmpty) _mcidStack.removeLast();
       case 'MP' || 'DP':
       case 'BX' || 'EX':
@@ -2190,6 +2235,7 @@ class PdfInterpreter {
 
   /// `re`: appends a closed rectangle subpath.
   void _re(double x, double y, double w, double h) {
+    if (_textOnly && _state.fillPattern == null) return;
     _moveTo(x, y);
     _lineTo(x + w, y);
     _lineTo(x + w, y + h);
@@ -2204,7 +2250,94 @@ class PdfInterpreter {
 
   /// `w`
   void _setLineWidth(double width) {
-    _state.stroke = _state.stroke.copyWith(width: width);
+    if (!_textOnly) _state.stroke = _state.stroke.copyWith(width: width);
+  }
+
+  void _setGrayFill(double gray) {
+    _state.fillOperands = null;
+    _state.fillSpace = _deviceGraySpace;
+    _state.fillColor = _paintingLuminosityMask
+        ? PdfColor.gray(gray)
+        : _colorContext.deviceGray(gray, intent: _state.renderingIntent);
+    _state.fillInk = _overprint == null ? null : _grayInk(gray);
+    _state.fillBlendInk = _state.fillInk;
+    _state.fillPattern = null;
+  }
+
+  void _setGrayStroke(double gray) {
+    _state.strokeOperands = null;
+    _state.strokeSpace = _deviceGraySpace;
+    _state.strokeColor = _paintingLuminosityMask
+        ? PdfColor.gray(gray)
+        : _colorContext.deviceGray(gray, intent: _state.renderingIntent);
+    _state.strokeInk = _overprint == null ? null : _grayInk(gray);
+    _state.strokeBlendInk = _state.strokeInk;
+  }
+
+  void _setRgbFill(double r, double g, double b) {
+    _state.fillOperands = null;
+    _state.fillSpace = _deviceRgbSpace;
+    final color = PdfColor(r, g, b);
+    _state.fillColor = _paintingLuminosityMask
+        ? _maskColorFromValues([r, g, b], color)
+        : color;
+    _state.fillInk = null;
+    _state.fillBlendInk = null;
+    _state.fillPattern = null;
+  }
+
+  void _setRgbStroke(double r, double g, double b) {
+    _state.strokeOperands = null;
+    _state.strokeSpace = _deviceRgbSpace;
+    final color = PdfColor(r, g, b);
+    _state.strokeColor = _paintingLuminosityMask
+        ? _maskColorFromValues([r, g, b], color)
+        : color;
+    _state.strokeInk = null;
+    _state.strokeBlendInk = null;
+  }
+
+  void _setCmykFill(double c, double m, double y, double k) {
+    _state.fillOperands = null;
+    _state.fillSpace = _deviceCmykSpace;
+    final color =
+        _colorContext.deviceCmyk(c, m, y, k, intent: _state.renderingIntent);
+    _state.fillColor = _paintingLuminosityMask
+        ? _maskColorFromValues([c, m, y, k], color)
+        : color;
+    _state.fillInk = _overprint == null ? null : _cmykInk(c, m, y, k);
+    _state.fillBlendInk = _state.fillInk;
+    _state.fillPattern = null;
+  }
+
+  void _setCmykStroke(double c, double m, double y, double k) {
+    _state.strokeOperands = null;
+    _state.strokeSpace = _deviceCmykSpace;
+    final color =
+        _colorContext.deviceCmyk(c, m, y, k, intent: _state.renderingIntent);
+    _state.strokeColor = _paintingLuminosityMask
+        ? _maskColorFromValues([c, m, y, k], color)
+        : color;
+    _state.strokeInk = _overprint == null ? null : _cmykInk(c, m, y, k);
+    _state.strokeBlendInk = _state.strokeInk;
+  }
+
+  void _beginText() {
+    _textMatrix = PdfMatrix.identity;
+    _lineMatrix = PdfMatrix.identity;
+    _textClipPending = false;
+    _textClipSegments.clear();
+  }
+
+  void _endText() {
+    if (_textClipPending) {
+      if (!_textOnly) {
+        device.clipPath(
+            PdfPath(List.of(_textClipSegments)), PdfFillRule.nonzero);
+      }
+      _textClipPending = false;
+      _textClipSegments.clear();
+    }
   }
 
   /// `TD`: `Td` that also sets the leading to `-ty`.
@@ -2244,7 +2377,7 @@ class PdfInterpreter {
         _ => false,
       };
 
-  bool get _contentVisible => _visibilityStack.every((visible) => visible);
+  bool get _contentVisible => _hiddenDepth == 0;
 
   /// The MCID of the innermost enclosing marked-content sequence that
   /// declared one, or null when no enclosing sequence is tagged.
@@ -2409,6 +2542,14 @@ class PdfInterpreter {
   // allocation (the old `_addPoint(emit)` minted one [Function] per call) and
   // no double read of `_state.ctm`.
   void _moveTo(double x, double y) {
+    if (_textOnly) {
+      if (_state.fillPattern == null) return;
+      _currentX = _startX = x;
+      _currentY = _startY = y;
+      final m = _state.ctm;
+      _scanPoint(m.a * x + m.c * y + m.e, m.b * x + m.d * y + m.f);
+      return;
+    }
     _currentX = _startX = x;
     _currentY = _startY = y;
     final m = _state.ctm;
@@ -2422,6 +2563,14 @@ class PdfInterpreter {
   }
 
   void _lineTo(double x, double y) {
+    if (_textOnly) {
+      if (_state.fillPattern == null) return;
+      _currentX = x;
+      _currentY = y;
+      final m = _state.ctm;
+      _scanPoint(m.a * x + m.c * y + m.e, m.b * x + m.d * y + m.f);
+      return;
+    }
     _currentX = x;
     _currentY = y;
     final m = _state.ctm;
@@ -2436,6 +2585,16 @@ class PdfInterpreter {
 
   void _curveTo(
       double x1, double y1, double x2, double y2, double x3, double y3) {
+    if (_textOnly) {
+      if (_state.fillPattern == null) return;
+      final m = _state.ctm;
+      _scanPoint(m.a * x1 + m.c * y1 + m.e, m.b * x1 + m.d * y1 + m.f);
+      _scanPoint(m.a * x2 + m.c * y2 + m.e, m.b * x2 + m.d * y2 + m.f);
+      _scanPoint(m.a * x3 + m.c * y3 + m.e, m.b * x3 + m.d * y3 + m.f);
+      _currentX = x3;
+      _currentY = y3;
+      return;
+    }
     final m = _state.ctm;
     final px1 = m.a * x1 + m.c * y1 + m.e;
     final py1 = m.b * x1 + m.d * y1 + m.f;
@@ -2458,6 +2617,11 @@ class PdfInterpreter {
   }
 
   void _closePath() {
+    if (_textOnly) {
+      _currentX = _startX;
+      _currentY = _startY;
+      return;
+    }
     // In scan mode the box already covers every point; nothing to add.
     if (!_scanImages) _segments.close();
     _currentX = _startX;
@@ -2583,11 +2747,10 @@ class PdfInterpreter {
       _state.softMask == null;
 
   void _paint({PdfFillRule? fill, bool stroke = false}) {
-    // Image scan: no segment list was built. Only a tiling pattern fill draws
-    // images (its cell content can), and it just needs the fill area's bounds
-    // to know which tiles to run - so hand it the path's bounding box as a
-    // rectangle. Solid/shading fills, strokes, and clips draw no images.
-    if (_scanImages) {
+    // Image-scan and text-only walks build no segment list. Only a tiling
+    // pattern fill can draw nested images or text, and it just needs the fill
+    // area's bounding box to know which tiles to run.
+    if (_scanImages || _textOnly) {
       final pattern = _state.fillPattern;
       if (fill != null &&
           _contentVisible &&
@@ -2653,17 +2816,33 @@ class PdfInterpreter {
         }
       }
       if (stroke) {
-        final k = _state.ctm.scaleFactor;
-        final scaled = _state.stroke.copyWith(
-            // A zero width stays zero: PDF 32000-1 8.4.3.2 defines it as "the
-            // thinnest line that can be rendered at device resolution: 1
-            // device pixel", which is a device-space rule. Resolving it here
-            // to one *user*-space unit made it correct only at pixel ratio 1
-            // and three pixels wide at ratio 3. Devices apply the floor.
-            width: _state.stroke.width * k,
-            // dash lengths live in user space too (§8.4.3.6)
-            dashArray: [for (final d in _state.stroke.dashArray) d * k],
-            dashPhase: _state.stroke.dashPhase * k);
+        final ctm = _state.ctm;
+        final rawStroke = _state.stroke;
+        final PdfStroke scaled;
+        if (identical(ctm, _lastStrokeCtm) &&
+            identical(rawStroke, _lastStroke)) {
+          scaled = _lastScaledStroke!;
+        } else {
+          final k = ctm.scaleFactor;
+          if (k == 1.0) {
+            scaled = rawStroke;
+          } else {
+            final dashes = rawStroke.dashArray;
+            scaled = rawStroke.copyWith(
+              // A zero width stays zero: PDF 32000-1 8.4.3.2 defines it as "the
+              // thinnest line that can be rendered at device resolution: 1
+              // device pixel", which is a device-space rule.
+              width: rawStroke.width * k,
+              // dash lengths live in user space too (§8.4.3.6)
+              dashArray:
+                  dashes.isEmpty ? const [] : [for (final d in dashes) d * k],
+              dashPhase: rawStroke.dashPhase * k,
+            );
+          }
+          _lastStrokeCtm = ctm;
+          _lastStroke = rawStroke;
+          _lastScaledStroke = scaled;
+        }
         final resolved = overprint?.strokeShape(
             path, scaled, _state.strokeColor, _state.strokeInk,
             blendInk: _state.strokeBlendInk,
@@ -2924,7 +3103,7 @@ class PdfInterpreter {
     ..entries['BaseFont'] = const CosName('Helvetica');
 
   void _textLineMove(double tx, double ty) {
-    _lineMatrix = PdfMatrix.translation(tx, ty).concat(_lineMatrix);
+    _lineMatrix = _lineMatrix.preTranslated(tx, ty);
     _textMatrix = _lineMatrix;
   }
 
@@ -3022,6 +3201,7 @@ class PdfInterpreter {
         sawVisible = true;
       }
       if (glyphs != null) {
+        final outline = _textOnly ? null : font.outlineFor(code);
         if (vertical) {
           final v = font.verticalOriginOf(code);
           glyphs.add(PdfGlyphPlacement(
@@ -3029,13 +3209,13 @@ class PdfInterpreter {
             // by size only, so divide x back out by Th; y is in em directly.
             offset: -v.x / hScale,
             offsetY: size == 0 ? 0 : advance / size - v.y,
-            outline: font.outlineFor(code),
+            outline: outline,
             text: text,
           ));
         } else {
           glyphs.add(PdfGlyphPlacement(
             offset: emScale == 0 ? 0 : advance / emScale,
-            outline: font.outlineFor(code),
+            outline: outline,
             text: text,
           ));
         }
@@ -3114,7 +3294,7 @@ class PdfInterpreter {
       // 3 invisible, 4–6 = 0–2 plus clip, 7 clip only. Modes ≥4 add the
       // glyph outlines to the clipping path (applied at ET).
       final mode = _state.renderMode;
-      if (mode >= 4 && glyphs != null) {
+      if (!_textOnly && mode >= 4 && glyphs != null) {
         _textClipPending = true;
         for (final g in glyphs) {
           final outline = g.outline;
@@ -3122,7 +3302,7 @@ class PdfInterpreter {
           _appendTransformedPath(
             _textClipSegments,
             outline,
-            PdfMatrix.translation(g.offset, g.offsetY).concat(transform),
+            transform.preTranslated(g.offset, g.offsetY),
           );
         }
       }
@@ -3179,7 +3359,7 @@ class PdfInterpreter {
             doFill = false;
           }
         }
-        final k = _state.ctm.scaleFactor;
+        final k = !embedded && strokeText ? _state.ctm.scaleFactor : 0.0;
         // Embedded fonts expose their real outlines, so resolve and record
         // them in the colorant buffer just like any other vector path. This
         // is essential for print overprint tests: marking the whole em box as
@@ -3298,10 +3478,9 @@ class PdfInterpreter {
     }
     // The pen advances along the writing direction: x for horizontal text,
     // y (downward, advance is negative) for vertical.
-    _textMatrix = (vertical
-            ? PdfMatrix.translation(0, advance)
-            : PdfMatrix.translation(advance, 0))
-        .concat(_textMatrix);
+    _textMatrix = vertical
+        ? _textMatrix.preTranslated(0, advance)
+        : _textMatrix.preTranslated(advance, 0);
     _textBufferInUse = reentrant;
   }
 
@@ -4192,6 +4371,7 @@ class PdfInterpreter {
     final subtype = xobject.dictionary['Subtype'];
     final name = subtype is CosName ? subtype.value : '';
     if (name == 'Image') {
+      if (_textOnly) return;
       final isStencil = cos.resolve(xobject.dictionary['ImageMask']) ==
           const CosBoolean(true);
       final draw = _imageDrawFor(xobject, resources, isStencil);
@@ -4214,21 +4394,13 @@ class PdfInterpreter {
     // otherwise an inner `gs` back to ca 1.0 / BM Normal would erase them
     final groupAlpha = _state.fillAlpha;
     final groupBlend = _state.blendMode;
-    final groupDict = cos.resolve(xobject.dictionary['Group']);
+    final groupDict =
+        _textOnly ? null : cos.resolve(xobject.dictionary['Group']);
     final isGroup = groupDict is CosDictionary;
     final isolated =
         isGroup && cos.resolve(groupDict['I']) == const CosBoolean(true);
-    // A knockout group (/K true, §11.4.5) needs its own layer so each
-    // element can composite against the group's initial backdrop, even when
-    // the group itself paints at full alpha.
     final knockout =
         isGroup && cos.resolve(groupDict['K']) == const CosBoolean(true);
-    // A non-Normal blend mode applies to the group's *composite* result, not
-    // element-by-element - so the group must render into its own layer that
-    // then blends onto the backdrop as one object. Without a layer the inner
-    // content's own `gs` (typically /BM Normal) overwrites the blend mode and
-    // the outer blend is lost: an opaque white flourish drawn under /Multiply
-    // then paints as a solid white box instead of multiplying into the page.
     final blended = groupBlend != PdfBlendMode.normal;
     final groupLayer =
         isGroup && (groupAlpha < 1 || knockout || isolated || blended);
@@ -4237,20 +4409,25 @@ class PdfInterpreter {
     final formCtm = matrix is CosArray && matrix.length >= 6
         ? _matrixFrom(matrix.items).concat(_state.ctm)
         : _state.ctm;
-    final bbox = cos.resolve(xobject.dictionary['BBox']);
+    final bbox = _textOnly ? null : cos.resolve(xobject.dictionary['BBox']);
+    List<double>? bboxValues;
+    if (bbox is CosArray && bbox.length >= 4) {
+      bboxValues = [for (var i = 0; i < 4; i++) _numOf(cos.resolve(bbox[i]))];
+    }
     PdfPath? groupPath;
     PdfRect? groupBounds;
-    if (bbox is CosArray && bbox.length >= 4) {
-      final values = [for (var i = 0; i < 4; i++) _numOf(cos.resolve(bbox[i]))];
+    final needGroupGeometry =
+        isGroup && (groupLayer || (!isolated && _overprint != null));
+    if (needGroupGeometry && bboxValues != null) {
+      final b0 = bboxValues[0],
+          b1 = bboxValues[1],
+          b2 = bboxValues[2],
+          b3 = bboxValues[3];
       groupPath = PdfPath([
-        PdfMoveTo(formCtm.transformX(values[0], values[1]),
-            formCtm.transformY(values[0], values[1])),
-        PdfLineTo(formCtm.transformX(values[2], values[1]),
-            formCtm.transformY(values[2], values[1])),
-        PdfLineTo(formCtm.transformX(values[2], values[3]),
-            formCtm.transformY(values[2], values[3])),
-        PdfLineTo(formCtm.transformX(values[0], values[3]),
-            formCtm.transformY(values[0], values[3])),
+        PdfMoveTo(formCtm.transformX(b0, b1), formCtm.transformY(b0, b1)),
+        PdfLineTo(formCtm.transformX(b2, b1), formCtm.transformY(b2, b1)),
+        PdfLineTo(formCtm.transformX(b2, b3), formCtm.transformY(b2, b3)),
+        PdfLineTo(formCtm.transformX(b0, b3), formCtm.transformY(b0, b3)),
         const PdfClosePath(),
       ]);
       groupBounds = _pathBounds(groupPath);
@@ -4297,11 +4474,9 @@ class PdfInterpreter {
       }
     }
     try {
-      if (matrix is CosArray && matrix.length >= 6) {
-        _state.ctm = _matrixFrom(matrix.items).concat(_state.ctm);
-      }
-      if (bbox is CosArray && bbox.length >= 4) {
-        _clipToBox([for (var i = 0; i < 4; i++) _numOf(cos.resolve(bbox[i]))]);
+      _state.ctm = formCtm;
+      if (bboxValues != null) {
+        _clipToBox(bboxValues);
       }
       final innerResources = cos.resolve(xobject.dictionary['Resources']);
       final ops = _parsedOps(xobject);
@@ -4590,19 +4765,21 @@ class PdfInterpreter {
 /// Dart's own trim whitespace set (Unicode White_Space plus U+FEFF): a run
 /// whose code units all pass this is one `String.trim()` would empty, which is
 /// the test a device applies to it.
-bool _isTrimWhitespace(int c) =>
-    c == 0x20 ||
-    (c >= 0x09 && c <= 0x0D) ||
-    c == 0x85 ||
-    c == 0xA0 ||
-    c == 0x1680 ||
-    (c >= 0x2000 && c <= 0x200A) ||
-    c == 0x2028 ||
-    c == 0x2029 ||
-    c == 0x202F ||
-    c == 0x205F ||
-    c == 0x3000 ||
-    c == 0xFEFF;
+bool _isTrimWhitespace(int c) {
+  if (c > 0x20 && c < 0x85) return false;
+  return c == 0x20 ||
+      (c >= 0x09 && c <= 0x0D) ||
+      c == 0x85 ||
+      c == 0xA0 ||
+      c == 0x1680 ||
+      (c >= 0x2000 && c <= 0x200A) ||
+      c == 0x2028 ||
+      c == 0x2029 ||
+      c == 0x202F ||
+      c == 0x205F ||
+      c == 0x3000 ||
+      c == 0xFEFF;
+}
 
 /// A resumable walk of one page's content stream, from
 /// [PdfInterpreter.beginPageContent].

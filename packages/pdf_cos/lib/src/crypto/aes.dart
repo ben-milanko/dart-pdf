@@ -30,14 +30,12 @@ class Aes {
 
   // --- CBC convenience entry points ---
 
-  /// Decrypts a PDF content payload: leading 16-byte IV, then ciphertext.
-  /// PKCS#7 padding is stripped leniently (real files get it wrong);
-  /// payloads too short or misaligned yield empty/truncated output rather
-  /// than throwing.
-  static Uint8List decryptContent(List<int> key, Uint8List data) {
+  /// Decrypts a PDF content payload using this expanded cipher: leading
+  /// 16-byte IV, then ciphertext, stripping PKCS#7 padding leniently.
+  Uint8List decryptContentPayload(Uint8List data) {
     if (data.length < 32) return Uint8List(0);
     final blocks = (data.length - 16) & ~15;
-    final plain = Aes(key).cbcDecrypt(Uint8List.sublistView(data, 0, 16),
+    final plain = cbcDecrypt(Uint8List.sublistView(data, 0, 16),
         Uint8List.sublistView(data, 16, 16 + blocks));
     final pad = plain.isEmpty ? 0 : plain.last;
     return pad >= 1 && pad <= 16
@@ -45,18 +43,34 @@ class Aes {
         : plain;
   }
 
-  /// Encrypts a PDF content payload: PKCS#7-pads [data], prepends the
-  /// 16-byte [iv], CBC-encrypts. The inverse of [decryptContent].
-  static Uint8List encryptContent(List<int> key, Uint8List data, List<int> iv) {
+  /// Encrypts a PDF content payload using this expanded cipher: PKCS#7-pads
+  /// [data], prepends the 16-byte [iv], CBC-encrypts.
+  Uint8List encryptContentPayload(Uint8List data, List<int> iv) {
     final padLength = 16 - (data.length % 16);
     final padded = Uint8List(data.length + padLength)
       ..setRange(0, data.length, data)
       ..fillRange(data.length, data.length + padLength, padLength);
-    return (BytesBuilder(copy: false)
-          ..add(Uint8List.fromList(iv))
-          ..add(Aes(key).cbcEncrypt(iv, padded)))
-        .takeBytes();
+    final cipher = cbcEncrypt(iv, padded);
+    final out = Uint8List(16 + cipher.length);
+    for (var i = 0; i < 16; i++) {
+      out[i] = iv[i];
+    }
+    out.setRange(16, out.length, cipher);
+    return out;
   }
+
+  /// Decrypts a PDF content payload: leading 16-byte IV, then ciphertext.
+  /// PKCS#7 padding is stripped leniently (real files get it wrong);
+  /// payloads too short or misaligned yield empty/truncated output rather
+  /// than throwing.
+  static Uint8List decryptContent(List<int> key, Uint8List data) =>
+      Aes(key).decryptContentPayload(data);
+
+  /// Encrypts a PDF content payload: PKCS#7-pads [data], prepends the
+  /// 16-byte [iv], CBC-encrypts. The inverse of [decryptContent].
+  static Uint8List encryptContent(
+          List<int> key, Uint8List data, List<int> iv) =>
+      Aes(key).encryptContentPayload(data, iv);
 
   /// Encrypts with CBC and no padding; [data] must be block-aligned.
   /// Used by Algorithm 2.B and by test fixtures (with PKCS#7 applied by

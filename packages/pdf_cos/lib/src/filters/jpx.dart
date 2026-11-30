@@ -198,16 +198,14 @@ class _JpxParser {
     // decode every tile into the (possibly reduced) image component planes
     final outWidth = _ceilDivPow2(width, _reduce) - _ceilDivPow2(x0, _reduce);
     final outHeight = _ceilDivPow2(height, _reduce) - _ceilDivPow2(y0, _reduce);
-    final planes = [
-      for (var c = 0; c < components.length; c++)
-        Float32List(outWidth * outHeight),
-    ];
     final tilesX = ((width - tileX0) / tileWidth).ceil();
     final tilesY = ((height - tileY0) / tileHeight).ceil();
+    final singleTile = tilesX * tilesY == 1;
+    final planes = List<Float32List?>.filled(components.length, null);
     for (var t = 0; t < tilesX * tilesY; t++) {
       final chunks = tileData[t];
       if (chunks == null) continue;
-      _decodeTile(t, _concat(chunks), planes);
+      _decodeTile(t, _concat(chunks), planes, outWidth, outHeight, singleTile);
     }
 
     // DC level shift, clamp, interleave to 8 bits
@@ -217,7 +215,7 @@ class _JpxParser {
       final shift = components[c].signed ? 0 : 1 << (depth - 1);
       final scale = depth >= 8 ? depth - 8 : 0;
       final upscale = depth < 8 ? 8 - depth : 0;
-      final plane = planes[c];
+      final plane = planes[c] ?? Float32List(outWidth * outHeight);
       final stride = components.length;
       if (scale == 0 && upscale == 0) {
         // 8-bit: clamp in floating point, then round the in-range value with
@@ -351,7 +349,8 @@ class _JpxParser {
 
   // ---------- tile decoding ----------
 
-  void _decodeTile(int index, Uint8List bitstream, List<Float32List> planes) {
+  void _decodeTile(int index, Uint8List bitstream, List<Float32List?> planes,
+      int outWidth, int outHeight, bool singleTile) {
     final tilesX = ((width - tileX0) / tileWidth).ceil();
     final tp = index % tilesX;
     final tq = index ~/ tilesX;
@@ -368,8 +367,9 @@ class _JpxParser {
 
     _decodePackets(bitstream, tileComponents);
     final reduce = _reduce;
+    final workspace = _BitModelWorkspace();
     final results = [
-      for (final tc in tileComponents) tc.reconstruct(reduce),
+      for (final tc in tileComponents) tc.reconstruct(reduce, workspace),
     ];
 
     // When a resolution skip is applied, reconstruct returns each tile
@@ -383,16 +383,17 @@ class _JpxParser {
     final h = keptRes.y1 - keptRes.y0;
     if (cod.mct == 1 && results.length >= 3) {
       final a = results[0], b = results[1], c = results[2];
+      final count = w * h;
       if (tileComponents[0].style.transform == 1) {
-        for (var i = 0; i < w * h; i++) {
+        for (var i = 0; i < count; i++) {
           final y = a[i], cb = b[i], cr = c[i];
-          final g = y - ((cb + cr) / 4).floorToDouble();
+          final g = y - ((cb + cr) * 0.25).floorToDouble();
           a[i] = cr + g; // red
           b[i] = g;
           c[i] = cb + g; // blue
         }
       } else {
-        for (var i = 0; i < w * h; i++) {
+        for (var i = 0; i < count; i++) {
           final y = a[i], cb = b[i], cr = c[i];
           a[i] = y + 1.402 * cr;
           b[i] = y - 0.344136 * cb - 0.714136 * cr;
@@ -401,17 +402,26 @@ class _JpxParser {
       }
     }
 
-    final stride = _ceilDivPow2(width, reduce) - _ceilDivPow2(x0, reduce);
     final canvasX0 = _ceilDivPow2(x0, reduce);
     final canvasY0 = _ceilDivPow2(y0, reduce);
     for (var c = 0; c < results.length; c++) {
-      final plane = planes[c];
       final res = tileComponents[c].resolutions[
           (tileComponents[c].style.levels - reduce)
               .clamp(0, tileComponents[c].style.levels)];
-      final rowOffset = (res.y0 - canvasY0) * stride + (res.x0 - canvasX0);
+      if (singleTile &&
+          res.x0 == canvasX0 &&
+          res.y0 == canvasY0 &&
+          w == outWidth &&
+          h == outHeight &&
+          results[c].length == outWidth * outHeight) {
+        // Zero-copy handoff for the common single-tile full-canvas case.
+        planes[c] = results[c];
+        continue;
+      }
+      final plane = planes[c] ??= Float32List(outWidth * outHeight);
+      final rowOffset = (res.y0 - canvasY0) * outWidth + (res.x0 - canvasX0);
       for (var yy = 0; yy < h; yy++) {
-        plane.setRange(rowOffset + yy * stride, rowOffset + yy * stride + w,
+        plane.setRange(rowOffset + yy * outWidth, rowOffset + yy * outWidth + w,
             results[c], yy * w);
       }
     }
@@ -495,27 +505,20 @@ class _TileComponent {
   final int depth;
   final resolutions = <_Resolution>[];
 
-  /// Tier-1 decodes every code-block, dequantizes, and runs the inverse
-  /// wavelet. Returns the tile-component samples (still centered around
-  /// zero - the DC shift happens later).
-  Float32List reconstruct([int reduce = 0]) {
+  /// Tier-1 decodes each band's code-blocks on demand, dequantizes, and runs
+  /// the inverse wavelet. Returns the tile-component samples (still centered
+  /// around zero - the DC shift happens later).
+  Float32List reconstruct([int reduce = 0, _BitModelWorkspace? workspace]) {
     // Keep resolutions r0..keptR; the finest [reduce] levels are skipped
     // entirely — neither their code blocks (tier-1 MQ decode) nor their
     // inverse-wavelet synthesis step run. keptR == levels (reduce 0) restores
     // the full decode.
     final keptR = (style.levels - reduce).clamp(0, style.levels);
-    for (final resolution in resolutions) {
-      if (resolution.r > keptR) break; // resolutions are in ascending r order
-      for (final band in resolution.bands) {
-        for (final block in band.blocks) {
-          block.decode(band.mb, band.family, style.cbStyle);
-        }
-      }
-    }
+    final ws = workspace ?? _BitModelWorkspace();
 
     final reversible = style.transform == 1;
     // start with the r0 LL band and synthesize upwards
-    var current = resolutions[0].bands[0].dequantize(this, reversible);
+    var current = resolutions[0].bands[0].dequantize(this, reversible, ws);
     var x0 = resolutions[0].x0, y0 = resolutions[0].y0;
     var x1 = resolutions[0].x1, y1 = resolutions[0].y1;
     for (var r = 1; r <= keptR; r++) {
@@ -526,9 +529,9 @@ class _TileComponent {
         llY0: y0,
         llX1: x1,
         llY1: y1,
-        hl: resolution.bands[0].dequantize(this, reversible),
-        lh: resolution.bands[1].dequantize(this, reversible),
-        hh: resolution.bands[2].dequantize(this, reversible),
+        hl: resolution.bands[0].dequantize(this, reversible, ws),
+        lh: resolution.bands[1].dequantize(this, reversible, ws),
+        hh: resolution.bands[2].dequantize(this, reversible, ws),
         bands: resolution.bands,
         x0: resolution.x0,
         y0: resolution.y0,
@@ -643,15 +646,45 @@ class _Band {
     // assign blocks to precincts by position (raster order per precinct)
     final precinctWidth = 1 << (tc.style.precinctWidth(r) - (r == 0 ? 0 : 1));
     final precinctHeight = 1 << (tc.style.precinctHeight(r) - (r == 0 ? 0 : 1));
-    for (final block in blocks) {
-      final px = (block.x0 ~/ precinctWidth) - (x0 ~/ precinctWidth);
-      final py = (block.y0 ~/ precinctHeight) - (y0 ~/ precinctHeight);
-      block.precinct = py * math.max(resolution.precinctsX, 1).toInt() + px;
-    }
     final precinctTotal = resolution.precinctCount;
+    final pxBase = x0 ~/ precinctWidth;
+    final pyBase = y0 ~/ precinctHeight;
+    final pxStride = math.max(resolution.precinctsX, 1);
+    final grouped =
+        List<List<_CodeBlock>>.generate(precinctTotal, (_) => <_CodeBlock>[]);
+    for (final block in blocks) {
+      final px = (block.x0 ~/ precinctWidth) - pxBase;
+      final py = (block.y0 ~/ precinctHeight) - pyBase;
+      final p = py * pxStride + px;
+      block.precinct = p;
+      if (p >= 0 && p < precinctTotal) {
+        grouped[p].add(block);
+      }
+    }
+    _blocksByPrecinct = grouped;
+    precinctOrigins = Int32List(precinctTotal * 2);
     inclusionTrees = List.generate(precinctTotal, (p) {
-      final inPrecinct = blocks.where((b) => b.precinct == p).length;
-      return _precinctTrees(p, inPrecinct);
+      final list = grouped[p];
+      var w = 0, h = 0;
+      if (list.isNotEmpty) {
+        var minX = list[0].x0 >> cbw;
+        var maxX = minX;
+        var minY = list[0].y0 >> cbh;
+        var maxY = minY;
+        for (var i = 1; i < list.length; i++) {
+          final bx = list[i].x0 >> cbw;
+          final by = list[i].y0 >> cbh;
+          if (bx < minX) minX = bx;
+          if (bx > maxX) maxX = bx;
+          if (by < minY) minY = by;
+          if (by > maxY) maxY = by;
+        }
+        precinctOrigins[p * 2] = minX;
+        precinctOrigins[p * 2 + 1] = minY;
+        w = maxX - minX + 1;
+        h = maxY - minY + 1;
+      }
+      return (_TagTree(w, h), _TagTree(w, h));
     });
   }
 
@@ -663,24 +696,14 @@ class _Band {
   late final int x0, y0, x1, y1;
   late int cbWidthExp, cbHeightExp;
   final blocks = <_CodeBlock>[];
+  List<List<_CodeBlock>> _blocksByPrecinct = const [];
+  Int32List precinctOrigins = Int32List(0);
   List<(_TagTree, _TagTree)> inclusionTrees = const [];
 
-  (_TagTree, _TagTree) _precinctTrees(int p, int count) {
-    final list = blocksOf(p);
-    var w = 0, h = 0;
-    if (list.isNotEmpty) {
-      final xs = list.map((b) => b.x0 >> cbWidthExp);
-      final ys = list.map((b) => b.y0 >> cbHeightExp);
-      w = xs.reduce(math.max) - xs.reduce(math.min) + 1;
-      h = ys.reduce(math.max) - ys.reduce(math.min) + 1;
-    }
-    return (_TagTree(w, h), _TagTree(w, h));
-  }
-
-  List<_CodeBlock> blocksOf(int precinct) => [
-        for (final b in blocks)
-          if (b.precinct == precinct) b
-      ];
+  List<_CodeBlock> blocksOf(int precinct) =>
+      precinct >= 0 && precinct < _blocksByPrecinct.length
+          ? _blocksByPrecinct[precinct]
+          : const [];
 }
 
 int _ceilDiv(int a, int b) => (a / b).ceil();
@@ -706,32 +729,24 @@ class _CodeBlock {
   int passCount = 0;
   final segments = <Uint8List>[];
 
-  // decoded coefficients
-  Int32List? magnitudes;
-  Uint8List? signs;
-
-  /// Per coefficient: the lowest bit-plane that was actually coded for
-  /// it. > 0 means the tail was truncated (lossy) and the mid-point of
-  /// the remaining interval is added at reconstruction.
-  Int8List? lowPlanes;
-
   int get width => x1 - x0;
   int get height => y1 - y0;
 
-  void decode(int mb, int family, int cbStyle) {
+  /// Decodes this code-block's bit-planes into [workspace]. Returns false
+  /// when the block has no coded data (all coefficients are zero).
+  bool decodeInto(
+      _BitModelWorkspace workspace, int mb, int family, int cbStyle) {
     final planes = mb - zeroBitPlanes;
     if (segments.isEmpty || width <= 0 || height <= 0 || planes <= 0) {
-      magnitudes = Int32List(math.max(width * height, 0));
-      signs = Uint8List(math.max(width * height, 0));
-      return;
+      return false;
     }
     final data = _JpxParser._concat(segments);
-    final model = _BitModel(width, height, planes, family, MqDecoder(data))
-      ..resetOnPass = cbStyle & 0x02 != 0;
+    workspace.prepare(width * height);
+    final model =
+        _BitModel(width, height, planes, family, MqDecoder(data), workspace)
+          ..resetOnPass = cbStyle & 0x02 != 0;
     model.decodePasses(passCount);
-    magnitudes = model.magnitudes;
-    signs = model.signs;
-    lowPlanes = model.lowPlanes;
+    return true;
   }
 }
 
@@ -792,10 +807,8 @@ class _PacketReader {
         final blocks = band.blocksOf(precinct);
         if (blocks.isEmpty) continue;
         final (inclusionTree, zeroTree) = band.inclusionTrees[precinct];
-        final originX =
-            blocks.map((b) => b.x0 >> band.cbWidthExp).reduce(math.min);
-        final originY =
-            blocks.map((b) => b.y0 >> band.cbHeightExp).reduce(math.min);
+        final originX = band.precinctOrigins[precinct * 2];
+        final originY = band.precinctOrigins[precinct * 2 + 1];
         for (final block in blocks) {
           final i = (block.x0 >> band.cbWidthExp) - originX;
           final j = (block.y0 >> band.cbHeightExp) - originY;
@@ -943,74 +956,94 @@ int _zcContextOf(int family, int h, int v, int d) {
   return d == 1 ? 1 : 0;
 }
 
-class _BitModel {
-  _BitModel(this.width, this.height, this.planes, this.family, this.decoder)
-      : magnitudes = Int32List(width * height),
-        signs = Uint8List(width * height),
-        lowPlanes = Int8List(width * height),
-        _significant = Uint8List(width * height),
-        _refined = Uint8List(width * height),
-        _visited = Uint8List(width * height),
-        _neighbors = Uint8List(width * height),
-        _zc = _zcTables[family] {
-    _mps = Int8List(19);
-    _index = Uint8List(19);
-    _index[0] = 4; // first ZC context
-    _index[17] = 3; // run-length
-    _index[18] = 46; // uniform
+/// Reusable scratch buffers for Tier-1 code-block decoding across a tile,
+/// eliminating per-code-block array allocations and peak coefficient memory.
+class _BitModelWorkspace {
+  Int32List magnitudes = Int32List(0);
+  Int8List lowPlanes = Int8List(0);
+
+  /// Packed per-coefficient state:
+  /// - bits 0..6 (`0x007F`): neighbour significance counts (h:0-1, v:2-3, d:4-6)
+  /// - bit 7 (`0x0080`): significant
+  /// - bit 8 (`0x0100`): sign (1 = negative)
+  /// - bit 9 (`0x0200`): refined
+  /// - bit 10 (`0x0400`): visited in current significance pass
+  Uint16List flags = Uint16List(0);
+
+  final Int8List mps = Int8List(19);
+  final Uint8List index = Uint8List(19);
+
+  void prepare(int size) {
+    if (magnitudes.length < size) {
+      magnitudes = Int32List(size);
+      lowPlanes = Int8List(size);
+      flags = Uint16List(size);
+    } else {
+      magnitudes.fillRange(0, size, 0);
+      lowPlanes.fillRange(0, size, 0);
+      flags.fillRange(0, size, 0);
+    }
+    resetContexts();
   }
+
+  void resetContexts() {
+    mps.fillRange(0, 19, 0);
+    index.fillRange(0, 19, 0);
+    index[0] = 4; // first ZC context
+    index[17] = 3; // run-length
+    index[18] = 46; // uniform
+  }
+}
+
+class _BitModel {
+  _BitModel(this.width, this.height, this.planes, this.family, this.decoder,
+      this._workspace)
+      : magnitudes = _workspace.magnitudes,
+        lowPlanes = _workspace.lowPlanes,
+        _flags = _workspace.flags,
+        _mps = _workspace.mps,
+        _index = _workspace.index,
+        _zc = _zcTables[family];
 
   final int width, height, planes;
   final int family;
   final MqDecoder decoder;
+  final _BitModelWorkspace _workspace;
   final Int32List magnitudes;
-  final Uint8List signs;
   final Int8List lowPlanes;
-  final Uint8List _significant;
-  final Uint8List _refined;
-  final Uint8List _visited;
-
-  /// Packed significance counts of each coefficient's 8 neighbours, kept
-  /// incrementally by [_markSignificant] instead of rescanning the 3x3
-  /// neighbourhood per coefficient per pass: horizontal count in bits 0-1
-  /// (+0x01 each), vertical in bits 2-3 (+0x04), diagonal in bits 4-6 (+0x10).
-  final Uint8List _neighbors;
+  final Uint16List _flags;
 
   /// This band family's row of [_zcTables], hoisted out of the hot path.
   final Uint8List _zc;
-  late final Int8List _mps;
-  late final Uint8List _index;
+  final Int8List _mps;
+  final Uint8List _index;
   int planesDecoded = 0;
 
   /// Code-block style bit 1 (0x02): reset the MQ context states to their
   /// initial values at the start of every coding pass (Table A.19).
   bool resetOnPass = false;
 
-  void _resetContexts() {
-    _mps.fillRange(0, _mps.length, 0);
-    _index.fillRange(0, _index.length, 0);
-    _index[0] = 4; // first ZC context
-    _index[17] = 3; // run-length
-    _index[18] = 46; // uniform
-  }
-
   /// Sign coding: context 9–13 plus an XOR bit, from the H/V neighbor
   /// significance/sign contributions, packed as `context | xorBit << 8`.
   int _scContext(int x, int y, int index) {
     var h = 0;
     var v = 0;
-    final significant = _significant;
-    if (x > 0 && significant[index - 1] != 0) {
-      h += signs[index - 1] == 0 ? 1 : -1;
+    final flags = _flags;
+    if (x > 0) {
+      final f = flags[index - 1];
+      if ((f & 0x80) != 0) h += (f & 0x100) == 0 ? 1 : -1;
     }
-    if (x + 1 < width && significant[index + 1] != 0) {
-      h += signs[index + 1] == 0 ? 1 : -1;
+    if (x + 1 < width) {
+      final f = flags[index + 1];
+      if ((f & 0x80) != 0) h += (f & 0x100) == 0 ? 1 : -1;
     }
-    if (y > 0 && significant[index - width] != 0) {
-      v += signs[index - width] == 0 ? 1 : -1;
+    if (y > 0) {
+      final f = flags[index - width];
+      if ((f & 0x80) != 0) v += (f & 0x100) == 0 ? 1 : -1;
     }
-    if (y + 1 < height && significant[index + width] != 0) {
-      v += signs[index + width] == 0 ? 1 : -1;
+    if (y + 1 < height) {
+      final f = flags[index + width];
+      if ((f & 0x80) != 0) v += (f & 0x100) == 0 ? 1 : -1;
     }
     h = h < -1 ? -1 : (h > 1 ? 1 : h);
     v = v < -1 ? -1 : (v > 1 ? 1 : v);
@@ -1031,39 +1064,34 @@ class _BitModel {
   void _decodeSign(int x, int y, int index, int bit, int plane) {
     final sc = _scContext(x, y, index);
     final sign = decoder.decode(_mps, _index, sc & 0xFF) ^ (sc >> 8);
-    _markSignificant(x, y, index);
-    signs[index] = sign;
+    _markSignificant(x, y, index, sign);
     magnitudes[index] = bit;
     lowPlanes[index] = plane;
   }
 
-  /// Marks the coefficient at ([x], [y]) significant and bumps its eight
-  /// neighbours' counts in [_neighbors]. A coefficient becomes significant at
-  /// most once per code block, so the counts never exceed h 2, v 2, d 4.
-  ///
-  /// The counts assume non-causal contexts: the vertically-causal code-block
-  /// style (0x08) would have to hide the next stripe's row from each stripe's
-  /// last row here. That style is rejected in [_JpxParser._readCodingParameters]
-  /// today, so every context sees all eight neighbours.
-  void _markSignificant(int x, int y, int index) {
-    _significant[index] = 1;
-    final n = _neighbors;
+  /// Marks the coefficient at ([x], [y]) significant (with [sign]) and bumps
+  /// its eight neighbours' counts in bits 0..6 of [_flags]. A coefficient
+  /// becomes significant at most once per code block, so counts peak at 0x4A
+  /// and never overflow into bit 7 (`0x80`).
+  void _markSignificant(int x, int y, int index, int sign) {
+    final flags = _flags;
+    flags[index] |= 0x80 | (sign << 8);
     final left = x > 0;
     final right = x + 1 < width;
     if (y > 0) {
       final i = index - width;
-      if (left) n[i - 1] += 0x10;
-      if (right) n[i + 1] += 0x10;
-      n[i] += 0x04;
+      if (left) flags[i - 1] += 0x10;
+      if (right) flags[i + 1] += 0x10;
+      flags[i] += 0x04;
     }
     if (y + 1 < height) {
       final i = index + width;
-      if (left) n[i - 1] += 0x10;
-      if (right) n[i + 1] += 0x10;
-      n[i] += 0x04;
+      if (left) flags[i - 1] += 0x10;
+      if (right) flags[i + 1] += 0x10;
+      flags[i] += 0x04;
     }
-    if (left) n[index - 1] += 0x01;
-    if (right) n[index + 1] += 0x01;
+    if (left) flags[index - 1] += 0x01;
+    if (right) flags[index + 1] += 0x01;
   }
 
   void decodePasses(int passCount) {
@@ -1075,7 +1103,7 @@ class _BitModel {
       // Reset the context states (but not the arithmetic decoder register) at
       // each coding-pass boundary when the reset flag is set. The first reset
       // matches the constructor's initial state, so it is a harmless no-op.
-      if (resetOnPass) _resetContexts();
+      if (resetOnPass) _workspace.resetContexts();
       switch (passType) {
         case 0:
           _significancePass(plane);
@@ -1097,19 +1125,21 @@ class _BitModel {
 
   void _significancePass(int plane) {
     final bit = 1 << plane;
-    final significant = _significant;
-    final neighbors = _neighbors;
-    final visited = _visited;
+    final flags = _flags;
     final zc = _zc;
+    final mps = _mps;
+    final idx = _index;
+    final w = width;
     for (var y0 = 0; y0 < height; y0 += 4) {
       final y1 = y0 + 4 < height ? y0 + 4 : height;
-      for (var x = 0; x < width; x++) {
-        for (var y = y0, index = y0 * width + x; y < y1; y++, index += width) {
-          if (significant[index] != 0) continue;
-          final n = neighbors[index];
+      for (var x = 0; x < w; x++) {
+        for (var y = y0, index = y0 * w + x; y < y1; y++, index += w) {
+          final f = flags[index];
+          if ((f & 0x80) != 0) continue;
+          final n = f & 0x7F;
           if (n == 0) continue;
-          visited[index] = 1;
-          if (decoder.decode(_mps, _index, zc[n]) == 1) {
+          flags[index] = f | 0x400; // visited
+          if (decoder.decode(mps, idx, zc[n]) == 1) {
             _decodeSign(x, y, index, bit, plane);
           }
         }
@@ -1119,22 +1149,24 @@ class _BitModel {
 
   void _refinementPass(int plane) {
     final bit = 1 << plane;
-    final significant = _significant;
-    final visited = _visited;
-    final refined = _refined;
+    final flags = _flags;
+    final mps = _mps;
+    final idx = _index;
+    final w = width;
     for (var y0 = 0; y0 < height; y0 += 4) {
       final y1 = y0 + 4 < height ? y0 + 4 : height;
-      for (var x = 0; x < width; x++) {
-        for (var y = y0, index = y0 * width + x; y < y1; y++, index += width) {
-          if (significant[index] == 0 || visited[index] != 0) continue;
+      for (var x = 0; x < w; x++) {
+        for (var y = y0, index = y0 * w + x; y < y1; y++, index += w) {
+          final f = flags[index];
+          if ((f & 0x480) != 0x80) continue; // need significant && !visited
           int context;
-          if (refined[index] == 0) {
-            context = _neighbors[index] != 0 ? 15 : 14;
-            refined[index] = 1;
+          if ((f & 0x200) == 0) {
+            context = (f & 0x7F) != 0 ? 15 : 14;
+            flags[index] = f | 0x200; // refined
           } else {
             context = 16;
           }
-          final d = decoder.decode(_mps, _index, context);
+          final d = decoder.decode(mps, idx, context);
           if (d == 1) magnitudes[index] |= bit;
           lowPlanes[index] = plane;
         }
@@ -1144,10 +1176,10 @@ class _BitModel {
 
   void _cleanupPass(int plane) {
     final bit = 1 << plane;
-    final significant = _significant;
-    final neighbors = _neighbors;
-    final visited = _visited;
+    final flags = _flags;
     final zc = _zc;
+    final mps = _mps;
+    final idx = _index;
     final w = width;
     for (var y0 = 0; y0 < height; y0 += 4) {
       final columnHeight = height - y0 < 4 ? height - y0 : 4;
@@ -1156,43 +1188,35 @@ class _BitModel {
         var y = y0;
         final top = y0 * w + x;
         // run-length mode: the whole 4-column is insignificant with no
-        // significant neighbors and nothing visited
+        // significant neighbors and nothing visited (sign & refined are also
+        // 0 for insignificant coefficients, so flags[i] == 0 checks all three).
         if (columnHeight == 4 &&
-            (significant[top] | visited[top] | neighbors[top]) == 0 &&
-            (significant[top + w] | visited[top + w] | neighbors[top + w]) ==
-                0 &&
-            (significant[top + 2 * w] |
-                    visited[top + 2 * w] |
-                    neighbors[top + 2 * w]) ==
-                0 &&
-            (significant[top + 3 * w] |
-                    visited[top + 3 * w] |
-                    neighbors[top + 3 * w]) ==
+            (flags[top] |
+                    flags[top + w] |
+                    flags[top + 2 * w] |
+                    flags[top + 3 * w]) ==
                 0) {
-          if (decoder.decode(_mps, _index, 17) == 0) {
+          if (decoder.decode(mps, idx, 17) == 0) {
             continue; // all four stay insignificant (and none was visited)
           }
-          final position = (decoder.decode(_mps, _index, 18) << 1) |
-              decoder.decode(_mps, _index, 18);
+          final position = (decoder.decode(mps, idx, 18) << 1) |
+              decoder.decode(mps, idx, 18);
           y = y0 + position;
           // the coefficient at `position` is significant by definition
           _decodeSign(x, y, y * w + x, bit, plane);
           y++;
         }
         for (var index = y * w + x; y < y1; y++, index += w) {
-          if (significant[index] != 0 || visited[index] != 0) continue;
-          if (decoder.decode(_mps, _index, zc[neighbors[index]]) == 1) {
+          final f = flags[index];
+          if ((f & 0x480) != 0) continue; // significant || visited
+          if (decoder.decode(mps, idx, zc[f & 0x7F]) == 1) {
             _decodeSign(x, y, index, bit, plane);
           }
         }
-        _clearVisited(x, y0, columnHeight);
+        for (var k = 0, ci = top; k < columnHeight; k++, ci += w) {
+          flags[ci] &= 0xFBFF; // clear visited bit (0x400)
+        }
       }
-    }
-  }
-
-  void _clearVisited(int x, int y0, int count) {
-    for (var k = 0; k < count; k++) {
-      _visited[(y0 + k) * width + x] = 0;
     }
   }
 }
@@ -1202,29 +1226,38 @@ class _BitModel {
 // ---------------------------------------------------------------------
 
 extension on _Band {
-  /// Decoded coefficients of this band as floats (already dequantized).
-  Float32List dequantize(_TileComponent tc, bool reversible) {
+  /// Tier-1 decodes and dequantizes every code-block of this band into a
+  /// single band-sized float buffer using reusable [workspace].
+  Float32List dequantize(
+      _TileComponent tc, bool reversible, _BitModelWorkspace workspace) {
     final w = x1 - x0, h = y1 - y0;
     final out = Float32List(math.max(w * h, 0));
     if (w <= 0 || h <= 0) return out;
 
+    final cbStyle = tc.style.cbStyle;
+    final scale = delta;
     for (final block in blocks) {
-      final mags = block.magnitudes;
-      final blockSigns = block.signs;
-      final lows = block.lowPlanes;
-      if (mags == null || blockSigns == null || lows == null) continue;
-      for (var by = 0; by < block.height; by++) {
-        final row = (block.y0 - y0 + by) * w + (block.x0 - x0);
-        for (var bx = 0; bx < block.width; bx++) {
-          final i = by * block.width + bx;
+      if (!block.decodeInto(workspace, mb, family, cbStyle)) continue;
+      final mags = workspace.magnitudes;
+      final flags = workspace.flags;
+      final lows = workspace.lowPlanes;
+      final bw = block.width;
+      final bh = block.height;
+      final bxOff = block.x0 - x0;
+      final byOff = block.y0 - y0;
+      for (var by = 0; by < bh; by++) {
+        final row = (byOff + by) * w + bxOff;
+        final bRow = by * bw;
+        for (var bx = 0; bx < bw; bx++) {
+          final i = bRow + bx;
           final magnitude = mags[i];
           if (magnitude == 0) continue;
           // add the mid-point of this coefficient's undecoded tail
           var value = magnitude.toDouble();
           final low = lows[i];
           if (low > 0) value += 1 << (low - 1);
-          if (blockSigns[i] != 0) value = -value;
-          out[row + bx] = reversible ? value : value * delta;
+          if ((flags[i] & 0x100) != 0) value = -value;
+          out[row + bx] = reversible ? value : value * scale;
         }
       }
     }
@@ -1312,8 +1345,8 @@ void _synthesizeRows(Float32List out, int w, int h, int x0, bool reversible) {
   for (var y = 0; y < h; y++) {
     final t = y * w;
     if (reversible) {
-      _liftRow53(out, t, w, evenStart, true);
-      _liftRow53(out, t, w, oddStart, false);
+      _liftRow53Low(out, t, w, evenStart);
+      _liftRow53High(out, t, w, oddStart);
       continue;
     }
     for (var i = t + evenStart; i < t + w; i += 2) {
@@ -1349,25 +1382,39 @@ void _liftRow(Float32List out, int t, int w, double coefficient, int start) {
   }
 }
 
-/// One 5/3 lifting step along a row, as [_liftRow]: the even (low-pass)
-/// update when [low], else the odd (high-pass) one.
-void _liftRow53(Float32List out, int t, int w, int start, bool low) {
+/// Even (low-pass) 5/3 lifting step along a row without per-row closures.
+void _liftRow53Low(Float32List out, int t, int w, int start) {
   final last = w - 1;
-  double step(double left, double right) => low
-      ? -((left + right + 2) / 4).floorToDouble()
-      : ((left + right) / 2).floorToDouble();
   var i = start;
   if (i == 0) {
-    out[t] += step(out[t + 1], out[t + 1]);
+    out[t] -= ((out[t + 1] + out[t + 1] + 2) * 0.25).floorToDouble();
     i = 2;
   }
   final interiorEnd = t + last;
   var k = t + i;
   for (; k < interiorEnd; k += 2) {
-    out[k] += step(out[k - 1], out[k + 1]);
+    out[k] -= ((out[k - 1] + out[k + 1] + 2) * 0.25).floorToDouble();
   }
   if (k == interiorEnd) {
-    out[k] += step(out[k - 1], out[t + w - 2]);
+    out[k] -= ((out[k - 1] + out[t + w - 2] + 2) * 0.25).floorToDouble();
+  }
+}
+
+/// Odd (high-pass) 5/3 lifting step along a row without per-row closures.
+void _liftRow53High(Float32List out, int t, int w, int start) {
+  final last = w - 1;
+  var i = start;
+  if (i == 0) {
+    out[t] += ((out[t + 1] + out[t + 1]) * 0.5).floorToDouble();
+    i = 2;
+  }
+  final interiorEnd = t + last;
+  var k = t + i;
+  for (; k < interiorEnd; k += 2) {
+    out[k] += ((out[k - 1] + out[k + 1]) * 0.5).floorToDouble();
+  }
+  if (k == interiorEnd) {
+    out[k] += ((out[k - 1] + out[t + w - 2]) * 0.5).floorToDouble();
   }
 }
 
@@ -1385,7 +1432,7 @@ void _synthesizeColumns(
     // a single row at odd parity is pure high-pass
     if (y0.isOdd) {
       for (var x = 0; x < w; x++) {
-        out[x] = reversible ? out[x] / 2 : out[x] * 0.5;
+        out[x] = reversible ? out[x] * 0.5 : out[x] * 0.5;
       }
     }
     return;
@@ -1393,20 +1440,21 @@ void _synthesizeColumns(
   final evenStart = y0.isEven ? 0 : 1;
   final oddStart = 1 - evenStart;
   final last = h - 1;
-  // Symmetric extension: row -1 mirrors row 1, row h mirrors row h - 2.
-  int above(int i) => i == 0 ? w : (i - 1) * w;
-  int below(int i) => i == last ? (h - 2) * w : (i + 1) * w;
   if (reversible) {
     for (var i = evenStart; i < h; i += 2) {
-      final a = above(i), b = below(i), t = i * w;
+      final a = i == 0 ? w : (i - 1) * w;
+      final b = i == last ? (h - 2) * w : (i + 1) * w;
+      final t = i * w;
       for (var x = 0; x < w; x++) {
-        out[t + x] -= ((out[a + x] + out[b + x] + 2) / 4).floorToDouble();
+        out[t + x] -= ((out[a + x] + out[b + x] + 2) * 0.25).floorToDouble();
       }
     }
     for (var i = oddStart; i < h; i += 2) {
-      final a = above(i), b = below(i), t = i * w;
+      final a = i == 0 ? w : (i - 1) * w;
+      final b = i == last ? (h - 2) * w : (i + 1) * w;
+      final t = i * w;
       for (var x = 0; x < w; x++) {
-        out[t + x] += ((out[a + x] + out[b + x]) / 2).floorToDouble();
+        out[t + x] += ((out[a + x] + out[b + x]) * 0.5).floorToDouble();
       }
     }
     return;
@@ -1423,17 +1471,20 @@ void _synthesizeColumns(
       out[t + x] /= _k97;
     }
   }
-  for (final (coefficient, start) in [
-    (_delta97, evenStart),
-    (_gamma97, oddStart),
-    (_beta97, evenStart),
-    (_alpha97, oddStart),
-  ]) {
-    for (var i = start; i < h; i += 2) {
-      final a = above(i), b = below(i), t = i * w;
-      for (var x = 0; x < w; x++) {
-        out[t + x] -= coefficient * (out[a + x] + out[b + x]);
-      }
+  _liftCol97(out, w, h, _delta97, evenStart);
+  _liftCol97(out, w, h, _gamma97, oddStart);
+  _liftCol97(out, w, h, _beta97, evenStart);
+  _liftCol97(out, w, h, _alpha97, oddStart);
+}
+
+void _liftCol97(Float32List out, int w, int h, double coefficient, int start) {
+  final last = h - 1;
+  for (var i = start; i < h; i += 2) {
+    final a = i == 0 ? w : (i - 1) * w;
+    final b = i == last ? (h - 2) * w : (i + 1) * w;
+    final t = i * w;
+    for (var x = 0; x < w; x++) {
+      out[t + x] -= coefficient * (out[a + x] + out[b + x]);
     }
   }
 }

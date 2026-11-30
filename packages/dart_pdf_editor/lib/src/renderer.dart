@@ -750,20 +750,85 @@ class PdfPageRenderer {
   static Future<ui.Image> renderImageWithPlan(PdfPage page,
       {required PdfPageRenderPlan plan,
       double pixelRatio = 1,
-      bool recorded = true}) async {
+      bool recorded = true,
+      double imageDecodeHeadroom = 2}) async {
     // Strips is its own device axis (opt-in via [deviceMode], only the
     // benchmark/parity harnesses set it) - independent of the recorded/two-walk
     // choice, so it engages whenever selected regardless of [recorded].
     if (deviceMode == PdfRenderDeviceMode.strips) {
       return _renderImageStrips(page, plan, pixelRatio);
     }
-    final picture = recorded
-        ? await renderPictureRecordedWithPlan(page, plan,
-            maxImagePixelRatio: pixelRatio)
-        : await renderPictureWithPlan(page, plan,
-            maxImagePixelRatio: pixelRatio);
+    // Record a single flat picture with [pixelRatio] baked in rather than
+    // nesting a 1:1 picture inside a second scaled PictureRecorder (nested
+    // drawPicture re-records the display list on Skia/Impeller).
+    final cos = page.document.cos;
+    final box = page.cropBox;
+    final size = plan.pageSize(page);
+    final width = (size.width * pixelRatio).ceil().clamp(1, 1 << 14);
+    final height = (size.height * pixelRatio).ceil().clamp(1, 1 << 14);
+
+    if (recorded) {
+      final recorder = RecordingPdfDevice();
+      final recording = PdfInterpreter(cos: cos, device: recorder)
+        ..drawPageContent(page, page.contentBytes());
+      if (plan.annotations) {
+        recording.drawAnnotations(page,
+            skipSubtypes: plan.hiddenAnnotationSubtypes);
+      }
+      final images = await decodeImages(cos, recorder.imageRequests,
+          cache: PdfImageCache.instance,
+          maxImagePixelRatio: pixelRatio,
+          imageDecodeHeadroom: imageDecodeHeadroom);
+      final uiRecorder = ui.PictureRecorder();
+      final canvas = Canvas(uiRecorder)..scale(pixelRatio);
+      if (plan.paper) _paintBackground(canvas, size, plan.pageColor);
+      _applyPageTransform(canvas, page, size, box, rotation: plan.rotation);
+      replayCommands(
+        recorder.commands,
+        CanvasPdfDevice(canvas, images: images),
+      );
+      final picture = uiRecorder.endRecording();
+      for (final image in images.values) {
+        disposePdfDecodedImage(image);
+      }
+      try {
+        return await picture.toImage(width, height);
+      } finally {
+        picture.dispose();
+      }
+    }
+
+    final pageOps = ContentStreamParser.parse(page.contentBytes());
+    final collector = ImageCollector();
+    final collecting =
+        PdfInterpreter(cos: cos, device: collector, scanImagesOnly: true)
+          ..drawPageOperations(page, pageOps);
+    if (plan.annotations) {
+      collecting.drawAnnotations(page,
+          skipSubtypes: plan.hiddenAnnotationSubtypes);
+    }
+    final images = await decodeImages(cos, collector.streams,
+        cache: PdfImageCache.instance,
+        maxImagePixelRatio: pixelRatio,
+        imageDecodeHeadroom: imageDecodeHeadroom);
+    final uiRecorder = ui.PictureRecorder();
+    final canvas = Canvas(uiRecorder)..scale(pixelRatio);
+    if (plan.paper) _paintBackground(canvas, size, plan.pageColor);
+    _applyPageTransform(canvas, page, size, box, rotation: plan.rotation);
+    final painting = PdfInterpreter(
+      cos: cos,
+      device: CanvasPdfDevice(canvas, images: images),
+    )..drawPageOperations(page, pageOps);
+    if (plan.annotations) {
+      painting.drawAnnotations(page,
+          skipSubtypes: plan.hiddenAnnotationSubtypes);
+    }
+    final picture = uiRecorder.endRecording();
+    for (final image in images.values) {
+      disposePdfDecodedImage(image);
+    }
     try {
-      return await rasterize(picture, plan.pageSize(page), pixelRatio);
+      return await picture.toImage(width, height);
     } finally {
       picture.dispose();
     }

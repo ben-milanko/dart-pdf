@@ -1,4 +1,3 @@
-import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:pdf_cos/pdf_cos.dart';
@@ -53,8 +52,10 @@ class ContentStreamSerializer {
   static Uint8List serialize(Iterable<ContentOperation> operations,
       {bool preserveRealPrecision = false}) {
     final out = BytesBuilder();
+    final serializer =
+        CosSerializer(out, preserveRealPrecision: preserveRealPrecision);
     for (final operation in operations) {
-      writeOperation(operation, out,
+      _writeOperationWith(operation, out, serializer,
           preserveRealPrecision: preserveRealPrecision);
     }
     return out.takeBytes();
@@ -63,22 +64,49 @@ class ContentStreamSerializer {
   /// Serializes one [operation] into [out].
   static void writeOperation(ContentOperation operation, BytesBuilder out,
       {bool preserveRealPrecision = false}) {
+    final serializer =
+        CosSerializer(out, preserveRealPrecision: preserveRealPrecision);
+    _writeOperationWith(operation, out, serializer,
+        preserveRealPrecision: preserveRealPrecision);
+  }
+
+  static void _writeOperationWith(
+      ContentOperation operation, BytesBuilder out, CosSerializer serializer,
+      {required bool preserveRealPrecision}) {
     if (operation.operator == 'BI') {
-      _writeInlineImage(operation, out, preserveRealPrecision);
+      _writeInlineImage(operation, out, serializer);
       return;
     }
 
-    for (final operand in operation.operands) {
-      out
-        ..add(CosSerializer.serialize(operand,
-            preserveRealPrecision: preserveRealPrecision))
-        ..addByte(0x20);
+    final numbers = operation.numberOperands;
+    if (numbers != null && operation._operands == null) {
+      for (var i = 0; i < numbers.length; i++) {
+        final value = numbers[i];
+        final text = value is int
+            ? '$value'
+            : (preserveRealPrecision
+                ? CosSerializer.formatRealExact(value.toDouble())
+                : CosSerializer.formatReal(value.toDouble()));
+        for (var j = 0; j < text.length; j++) {
+          out.addByte(text.codeUnitAt(j));
+        }
+        out.addByte(0x20);
+      }
+    } else {
+      for (final operand in operation.operands) {
+        serializer.writeObject(operand);
+        out.addByte(0x20);
+      }
     }
-    out.add(latin1.encode('${operation.operator}\n'));
+    final op = operation.operator;
+    for (var i = 0; i < op.length; i++) {
+      out.addByte(op.codeUnitAt(i));
+    }
+    out.addByte(0x0A);
   }
 
-  static void _writeInlineImage(ContentOperation operation, BytesBuilder out,
-      bool preserveRealPrecision) {
+  static void _writeInlineImage(
+      ContentOperation operation, BytesBuilder out, CosSerializer serializer) {
     if (operation.operands.length < 2 ||
         operation.operands[0] is! CosDictionary ||
         operation.operands[1] is! CosString) {
@@ -86,21 +114,19 @@ class ContentStreamSerializer {
           'BI operation must contain a dictionary and raw image data');
     }
 
-    out.add(latin1.encode('BI'));
+    out.add(const [0x42, 0x49]); // 'BI'
     final dict = operation.operands[0] as CosDictionary;
     dict.entries.forEach((key, value) {
       // the key escaped like any name: a raw delimiter or `#` in it would
       // re-parse differently
-      out
-        ..addByte(0x20)
-        ..add(CosSerializer.serialize(CosName(key)))
-        ..addByte(0x20)
-        ..add(CosSerializer.serialize(value,
-            preserveRealPrecision: preserveRealPrecision));
+      out.addByte(0x20);
+      serializer.writeObject(CosName(key));
+      out.addByte(0x20);
+      serializer.writeObject(value);
     });
-    out.add(latin1.encode(' ID\n'));
+    out.add(const [0x20, 0x49, 0x44, 0x0A]); // ' ID\n'
     out.add((operation.operands[1] as CosString).bytes);
-    out.add(latin1.encode('\nEI\n'));
+    out.add(const [0x0A, 0x45, 0x49, 0x0A]); // '\nEI\n'
   }
 }
 
@@ -171,7 +197,8 @@ class ContentStreamParser {
   /// Parses one operand object from [first] (already consumed). Mirrors
   /// [CosParser.parseObject] for the object kinds that appear in content
   /// streams - no indirect references, no streams.
-  static CosObject _parseObject(CosLexer lexer, CosToken first) {
+  static CosObject _parseObject(
+      CosLexer lexer, CosToken first, CosTokenBuffer reuse) {
     switch (first.type) {
       case CosTokenType.integer:
         return _intObject(first.intValue);
@@ -184,9 +211,9 @@ class ContentStreamParser {
       case CosTokenType.name:
         return CosName(first.textValue);
       case CosTokenType.arrayOpen:
-        return _parseLenientArray(lexer);
+        return _parseLenientArray(lexer, reuse);
       case CosTokenType.dictOpen:
-        return _parseDictionary(lexer);
+        return _parseDictionary(lexer, reuse);
       case CosTokenType.keyword:
         switch (first.textValue) {
           case 'true':
@@ -210,10 +237,10 @@ class ContentStreamParser {
   /// operators found inside it. Real-world generators emit junk like
   /// `[(a) 0.0 Tc -250.0 (b)] TJ`; a strict parse would abort the whole page
   /// on the `Tc`.
-  static CosArray _parseLenientArray(CosLexer lexer) {
+  static CosArray _parseLenientArray(CosLexer lexer, CosTokenBuffer reuse) {
     final items = <CosObject>[];
     while (true) {
-      final t = lexer.nextToken();
+      final t = lexer.nextToken(reuse);
       switch (t.type) {
         case CosTokenType.arrayClose:
           return CosArray(items);
@@ -227,11 +254,11 @@ class ContentStreamParser {
           if (t.textValue == 'true' ||
               t.textValue == 'false' ||
               t.textValue == 'null') {
-            items.add(_parseObject(lexer, t));
+            items.add(_parseObject(lexer, t, reuse));
           }
         // else: stray operator - drop it
         default:
-          items.add(_parseObject(lexer, t));
+          items.add(_parseObject(lexer, t, reuse));
       }
     }
   }
@@ -239,10 +266,10 @@ class ContentStreamParser {
   /// Parses a dictionary operand (the `<<` already consumed). Content-stream
   /// dictionaries are property lists for marked content (`BDC`/`DP`); they
   /// never carry a stream.
-  static CosDictionary _parseDictionary(CosLexer lexer) {
+  static CosDictionary _parseDictionary(CosLexer lexer, CosTokenBuffer reuse) {
     final dict = CosDictionary();
     while (true) {
-      final t = lexer.nextToken();
+      final t = lexer.nextToken(reuse);
       if (t.type == CosTokenType.dictClose) return dict;
       if (t.type == CosTokenType.eof) {
         throw CosParseException('unterminated dictionary', t.offset);
@@ -251,18 +278,20 @@ class ContentStreamParser {
         throw CosParseException(
             'expected name as dictionary key, found $t', t.offset);
       }
-      dict[t.textValue] = _parseObject(lexer, lexer.nextToken());
+      final key = t.textValue;
+      dict[key] = _parseObject(lexer, lexer.nextToken(reuse), reuse);
     }
   }
 
-  static ContentOperation _parseInlineImage(CosLexer lexer) {
+  static ContentOperation _parseInlineImage(
+      CosLexer lexer, CosTokenBuffer reuse) {
     // `BI` already consumed.
     final dict = CosDictionary();
-    CosToken idToken;
+    int idOffset;
     while (true) {
-      final t = lexer.nextToken();
+      final t = lexer.nextToken(reuse);
       if (t.isKeyword('ID')) {
-        idToken = t;
+        idOffset = t.offset;
         break;
       }
       if (t.type == CosTokenType.eof) {
@@ -272,13 +301,14 @@ class ContentStreamParser {
         throw CosParseException(
             'expected name in inline image dictionary, found $t', t.offset);
       }
-      dict[t.textValue] = _parseObject(lexer, lexer.nextToken());
+      final key = t.textValue;
+      dict[key] = _parseObject(lexer, lexer.nextToken(reuse), reuse);
     }
 
     // Exactly one whitespace byte separates ID from the data (§8.9.7).
     final bytes = lexer.bytes;
     final dataStart =
-        _skipInlineImageDataSeparator(bytes, idToken.offset + 'ID'.length);
+        _skipInlineImageDataSeparator(bytes, idOffset + 'ID'.length);
     final p = _inlineImageEnd(bytes, dataStart, dict);
     var dataEnd = p;
     while (dataEnd > dataStart && CosLexer.isWhitespace(bytes[dataEnd - 1])) {
@@ -493,7 +523,8 @@ class ContentOperationCursor {
               _addObject(CosNull.instance);
               continue;
             case 'BI':
-              final operation = ContentStreamParser._parseInlineImage(_lexer);
+              final operation =
+                  ContentStreamParser._parseInlineImage(_lexer, buffer);
               // Match the materialized parser's lenient boundary behavior:
               // junk operands before BI do not leak into the following op.
               _numberCount = 0;
@@ -504,7 +535,7 @@ class ContentOperationCursor {
               return _pend(keyword, code);
           }
         default:
-          _addObject(ContentStreamParser._parseObject(_lexer, buffer));
+          _addObject(ContentStreamParser._parseObject(_lexer, buffer, buffer));
       }
     }
   }

@@ -101,15 +101,16 @@ class PdfMeshParser {
   double _decodeValue(int raw, int bits, int decodeIndex) {
     final max = bits >= 32 ? 0xFFFFFFFF : (1 << bits) - 1;
     final d0 = decodeIndex * 2 < decode.length ? decode[decodeIndex * 2] : 0.0;
-    final d1 = decodeIndex * 2 + 1 < decode.length
-        ? decode[decodeIndex * 2 + 1]
-        : 1.0;
+    final d1 =
+        decodeIndex * 2 + 1 < decode.length ? decode[decodeIndex * 2 + 1] : 1.0;
     return d0 + raw / max * (d1 - d0);
   }
 
   (double, double) _readPoint() {
-    final x = _decodeValue(_reader.read(bitsPerCoordinate), bitsPerCoordinate, 0);
-    final y = _decodeValue(_reader.read(bitsPerCoordinate), bitsPerCoordinate, 1);
+    final x =
+        _decodeValue(_reader.read(bitsPerCoordinate), bitsPerCoordinate, 0);
+    final y =
+        _decodeValue(_reader.read(bitsPerCoordinate), bitsPerCoordinate, 1);
     return (transform.transformX(x, y), transform.transformY(x, y));
   }
 
@@ -135,7 +136,12 @@ class PdfMeshParser {
     return _vertices.length - 1;
   }
 
-  void _emit(int a, int b, int c) => _triangles.addAll([a, b, c]);
+  void _emit(int a, int b, int c) {
+    _triangles
+      ..add(a)
+      ..add(b)
+      ..add(c);
+  }
 
   // ---------- type 4: free-form Gouraud triangles ----------
 
@@ -174,8 +180,8 @@ class PdfMeshParser {
   void _parseLattice() {
     if (verticesPerRow < 2) return;
     List<int>? previousRow;
-    while (_reader.canRead(
-        verticesPerRow * (2 * bitsPerCoordinate + _valueCount * bitsPerComponent))) {
+    while (_reader.canRead(verticesPerRow *
+        (2 * bitsPerCoordinate + _valueCount * bitsPerComponent))) {
       final row = [
         for (var i = 0; i < verticesPerRow; i++) _addVertex(_readVertex()),
       ];
@@ -265,32 +271,67 @@ class PdfMeshParser {
   /// Computes a Coons patch's interior control points from its boundary
   /// (§8.7.4.5.7) so both patch types evaluate as tensor surfaces.
   static void _fillCoonsInterior(List<List<(double, double)>> p) {
-    (double, double) combine(
-        List<((double, double), double)> terms) {
-      var x = 0.0, y = 0.0;
-      for (final (point, weight) in terms) {
-        x += point.$1 * weight;
-        y += point.$2 * weight;
-      }
-      return (x / 9, y / 9);
-    }
-
-    p[1][1] = combine([
-      (p[0][0], -4), (p[0][1], 6), (p[1][0], 6), //
-      (p[0][3], -2), (p[3][0], -2), (p[3][1], 3), (p[1][3], 3), (p[3][3], -1),
-    ]);
-    p[1][2] = combine([
-      (p[0][3], -4), (p[0][2], 6), (p[1][3], 6), //
-      (p[0][0], -2), (p[3][3], -2), (p[3][2], 3), (p[1][0], 3), (p[3][0], -1),
-    ]);
-    p[2][1] = combine([
-      (p[3][0], -4), (p[3][1], 6), (p[2][0], 6), //
-      (p[3][3], -2), (p[0][0], -2), (p[0][1], 3), (p[2][3], 3), (p[0][3], -1),
-    ]);
-    p[2][2] = combine([
-      (p[3][3], -4), (p[3][2], 6), (p[2][3], 6), //
-      (p[3][0], -2), (p[0][3], -2), (p[0][2], 3), (p[2][0], 3), (p[0][0], -1),
-    ]);
+    const inv9 = 1.0 / 9.0;
+    final p00 = p[0][0], p01 = p[0][1], p02 = p[0][2], p03 = p[0][3];
+    final p10 = p[1][0], p13 = p[1][3];
+    final p20 = p[2][0], p23 = p[2][3];
+    final p30 = p[3][0], p31 = p[3][1], p32 = p[3][2], p33 = p[3][3];
+    p[1][1] = (
+      (-4 * p00.$1 +
+              6 * (p01.$1 + p10.$1) -
+              2 * (p03.$1 + p30.$1) +
+              3 * (p31.$1 + p13.$1) -
+              p33.$1) *
+          inv9,
+      (-4 * p00.$2 +
+              6 * (p01.$2 + p10.$2) -
+              2 * (p03.$2 + p30.$2) +
+              3 * (p31.$2 + p13.$2) -
+              p33.$2) *
+          inv9,
+    );
+    p[1][2] = (
+      (-4 * p03.$1 +
+              6 * (p02.$1 + p13.$1) -
+              2 * (p00.$1 + p33.$1) +
+              3 * (p32.$1 + p10.$1) -
+              p30.$1) *
+          inv9,
+      (-4 * p03.$2 +
+              6 * (p02.$2 + p13.$2) -
+              2 * (p00.$2 + p33.$2) +
+              3 * (p32.$2 + p10.$2) -
+              p30.$2) *
+          inv9,
+    );
+    p[2][1] = (
+      (-4 * p30.$1 +
+              6 * (p31.$1 + p20.$1) -
+              2 * (p33.$1 + p00.$1) +
+              3 * (p01.$1 + p23.$1) -
+              p03.$1) *
+          inv9,
+      (-4 * p30.$2 +
+              6 * (p31.$2 + p20.$2) -
+              2 * (p33.$2 + p00.$2) +
+              3 * (p01.$2 + p23.$2) -
+              p03.$2) *
+          inv9,
+    );
+    p[2][2] = (
+      (-4 * p33.$1 +
+              6 * (p32.$1 + p23.$1) -
+              2 * (p30.$1 + p03.$1) +
+              3 * (p02.$1 + p20.$1) -
+              p00.$1) *
+          inv9,
+      (-4 * p33.$2 +
+              6 * (p32.$2 + p23.$2) -
+              2 * (p30.$2 + p03.$2) +
+              3 * (p02.$2 + p20.$2) -
+              p00.$2) *
+          inv9,
+    );
   }
 
   /// Chooses a per-patch subdivision count (#536, PDFium's adaptive
@@ -309,8 +350,7 @@ class PdfMeshParser {
   static const double _patchTargetEdge = 12; // page units per cell
   static const double _flatColorDelta = 4 / 255;
 
-  int _divisionsFor(
-      List<List<(double, double)>> grid, List<PdfColor> colors) {
+  int _divisionsFor(List<List<(double, double)>> grid, List<PdfColor> colors) {
     // Four corners of the bicubic grid.
     final corners = [grid[0][0], grid[0][3], grid[3][3], grid[3][0]];
     var span = 0.0;
@@ -344,33 +384,63 @@ class PdfMeshParser {
     return n < 1 ? 1 : (n > _patchDivisions ? _patchDivisions : n);
   }
 
-  /// Evaluates the bicubic Bézier surface on a regular grid and emits
-  /// triangles with bilinearly interpolated corner colors.
+  /// Evaluates the bicubic Bézier surface on a regular grid using separated
+  /// tensor-product evaluation (contracting s once per row, then evaluating
+  /// the resulting 4-point cubic along t) and emits triangles with bilinearly
+  /// interpolated corner colors.
   void _tessellatePatch(
       List<List<(double, double)>> grid, List<PdfColor> colors) {
     final n = _divisionsFor(grid, colors);
     final base = _vertices.length;
+    final c0 = colors[0], c1 = colors[1], c2 = colors[2], c3 = colors[3];
+    final invN = 1.0 / n;
+    final g0 = grid[0], g1 = grid[1], g2 = grid[2], g3 = grid[3];
     for (var si = 0; si <= n; si++) {
-      final s = si / n;
+      final s = si * invN;
+      final sv = 1.0 - s;
+      final bs0 = sv * sv * sv;
+      final bs1 = 3.0 * s * sv * sv;
+      final bs2 = 3.0 * s * s * sv;
+      final bs3 = s * s * s;
+
+      // Contract the 4x4 control grid along s into 4 curve control points.
+      final cx0 =
+          g0[0].$1 * bs0 + g1[0].$1 * bs1 + g2[0].$1 * bs2 + g3[0].$1 * bs3;
+      final cy0 =
+          g0[0].$2 * bs0 + g1[0].$2 * bs1 + g2[0].$2 * bs2 + g3[0].$2 * bs3;
+      final cx1 =
+          g0[1].$1 * bs0 + g1[1].$1 * bs1 + g2[1].$1 * bs2 + g3[1].$1 * bs3;
+      final cy1 =
+          g0[1].$2 * bs0 + g1[1].$2 * bs1 + g2[1].$2 * bs2 + g3[1].$2 * bs3;
+      final cx2 =
+          g0[2].$1 * bs0 + g1[2].$1 * bs1 + g2[2].$1 * bs2 + g3[2].$1 * bs3;
+      final cy2 =
+          g0[2].$2 * bs0 + g1[2].$2 * bs1 + g2[2].$2 * bs2 + g3[2].$2 * bs3;
+      final cx3 =
+          g0[3].$1 * bs0 + g1[3].$1 * bs1 + g2[3].$1 * bs2 + g3[3].$1 * bs3;
+      final cy3 =
+          g0[3].$2 * bs0 + g1[3].$2 * bs1 + g2[3].$2 * bs2 + g3[3].$2 * bs3;
+
+      final rLeft = c0.red + (c3.red - c0.red) * s;
+      final rRight = c1.red + (c2.red - c1.red) * s;
+      final gLeft = c0.green + (c3.green - c0.green) * s;
+      final gRight = c1.green + (c2.green - c1.green) * s;
+      final bLeft = c0.blue + (c3.blue - c0.blue) * s;
+      final bRight = c1.blue + (c2.blue - c1.blue) * s;
+
       for (var ti = 0; ti <= n; ti++) {
-        final t = ti / n;
-        var x = 0.0, y = 0.0;
-        for (var i = 0; i < 4; i++) {
-          final bs = _bernstein(i, s);
-          for (var j = 0; j < 4; j++) {
-            final w = bs * _bernstein(j, t);
-            x += grid[i][j].$1 * w;
-            y += grid[i][j].$2 * w;
-          }
-        }
-        // corner colors: c0 at (0,0), c1 at (0,1), c2 at (1,1), c3 at (1,0)
+        final t = ti * invN;
+        final tv = 1.0 - t;
+        final bt0 = tv * tv * tv;
+        final bt1 = 3.0 * t * tv * tv;
+        final bt2 = 3.0 * t * t * tv;
+        final bt3 = t * t * t;
+        final x = cx0 * bt0 + cx1 * bt1 + cx2 * bt2 + cx3 * bt3;
+        final y = cy0 * bt0 + cy1 * bt1 + cy2 * bt2 + cy3 * bt3;
         final color = PdfColor(
-          _bilinear(colors[0].red, colors[1].red, colors[2].red,
-              colors[3].red, s, t),
-          _bilinear(colors[0].green, colors[1].green, colors[2].green,
-              colors[3].green, s, t),
-          _bilinear(colors[0].blue, colors[1].blue, colors[2].blue,
-              colors[3].blue, s, t),
+          rLeft + (rRight - rLeft) * t,
+          gLeft + (gRight - gLeft) * t,
+          bLeft + (bRight - bLeft) * t,
         );
         _vertices.add(PdfMeshVertex(x, y, color));
       }
@@ -385,23 +455,6 @@ class PdfMeshParser {
         _emit(b, d, c);
       }
     }
-  }
-
-  static double _bernstein(int i, double u) {
-    final v = 1 - u;
-    return switch (i) {
-      0 => v * v * v,
-      1 => 3 * u * v * v,
-      2 => 3 * u * u * v,
-      _ => u * u * u,
-    };
-  }
-
-  static double _bilinear(
-      double c00, double c01, double c11, double c10, double s, double t) {
-    final top = c00 + (c01 - c00) * t;
-    final bottom = c10 + (c11 - c10) * t;
-    return top + (bottom - top) * s;
   }
 }
 
@@ -420,6 +473,32 @@ class _BitReader {
   bool canRead(int bits) => (data.length - _byte) * 8 - _bit >= bits;
 
   int read(int bits) {
+    // Byte-aligned fast paths (8/16/24/32 bits cover almost all PDF meshes).
+    if (_bit == 0) {
+      final p = _byte;
+      if (bits == 8) {
+        if (p >= data.length) throw const _OutOfData();
+        _byte = p + 1;
+        return data[p];
+      }
+      if (bits == 16) {
+        if (p + 2 > data.length) throw const _OutOfData();
+        _byte = p + 2;
+        return (data[p] << 8) | data[p + 1];
+      }
+      if (bits == 24) {
+        if (p + 3 > data.length) throw const _OutOfData();
+        _byte = p + 3;
+        return (data[p] << 16) | (data[p + 1] << 8) | data[p + 2];
+      }
+      if (bits == 32) {
+        if (p + 4 > data.length) throw const _OutOfData();
+        _byte = p + 4;
+        // Multiply top byte to avoid signed 32-bit shift overflow on dart2js.
+        return data[p] * 0x1000000 +
+            ((data[p + 1] << 16) | (data[p + 2] << 8) | data[p + 3]);
+      }
+    }
     var value = 0;
     for (var i = 0; i < bits; i++) {
       if (_byte >= data.length) throw const _OutOfData();

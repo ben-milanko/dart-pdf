@@ -55,34 +55,36 @@ class StrokeContours {
   /// Closes the ring under construction: drops degenerate rings, normalizes
   /// winding so every ring in the set turns the same way (shoelace-positive),
   /// and records the ring boundary.
-  void _endRing() {
+  void _endRing({bool knownPositive = false}) {
     final start = _ringStart;
     final end = points.length;
-    final n = (end - start) ~/ 2;
-    if (n < 3) {
-      points.length = start; // degenerate: drop
-      return;
-    }
-    // Shoelace signed area; normalize to positive so nonzero winding of
-    // overlapping rings accumulates instead of cancelling.
-    var area = 0.0;
-    for (var i = 0, j = n - 1; i < n; j = i++) {
-      area += points[start + 2 * j] * points[start + 2 * i + 1] -
-          points[start + 2 * i] * points[start + 2 * j + 1];
-    }
-    if (area.abs() < 1e-12) {
-      points.length = start; // zero-area sliver: drop
-      return;
-    }
-    if (area < 0) {
-      // reverse the ring in place
-      for (var i = 0, j = n - 1; i < j; i++, j--) {
-        final xi = points[start + 2 * i];
-        final yi = points[start + 2 * i + 1];
-        points[start + 2 * i] = points[start + 2 * j];
-        points[start + 2 * i + 1] = points[start + 2 * j + 1];
-        points[start + 2 * j] = xi;
-        points[start + 2 * j + 1] = yi;
+    if (!knownPositive) {
+      final n = (end - start) ~/ 2;
+      if (n < 3) {
+        points.length = start; // degenerate: drop
+        return;
+      }
+      // Shoelace signed area; normalize to positive so nonzero winding of
+      // overlapping rings accumulates instead of cancelling.
+      var area = 0.0;
+      for (var i = 0, j = n - 1; i < n; j = i++) {
+        area += points[start + 2 * j] * points[start + 2 * i + 1] -
+            points[start + 2 * i] * points[start + 2 * j + 1];
+      }
+      if (area.abs() < 1e-12) {
+        points.length = start; // zero-area sliver: drop
+        return;
+      }
+      if (area < 0) {
+        // reverse the ring in place
+        for (var i = 0, j = n - 1; i < j; i++, j--) {
+          final xi = points[start + 2 * i];
+          final yi = points[start + 2 * i + 1];
+          points[start + 2 * i] = points[start + 2 * j];
+          points[start + 2 * i + 1] = points[start + 2 * j + 1];
+          points[start + 2 * j] = xi;
+          points[start + 2 * j + 1] = yi;
+        }
       }
     }
     if (ringCount == _ringEnds.length) {
@@ -184,19 +186,32 @@ void strokeToContours(
   }
 
   for (final sub in subpaths) {
-    // strip consecutive duplicates
+    // Strip consecutive duplicates only when any actually exist.
     final raw = sub.points;
-    final p = DoubleBuilder(raw.length);
-    for (var i = 0; i < raw.length; i += 2) {
-      final x = raw[i], y = raw[i + 1];
-      if (p.length >= 2 &&
-          (x - p[p.length - 2]).abs() < 1e-9 &&
-          (y - p[p.length - 1]).abs() < 1e-9) {
-        continue;
+    var hasDup = false;
+    for (var i = 2; i < raw.length; i += 2) {
+      if ((raw[i] - raw[i - 2]).abs() < 1e-9 &&
+          (raw[i + 1] - raw[i - 1]).abs() < 1e-9) {
+        hasDup = true;
+        break;
       }
-      p.add2(x, y);
     }
-    final pts = p.view;
+    final Float64List pts;
+    if (!hasDup) {
+      pts = raw;
+    } else {
+      final p = DoubleBuilder(raw.length);
+      for (var i = 0; i < raw.length; i += 2) {
+        final x = raw[i], y = raw[i + 1];
+        if (p.length >= 2 &&
+            (x - p[p.length - 2]).abs() < 1e-9 &&
+            (y - p[p.length - 1]).abs() < 1e-9) {
+          continue;
+        }
+        p.add2(x, y);
+      }
+      pts = p.view;
+    }
     var n = pts.length ~/ 2;
     final closed = sub.closed && n > 2;
     if (closed && pts[0] == pts[2 * n - 2] && pts[1] == pts[2 * n - 1]) n--;
@@ -231,13 +246,14 @@ void strokeToContours(
       dy /= len;
       final nx = -dy * hw, ny = dx * hw;
 
-      // segment body quad
+      // Segment body quad emitted directly in shoelace-positive winding
+      // (area = +4 * len * hw), skipping shoelace + in-place reversal.
       out._beginRing();
       out._add(ax + nx, ay + ny);
-      out._add(bx + nx, by + ny);
-      out._add(bx - nx, by - ny);
       out._add(ax - nx, ay - ny);
-      out._endRing();
+      out._add(bx - nx, by - ny);
+      out._add(bx + nx, by + ny);
+      out._endRing(knownPositive: len * hw >= 2.5e-13);
 
       // join with the previous segment at (ax, ay)
       if (s > 0 || closed) {
@@ -259,8 +275,7 @@ void strokeToContours(
         if (flen > 1e-12) {
           fdx /= flen;
           fdy /= flen;
-          joinAt(pts[0], pts[1], dx, dy, fdx, fdy, nx, ny, -fdy * hw,
-              fdx * hw);
+          joinAt(pts[0], pts[1], dx, dy, fdx, fdy, nx, ny, -fdy * hw, fdx * hw);
         }
       }
     }

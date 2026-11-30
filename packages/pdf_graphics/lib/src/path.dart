@@ -104,30 +104,41 @@ class PdfPath {
 /// gets no stroke's one-device-pixel floor, so zoomed out those borders fade
 /// to nothing. The devices use this to give thin rectangle fills the same
 /// floor ([pdfThinRectFillMaxThickness]).
-List<double>? pdfPathAxisAlignedRects(PdfPath path) {
+List<double>? pdfPathAxisAlignedRects(PdfPath path, {int? maxRects}) {
+  final segCount = path.segmentCount;
+  if (segCount < 4) return null;
   const eps = 1e-4;
-  final rects = <double>[];
-  // corners of the open subpath; a fifth point may repeat the first
-  final xs = List<double>.filled(5, 0), ys = List<double>.filled(5, 0);
+  List<double>? rects;
+  // Corners of the open subpath held in scalars (no list allocations on
+  // reject); a fifth point may repeat the first.
+  var x0 = 0.0, y0 = 0.0;
+  var x1 = 0.0, y1 = 0.0;
+  var x2 = 0.0, y2 = 0.0;
+  var x3 = 0.0, y3 = 0.0;
+  var x4 = 0.0, y4 = 0.0;
   var n = 0;
+
   bool finish() {
     if (n == 0) return true;
     if (n == 5) {
-      if ((xs[4] - xs[0]).abs() > eps || (ys[4] - ys[0]).abs() > eps) {
+      if ((x4 - x0).abs() > eps || (y4 - y0).abs() > eps) {
         return false;
       }
       n = 4;
     }
     if (n != 4) return false;
-    bool sameX(int a, int b) => (xs[a] - xs[b]).abs() <= eps;
-    bool sameY(int a, int b) => (ys[a] - ys[b]).abs() <= eps;
-    final horizontalFirst =
-        sameY(0, 1) && sameX(1, 2) && sameY(2, 3) && sameX(3, 0);
-    final verticalFirst =
-        sameX(0, 1) && sameY(1, 2) && sameX(2, 3) && sameY(3, 0);
+    final horizontalFirst = (y0 - y1).abs() <= eps &&
+        (x1 - x2).abs() <= eps &&
+        (y2 - y3).abs() <= eps &&
+        (x3 - x0).abs() <= eps;
+    final verticalFirst = (x0 - x1).abs() <= eps &&
+        (y1 - y2).abs() <= eps &&
+        (x2 - x3).abs() <= eps &&
+        (y3 - y0).abs() <= eps;
     if (!horizontalFirst && !verticalFirst) return false;
-    final x0 = xs[0], y0 = ys[0], x2 = xs[2], y2 = ys[2];
-    rects
+    final out = rects ??= <double>[];
+    if (maxRects != null && out.length >= maxRects * 4) return false;
+    out
       ..add(x0 < x2 ? x0 : x2)
       ..add(y0 < y2 ? y0 : y2)
       ..add(x0 < x2 ? x2 : x0)
@@ -142,15 +153,28 @@ List<double>? pdfPathAxisAlignedRects(PdfPath path) {
     switch (cursor.verb) {
       case PdfPathVerb.moveTo:
         if (!finish()) return null;
-        n = 0;
         closed = false;
-        xs[n] = cursor.x1;
-        ys[n++] = cursor.y1;
+        x0 = cursor.x1;
+        y0 = cursor.y1;
+        n = 1;
       case PdfPathVerb.lineTo:
         // a line after `h` opens a new subpath at the old start: not a rect
         if (closed || n == 0 || n == 5) return null;
-        xs[n] = cursor.x1;
-        ys[n++] = cursor.y1;
+        switch (n) {
+          case 1:
+            x1 = cursor.x1;
+            y1 = cursor.y1;
+          case 2:
+            x2 = cursor.x1;
+            y2 = cursor.y1;
+          case 3:
+            x3 = cursor.x1;
+            y3 = cursor.y1;
+          default:
+            x4 = cursor.x1;
+            y4 = cursor.y1;
+        }
+        n++;
       case PdfPathVerb.close:
         if (!finish()) return null;
         closed = true;
@@ -159,7 +183,7 @@ List<double>? pdfPathAxisAlignedRects(PdfPath path) {
     }
   }
   if (!finish()) return null;
-  return rects.isEmpty ? null : rects;
+  return rects;
 }
 
 /// How thin, in device pixels at the scale a device records for, a filled
@@ -193,8 +217,8 @@ List<double>? pdfThinRectFill(PdfPath path, double maxThickness) {
   const eps = 1e-4;
   // the pairwise mosaic check is quadratic; a path this busy is not rules
   const maxRects = 64;
-  final rects = pdfPathAxisAlignedRects(path);
-  if (rects == null || rects.length > maxRects * 4) return null;
+  final rects = pdfPathAxisAlignedRects(path, maxRects: maxRects);
+  if (rects == null) return null;
   for (var i = 0; i < rects.length; i += 4) {
     final w = rects[i + 2] - rects[i], h = rects[i + 3] - rects[i + 1];
     if ((w < h ? w : h) > maxThickness) return null;
@@ -323,6 +347,17 @@ const int _closeTag = 3;
 ///
 /// Internal to the codec: the package barrel hides it, so [PdfPath]'s packed
 /// storage stays unreachable (and immutable) from outside the package.
+/// Upper bound on the float32 coordinate count [writePdfPathBlock] will emit
+/// for [path], avoiding 3x over-reservation on packed polyline paths.
+int pdfPathMaxCoordinateCount(PdfPath path) {
+  final coords = path._coordinates;
+  if (coords != null) {
+    final maxFromVerbs = path._packedSegmentCount * 6;
+    return coords.length < maxFromVerbs ? coords.length : maxFromVerbs;
+  }
+  return path.segmentCount * 6;
+}
+
 int writePdfPathBlock(PdfPath path, Uint8List bytes, int verbOffset,
     Float32List floats, int floatOffset) {
   final verbs = path._verbs;

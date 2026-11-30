@@ -172,8 +172,10 @@ class IccProfile {
     };
     if (channelCount == 0) return null;
 
-    final a2b = <int, _Lut>{};
-    final b2a = <int, _Lut>{};
+    final a2b = List<_Lut?>.filled(3, null);
+    final b2a = List<_Lut?>.filled(3, null);
+    var hasA2b = false;
+    var hasB2a = false;
     // Profiles routinely point several intent tags at one table (every
     // press profile in the Ghent suite aliases A2B2 to A2B0, and many v2
     // profiles alias all three), so parse each distinct table once. A table is
@@ -191,7 +193,10 @@ class IccProfile {
         final lut = forwardAt.containsKey(at)
             ? forwardAt[at]
             : forwardAt[at] = _Lut.parse(bytes, at, pcsIsLab: pcs == 'Lab ');
-        if (lut != null && lut.inChannels == channelCount) a2b[intent] = lut;
+        if (lut != null && lut.inChannels == channelCount) {
+          a2b[intent] = lut;
+          hasA2b = true;
+        }
       }
       final reverse = tag('B2A$intent');
       if (reverse != null) {
@@ -204,31 +209,45 @@ class IccProfile {
             lut.inChannels == 3 &&
             lut.outChannels == channelCount) {
           b2a[intent] = lut;
+          hasB2a = true;
         }
       }
     }
-    if (a2b.isNotEmpty) {
-      int intentIndex(PdfRenderingIntent intent) => switch (intent) {
-            PdfRenderingIntent.perceptual => 0,
-            PdfRenderingIntent.relativeColorimetric ||
-            PdfRenderingIntent.absoluteColorimetric =>
-              1,
-            PdfRenderingIntent.saturation => 2,
-          };
-      _Lut forward(PdfRenderingIntent intent) =>
-          a2b[intentIndex(intent)] ?? a2b[0] ?? a2b.values.first;
+    if (hasA2b) {
+      final fallbackForward = (a2b[0] ?? a2b[1] ?? a2b[2])!;
+      final a2bPerceptual = a2b[0] ?? fallbackForward;
+      final a2bColorimetric = a2b[1] ?? fallbackForward;
+      final a2bSaturation = a2b[2] ?? fallbackForward;
+      final b2aPerceptual = b2a[0];
+      final b2aColorimetric = b2a[1] ?? b2a[0];
+      final b2aSaturation = b2a[2] ?? b2a[0];
+      final isLab = pcs == 'Lab ';
+
       List<double> toXyz(List<double> values, PdfRenderingIntent intent) {
-        final pcsValues = forward(intent).apply(values);
-        return pcs == 'Lab '
+        final lut = switch (intent) {
+          PdfRenderingIntent.perceptual => a2bPerceptual,
+          PdfRenderingIntent.relativeColorimetric ||
+          PdfRenderingIntent.absoluteColorimetric =>
+            a2bColorimetric,
+          PdfRenderingIntent.saturation => a2bSaturation,
+        };
+        final pcsValues = lut.apply(values);
+        return isLab
             ? _labToXyz(pcsValues[0], pcsValues[1], pcsValues[2])
             : [pcsValues[0], pcsValues[1], pcsValues[2]];
       }
 
       List<double>? fromXyz(List<double> xyz, PdfRenderingIntent intent) {
-        final lut = b2a[intentIndex(intent)] ?? b2a[0];
+        final lut = switch (intent) {
+          PdfRenderingIntent.perceptual => b2aPerceptual,
+          PdfRenderingIntent.relativeColorimetric ||
+          PdfRenderingIntent.absoluteColorimetric =>
+            b2aColorimetric,
+          PdfRenderingIntent.saturation => b2aSaturation,
+        };
         if (lut == null) return null;
-        final encoded = pcs == 'Lab ' ? _xyzToLab(xyz[0], xyz[1], xyz[2]) : xyz;
-        return lut.applyDevice(encoded, pcsIsLab: pcs == 'Lab ');
+        final encoded = isLab ? _xyzToLab(xyz[0], xyz[1], xyz[2]) : xyz;
+        return lut.applyDevice(encoded, pcsIsLab: isLab);
       }
 
       return IccProfile._(
@@ -238,7 +257,7 @@ class IccProfile {
           return _xyzD50ToSrgb(xyz[0], xyz[1], xyz[2]);
         },
         pcsTransform: toXyz,
-        deviceFromPcs: b2a.isEmpty ? null : fromXyz,
+        deviceFromPcs: hasB2a ? fromXyz : null,
         mediaWhitePoint: whitePoint,
         mediaBlackPoint: blackPoint,
       );
@@ -341,8 +360,27 @@ class IccProfile {
       }
 
       // 8-bit fast path: linearise each channel through a 256-entry table,
-      // one 3x3 matrix multiply, and re-encode through a 4096-entry gamma
-      // table - no per-pixel allocation, no pow().
+      // multiply by the pre-composed 3x3 (Bradford D50->sRGB * RGB->XYZ)
+      // matrix, and re-encode through a 4096-entry gamma table - no per-pixel
+      // allocation, no pow().
+      final m00 =
+          3.1338561 * rXyz[0] - 1.6168667 * rXyz[1] - 0.4906146 * rXyz[2];
+      final m01 =
+          3.1338561 * gXyz[0] - 1.6168667 * gXyz[1] - 0.4906146 * gXyz[2];
+      final m02 =
+          3.1338561 * bXyz[0] - 1.6168667 * bXyz[1] - 0.4906146 * bXyz[2];
+      final m10 =
+          -0.9787684 * rXyz[0] + 1.9161415 * rXyz[1] + 0.0334540 * rXyz[2];
+      final m11 =
+          -0.9787684 * gXyz[0] + 1.9161415 * gXyz[1] + 0.0334540 * gXyz[2];
+      final m12 =
+          -0.9787684 * bXyz[0] + 1.9161415 * bXyz[1] + 0.0334540 * bXyz[2];
+      final m20 =
+          0.0719453 * rXyz[0] - 0.2289914 * rXyz[1] + 1.4052427 * rXyz[2];
+      final m21 =
+          0.0719453 * gXyz[0] - 0.2289914 * gXyz[1] + 1.4052427 * gXyz[2];
+      final m22 =
+          0.0719453 * bXyz[0] - 0.2289914 * bXyz[1] + 1.4052427 * bXyz[2];
       final linR = Float64List(256);
       final linG = Float64List(256);
       final linB = Float64List(256);
@@ -354,12 +392,9 @@ class IccProfile {
       final encode = _srgbEncodeLut;
       void rgb8(Uint8List rgb, int s, Uint8List out, int o) {
         final lr = linR[rgb[s]], lg = linG[rgb[s + 1]], lb = linB[rgb[s + 2]];
-        final x = rXyz[0] * lr + gXyz[0] * lg + bXyz[0] * lb;
-        final y = rXyz[1] * lr + gXyz[1] * lg + bXyz[1] * lb;
-        final z = rXyz[2] * lr + gXyz[2] * lg + bXyz[2] * lb;
-        final r = 3.1338561 * x - 1.6168667 * y - 0.4906146 * z;
-        final g = -0.9787684 * x + 1.9161415 * y + 0.0334540 * z;
-        final b = 0.0719453 * x - 0.2289914 * y + 1.4052427 * z;
+        final r = m00 * lr + m01 * lg + m02 * lb;
+        final g = m10 * lr + m11 * lg + m12 * lb;
+        final b = m20 * lr + m21 * lg + m22 * lb;
         out[o] = encode[(clampUnit(r) * 4095).round()];
         out[o + 1] = encode[(clampUnit(g) * 4095).round()];
         out[o + 2] = encode[(clampUnit(b) * 4095).round()];
@@ -379,10 +414,26 @@ class IccProfile {
   static final Uint8List _srgbEncodeLut = (() {
     final lut = Uint8List(4096);
     for (var i = 0; i < 4096; i++) {
-      lut[i] = (_srgbEncode(i / 4095) * 255).round();
+      lut[i] = (_srgbEncodeExact(i / 4095) * 255).round();
     }
     return lut;
   })();
+
+  /// Linear-light (0..1 in 1/4095 steps) to floating-point sRGB for LUT
+  /// interpolation (max error < 2e-5 vs exact pow, no per-pixel math.pow).
+  static final Float64List _srgbEncodeDoubleLut = (() {
+    final lut = Float64List(4096);
+    for (var i = 0; i < 4096; i++) {
+      lut[i] = _srgbEncodeExact(i / 4095);
+    }
+    return lut;
+  })();
+
+  static const double _labDelta = 6.0 / 29.0;
+  static const double _labOffset = 4.0 / 29.0;
+  static const double _labSlope = 3.0 * _labDelta * _labDelta;
+  static const double _labEpsilon = _labDelta * _labDelta * _labDelta;
+  static const double _labInvSlope = 1.0 / _labSlope;
 
   static List<double> _readXyz(ByteData data, int offset) => [
         data.getInt32(offset + 8) / 65536,
@@ -390,23 +441,25 @@ class IccProfile {
         data.getInt32(offset + 16) / 65536,
       ];
 
+  static double _labFInv(double t) =>
+      t > _labDelta ? t * t * t : _labSlope * (t - _labOffset);
+
+  static double _labF(double t) => t > _labEpsilon
+      ? math.pow(t, 1 / 3).toDouble()
+      : t * _labInvSlope + _labOffset;
+
   /// PCS Lab (D50) to XYZ (D50). L 0..100, a/b -128..127.
   static List<double> _labToXyz(double l, double a, double b) {
     final fy = (l + 16) / 116;
     final fx = fy + a / 500;
     final fz = fy - b / 200;
-    double f(double t) =>
-        t > 6 / 29 ? t * t * t : 3 * (6 / 29) * (6 / 29) * (t - 4 / 29);
     // D50 white point
-    return [f(fx) * 0.9642, f(fy) * 1.0, f(fz) * 0.8249];
+    return [_labFInv(fx) * 0.9642, _labFInv(fy), _labFInv(fz) * 0.8249];
   }
 
   /// XYZ D50 to PCS Lab (L 0..100, a/b nominally -128..127).
   static List<double> _xyzToLab(double x, double y, double z) {
-    double f(double t) => t > math.pow(6 / 29, 3)
-        ? math.pow(t, 1 / 3).toDouble()
-        : t / (3 * math.pow(6 / 29, 2)) + 4 / 29;
-    final fx = f(x / 0.9642), fy = f(y), fz = f(z / 0.8249);
+    final fx = _labF(x / 0.9642), fy = _labF(y), fz = _labF(z / 0.8249);
     return [116 * fy - 16, 500 * (fx - fy), 200 * (fy - fz)];
   }
 
@@ -435,11 +488,22 @@ class IccProfile {
     return PdfColor(_srgbEncode(r), _srgbEncode(g), _srgbEncode(b));
   }
 
-  static double _srgbEncode(double linear) {
+  static double _srgbEncodeExact(double linear) {
     final v = clampUnit(linear);
     return v <= 0.0031308
         ? v * 12.92
         : 1.055 * math.pow(v, 1 / 2.4).toDouble() - 0.055;
+  }
+
+  static double _srgbEncode(double linear) {
+    final v = clampUnit(linear);
+    if (v <= 0.0031308) return v * 12.92;
+    final pos = v * 4095;
+    final i0 = pos.floor();
+    if (i0 >= 4095) return 1.0;
+    final lut = _srgbEncodeDoubleLut;
+    final frac = pos - i0;
+    return lut[i0] + (lut[i0 + 1] - lut[i0]) * frac;
   }
 }
 
@@ -816,57 +880,70 @@ class _Lut {
     final x0 = clampIndex(math.min(px.floor(), gx - 2), 0, gx - 1);
     final y0 = clampIndex(math.min(py.floor(), gy - 2), 0, gy - 1);
     final z0 = clampIndex(math.min(pz.floor(), gz - 2), 0, gz - 1);
-    final x1 = math.min(x0 + 1, gx - 1);
-    final y1 = math.min(y0 + 1, gy - 1);
-    final z1 = math.min(z0 + 1, gz - 1);
     final rx = clampUnit(px - x0);
     final ry = clampUnit(py - y0);
     final rz = clampUnit(pz - z0);
 
-    int base(int x, int y, int z) => inChannels == 3
-        ? ((x * gy + y) * gz + z) * outChannels
-        : (((slice * gx + x) * gy + y) * gz + z) * outChannels;
+    final outCh = outChannels;
+    final strideY = gz * outCh;
+    final strideX = gy * strideY;
+    final i000 = (inChannels == 3 ? x0 : slice * gx + x0) * strideX +
+        y0 * strideY +
+        z0 * outCh;
+    final dx = x0 + 1 < gx ? strideX : 0;
+    final dy = y0 + 1 < gy ? strideY : 0;
+    final dz = z0 + 1 < gz ? outCh : 0;
+    final i111 = i000 + dx + dy + dz;
 
-    final i000 = base(x0, y0, z0);
-    final i100 = base(x1, y0, z0);
-    final i010 = base(x0, y1, z0);
-    final i001 = base(x0, y0, z1);
-    final i110 = base(x1, y1, z0);
-    final i101 = base(x1, y0, z1);
-    final i011 = base(x0, y1, z1);
-    final i111 = base(x1, y1, z1);
+    // Select the enclosing simplex once outside the channel loop: all 6
+    // simplices evaluate c0 + (vA - c0)*wA + (vB - vA)*wB + (v111 - vB)*wC.
+    final int iA, iB;
+    final double wA, wB, wC;
+    if (rx >= ry && ry >= rz) {
+      iA = i000 + dx;
+      iB = iA + dy;
+      wA = rx;
+      wB = ry;
+      wC = rz;
+    } else if (rx >= rz && rz >= ry) {
+      iA = i000 + dx;
+      iB = iA + dz;
+      wA = rx;
+      wB = rz;
+      wC = ry;
+    } else if (rz >= rx && rx >= ry) {
+      iA = i000 + dz;
+      iB = iA + dx;
+      wA = rz;
+      wB = rx;
+      wC = ry;
+    } else if (ry >= rx && rx >= rz) {
+      iA = i000 + dy;
+      iB = iA + dx;
+      wA = ry;
+      wB = rx;
+      wC = rz;
+    } else if (ry >= rz && rz >= rx) {
+      iA = i000 + dy;
+      iB = iA + dz;
+      wA = ry;
+      wB = rz;
+      wC = rx;
+    } else {
+      iA = i000 + dz;
+      iB = iA + dy;
+      wA = rz;
+      wB = ry;
+      wC = rx;
+    }
 
-    for (var o = 0; o < outChannels; o++) {
-      final c0 = clut[i000 + o];
-      // Definitely assigned on every branch below; `late` would allocate a
-      // cell per call on the web for no reason.
-      final double c1, c2, c3;
-      if (rx >= ry && ry >= rz) {
-        c1 = clut[i100 + o] - c0;
-        c2 = clut[i110 + o] - clut[i100 + o];
-        c3 = clut[i111 + o] - clut[i110 + o];
-      } else if (rx >= rz && rz >= ry) {
-        c1 = clut[i100 + o] - c0;
-        c2 = clut[i111 + o] - clut[i101 + o];
-        c3 = clut[i101 + o] - clut[i100 + o];
-      } else if (rz >= rx && rx >= ry) {
-        c1 = clut[i101 + o] - clut[i001 + o];
-        c2 = clut[i111 + o] - clut[i101 + o];
-        c3 = clut[i001 + o] - c0;
-      } else if (ry >= rx && rx >= rz) {
-        c1 = clut[i110 + o] - clut[i010 + o];
-        c2 = clut[i010 + o] - c0;
-        c3 = clut[i111 + o] - clut[i110 + o];
-      } else if (ry >= rz && rz >= rx) {
-        c1 = clut[i111 + o] - clut[i011 + o];
-        c2 = clut[i010 + o] - c0;
-        c3 = clut[i011 + o] - clut[i010 + o];
-      } else {
-        c1 = clut[i111 + o] - clut[i011 + o];
-        c2 = clut[i011 + o] - clut[i001 + o];
-        c3 = clut[i001 + o] - c0;
-      }
-      result[o] = c0 + c1 * rx + c2 * ry + c3 * rz;
+    final table = clut;
+    for (var o = 0; o < outCh; o++) {
+      final c0 = table[i000 + o];
+      final vA = table[iA + o];
+      final vB = table[iB + o];
+      final v1 = table[i111 + o];
+      result[o] = c0 + (vA - c0) * wA + (vB - vA) * wB + (v1 - vB) * wC;
     }
   }
 

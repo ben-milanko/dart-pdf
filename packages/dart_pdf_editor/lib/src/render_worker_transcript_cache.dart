@@ -18,12 +18,25 @@ export 'render_trace.dart' show PdfRenderTrace, PdfWorkerPhaseTimings;
 /// worker. [sourceCommands] keep image COS objects for later decode variants;
 /// [wireCommands] carry the float32 geometry used by strip planning.
 class PdfWorkerTranscript {
-  PdfWorkerTranscript(this.sourceCommands, this.wireCommands)
-      : retainedCommandWeight =
+  PdfWorkerTranscript(
+    this.sourceCommands,
+    this.wireCommands, {
+    Uint8List? initialPlaceholderWireBuffer,
+  })  : _initialPlaceholderWireBuffer = initialPlaceholderWireBuffer,
+        retainedCommandWeight =
             retainedCommandGraphsWeight(sourceCommands, wireCommands);
 
   final List<PdfRenderCommand> sourceCommands;
   final List<PdfRenderCommand> wireCommands;
+  Uint8List? _initialPlaceholderWireBuffer;
+
+  /// Returns and clears the placeholder wire buffer built during cold
+  /// interpretation, so the caller can ship it directly without re-serializing.
+  Uint8List? takeInitialPlaceholderWireBuffer() {
+    final buf = _initialPlaceholderWireBuffer;
+    _initialPlaceholderWireBuffer = null;
+    return buf;
+  }
 
   PdfRegionReplayIndex? _regionIndex;
   (int, bool)? _regionIndexKey;
@@ -149,8 +162,8 @@ List<PdfRenderCommand>? compactTranscriptSourceCommands(
         // would undo the sharing for every image-bearing cell, and the web
         // worker and native detail records serialize from these source
         // commands.
-        final cellCommands = cellMemo[command.cellCommands] ??=
-            patch(command.cellCommands);
+        final cellCommands =
+            cellMemo[command.cellCommands] ??= patch(command.cellCommands);
         if (!identical(cellCommands, command.cellCommands)) {
           replacement = PdfDrawTiledCellCommand(
               cellCommands, command.originsX, command.originsY);
@@ -405,6 +418,7 @@ class PdfWorkerTranscriptCache {
     final transcript = PdfWorkerTranscript(
       sourceCommands,
       wireCommands,
+      initialPlaceholderWireBuffer: buffer,
     );
     _entries.put(key, transcript);
     return transcript;

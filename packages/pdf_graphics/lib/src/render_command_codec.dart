@@ -1386,7 +1386,12 @@ CosStream _regionKeyStream(
   );
 }
 
+final Expando<String> _streamFingerprintCache =
+    Expando<String>('renderCommandCodec.streamFingerprint');
+
 String _streamFingerprint(CosStream stream) {
+  final cached = _streamFingerprintCache[stream];
+  if (cached != null) return cached;
   var hash = 0x811c9dc5;
   const prime = 0x01000193;
   final bytes = stream.rawBytes;
@@ -1394,7 +1399,8 @@ String _streamFingerprint(CosStream stream) {
     hash ^= b;
     hash = (hash * prime) & 0xffffffff;
   }
-  return '${stream.dictionary}|${bytes.length}|$hash';
+  return _streamFingerprintCache[stream] =
+      '${stream.dictionary}|${bytes.length}|$hash';
 }
 
 void _writeImageCommand(
@@ -1629,8 +1635,9 @@ PdfPath? _readGlyphOutline(_Reader r) {
 /// side, one whole-buffer [Float32List] view on the reader's).
 void _writePath(_Writer w, PdfPath path) {
   final n = path.segmentCount;
-  // Worst case: every verb a cubic (6 coordinates), plus the padding.
-  w._ensure(4 + n + 3 + n * 24);
+  // Tight upper bound on coordinate bytes (for packed polylines this is 3x
+  // smaller than the worst-case all-cubics `n * 24` reservation).
+  w._ensure(4 + n + 3 + pdfPathMaxCoordinateCount(path) * 4);
   final at = w._len;
   w._view.setUint32(at, n);
   final verbAt = at + 4;
@@ -2288,34 +2295,57 @@ class PdfStreamingCommandWriter
   }
 
   @override
-  void fillPath(PdfPath path, PdfColor color, PdfFillRule rule, double alpha) =>
-      _emit(PdfFillPathCommand(path, color, rule, alpha));
+  void fillPath(PdfPath path, PdfColor color, PdfFillRule rule, double alpha) {
+    _w.u8(_tFillPath);
+    _writePath(_w, path);
+    _writeFillPaint(_w, color, rule, alpha);
+    _frames.last.count++;
+  }
 
   @override
   void fillPathGradient(
-          PdfPath path, PdfFillRule rule, PdfGradient gradient, double alpha) =>
-      _emit(PdfFillPathGradientCommand(path, rule, gradient, alpha));
+      PdfPath path, PdfFillRule rule, PdfGradient gradient, double alpha) {
+    _w.u8(_tFillPathGradient);
+    _writePath(_w, path);
+    _w.u8(rule.index);
+    _writeGradient(_w, gradient);
+    _w.f64(alpha);
+    _frames.last.count++;
+  }
 
   @override
-  void fillMesh(PdfMesh mesh, double alpha) =>
-      _emit(PdfFillMeshCommand(mesh, alpha));
+  void fillMesh(PdfMesh mesh, double alpha) {
+    _w.u8(_tFillMesh);
+    _writeMesh(_w, mesh);
+    _w.f64(alpha);
+    _frames.last.count++;
+  }
 
   @override
   void strokePath(
-          PdfPath path, PdfColor color, PdfStroke stroke, double alpha) =>
-      _emit(PdfStrokePathCommand(path, color, stroke, alpha));
+      PdfPath path, PdfColor color, PdfStroke stroke, double alpha) {
+    _w.u8(_tStrokePath);
+    _writePath(_w, path);
+    _writeStrokePaint(_w, color, stroke, alpha);
+    _frames.last.count++;
+  }
 
   @override
   void clipPath(PdfPath path, PdfFillRule rule) {
     _flushScopes();
-    _emit(PdfClipPathCommand(path, rule));
+    _w.u8(_tClipPath);
+    _writePath(_w, path);
+    _w.u8(rule.index);
+    _frames.last.count++;
   }
 
   @override
   void drawText(PdfTextRun run) {
-    final command = PdfDrawTextCommand(run);
-    _emit(command);
-    if (_frames.length == 1) _text?.add(command);
+    _w.u8(_tDrawText);
+    _writeTextRun(_w, run);
+    _frames.last.count++;
+    final text = _text;
+    if (text != null && _frames.length == 1) text.add(PdfDrawTextCommand(run));
   }
 
   @override
@@ -2325,17 +2355,32 @@ class PdfStreamingCommandWriter
   }
 
   @override
-  void setBlendMode(PdfBlendMode mode) => _emit(PdfSetBlendModeCommand(mode));
+  void setBlendMode(PdfBlendMode mode) {
+    _w.u8(_tSetBlendMode);
+    _w.u8(mode.index);
+    _frames.last.count++;
+  }
 
   @override
   void setOverprint(
-          {required bool fill, required bool stroke, required int mode}) =>
-      _emit(PdfSetOverprintCommand(fill: fill, stroke: stroke, mode: mode));
+      {required bool fill, required bool stroke, required int mode}) {
+    _w.u8(_tSetOverprint);
+    _w.boolean(fill);
+    _w.boolean(stroke);
+    _w.u8(mode);
+    _frames.last.count++;
+  }
 
   @override
   void beginGroup(double alpha, {bool knockout = false}) {
     _flushScopes();
-    _emit(PdfBeginGroupCommand(alpha, knockout: knockout));
+    _w.u8(_tBeginGroup);
+    _w.f64(alpha);
+    _w.boolean(knockout);
+    _w.boolean(false);
+    _w.boolean(false);
+    _w.boolean(false);
+    _frames.last.count++;
   }
 
   @override
@@ -2347,22 +2392,28 @@ class PdfStreamingCommandWriter
     PdfColor? backdropColor,
   }) {
     _flushScopes();
-    _emit(PdfBeginGroupCommand(
-      alpha,
-      knockout: knockout,
-      isolated: isolated,
-      bounds: bounds,
-      backdropColor: backdropColor,
-    ));
+    _w.u8(_tBeginGroup);
+    _w.f64(alpha);
+    _w.boolean(knockout);
+    _w.boolean(isolated);
+    _w.boolean(bounds != null);
+    if (bounds != null) _writeRect(_w, bounds);
+    _w.boolean(backdropColor != null);
+    if (backdropColor != null) _writeColor(_w, backdropColor);
+    _frames.last.count++;
   }
 
   @override
-  void endGroup() => _emit(const PdfEndGroupCommand());
+  void endGroup() {
+    _w.u8(_tEndGroup);
+    _frames.last.count++;
+  }
 
   @override
   void beginSoftMasked() {
     _flushScopes();
-    _emit(const PdfBeginSoftMaskedCommand());
+    _w.u8(_tBeginSoftMasked);
+    _frames.last.count++;
   }
 
   @override
@@ -2654,7 +2705,7 @@ class _Reader {
   /// did in the recording.
   final List<List<PdfRenderCommand>> _cells = [];
 
-  int u8() => _data.getUint8(_o++);
+  int u8() => _bytes[_o++];
 
   int u32() {
     final v = _data.getUint32(_o);

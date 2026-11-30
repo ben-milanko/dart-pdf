@@ -208,9 +208,21 @@ enum PdfBundledSubstitute {
 /// `PdfTextRun.serif` carries. A name this function recognises wins over it,
 /// so a Calibri or Courier descriptor flagged serif by a sloppy producer still
 /// gets its metric-compatible clone.
+final Map<(String, bool), PdfBundledSubstitute> _bundledSubstituteCache = {};
+
 PdfBundledSubstitute pdfBundledSubstituteFor(String? fontName,
     {bool serif = false}) {
   final name = fontName ?? '';
+  final key = (name, serif);
+  final cached = _bundledSubstituteCache[key];
+  if (cached != null) return cached;
+  final result = _computeBundledSubstituteFor(name, serif);
+  if (_bundledSubstituteCache.length >= 512) _bundledSubstituteCache.clear();
+  _bundledSubstituteCache[key] = result;
+  return result;
+}
+
+PdfBundledSubstitute _computeBundledSubstituteFor(String name, bool serif) {
   if (pdfUsesAdventorSubstitute(name)) return PdfBundledSubstitute.adventor;
   // Before the Mono test: Calibri is a humanist sans, and nothing about it
   // reads as serif or monospaced.

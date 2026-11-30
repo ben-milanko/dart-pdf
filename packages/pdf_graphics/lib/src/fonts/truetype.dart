@@ -1,4 +1,3 @@
-import 'dart:math' as math;
 import 'dart:typed_data';
 
 import '../path.dart';
@@ -111,29 +110,36 @@ class TrueTypeFont {
 
   /// Glyph outline in em units, or null for empty/broken glyphs.
   PdfPath? outlineForGlyph(int glyphId) {
-    return _outlineCache.putIfAbsent(glyphId, () {
-      try {
-        final contours = _glyphContours(glyphId, 0);
-        if (contours == null || contours.isEmpty) return null;
+    final hit = _outlineCache[glyphId];
+    if (hit != null || _outlineCache.containsKey(glyphId)) return hit;
+    PdfPath? result;
+    try {
+      final contours = _glyphContours(glyphId, 0);
+      if (contours != null && contours.isNotEmpty) {
         final scale = 1 / unitsPerEm;
-        final segments = <PdfPathSegment>[];
+        final builder = PdfPathBuilder();
         for (final contour in contours) {
-          _contourToSegments(contour, scale, segments);
+          _contourToSegments(contour, scale, builder);
         }
-        return segments.isEmpty ? null : PdfPath(segments);
-      } on Object {
-        return null;
+        if (!builder.isEmpty) result = builder.takePath();
       }
-    });
+    } on Object {
+      result = null;
+    }
+    _outlineCache[glyphId] = result;
+    return result;
   }
+
+  late final int? _hmtxOffset = _tables['hmtx']?.$1;
 
   /// Advance width in em units, or null when the font has no metrics.
   double? advanceForGlyph(int glyphId) {
-    final hmtx = _tables['hmtx'];
-    if (hmtx == null || _numberOfHMetrics == 0) return null;
-    final index = math.min(glyphId, _numberOfHMetrics - 1);
-    final r = _Reader(_bytes)..seek(hmtx.$1 + index * 4);
-    return r.u16() / unitsPerEm;
+    final hmtxOffset = _hmtxOffset;
+    if (hmtxOffset == null || _numberOfHMetrics == 0) return null;
+    final index = glyphId < _numberOfHMetrics ? glyphId : _numberOfHMetrics - 1;
+    final pos = hmtxOffset + index * 4;
+    if (pos + 1 >= _bytes.length) return null;
+    return ((_bytes[pos] << 8) | _bytes[pos + 1]) / unitsPerEm;
   }
 
   /// Maps a Unicode code point through the font's Unicode cmaps.
@@ -170,9 +176,9 @@ class TrueTypeFont {
     return 0;
   }
 
-  bool get hasCmap => _cmapSubtables().isNotEmpty;
+  late final bool hasCmap = _cmapSubtables().isNotEmpty;
 
-  bool get hasSymbolCmap =>
+  late final bool hasSymbolCmap =
       _cmapSubtables().any((c) => c.platform == 3 && c.encoding == 0);
 
   /// Maps a PostScript glyph name to a glyph id through the `post` (format
@@ -363,7 +369,7 @@ class TrueTypeFont {
   /// TrueType contours are quadratic B-splines: consecutive off-curve
   /// points imply an on-curve midpoint. Quadratics convert to cubics.
   void _contourToSegments(
-      List<_Point> contour, double scale, List<PdfPathSegment> out) {
+      List<_Point> contour, double scale, PdfPathBuilder out) {
     if (contour.isEmpty) return;
 
     _Point at(int i) => contour[i % contour.length];
@@ -379,7 +385,7 @@ class TrueTypeFont {
     } else {
       start = _Point.midpoint(contour[0], contour.last);
     }
-    out.add(PdfMoveTo(start.x * scale, start.y * scale));
+    out.moveTo(start.x * scale, start.y * scale);
 
     var current = start;
     _Point? pendingControl;
@@ -388,7 +394,7 @@ class TrueTypeFont {
       if (pendingControl == null) {
         if (point.onCurve) {
           if (point == start && i == contour.length - 1) break;
-          out.add(PdfLineTo(point.x * scale, point.y * scale));
+          out.lineTo(point.x * scale, point.y * scale);
           current = point;
         } else {
           pendingControl = point;
@@ -404,18 +410,18 @@ class TrueTypeFont {
     if (pendingControl != null) {
       _quadratic(out, current, pendingControl, start, scale);
     }
-    out.add(const PdfClosePath());
+    out.close();
   }
 
-  static void _quadratic(List<PdfPathSegment> out, _Point from, _Point control,
+  static void _quadratic(PdfPathBuilder out, _Point from, _Point control,
       _Point to, double scale) {
     // exact quadratic → cubic elevation
     final c1x = from.x + 2 / 3 * (control.x - from.x);
     final c1y = from.y + 2 / 3 * (control.y - from.y);
     final c2x = to.x + 2 / 3 * (control.x - to.x);
     final c2y = to.y + 2 / 3 * (control.y - to.y);
-    out.add(PdfCubicTo(c1x * scale, c1y * scale, c2x * scale, c2y * scale,
-        to.x * scale, to.y * scale));
+    out.cubicTo(c1x * scale, c1y * scale, c2x * scale, c2y * scale,
+        to.x * scale, to.y * scale);
   }
 
   // ---------- cmap ----------
@@ -485,12 +491,19 @@ class _CmapSubtable {
         case 12:
           r.skip(10);
           final groups = r.u32();
-          for (var i = 0; i < groups; i++) {
+          final base = r.position;
+          var lo = 0, hi = groups - 1;
+          while (lo <= hi) {
+            final mid = (lo + hi) >> 1;
+            r.seek(base + mid * 12);
             final startChar = r.u32();
             final endChar = r.u32();
-            final startGlyph = r.u32();
-            if (code >= startChar && code <= endChar) {
-              return startGlyph + (code - startChar);
+            if (code < startChar) {
+              hi = mid - 1;
+            } else if (code > endChar) {
+              lo = mid + 1;
+            } else {
+              return r.u32() + (code - startChar);
             }
           }
           return 0;
@@ -508,14 +521,18 @@ class _CmapSubtable {
     final segCount = r.u16() ~/ 2;
     r.skip(6);
     final endCodesAt = r.position;
-    var segment = -1;
-    for (var i = 0; i < segCount; i++) {
-      if (r.u16() >= code) {
-        segment = i;
-        break;
+    var lo = 0, hi = segCount;
+    while (lo < hi) {
+      final mid = (lo + hi) >> 1;
+      r.seek(endCodesAt + mid * 2);
+      if (r.u16() < code) {
+        lo = mid + 1;
+      } else {
+        hi = mid;
       }
     }
-    if (segment < 0) return 0;
+    if (lo >= segCount) return 0;
+    final segment = lo;
     final startCodesAt = endCodesAt + segCount * 2 + 2;
     r.seek(startCodesAt + segment * 2);
     final startCode = r.u16();

@@ -239,12 +239,14 @@ abstract class StripBinningDevice
         tolerance: stripFlattenTolerance);
   }
 
+  late final double _deviceScale = pageToDevice.scaleFactor;
+
   /// [path] with every filled rectangle thinner than one device pixel widened
   /// about its centre to one pixel - the stroke floor in [strokePath], for
   /// the rules and table borders producers draw as `re f`. Matches
   /// CanvasPdfDevice's thin-fill hairline.
   PdfPath _flooredThinRects(PdfPath path) {
-    final sf = pageToDevice.scaleFactor;
+    final sf = _deviceScale;
     if (sf <= 0) return path;
     final min = 1 / sf;
     final rects = pdfThinRectFill(path, min);
@@ -291,7 +293,7 @@ abstract class StripBinningDevice
     // the washed-out thin linework this fixes. Both paths now paint it solid.
     var deviceStroke = stroke;
     final a = alpha;
-    final sf = pageToDevice.scaleFactor;
+    final sf = _deviceScale;
     final hairWidth = stroke.width * sf;
     if (hairWidth < 1 && sf > 0) {
       deviceStroke = stroke.copyWith(width: 1 / sf);
@@ -328,12 +330,20 @@ abstract class StripBinningDevice
     }
     if (!binningEnabled) return;
     final color = stripArgbColor(run.color, run.fillAlpha);
+    final base = run.transform.concat(pageToDevice);
+    final ba = base.a, bb = base.b, bc = base.c, bd = base.d;
+    final be = base.e, bf = base.f;
     for (final glyph in glyphs) {
       final outline = glyph.outline;
       if (outline == null) continue;
-      final emToDevice = PdfMatrix.translation(glyph.offset, glyph.offsetY)
-          .concat(run.transform)
-          .concat(pageToDevice);
+      final emToDevice = PdfMatrix(
+        ba,
+        bb,
+        bc,
+        bd,
+        glyph.offset * ba + glyph.offsetY * bc + be,
+        glyph.offset * bb + glyph.offsetY * bd + bf,
+      );
       generator.fillOutline(FlattenedOutline.of(outline), emToDevice, color);
     }
   }

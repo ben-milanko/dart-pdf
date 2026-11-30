@@ -109,28 +109,51 @@ class CosString extends CosObject {
     0x9C: 0x0153, 0x9D: 0x0161, 0x9E: 0x017E, 0xA0: 0x20AC, // ..zcaron,Euro
   };
 
+  static final Uint16List _pdfDocLut = _buildPdfDocLut();
+
+  static Uint16List _buildPdfDocLut() {
+    final lut = Uint16List(256);
+    for (var i = 0; i < 256; i++) {
+      lut[i] = _pdfDocToUnicode[i] ?? i;
+    }
+    return lut;
+  }
+
   /// Decodes as text (§7.9.2.2): UTF-16BE or UTF-8 when a BOM is present,
   /// otherwise PDFDocEncoding - Latin-1 for most bytes, but with the
   /// punctuation and accents PDFDocEncoding places where Latin-1 has C1
   /// control codes (e.g. byte 0x85 is an en dash, not U+0085). Decoding those
   /// as raw Latin-1 rendered them as missing-glyph boxes.
   String get text {
-    if (bytes.length >= 2 && bytes[0] == 0xFE && bytes[1] == 0xFF) {
-      final codes = <int>[];
-      for (var i = 2; i + 1 < bytes.length; i += 2) {
-        codes.add((bytes[i] << 8) | bytes[i + 1]);
+    final data = bytes;
+    final len = data.length;
+    if (len >= 2 && data[0] == 0xFE && data[1] == 0xFF) {
+      final count = (len - 2) >> 1;
+      final codes = List<int>.filled(count, 0);
+      for (var i = 0; i < count; i++) {
+        codes[i] = (data[2 + i * 2] << 8) | data[3 + i * 2];
       }
       return String.fromCharCodes(codes);
     }
-    if (bytes.length >= 3 &&
-        bytes[0] == 0xEF &&
-        bytes[1] == 0xBB &&
-        bytes[2] == 0xBF) {
-      return utf8.decode(bytes.sublist(3), allowMalformed: true);
+    if (len >= 3 && data[0] == 0xEF && data[1] == 0xBB && data[2] == 0xBF) {
+      return utf8.decode(Uint8List.sublistView(data, 3), allowMalformed: true);
     }
-    return String.fromCharCodes([
-      for (final b in bytes) _pdfDocToUnicode[b] ?? b,
-    ]);
+    // Fast path: printable ASCII maps identically in PDFDocEncoding.
+    var allPlainAscii = true;
+    for (var i = 0; i < len; i++) {
+      final b = data[i];
+      if (b < 0x20 || b >= 0x7F) {
+        allPlainAscii = false;
+        break;
+      }
+    }
+    if (allPlainAscii) return String.fromCharCodes(data);
+    final lut = _pdfDocLut;
+    final units = List<int>.filled(len, 0);
+    for (var i = 0; i < len; i++) {
+      units[i] = lut[data[i]];
+    }
+    return String.fromCharCodes(units);
   }
 
   @override
