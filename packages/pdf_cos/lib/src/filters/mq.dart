@@ -145,44 +145,60 @@ class MqDecoder {
 
   /// Arithmetic integer decoding (Annex A.2). Null is OOB.
   int? decodeInt(MqIntContext context) {
+    final mps = context.mps;
+    final index = context.index;
     var prev = 1;
-    int bit() {
-      final b = decode(context.mps, context.index, prev);
-      prev = prev < 256 ? (prev << 1) | b : ((((prev << 1) | b) & 511) | 256);
-      return b;
+
+    final sign = decode(mps, index, prev);
+    prev = (prev << 1) | sign;
+
+    int bits;
+    int offset;
+    var b = decode(mps, index, prev);
+    prev = (prev << 1) | b;
+    if (b == 0) {
+      bits = 2;
+      offset = 0;
+    } else {
+      b = decode(mps, index, prev);
+      prev = (prev << 1) | b;
+      if (b == 0) {
+        bits = 4;
+        offset = 4;
+      } else {
+        b = decode(mps, index, prev);
+        prev = (prev << 1) | b;
+        if (b == 0) {
+          bits = 6;
+          offset = 20;
+        } else {
+          b = decode(mps, index, prev);
+          prev = (prev << 1) | b;
+          if (b == 0) {
+            bits = 8;
+            offset = 84;
+          } else {
+            b = decode(mps, index, prev);
+            prev = (prev << 1) | b;
+            if (b == 0) {
+              bits = 12;
+              offset = 340;
+            } else {
+              bits = 32;
+              offset = 4436;
+            }
+          }
+        }
+      }
     }
 
-    final sign = bit();
-    int value;
-    if (bit() == 0) {
-      value = (bit() << 1) | bit();
-    } else if (bit() == 0) {
-      value = ((((bit() << 1) | bit()) << 1 | bit()) << 1 | bit()) + 4;
-    } else if (bit() == 0) {
-      value = 0;
-      for (var i = 0; i < 6; i++) {
-        value = (value << 1) | bit();
-      }
-      value += 20;
-    } else if (bit() == 0) {
-      value = 0;
-      for (var i = 0; i < 8; i++) {
-        value = (value << 1) | bit();
-      }
-      value += 84;
-    } else if (bit() == 0) {
-      value = 0;
-      for (var i = 0; i < 12; i++) {
-        value = (value << 1) | bit();
-      }
-      value += 340;
-    } else {
-      value = 0;
-      for (var i = 0; i < 32; i++) {
-        value = (value << 1) | bit();
-      }
-      value += 4436;
+    var value = 0;
+    for (var i = 0; i < bits; i++) {
+      b = decode(mps, index, prev);
+      prev = prev < 256 ? (prev << 1) | b : ((((prev << 1) | b) & 511) | 256);
+      value = (value << 1) | b;
     }
+    value += offset;
     if (sign == 1 && value == 0) return null; // OOB
     return sign == 1 ? -value : value;
   }

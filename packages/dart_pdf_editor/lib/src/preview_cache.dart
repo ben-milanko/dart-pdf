@@ -620,9 +620,10 @@ class PdfPagePreviewCache extends ChangeNotifier {
   PdfPagePreviewFrame? previewFor(int index) {
     _IntermediatePreviewKey? bestKey;
     _PreviewEntry? best;
-    for (final key in _intermediateEntries.keys) {
-      if (key.pageIndex != index) continue;
-      final entry = _intermediateEntries.peek(key)!;
+    for (final side in _intermediateLongestSides) {
+      final key = _IntermediatePreviewKey(index, side);
+      final entry = _intermediateEntries.peek(key);
+      if (entry == null) continue;
       if (best == null || entry.pixels > best.pixels) {
         bestKey = key;
         best = entry;
@@ -721,10 +722,10 @@ class PdfPagePreviewCache extends ChangeNotifier {
     }
 
     consider(_entries.peek(index));
-    for (final key in _intermediateEntries.keys) {
-      if (key.pageIndex == index) {
-        consider(_intermediateEntries.peek(key), key: key);
-      }
+    for (final side in _intermediateLongestSides) {
+      final key = _IntermediatePreviewKey(index, side);
+      final entry = _intermediateEntries.peek(key);
+      if (entry != null) consider(entry, key: key);
     }
 
     final entry = bestIsBase

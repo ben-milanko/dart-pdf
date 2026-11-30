@@ -51,10 +51,12 @@ class CosTokenBuffer extends CosToken {
   CosTokenType _bufferType = CosTokenType.eof;
   int _bufferOffset = 0;
   Object? _bufferValue;
-  // A real stored by [setReal] lives here unboxed (with [_bufferValue] null):
-  // a CAD content stream is mostly real coordinates, and boxing each one only
-  // for the consumer to unbox it again is an allocation per token.
+  // Reals and ints stored by [setReal]/[setInt] live here unboxed (with
+  // [_bufferValue] null): CAD content streams are mostly numbers, and boxing
+  // each one only for the consumer to unbox it again is an allocation/cast per
+  // token.
   double _real = 0;
+  int _int = 0;
   int _keywordCode = -1;
 
   @override
@@ -64,9 +66,18 @@ class CosTokenBuffer extends CosToken {
   int get offset => _bufferOffset;
 
   @override
-  Object? get value => _bufferType == CosTokenType.real && _bufferValue == null
-      ? _real
-      : _bufferValue;
+  Object? get value {
+    if (_bufferValue != null) return _bufferValue;
+    if (_bufferType == CosTokenType.real) return _real;
+    if (_bufferType == CosTokenType.integer) return _int;
+    return null;
+  }
+
+  @override
+  int get intValue =>
+      _bufferType == CosTokenType.integer && _bufferValue == null
+          ? _int
+          : _bufferValue as int;
 
   @override
   double get realValue =>
@@ -88,6 +99,15 @@ class CosTokenBuffer extends CosToken {
     _bufferType = type;
     _bufferOffset = offset;
     _bufferValue = value;
+    _keywordCode = -1;
+  }
+
+  /// Stores an integer token without boxing [value].
+  void setInt(int offset, int value) {
+    _bufferType = CosTokenType.integer;
+    _bufferOffset = offset;
+    _bufferValue = null;
+    _int = value;
     _keywordCode = -1;
   }
 

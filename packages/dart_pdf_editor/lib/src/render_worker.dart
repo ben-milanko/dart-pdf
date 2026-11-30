@@ -1971,11 +1971,13 @@ class PdfCachingRenderWorker extends PdfRenderWorker
         cachedRetainedCommandCount > _maxRetainedCommands) {
       _cache.evict(_cache.keys.first);
     }
-    PdfPerfLog.log(
-      'record-cache store page=${key.$1} bytes=${_cache.weight}/$_budgetBytes '
-      'commands=$cachedRetainedCommandCount/$_maxRetainedCommands '
-      'entries=${_cache.length}/$_maxEntries',
-    );
+    if (PdfPerfLog.enabled) {
+      PdfPerfLog.log(
+        'record-cache store page=${key.$1} bytes=${_cache.weight}/$_budgetBytes '
+        'commands=$cachedRetainedCommandCount/$_maxRetainedCommands '
+        'entries=${_cache.length}/$_maxEntries',
+      );
+    }
   }
 
   /// Quantises the image-pixel ratio so tiny per-frame jitter (a 1px layout

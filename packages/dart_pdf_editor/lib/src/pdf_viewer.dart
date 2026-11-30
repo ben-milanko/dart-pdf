@@ -1,7 +1,9 @@
 import 'dart:async';
-import 'design/viewer_tokens.dart';
 import 'dart:math' as math;
+import 'dart:typed_data';
 import 'dart:ui' as ui;
+
+import 'design/viewer_tokens.dart';
 
 import 'package:flutter/foundation.dart'
     show
@@ -3814,14 +3816,16 @@ class _PdfViewerState extends State<PdfViewer>
     final hold = _work.motionHold || opening || velocity > fastThreshold;
     _vectorFirstPrefetch =
         !slow && hold && (_effectiveRenderWorker?.isActive ?? false);
-    PdfPerfLog.log('scroll page=${_controller.currentPage} '
-        'v=${velocity.toStringAsFixed(0)}px/s '
-        'slow=${slow ? 'ON' : 'off'} '
-        'slowThreshold=${slowThreshold.toStringAsFixed(0)} '
-        'fastThreshold=${fastThreshold.toStringAsFixed(0)} '
-        'prefetch=${_vectorFirstPrefetch ? 'vector' : 'full'} '
-        'opening=$opening direct=$directMotion '
-        'hold=${hold ? 'ON' : 'off'}');
+    if (PdfPerfLog.enabled) {
+      PdfPerfLog.log('scroll page=${_controller.currentPage} '
+          'v=${velocity.toStringAsFixed(0)}px/s '
+          'slow=${slow ? 'ON' : 'off'} '
+          'slowThreshold=${slowThreshold.toStringAsFixed(0)} '
+          'fastThreshold=${fastThreshold.toStringAsFixed(0)} '
+          'prefetch=${_vectorFirstPrefetch ? 'vector' : 'full'} '
+          'opening=$opening direct=$directMotion '
+          'hold=${hold ? 'ON' : 'off'}');
+    }
     _work.holdForScroll(hold);
   }
 
@@ -4183,15 +4187,23 @@ class _PdfViewerState extends State<PdfViewer>
 
   PdfOutline get _documentOutline => _outline ??= PdfOutline.of(_document);
 
+  Object? _outlineMarkersCacheKey;
+  List<PdfScrollbarMarker> _outlineMarkersCache = const [];
+
   /// Scroll-track chapter ticks derived from the PDF outline. A breadcrumb
   /// keeps nested headings understandable without permanently taking space
   /// from the document; it appears only in the tick's tooltip.
   List<PdfScrollbarMarker> _outlineScrollMarkers() {
-    var total = _slotCount * widget.pageSpacing;
-    for (var i = 0; i < _slotCount; i++) {
-      total += _slotMain(i);
+    final outline = _documentOutline;
+    final offsets = _ensureSlotOffsets();
+    final key = (outline, _slotOffsetsKey);
+    if (_outlineMarkersCacheKey == key) return _outlineMarkersCache;
+    final total =
+        _slotCount == 0 ? 0.0 : offsets[_slotCount] + widget.pageSpacing;
+    if (total <= 0) {
+      _outlineMarkersCacheKey = key;
+      return _outlineMarkersCache = const [];
     }
-    if (total <= 0) return const [];
     final markers = <PdfScrollbarMarker>[];
 
     void visit(List<PdfOutlineItem> items, List<String> parents) {
@@ -4230,8 +4242,9 @@ class _PdfViewerState extends State<PdfViewer>
       }
     }
 
-    visit(_documentOutline.items, const []);
-    return markers;
+    visit(outline.items, const []);
+    _outlineMarkersCacheKey = key;
+    return _outlineMarkersCache = markers;
   }
 
   /// The logical label for page [index], or its 1-based number when the
@@ -4829,15 +4842,53 @@ class _PdfViewerState extends State<PdfViewer>
   double get _trailingExtent =>
       (widget.pageSpacing + widget.trailingPadding) / _trailingScale;
 
+  Object? _slotOffsetsKey;
+  Float64List _slotOffsets = Float64List(1);
+
+  /// Prefix sums of `_scrollExtentOf(0.._slotCount-1)`: entry `s` is
+  /// `_slotStart(s)`, entry `s + 1` is the end of slot `s`'s paper, and entry
+  /// `_slotCount` is the exact total scroll extent.
+  Float64List _ensureSlotOffsets() {
+    final key = (
+      _document,
+      _pageEpoch,
+      _pages.length,
+      _layoutZoom,
+      _fitScale,
+      widget.pageSpacing,
+      widget.pageLayout,
+      _controller._viewRotation,
+      _controller._visiblePages,
+    );
+    if (_slotOffsetsKey == key) return _slotOffsets;
+    final count = _slotCount;
+    final offsets = Float64List(count + 1);
+    var acc = 0.0;
+    for (var i = 0; i < count; i++) {
+      offsets[i] = acc;
+      acc += _scrollExtentOf(i);
+    }
+    offsets[count] = acc;
+    _slotOffsetsKey = key;
+    return _slotOffsets = offsets;
+  }
+
+  Object? _pageIndexByIdentityKey;
+  Map<Object, int> _pageIndexByIdentityCache = const {};
+
+  Map<Object, int> _ensurePageIndexByIdentity() {
+    final key = (_document, _pageEpoch, _pages.length);
+    if (_pageIndexByIdentityKey == key) return _pageIndexByIdentityCache;
+    _pageIndexByIdentityKey = key;
+    return _pageIndexByIdentityCache = <Object, int>{
+      for (var i = 0; i < _pages.length; i++)
+        _pageRefs[i] ?? ('page-slot', _pageEpoch, i): i,
+    };
+  }
+
   /// The list-space offset at which [slot] begins (its leading spacing
   /// included).
-  double _slotStart(int slot) {
-    var offset = 0.0;
-    for (var i = 0; i < slot; i++) {
-      offset += _scrollExtentOf(i);
-    }
-    return offset;
-  }
+  double _slotStart(int slot) => _ensureSlotOffsets()[slot];
 
   /// Page heights scale with [_viewWidth] (see [_pageHeight]), so when the
   /// viewport width changes a fixed scroll offset maps to a different page and
@@ -4928,9 +4979,21 @@ class _PdfViewerState extends State<PdfViewer>
     // page of a spread the reader is on
     final crossCenter =
         -matrix.storage[_crossTranslate] / scale + _crossView / (2 * scale);
-    var offset = 0.0;
-    for (var slot = 0; slot < _slotCount; slot++) {
-      final slotStart = offset;
+    final offsets = _ensureSlotOffsets();
+    final spacing = widget.pageSpacing;
+    final count = _slotCount;
+    final minTarget = viewStart < center ? viewStart : center;
+    var lo = 0, hi = count;
+    while (lo < hi) {
+      final mid = (lo + hi) >> 1;
+      if (offsets[mid + 1] + spacing <= minTarget) {
+        lo = mid + 1;
+      } else {
+        hi = mid;
+      }
+    }
+    for (var slot = lo; slot < count; slot++) {
+      final slotStart = slot == 0 ? 0.0 : offsets[slot] + spacing;
       for (var position = _slotFirstPosition(slot);
           position <= _slotLastPosition(slot);
           position++) {
@@ -4954,14 +5017,14 @@ class _PdfViewerState extends State<PdfViewer>
           }
         }
       }
-      offset += _slotMain(slot) + widget.pageSpacing;
-      if (!found && center < offset) {
+      final slotEndWithSpacing = offsets[slot + 1] + spacing;
+      if (!found && center < slotEndWithSpacing) {
         current = _slotPageNear(slot, slotStart, center, crossCenter);
         found = true;
       }
       // Slots are laid out in order, so once one starts past the viewport
       // nothing after it can be visible either.
-      if (found && offset - widget.pageSpacing >= viewEnd) break;
+      if (found && offsets[slot + 1] >= viewEnd) break;
     }
     final pageChanged = current != _controller.currentPage;
     _controller._setCurrentPage(current);
@@ -5696,25 +5759,31 @@ class _PdfViewerState extends State<PdfViewer>
     // list space: the scroll offset is only along the main axis
     final contentMain = _scroll.offset + _mainOf(local);
     final point = _axisOffset(contentMain, _crossOf(local));
-    var mainStart = 0.0;
-    for (var slot = 0; slot < _slotCount; slot++) {
-      final slotMain = _slotMain(slot);
-      if (contentMain <= mainStart + slotMain || slot == _slotCount - 1) {
-        final i = _slotPageNear(slot, mainStart, contentMain, _crossOf(local));
-        final box = _pages[i].cropBox;
-        if (box.width <= 0 || box.height <= 0) return null;
-        final geometry = PdfPageGeometry(
-          cropBox: box,
-          rotation: _pages[i].rotation,
-          viewSize: Size(_pageWidth(i), _pageHeight(i)),
-        );
-        final (x, y) = geometry
-            .toPagePoint(point - Offset(_pageContentX(i), _pageContentY(i)));
-        return (i, x, y);
+    final count = _slotCount;
+    if (count == 0) return null;
+    final offsets = _ensureSlotOffsets();
+    var lo = 0, hi = count - 1;
+    while (lo < hi) {
+      final mid = (lo + hi) >> 1;
+      if (offsets[mid + 1] < contentMain) {
+        lo = mid + 1;
+      } else {
+        hi = mid;
       }
-      mainStart += slotMain + widget.pageSpacing;
     }
-    return null;
+    final slot = lo;
+    final mainStart = slot == 0 ? 0.0 : offsets[slot] + widget.pageSpacing;
+    final i = _slotPageNear(slot, mainStart, contentMain, _crossOf(local));
+    final box = _pages[i].cropBox;
+    if (box.width <= 0 || box.height <= 0) return null;
+    final geometry = PdfPageGeometry(
+      cropBox: box,
+      rotation: _pages[i].rotation,
+      viewSize: Size(_pageWidth(i), _pageHeight(i)),
+    );
+    final (x, y) = geometry
+        .toPagePoint(point - Offset(_pageContentX(i), _pageContentY(i)));
+    return (i, x, y);
   }
 
   /// Whether [local] (in list space) is over an actual page rectangle.
@@ -5728,27 +5797,34 @@ class _PdfViewerState extends State<PdfViewer>
     if (_viewWidth <= 0 || !_scroll.hasClients || _pages.isEmpty) return false;
     final contentMain = _scroll.offset + _mainOf(local);
     final contentCross = _crossOf(local);
-    var mainStart = 0.0;
-    for (var slot = 0; slot < _slotCount; slot++) {
-      final slotMain = _slotMain(slot);
-      if (contentMain < mainStart) return false; // the spacing before it
-      if (contentMain <= mainStart + slotMain) {
-        for (var position = _slotFirstPosition(slot);
-            position <= _slotLastPosition(slot);
-            position++) {
-          final i = _pageAtPosition(position);
-          final pageStart = mainStart + _mainInSlot(i);
-          final crossStart = _crossInsetOf(i);
-          if (contentMain >= pageStart &&
-              contentMain <= pageStart + _pageMain(i) &&
-              contentCross >= crossStart &&
-              contentCross <= crossStart + _pageCross(i)) {
-            return true;
-          }
-        }
-        return false;
+    final count = _slotCount;
+    if (count == 0) return false;
+    final offsets = _ensureSlotOffsets();
+    var lo = 0, hi = count;
+    while (lo < hi) {
+      final mid = (lo + hi) >> 1;
+      if (offsets[mid + 1] < contentMain) {
+        lo = mid + 1;
+      } else {
+        hi = mid;
       }
-      mainStart += slotMain + widget.pageSpacing;
+    }
+    if (lo >= count) return false;
+    final slot = lo;
+    final mainStart = slot == 0 ? 0.0 : offsets[slot] + widget.pageSpacing;
+    if (contentMain < mainStart) return false; // the spacing before it
+    for (var position = _slotFirstPosition(slot);
+        position <= _slotLastPosition(slot);
+        position++) {
+      final i = _pageAtPosition(position);
+      final pageStart = mainStart + _mainInSlot(i);
+      final crossStart = _crossInsetOf(i);
+      if (contentMain >= pageStart &&
+          contentMain <= pageStart + _pageMain(i) &&
+          contentCross >= crossStart &&
+          contentCross <= crossStart + _pageCross(i)) {
+        return true;
+      }
     }
     return false;
   }
@@ -6951,10 +7027,16 @@ class _PdfViewerState extends State<PdfViewer>
     if (_grabPanning) return; // grabbing keeps its cursor mid-drag
     final editing = widget.editing;
     final MouseCursor cursor;
+    (int, double, double)? resolvedAt;
+    var atResolved = false;
     if (editing?.isHandMode == true) {
-      final action = _annotationAt(event.localPosition);
+      atResolved = true;
+      resolvedAt = _pagePointAt(event.localPosition);
+      final action = _annotationAt(event.localPosition, at: resolvedAt);
       final notified = widget.onAnnotationTap != null &&
-          _annotationHitAt(event.localPosition, actionsOnly: false) != null;
+          _annotationHitAt(event.localPosition,
+                  actionsOnly: false, at: resolvedAt) !=
+              null;
       cursor =
           action != null || notified ? SystemMouseCursors.click : grabCursor;
     } else if (editing != null &&
@@ -6966,43 +7048,49 @@ class _PdfViewerState extends State<PdfViewer>
       // Shift held in default editing mode, or ⌘/Ctrl with the select
       // tool: a drag rubber-bands a marquee
       cursor = SystemMouseCursors.precise;
-    } else if (_pagePointAt(event.localPosition) case final at?) {
-      // One page resolution per event, shared by every probe below. Each of
-      // these used to call _pagePointAt itself - a linear page scan plus a
-      // fresh PdfPageGeometry - so a single mouse-move paid it up to four
-      // times (#403).
-      if (_annotationAt(event.localPosition, at: at) != null ||
-          (widget.onAnnotationTap != null &&
-              _annotationHitAt(event.localPosition,
-                      actionsOnly: false, at: at) !=
-                  null) ||
-          _selectableAnnotationAt(event.localPosition, at: at)) {
-        cursor = SystemMouseCursors.click;
-      } else if (_hoverTextCursorAt(event.localPosition, at: at)) {
-        cursor = SystemMouseCursors.text;
+    } else {
+      atResolved = true;
+      resolvedAt = _pagePointAt(event.localPosition);
+      if (resolvedAt != null) {
+        // One page resolution per event, shared by every probe below. Each of
+        // these used to call _pagePointAt itself - a linear page scan plus a
+        // fresh PdfPageGeometry - so a single mouse-move paid it up to four
+        // times (#403).
+        if (_annotationAt(event.localPosition, at: resolvedAt) != null ||
+            (widget.onAnnotationTap != null &&
+                _annotationHitAt(event.localPosition,
+                        actionsOnly: false, at: resolvedAt) !=
+                    null) ||
+            _selectableAnnotationAt(event.localPosition, at: resolvedAt)) {
+          cursor = SystemMouseCursors.click;
+        } else if (_hoverTextCursorAt(event.localPosition, at: resolvedAt)) {
+          cursor = SystemMouseCursors.text;
+        } else {
+          cursor = grabCursor;
+        }
       } else {
+        // Off any page. Every probe above resolves through _pagePointAt, so
+        // none of them could have matched: a mouse drag here grab-pans.
         cursor = grabCursor;
       }
-    } else {
-      // Off any page. Every probe above resolves through _pagePointAt, so
-      // none of them could have matched: a mouse drag here grab-pans.
-      cursor = grabCursor;
     }
     if (cursor != _hoverCursor) setState(() => _hoverCursor = cursor);
-    _trackHoveredNote(event.localPosition);
+    _trackHoveredNote(event.localPosition,
+        at: resolvedAt, atResolved: atResolved);
   }
 
   /// The note or commented markup topmost under [local] (list space), or
   /// null - only while a mouse hover may pop one up
   /// ([PdfViewer.showNotePopups], no drawing tool armed).
-  ({int page, PdfAnnotation note})? _noteAt(Offset local) {
+  ({int page, PdfAnnotation note})? _noteAt(Offset local,
+      {(int, double, double)? at, bool atResolved = false}) {
     if (!widget.showNotePopups || !widget.showAnnotations) return null;
     final editing = widget.editing;
     if (editing != null &&
         (editing.mode.armsPageTool || editing.isPickingColor)) {
       return null;
     }
-    final point = _pagePointAt(local);
+    final point = atResolved ? at : _pagePointAt(local);
     if (point == null) return null;
     final (i, x, y) = point;
     final hidden = widget.hiddenAnnotationSubtypes;
@@ -7032,8 +7120,9 @@ class _PdfViewerState extends State<PdfViewer>
       a.page == b.page &&
       identical(a.note.dict, b.note.dict);
 
-  void _trackHoveredNote(Offset local) {
-    final note = _noteAt(local);
+  void _trackHoveredNote(Offset local,
+      {(int, double, double)? at, bool atResolved = false}) {
+    final note = _noteAt(local, at: at, atResolved: atResolved);
     if (note == null) {
       _noteShowTimer?.cancel();
       _pendingNote = null;
@@ -9136,10 +9225,7 @@ class _PdfViewerState extends State<PdfViewer>
       // zoom transform - thin, low-contrast, and scaled or translated out
       // of view when zoomed. The viewer paints its own bar outside the
       // transform instead (_PdfScrollbar below).
-      final pageIndexByIdentity = <Object, int>{
-        for (var i = 0; i < _pages.length; i++)
-          _pageRefs[i] ?? ('page-slot', _pageEpoch, i): i,
-      };
+      final pageIndexByIdentity = _ensurePageIndexByIdentity();
       Object pageIdentity(int index) =>
           _pageRefs[index] ?? ('page-slot', _pageEpoch, index);
       Widget pageView(int index) => _PdfViewerPage(
@@ -9302,6 +9388,7 @@ class _PdfViewerState extends State<PdfViewer>
       final list = ExactExtentListView.builder(
         controller: _scroll,
         scrollDirection: widget.pageLayout.scrollAxis,
+        totalExtent: _ensureSlotOffsets()[_slotCount],
         // with a tool armed, touch drags belong to the editing overlay -
         // the list's drag recognizer would win vertical-ish strokes in
         // the arena otherwise. Desktop trackpad gestures are unaffected

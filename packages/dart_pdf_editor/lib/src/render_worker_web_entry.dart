@@ -1305,6 +1305,7 @@ Future<Uint8List?> _recordPageAsync(
   if (pageIndex < 0 || pageIndex >= document.pageCount) return null;
   final page = document.page(pageIndex);
   List<PdfRenderCommand> commands;
+  Uint8List? coldPlaceholderBuffer;
   if (!reuseTranscripts || (!decodeImages && commandLimit != null)) {
     // Long-jump previews intentionally stop early; building a full transcript
     // here would defeat their latency bound. Ordinary progressive records have
@@ -1351,25 +1352,29 @@ Future<Uint8List?> _recordPageAsync(
     );
     if (transcript == null) return null;
     commands = transcript.sourceCommands;
+    coldPlaceholderBuffer = transcript.takeInitialPlaceholderWireBuffer();
   }
+  final hasImages = commands.any((command) => command is PdfDrawImageCommand);
   // Complete the progressive linework reveal before image decoding. This is
   // the web twin of the isolate backend's fused-record prefix: one decoding
   // record supplies both the image-free first paint and the final buffer. It
   // runs on transcript hits too, where rebuilding the placeholder wire buffer
   // is still cheaper than the old second worker request and serialization.
-  if (decodeImages &&
-      onPartial != null &&
-      commands.any((command) => command is PdfDrawImageCommand)) {
-    final vector = serializeCommands(
-      commands,
-      cos: document.cos,
-      decodeImages: false,
-      maxImagePixelRatio: imagePixelRatio,
-      pageRasterPixels: pdfPageRasterPixels(page.cropBox, imagePixelRatio),
-      imageDecodeRegion: imageDecodeRegion,
-      imagePlaceholders: true,
-      compactStateScopes: true,
-    );
+  if (decodeImages && onPartial != null && hasImages) {
+    final vector = (commandLimit == null && imageDecodeRegion == null
+            ? coldPlaceholderBuffer
+            : null) ??
+        serializeCommands(
+          commands,
+          cos: document.cos,
+          decodeImages: false,
+          maxImagePixelRatio: imagePixelRatio,
+          pageRasterPixels: pdfPageRasterPixels(page.cropBox, imagePixelRatio),
+          imageDecodeRegion: imageDecodeRegion,
+          imagePlaceholders: true,
+          compactStateScopes: true,
+        );
+    coldPlaceholderBuffer = null;
     if (vector != null) onPartial(vector);
   }
   _BrowserDecodeTally? imageDecodeTally;
@@ -1414,19 +1419,25 @@ Future<Uint8List?> _recordPageAsync(
   // instead of hundreds. decodeImages false skips the decode entirely for the
   // fast vector-first pass of progressive rendering.
   final serializeClock = timings == null ? null : (Stopwatch()..start());
-  final result = serializeCommands(
-    commands,
-    cos: document.cos,
-    decodeImages: decodeImages,
-    imageDecodeFilter: _webWorkerImageDecodeFilter,
-    maxImagePixelRatio: imagePixelRatio,
-    pageRasterPixels: pdfPageRasterPixels(page.cropBox, imagePixelRatio),
-    imageDecodeRegion: imageDecodeRegion,
-    imagePlaceholders: !decodeImages,
-    commandLimit: commandLimit,
-    imageCache: imageCache,
-    compactStateScopes: true,
-  );
+  final canReuseColdBuffer = coldPlaceholderBuffer != null &&
+      commandLimit == null &&
+      imageDecodeRegion == null &&
+      (!decodeImages || !hasImages);
+  final result = canReuseColdBuffer
+      ? coldPlaceholderBuffer
+      : serializeCommands(
+          commands,
+          cos: document.cos,
+          decodeImages: decodeImages,
+          imageDecodeFilter: _webWorkerImageDecodeFilter,
+          maxImagePixelRatio: imagePixelRatio,
+          pageRasterPixels: pdfPageRasterPixels(page.cropBox, imagePixelRatio),
+          imageDecodeRegion: imageDecodeRegion,
+          imagePlaceholders: !decodeImages,
+          commandLimit: commandLimit,
+          imageCache: imageCache,
+          compactStateScopes: true,
+        );
   if (serializeClock != null) {
     serializeClock.stop();
     timings!.serializeUs += serializeClock.elapsedMicroseconds;

@@ -829,15 +829,62 @@ PdfDecodedPixels? cropDownsamplePdfDecodedPixels(
       sourceY + sourceHeight > decoded.height) {
     return null;
   }
-  final cropped = Uint8List(sourceWidth * sourceHeight * 4);
-  for (var y = 0; y < sourceHeight; y++) {
-    final srcOffset = ((sourceY + y) * decoded.width + sourceX) * 4;
-    final dstOffset = y * sourceWidth * 4;
-    cropped.setRange(
-        dstOffset, dstOffset + sourceWidth * 4, decoded.rgba, srcOffset);
+  var tw = targetWidth < 1 ? 1 : targetWidth;
+  var th = targetHeight < 1 ? 1 : targetHeight;
+  if (tw >= sourceWidth && th >= sourceHeight) {
+    final cropped = Uint8List(sourceWidth * sourceHeight * 4);
+    final srcStride = decoded.width * 4;
+    final rowBytes = sourceWidth * 4;
+    for (var y = 0; y < sourceHeight; y++) {
+      final srcOffset = (sourceY + y) * srcStride + sourceX * 4;
+      final dstOffset = y * rowBytes;
+      cropped.setRange(
+          dstOffset, dstOffset + rowBytes, decoded.rgba, srcOffset);
+    }
+    return PdfDecodedPixels(cropped, sourceWidth, sourceHeight);
   }
-  final pixels = PdfDecodedPixels(cropped, sourceWidth, sourceHeight);
-  return downsamplePdfDecodedPixels(pixels, targetWidth, targetHeight);
+  if (tw > sourceWidth) tw = sourceWidth;
+  if (th > sourceHeight) th = sourceHeight;
+
+  // Fused crop + box-filter downsample: reads directly from [decoded.rgba]
+  // without allocating an intermediate cropped RGBA buffer.
+  final scaleT0 = PdfPerf.begin();
+  try {
+    final src = decoded.rgba;
+    final fullW = decoded.width;
+    final dst = Uint8List(tw * th * 4);
+    var di = 0;
+    for (var ty = 0; ty < th; ty++) {
+      final sy0 = sourceY + ty * sourceHeight ~/ th;
+      var sy1 = sourceY + (ty + 1) * sourceHeight ~/ th;
+      if (sy1 <= sy0) sy1 = sy0 + 1;
+      for (var tx = 0; tx < tw; tx++) {
+        final sx0 = sourceX + tx * sourceWidth ~/ tw;
+        var sx1 = sourceX + (tx + 1) * sourceWidth ~/ tw;
+        if (sx1 <= sx0) sx1 = sx0 + 1;
+        var r = 0, g = 0, b = 0, a = 0, n = 0;
+        for (var sy = sy0; sy < sy1; sy++) {
+          var si = (sy * fullW + sx0) * 4;
+          for (var sx = sx0; sx < sx1; sx++) {
+            r += src[si];
+            g += src[si + 1];
+            b += src[si + 2];
+            a += src[si + 3];
+            si += 4;
+            n++;
+          }
+        }
+        dst[di] = r ~/ n;
+        dst[di + 1] = g ~/ n;
+        dst[di + 2] = b ~/ n;
+        dst[di + 3] = a ~/ n;
+        di += 4;
+      }
+    }
+    return PdfDecodedPixels(dst, tw, th);
+  } finally {
+    PdfPerf.end(PdfPerfPhase.imageDownsample, scaleT0);
+  }
 }
 
 /// Decodes a simple Flate/raw or CCITT image directly to
@@ -1401,6 +1448,35 @@ PdfDecodedPixels? _scaledGray1Region(
       colorKey != null && 1 >= colorKey[0].$1 && 1 <= colorKey[0].$2 ? 0 : 255;
   final premultiplied0 = alpha0 == 0 ? 0 : values.$1;
   final premultiplied1 = alpha1 == 0 ? 0 : values.$2;
+
+  // Fast path: opaque 1-bit gray with standard [0 1] or [1 0] decode reuses
+  // [_stencilCoverage]'s 32-bit blank-word skipping + popcount LUT, producing
+  // byte-identical area-averaged pixels without a per-bit inner loop.
+  if (targetWidth <= sourceWidth &&
+      targetHeight <= sourceHeight &&
+      alpha0 == 255 &&
+      alpha1 == 255 &&
+      ((premultiplied0 == 0 && premultiplied1 == 255) ||
+          (premultiplied0 == 255 && premultiplied1 == 0))) {
+    final coverage = _stencilCoverage(
+      data,
+      width,
+      premultiplied1 == 255,
+      sourceX,
+      sourceY,
+      sourceWidth,
+      sourceHeight,
+      targetWidth,
+      targetHeight,
+    );
+    final out = Uint8List(targetWidth * targetHeight * 4);
+    for (var i = 0, di = 0; i < coverage.length; i++, di += 4) {
+      final v = coverage[i];
+      out[di] = out[di + 1] = out[di + 2] = v;
+      out[di + 3] = 255;
+    }
+    return PdfDecodedPixels(out, targetWidth, targetHeight);
+  }
 
   // Match [downsamplePdfDecodedPixels]' area-average exactly, but count the
   // two possible packed samples instead of first expanding every source pixel
@@ -2035,17 +2111,30 @@ int _bilinearByteFixed(
   return (tw, th);
 }
 
+/// Exact integer `t ~/ 255` for `0 <= t <= 65025` (every `c * a` with
+/// `0 <= c, a <= 255`), avoiding per-channel integer division.
+@pragma('vm:prefer-inline')
+@pragma('dart2js:prefer-inline')
+int _div255(int t) => (t + (t >> 8) + 1) >> 8;
+
 /// Premultiplies straight-alpha RGBA in place. `decodeImageFromPixels` treats
 /// rgba8888 as premultiplied, so straight alpha would make transparent-but-
 /// colored pixels (a white backdrop under an /SMask cutout) composite
 /// additively as solid color.
 void pdfPremultiplyRgba(Uint8List rgba) {
-  for (var i = 0; i < rgba.length; i += 4) {
+  final len = rgba.length;
+  for (var i = 0; i < len; i += 4) {
     final a = rgba[i + 3];
     if (a == 255) continue;
-    rgba[i] = rgba[i] * a ~/ 255;
-    rgba[i + 1] = rgba[i + 1] * a ~/ 255;
-    rgba[i + 2] = rgba[i + 2] * a ~/ 255;
+    if (a == 0) {
+      rgba[i] = 0;
+      rgba[i + 1] = 0;
+      rgba[i + 2] = 0;
+      continue;
+    }
+    rgba[i] = _div255(rgba[i] * a);
+    rgba[i + 1] = _div255(rgba[i + 1] * a);
+    rgba[i + 2] = _div255(rgba[i + 2] * a);
   }
 }
 
@@ -2177,7 +2266,6 @@ _DctCmykImage? _decodeDctCmyk(
     return null;
   }
 
-  final out = Uint8List(width * height * 4);
   final component1 = jpeg.components[0];
   final component2 = jpeg.components[1];
   final component3 = jpeg.components[2];
@@ -2251,6 +2339,7 @@ _DctCmykImage? _decodeDctCmyk(
     return _DctCmykImage(out, tw, th);
   }
 
+  final out = Uint8List(width * height * 4);
   for (var y = 0; y < height; y++) {
     final y1 = y >> component1.vScaleShift;
     final y2 = y >> component2.vScaleShift;
@@ -2876,60 +2965,134 @@ void pdfApplyImageDecodeAndColorKey(Uint8List rgba, int components,
   required bool premultiply,
 }) {
   final matte = mask.matte;
-  if (mask.width * mask.height <= width * height) {
+  final mw = mask.width;
+  final mh = mask.height;
+  final maskAlpha = mask.alpha;
+  final stride = mask.sampleStride;
+
+  // Fast path: same-size mask (overwhelming common case) walks linearly with
+  // zero per-pixel divisions or coordinate remapping.
+  if (mw == width && mh == height) {
+    final len = width * height * 4;
+    for (var i = 0, m = 0; i < len; i += 4, m += stride) {
+      final a = maskAlpha[m];
+      rgba[i + 3] = a;
+      if (a == 255) continue;
+      if (a == 0) {
+        if (premultiply) {
+          rgba[i] = 0;
+          rgba[i + 1] = 0;
+          rgba[i + 2] = 0;
+        }
+        continue;
+      }
+      if (matte != null) {
+        _unpreblend(rgba, i, a, matte);
+      }
+      if (premultiply) {
+        rgba[i] = _div255(rgba[i] * a);
+        rgba[i + 1] = _div255(rgba[i + 1] * a);
+        rgba[i + 2] = _div255(rgba[i + 2] * a);
+      }
+    }
+    return (rgba, width, height);
+  }
+
+  if (mw * mh <= width * height) {
+    final maskXs = Int32List(width);
+    for (var x = 0; x < width; x++) {
+      maskXs[x] = (x * mw ~/ width) * stride;
+    }
     for (var y = 0; y < height; y++) {
-      final maskY = y * mask.height ~/ height;
-      for (var x = 0; x < width; x++) {
-        final maskX = x * mask.width ~/ width;
-        final i = (y * width + x) * 4;
-        final a = mask.alpha[(maskY * mask.width + maskX) * mask.sampleStride];
+      final maskRow = (y * mh ~/ height) * mw * stride;
+      var i = y * width * 4;
+      for (var x = 0; x < width; x++, i += 4) {
+        final a = maskAlpha[maskRow + maskXs[x]];
         rgba[i + 3] = a;
-        if (matte != null && a > 0 && a < 255) {
+        if (a == 255) continue;
+        if (a == 0) {
+          if (premultiply) {
+            rgba[i] = 0;
+            rgba[i + 1] = 0;
+            rgba[i + 2] = 0;
+          }
+          continue;
+        }
+        if (matte != null) {
           _unpreblend(rgba, i, a, matte);
         }
-        if (premultiply && a != 255) {
-          rgba[i] = rgba[i] * a ~/ 255;
-          rgba[i + 1] = rgba[i + 1] * a ~/ 255;
-          rgba[i + 2] = rgba[i + 2] * a ~/ 255;
+        if (premultiply) {
+          rgba[i] = _div255(rgba[i] * a);
+          rgba[i + 1] = _div255(rgba[i + 1] * a);
+          rgba[i + 2] = _div255(rgba[i + 2] * a);
         }
       }
     }
     return (rgba, width, height);
   }
-  final mw = mask.width;
-  final mh = mask.height;
+
+  // Higher-resolution mask: hoist horizontal lookup tables once and read mask
+  // alpha first so fully transparent pixels skip RGB bilinear interpolation.
   final out = Uint8List(mw * mh * 4);
+  final x0Off = Int32List(mw);
+  final x1Off = Int32List(mw);
+  final wxTable = Int32List(mw);
+  final maxX = width - 1;
+  final maxY = height - 1;
+  for (var mx = 0; mx < mw; mx++) {
+    final fx = (mx + 0.5) * width / mw - 0.5;
+    final x0 = fx.floor();
+    final wx = _fixedImageWeight(fx - x0);
+    final x0c = x0 < 0 ? 0 : (x0 > maxX ? maxX : x0);
+    final x1 = x0 + 1;
+    final x1c = x1 < 0 ? 0 : (x1 > maxX ? maxX : x1);
+    x0Off[mx] = x0c * 4;
+    x1Off[mx] = x1c * 4;
+    wxTable[mx] = wx;
+  }
+  final rowStride = width * 4;
   for (var my = 0; my < mh; my++) {
     final fy = (my + 0.5) * height / mh - 0.5;
     final y0 = fy.floor();
-    final wy = fy - y0;
-    final y0c = y0.clamp(0, height - 1);
-    final y1c = (y0 + 1).clamp(0, height - 1);
-    for (var mx = 0; mx < mw; mx++) {
-      final fx = (mx + 0.5) * width / mw - 0.5;
-      final x0 = fx.floor();
-      final wx = fx - x0;
-      final x0c = x0.clamp(0, width - 1);
-      final x1c = (x0 + 1).clamp(0, width - 1);
-      final i00 = (y0c * width + x0c) * 4;
-      final i01 = (y0c * width + x1c) * 4;
-      final i10 = (y1c * width + x0c) * 4;
-      final i11 = (y1c * width + x1c) * 4;
-      final o = (my * mw + mx) * 4;
-      for (var c = 0; c < 3; c++) {
-        final top = rgba[i00 + c] * (1 - wx) + rgba[i01 + c] * wx;
-        final bot = rgba[i10 + c] * (1 - wx) + rgba[i11 + c] * wx;
-        out[o + c] = (top * (1 - wy) + bot * wy).round().clamp(0, 255);
+    final wy = _fixedImageWeight(fy - y0);
+    final y0c = y0 < 0 ? 0 : (y0 > maxY ? maxY : y0);
+    final y1 = y0 + 1;
+    final y1c = y1 < 0 ? 0 : (y1 > maxY ? maxY : y1);
+    final row0 = y0c * rowStride;
+    final row1 = y1c * rowStride;
+    var o = my * mw * 4;
+    var m = my * mw * stride;
+    for (var mx = 0; mx < mw; mx++, o += 4, m += stride) {
+      final a = maskAlpha[m];
+      if (a == 0 && premultiply) {
+        // [out] is zero-initialized; premultiplied alpha-0 pixel is (0,0,0,0).
+        continue;
       }
-      final a = mask.alpha[(my * mw + mx) * mask.sampleStride];
+      final xo0 = x0Off[mx];
+      final xo1 = x1Off[mx];
+      final wx = wxTable[mx];
+      final i00 = row0 + xo0;
+      final i01 = row0 + xo1;
+      final i10 = row1 + xo0;
+      final i11 = row1 + xo1;
+      final r = _bilinearByteFixed(
+          rgba[i00], rgba[i01], rgba[i10], rgba[i11], wx, wy);
+      final g = _bilinearByteFixed(
+          rgba[i00 + 1], rgba[i01 + 1], rgba[i10 + 1], rgba[i11 + 1], wx, wy);
+      final b = _bilinearByteFixed(
+          rgba[i00 + 2], rgba[i01 + 2], rgba[i10 + 2], rgba[i11 + 2], wx, wy);
+      out[o] = r;
+      out[o + 1] = g;
+      out[o + 2] = b;
       out[o + 3] = a;
-      if (matte != null && a > 0 && a < 255) {
+      if (a == 255) continue;
+      if (matte != null && a > 0) {
         _unpreblend(out, o, a, matte);
       }
-      if (premultiply && a != 255) {
-        out[o] = out[o] * a ~/ 255;
-        out[o + 1] = out[o + 1] * a ~/ 255;
-        out[o + 2] = out[o + 2] * a ~/ 255;
+      if (premultiply) {
+        out[o] = _div255(out[o] * a);
+        out[o + 1] = _div255(out[o + 1] * a);
+        out[o + 2] = _div255(out[o + 2] * a);
       }
     }
   }
@@ -3830,8 +3993,6 @@ Uint8List? _indexedToRgba(CosDocument cos, CosDictionary dict, Uint8List data,
   }
   // Unpack one source row of samples at a time; 8-bit rows are read in place.
   final samples = bits == 8 ? null : Uint8List(width);
-  final perByte = 8 ~/ bits;
-  final mask = entryCount - 1;
   final x0s = Int32List(tw);
   final x1s = Int32List(tw);
   for (var tx = 0; tx < tw; tx++) {
@@ -3859,9 +4020,55 @@ Uint8List? _indexedToRgba(CosDocument cos, CosDictionary dict, Uint8List data,
         line = data;
         base = row;
       } else {
-        for (var x = 0; x < width; x++) {
-          final byte = data[row + x ~/ perByte];
-          samples[x] = (byte >> (8 - bits * (x % perByte + 1))) & mask;
+        if (bits == 4) {
+          var x = 0;
+          var bi = row;
+          final pairs = width >> 1;
+          for (var k = 0; k < pairs; k++) {
+            final v = data[bi++];
+            samples[x++] = v >> 4;
+            samples[x++] = v & 0x0F;
+          }
+          if (x < width) samples[x] = data[bi] >> 4;
+        } else if (bits == 2) {
+          var x = 0;
+          var bi = row;
+          final quads = width >> 2;
+          for (var k = 0; k < quads; k++) {
+            final v = data[bi++];
+            samples[x++] = v >> 6;
+            samples[x++] = (v >> 4) & 3;
+            samples[x++] = (v >> 2) & 3;
+            samples[x++] = v & 3;
+          }
+          if (x < width) {
+            final v = data[bi];
+            for (var shift = 6; x < width; shift -= 2) {
+              samples[x++] = (v >> shift) & 3;
+            }
+          }
+        } else {
+          // bits == 1
+          var x = 0;
+          var bi = row;
+          final full = width >> 3;
+          for (var k = 0; k < full; k++) {
+            final v = data[bi++];
+            samples[x++] = (v >> 7) & 1;
+            samples[x++] = (v >> 6) & 1;
+            samples[x++] = (v >> 5) & 1;
+            samples[x++] = (v >> 4) & 1;
+            samples[x++] = (v >> 3) & 1;
+            samples[x++] = (v >> 2) & 1;
+            samples[x++] = (v >> 1) & 1;
+            samples[x++] = v & 1;
+          }
+          if (x < width) {
+            final v = data[bi];
+            for (var shift = 7; x < width; shift--) {
+              samples[x++] = (v >> shift) & 1;
+            }
+          }
         }
         line = samples;
         base = 0;
@@ -3893,10 +4100,24 @@ Uint8List? _indexedToRgba(CosDocument cos, CosDictionary dict, Uint8List data,
   return (rgba: out, width: tw, height: th);
 }
 
+/// Document-scoped cache of decoded /Indexed RGB palettes, keyed by the
+/// color-space [CosArray] and indexed by [PdfRenderingIntent.index]. Avoids
+/// re-running ICC/DeviceN/CMYK palette conversion on shared palettes or tiled
+/// indexed images.
+final Expando<Map<CosArray, List<(Uint8List, int)?>>> _indexedPaletteCache =
+    Expando<Map<CosArray, List<(Uint8List, int)?>>>('pdfIndexedPalettes');
+
 (Uint8List, int)? _indexedPalette(CosDocument cos, CosDictionary dict,
     {PdfRenderingIntent intent = PdfRenderingIntent.relativeColorimetric}) {
   final space = cos.resolve(dict['ColorSpace']);
   if (space is! CosArray || space.length < 4) return null;
+  final docCache =
+      _indexedPaletteCache[cos] ??= <CosArray, List<(Uint8List, int)?>>{};
+  final byIntent = docCache[space];
+  if (byIntent != null) {
+    final hit = byIntent[intent.index];
+    if (hit != null) return hit;
+  }
   // A Lab base palette is decoded through the CIE machinery - without this it
   // falls through to DeviceGray and the L*/a*/b* triples read as three
   // separate gray samples, banding a smooth gradient into diagonal stripes.
@@ -3951,12 +4172,14 @@ Uint8List? _indexedToRgba(CosDocument cos, CosDictionary dict, Uint8List data,
   // it in [_indexedToRgba] a checked, out-of-line `$indexSet`.
   final paletteCount = lookup.length ~/ components;
   final palette = Uint8List(paletteCount * 3);
+  final colorContext = PdfColorContext.forDocument(cos);
+  final managedBase = tintBase ?? iccBase;
   for (var p = 0; p < paletteCount; p++) {
     final src = p * components;
     if (labBase != null) {
       final samples = [for (var c = 0; c < components; c++) lookup[src + c]];
       final fallback = labBase.toSrgbFromSamples(samples);
-      final color = PdfColorContext.forDocument(cos).pcsToSrgb(
+      final color = colorContext.pcsToSrgb(
           labBase.toPcsFromSamples(samples), fallback,
           intent: intent);
       palette[p * 3] = clampByte((color.red * 255).round());
@@ -3964,7 +4187,6 @@ Uint8List? _indexedToRgba(CosDocument cos, CosDictionary dict, Uint8List data,
       palette[p * 3 + 2] = clampByte((color.blue * 255).round());
       continue;
     }
-    final managedBase = tintBase ?? iccBase;
     if (managedBase != null) {
       final color = managedBase.toSrgbFromSamplesIntent(
           [for (var c = 0; c < components; c++) lookup[src + c]], intent);
@@ -3981,18 +4203,20 @@ Uint8List? _indexedToRgba(CosDocument cos, CosDictionary dict, Uint8List data,
       case 1:
         palette[p * 3] = palette[p * 3 + 1] = palette[p * 3 + 2] = lookup[src];
       case 4:
-        final color = PdfColorContext.forDocument(cos).deviceCmyk(
-            lookup[src] / 255,
-            lookup[src + 1] / 255,
-            lookup[src + 2] / 255,
-            lookup[src + 3] / 255,
+        final color = colorContext.deviceCmyk(lookup[src] / 255,
+            lookup[src + 1] / 255, lookup[src + 2] / 255, lookup[src + 3] / 255,
             intent: intent);
         palette[p * 3] = (color.red * 255).round();
         palette[p * 3 + 1] = (color.green * 255).round();
         palette[p * 3 + 2] = (color.blue * 255).round();
     }
   }
-  return (palette, paletteCount);
+  final result = (palette, paletteCount);
+  final slots = byIntent ??
+      (docCache[space] = List<(Uint8List, int)?>.filled(
+          PdfRenderingIntent.values.length, null));
+  slots[intent.index] = result;
+  return result;
 }
 
 /// Maps the image's /ColorSpace to the device family used for decoding.

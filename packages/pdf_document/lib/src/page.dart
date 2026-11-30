@@ -228,18 +228,23 @@ class PdfPage {
 
   PdfRect? _toRect(CosArray? array) {
     if (array == null || array.length < 4) return null;
-    final values = <double>[];
-    for (var i = 0; i < 4; i++) {
-      final n = document.cos.resolve(array[i]);
-      if (n is CosInteger) {
-        values.add(n.value.toDouble());
-      } else if (n is CosReal) {
-        values.add(n.value);
-      } else {
-        return null;
-      }
+    final cos = document.cos;
+    double? numAt(int i) {
+      final n = cos.resolve(array[i]);
+      if (n is CosInteger) return n.value.toDouble();
+      if (n is CosReal) return n.value;
+      return null;
     }
-    return PdfRect.normalized(values[0], values[1], values[2], values[3]);
+
+    final v0 = numAt(0);
+    if (v0 == null) return null;
+    final v1 = numAt(1);
+    if (v1 == null) return null;
+    final v2 = numAt(2);
+    if (v2 == null) return null;
+    final v3 = numAt(3);
+    if (v3 == null) return null;
+    return PdfRect.normalized(v0, v1, v2, v3);
   }
 
   bool _hasArea(PdfRect? rect) =>

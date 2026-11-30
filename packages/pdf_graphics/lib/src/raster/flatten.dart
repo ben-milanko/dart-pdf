@@ -182,17 +182,18 @@ class FlatBounds {
 List<FlatSubpath> flattenPath(PdfPath path, PdfMatrix transform,
     {double tolerance = 0.25}) {
   final out = <FlatSubpath>[];
-  DoubleBuilder? current;
+  final scratch = DoubleBuilder(64);
+  var hasSubpath = false;
   var closed = false;
   var startX = 0.0, startY = 0.0;
   var lastX = 0.0, lastY = 0.0;
 
   void finish() {
-    final done = current;
-    if (done != null && done.length >= 4) {
-      out.add(FlatSubpath(Float64List.fromList(done.view), closed: closed));
+    if (hasSubpath && scratch.length >= 4) {
+      out.add(FlatSubpath(Float64List.fromList(scratch.view), closed: closed));
     }
-    current = null;
+    scratch.clear();
+    hasSubpath = false;
     closed = false;
   }
 
@@ -201,22 +202,22 @@ List<FlatSubpath> flattenPath(PdfPath path, PdfMatrix transform,
   // entry per path, only to be read once here.
   final reader = path.cursor();
   while (reader.moveNext()) {
-    final cur = current;
     switch (reader.verb) {
       case PdfPathVerb.moveTo:
         finish();
         final x = reader.x1, y = reader.y1;
         lastX = startX = transform.transformX(x, y);
         lastY = startY = transform.transformY(x, y);
-        current = DoubleBuilder(64)..add2(startX, startY);
+        hasSubpath = true;
+        scratch.add2(startX, startY);
       case PdfPathVerb.lineTo:
-        if (cur == null) continue;
+        if (!hasSubpath) continue;
         final x = reader.x1, y = reader.y1;
         lastX = transform.transformX(x, y);
         lastY = transform.transformY(x, y);
-        cur.add2(lastX, lastY);
+        scratch.add2(lastX, lastY);
       case PdfPathVerb.cubicTo:
-        if (cur == null) continue;
+        if (!hasSubpath) continue;
         final x1 = transform.transformX(reader.x1, reader.y1);
         final y1 = transform.transformY(reader.x1, reader.y1);
         final x2 = transform.transformX(reader.x2, reader.y2);
@@ -235,15 +236,15 @@ List<FlatSubpath> flattenPath(PdfPath path, PdfMatrix transform,
           final mt = 1 - t;
           final a = mt * mt * mt, b = 3 * mt * mt * t, c = 3 * mt * t * t;
           final e = t * t * t;
-          cur.add2(a * lastX + b * x1 + c * x2 + e * x3,
+          scratch.add2(a * lastX + b * x1 + c * x2 + e * x3,
               a * lastY + b * y1 + c * y2 + e * y3);
         }
         lastX = x3;
         lastY = y3;
       case PdfPathVerb.close:
-        if (cur == null) continue;
+        if (!hasSubpath) continue;
         if (lastX != startX || lastY != startY) {
-          cur.add2(startX, startY);
+          scratch.add2(startX, startY);
         }
         closed = true;
         lastX = startX;

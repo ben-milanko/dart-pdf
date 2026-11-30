@@ -888,11 +888,8 @@ class PdfAnnotation {
         cssSources.add(match.group(1)!);
       }
     }
-    String? cssValue(String property) {
-      final re = RegExp(
-        '(?:^|;)\\s*${RegExp.escape(property)}\\s*:\\s*([^;]+)',
-        caseSensitive: false,
-      );
+    String? cssValue(RegExp re) {
+      if (cssSources.isEmpty) return null;
       for (final source in cssSources) {
         final value = re.firstMatch(source)?.group(1)?.trim();
         if (value != null && value.isNotEmpty) return value;
@@ -908,17 +905,17 @@ class PdfAnnotation {
     }
 
     final underlineFlag = cos.resolve(dict[kPdfFreeTextUnderlineKey]);
-    final cssAlign = switch (cssValue('text-align')?.toLowerCase()) {
+    final cssAlign = switch (cssValue(_cssTextAlignRe)?.toLowerCase()) {
       'center' => PdfTextAlign.center,
       'right' || 'end' => PdfTextAlign.right,
       'left' || 'start' => PdfTextAlign.left,
       _ => null,
     };
     final cssLineSpacing =
-        _cssLineSpacing(cssValue('line-height'), fontSize: size);
-    final cssCharSpacing = _cssPoints(cssValue('letter-spacing'));
-    final cssHorizontalScale = _cssPercent(cssValue('font-stretch'));
-    final cssDecoration = cssValue('text-decoration')?.toLowerCase();
+        _cssLineSpacing(cssValue(_cssLineHeightRe), fontSize: size);
+    final cssCharSpacing = _cssPoints(cssValue(_cssLetterSpacingRe));
+    final cssHorizontalScale = _cssPercent(cssValue(_cssFontStretchRe));
+    final cssDecoration = cssValue(_cssTextDecorationRe)?.toLowerCase();
     return PdfFreeTextStyle(
       fontName: tf.group(1)!,
       fontSize: size,
@@ -1113,6 +1110,26 @@ final RegExp _daUpperRgRe = RegExp(r'([\d.]+)\s+([\d.]+)\s+([\d.]+)\s+RG\b');
 final RegExp _daGrayRe = RegExp(r'([\d.]+)\s+g\b');
 final RegExp _htmlStyleRe = RegExp(
   r'''style\s*=\s*["']([^"']*)["']''',
+  caseSensitive: false,
+);
+final RegExp _cssTextAlignRe = RegExp(
+  r'(?:^|;)\s*text-align\s*:\s*([^;]+)',
+  caseSensitive: false,
+);
+final RegExp _cssLineHeightRe = RegExp(
+  r'(?:^|;)\s*line-height\s*:\s*([^;]+)',
+  caseSensitive: false,
+);
+final RegExp _cssLetterSpacingRe = RegExp(
+  r'(?:^|;)\s*letter-spacing\s*:\s*([^;]+)',
+  caseSensitive: false,
+);
+final RegExp _cssFontStretchRe = RegExp(
+  r'(?:^|;)\s*font-stretch\s*:\s*([^;]+)',
+  caseSensitive: false,
+);
+final RegExp _cssTextDecorationRe = RegExp(
+  r'(?:^|;)\s*text-decoration\s*:\s*([^;]+)',
   caseSensitive: false,
 );
 final RegExp _cssLengthRe = RegExp(
@@ -1698,6 +1715,9 @@ class PdfDestination {
     return PdfDestination(pageIndex: pageIndex, fit: fit, params: params);
   }
 
+  static final Expando<Map<String, CosObject>> _namedDestsCache =
+      Expando<Map<String, CosObject>>('PdfDestination.namedDests');
+
   static CosObject? _lookupNamed(PdfDocument document, String name) {
     final cos = document.cos;
     // PDF 1.1 kept named destinations in a plain catalog /Dests dictionary
@@ -1709,34 +1729,41 @@ class PdfDestination {
     if (names is CosDictionary) {
       final tree = cos.resolve(names['Dests']);
       if (tree is CosDictionary) {
-        return _searchNameTree(cos, tree, name, <CosDictionary>{});
+        final map = _namedDestsCache[tree] ??= _collectNameTree(cos, tree);
+        return map[name];
       }
     }
     return null;
   }
 
-  /// Linear name-tree walk; /Limits-guided binary search is an
+  /// Collects all name-tree entries once into a flat map (avoiding O(N²)
+  /// traversals on link-heavy documents); /Limits-guided binary search is an
   /// optimization real-world files often get wrong, so stay lenient.
-  static CosObject? _searchNameTree(CosDocument cos, CosDictionary node,
-      String name, Set<CosDictionary> visited) {
-    if (!visited.add(node)) return null;
-    final entries = cos.resolve(node['Names']);
-    if (entries is CosArray) {
-      for (var i = 0; i + 1 < entries.length; i += 2) {
-        final key = cos.resolve(entries[i]);
-        if (key is CosString && key.text == name) return entries[i + 1];
+  static Map<String, CosObject> _collectNameTree(
+      CosDocument cos, CosDictionary root) {
+    final out = <String, CosObject>{};
+    final visited = <CosDictionary>{};
+    void walk(CosDictionary node) {
+      if (!visited.add(node)) return;
+      final entries = cos.resolve(node['Names']);
+      if (entries is CosArray) {
+        for (var i = 0; i + 1 < entries.length; i += 2) {
+          final key = cos.resolve(entries[i]);
+          if (key is CosString) {
+            out[key.text] ??= entries[i + 1];
+          }
+        }
       }
-    }
-    final kids = cos.resolve(node['Kids']);
-    if (kids is CosArray) {
-      for (final kid in kids.items) {
-        final child = cos.resolve(kid);
-        if (child is CosDictionary) {
-          final found = _searchNameTree(cos, child, name, visited);
-          if (found != null) return found;
+      final kids = cos.resolve(node['Kids']);
+      if (kids is CosArray) {
+        for (final kid in kids.items) {
+          final child = cos.resolve(kid);
+          if (child is CosDictionary) walk(child);
         }
       }
     }
-    return null;
+
+    walk(root);
+    return out;
   }
 }

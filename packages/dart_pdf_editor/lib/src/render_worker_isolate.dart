@@ -2092,7 +2092,7 @@ class _BinCommandEntry {
   }
 
   List<PdfRenderCommand> commandsForDetail(PdfRect region) {
-    final buildGrid = wireCommands.length > pdfDetailRegionLinearMaxCommands;
+    final buildGrid = wireCommands.length >= pdfDetailRegionGridMinCommands;
     final index = regionIndex(
       maxCommands: buildGrid
           ? pdfDetailRegionGridMaxCommands

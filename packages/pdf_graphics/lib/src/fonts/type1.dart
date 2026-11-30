@@ -40,9 +40,11 @@ class Type1Font {
   /// Real outline for a glyph name, in em units (y-up), or null when the
   /// glyph is absent or draws nothing.
   PdfPath? outlineForName(String name) {
-    return _outlineCache.putIfAbsent(name, () {
-      final charString = _charStrings[name];
-      if (charString == null) return null;
+    final hit = _outlineCache[name];
+    if (hit != null || _outlineCache.containsKey(name)) return hit;
+    PdfPath? result;
+    final charString = _charStrings[name];
+    if (charString != null) {
       try {
         final runner = _Type1Runner(
           subrs: _subrs,
@@ -51,11 +53,13 @@ class Type1Font {
         );
         runner.run(charString);
         _advanceCache[name] = runner.width * _fontMatrix[0].abs();
-        return runner.segments.isEmpty ? null : PdfPath(runner.segments);
+        result = runner.segments.isEmpty ? null : PdfPath(runner.segments);
       } on Object {
-        return null;
+        result = null;
       }
-    });
+    }
+    _outlineCache[name] = result;
+    return result;
   }
 
   /// Advance width for a glyph name in em units (from hsbw); null if unknown.
@@ -196,15 +200,15 @@ class Type1Font {
       }
       return result;
     }
-    for (final d
-        in RegExp(r'dup\s+(\d+)\s*/(\S+)\s+put').allMatches(text)) {
+    for (final d in RegExp(r'dup\s+(\d+)\s*/(\S+)\s+put').allMatches(text)) {
       result[int.parse(d.group(1)!)] = d.group(2)!;
     }
     return result;
   }
 
-  static String? _standardName(int code) =>
-      code >= 32 && code <= 126 ? winAnsiGlyphName(code) : standardGlyphName(code);
+  static String? _standardName(int code) => code >= 32 && code <= 126
+      ? winAnsiGlyphName(code)
+      : standardGlyphName(code);
 
   // ---------- private-dict parsing ----------
 
@@ -218,16 +222,16 @@ class Type1Font {
   static List<Uint8List?> _parseSubrs(Uint8List data, int lenIV) {
     final header = _indexOfString(data, '/Subrs', 0);
     if (header < 0) return const [];
-    final countMatch = RegExp(r'/Subrs\s+(\d+)')
-        .firstMatch(String.fromCharCodes(data, header, _min(header + 40, data.length)));
+    final countMatch = RegExp(r'/Subrs\s+(\d+)').firstMatch(
+        String.fromCharCodes(data, header, _min(header + 40, data.length)));
     final count = countMatch == null ? 0 : int.parse(countMatch.group(1)!);
     final subrs = List<Uint8List?>.filled(count <= 0 ? 0 : count, null);
+    final cs = _indexOfString(data, '/CharStrings', header);
     var p = header;
     while (true) {
       final dup = _indexOfString(data, 'dup ', p);
       if (dup < 0) break;
       // stop once we leave the Subrs section for CharStrings
-      final cs = _indexOfString(data, '/CharStrings', header);
       if (cs >= 0 && dup > cs) break;
       final entry = _readBinaryEntry(data, dup + 4);
       if (entry == null) break;
@@ -324,7 +328,12 @@ class Type1Font {
   static final List<int> _eexecKeyword = 'eexec'.codeUnits;
 
   static bool _isWhitespace(int c) =>
-      c == 0x20 || c == 0x09 || c == 0x0A || c == 0x0D || c == 0x0C || c == 0x00;
+      c == 0x20 ||
+      c == 0x09 ||
+      c == 0x0A ||
+      c == 0x0D ||
+      c == 0x0C ||
+      c == 0x00;
 
   static bool _isDelimiter(int c) =>
       _isWhitespace(c) ||
@@ -421,7 +430,8 @@ class _Type1Runner {
           _stack.add((-(b - 251) * 256 - cs[p++] - 108).toDouble());
         } else {
           // 255: 32-bit signed integer (not 16.16 fixed - that's Type 2).
-          var v = (cs[p] << 24) | (cs[p + 1] << 16) | (cs[p + 2] << 8) | cs[p + 3];
+          var v =
+              (cs[p] << 24) | (cs[p + 1] << 16) | (cs[p + 2] << 8) | cs[p + 3];
           if (v > 0x7FFFFFFF) v -= 0x100000000;
           p += 4;
           _stack.add(v.toDouble());
@@ -623,8 +633,8 @@ class _Type1Runner {
     segments.add(PdfLineTo(_tx(_x, _y), _ty(_x, _y)));
   }
 
-  void _rcurveTo(double dx1, double dy1, double dx2, double dy2, double dx3,
-      double dy3) {
+  void _rcurveTo(
+      double dx1, double dy1, double dx2, double dy2, double dx3, double dy3) {
     final c1x = _x + dx1, c1y = _y + dy1;
     final c2x = c1x + dx2, c2y = c1y + dy2;
     _absCurve(c1x, c1y, c2x, c2y, c2x + dx3, c2y + dy3);

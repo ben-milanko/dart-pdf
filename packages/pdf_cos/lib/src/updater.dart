@@ -22,9 +22,8 @@ class CosIncrementalUpdater {
     var next = document.declaredSize;
     if (next < 1) next = 1;
     // distrust /Size: some writers get it wrong
-    for (final number in document.objectNumbers) {
-      if (number >= next) next = number + 1;
-    }
+    final highest = document.maxObjectNumber;
+    if (highest >= next) next = highest + 1;
     _nextObjectNumber = next;
   }
 
@@ -186,19 +185,19 @@ class CosIncrementalUpdater {
 
     final sorted = offsets.keys.toList()..sort();
     final runs = CosXrefTableWriter.runsOf(sorted);
-    final data = BytesBuilder();
+    final payload = Uint8List(sorted.length * 7);
+    var p = 0;
     for (final number in sorted) {
       final offset = offsets[number]!;
-      data
-        ..addByte(1) // type 1: in use
-        ..addByte((offset >> 24) & 0xFF)
-        ..addByte((offset >> 16) & 0xFF)
-        ..addByte((offset >> 8) & 0xFF)
-        ..addByte(offset & 0xFF)
-        ..addByte((_generationOf(number) >> 8) & 0xFF)
-        ..addByte(_generationOf(number) & 0xFF);
+      final gen = _generationOf(number);
+      payload[p++] = 1; // type 1: in use
+      payload[p++] = (offset >> 24) & 0xFF;
+      payload[p++] = (offset >> 16) & 0xFF;
+      payload[p++] = (offset >> 8) & 0xFF;
+      payload[p++] = offset & 0xFF;
+      payload[p++] = (gen >> 8) & 0xFF;
+      payload[p++] = gen & 0xFF;
     }
-    final payload = data.takeBytes();
 
     final dict = _buildTrailer();
     dict['Type'] = const CosName('XRef');

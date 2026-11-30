@@ -99,24 +99,25 @@ List<QuadCurve> outlineToQuads(PdfPath outline, {double tolerance = 1e-3}) {
     open = false;
   }
 
-  for (final segment in outline.segments) {
-    switch (segment) {
-      case PdfMoveTo(:final x, :final y):
+  final cursor = outline.cursor();
+  while (cursor.moveNext()) {
+    switch (cursor.verb) {
+      case PdfPathVerb.moveTo:
         close();
-        penX = startX = x;
-        penY = startY = y;
+        penX = startX = cursor.x1;
+        penY = startY = cursor.y1;
         open = true;
-      case PdfLineTo(:final x, :final y):
+      case PdfPathVerb.lineTo:
         if (!open) continue;
-        line(penX, penY, x, y);
-        penX = x;
-        penY = y;
-      case PdfCubicTo():
+        line(penX, penY, cursor.x1, cursor.y1);
+        penX = cursor.x1;
+        penY = cursor.y1;
+      case PdfPathVerb.cubicTo:
         if (!open) continue;
         final p0x = penX, p0y = penY;
-        final p1x = segment.x1, p1y = segment.y1;
-        final p2x = segment.x2, p2y = segment.y2;
-        final p3x = segment.x3, p3y = segment.y3;
+        final p1x = cursor.x1, p1y = cursor.y1;
+        final p2x = cursor.x2, p2y = cursor.y2;
+        final p3x = cursor.x3, p3y = cursor.y3;
         final dx = p3x - 3 * p2x + 3 * p1x - p0x;
         final dy = p3y - 3 * p2y + 3 * p1y - p0y;
         final err0 = math.sqrt(3) / 36 * math.sqrt(dx * dx + dy * dy);
@@ -171,7 +172,7 @@ List<QuadCurve> outlineToQuads(PdfPath outline, {double tolerance = 1e-3}) {
         }
         penX = p3x;
         penY = p3y;
-      case PdfClosePath():
+      case PdfPathVerb.close:
         close();
         penX = startX;
         penY = startY;
@@ -211,8 +212,7 @@ class GlyphBands {
   /// True when some band (either axis) exceeds the per-band curve cap.
   final bool overflow;
 
-  double get bandHeight =>
-      bandCount == 0 ? 0 : (maxY - minY) / bandCount;
+  double get bandHeight => bandCount == 0 ? 0 : (maxY - minY) / bandCount;
 
   double get bandWidth => bandCount == 0 ? 0 : (maxX - minX) / bandCount;
 
@@ -356,14 +356,14 @@ double glyphCoverageAA(List<QuadCurve> curves, GlyphBands bands, double x,
   var covH = 0.0;
   for (final index in bands.bands[bands.bandFor(y)]) {
     final c = curves[index];
-    covH += _rayCrossings(c.y0 - y, c.cy - y, c.y1 - y, c.x0, c.cx, c.x1, x,
-        pxPerEmX, false);
+    covH += _rayCrossings(
+        c.y0 - y, c.cy - y, c.y1 - y, c.x0, c.cx, c.x1, x, pxPerEmX, false);
   }
   var covV = 0.0;
   for (final index in bands.vBands[bands.vBandFor(x)]) {
     final c = curves[index];
-    covV += _rayCrossings(c.x0 - x, c.cx - x, c.x1 - x, c.y0, c.cy, c.y1, y,
-        pxPerEmY, true);
+    covV += _rayCrossings(
+        c.x0 - x, c.cx - x, c.x1 - x, c.y0, c.cy, c.y1, y, pxPerEmY, true);
   }
   final h = covH.abs().clamp(0.0, 1.0);
   final v = covV.abs().clamp(0.0, 1.0);
@@ -386,8 +386,7 @@ double _rayCrossings(double e0, double ec, double e1, double q0, double qc,
     return mt * mt * q0 + 2 * mt * t * qc + t * t * q1;
   }
 
-  double weight(double t) =>
-      ((at(t) - origin) * pxPerEm + 0.5).clamp(0.0, 1.0);
+  double weight(double t) => ((at(t) - origin) * pxPerEm + 0.5).clamp(0.0, 1.0);
 
   // Numerically stable quadratic roots (Numerical Recipes): fixed-point
   // rounding turns encoded LINES into near-degenerate quads (|a| ~ 1/8192
@@ -420,8 +419,16 @@ double _rayCrossings(double e0, double ec, double e1, double q0, double qc,
 /// the library header). [pixels] is rgba8888 at [width] x [height] with
 /// zero padding; band geometry rides as plain fields for uniforms.
 class GlyphCurveTexture {
-  GlyphCurveTexture._(this.pixels, this.width, this.height, this.texelCount,
-      this.bandCount, this.minX, this.minY, this.maxX, this.maxY,
+  GlyphCurveTexture._(
+      this.pixels,
+      this.width,
+      this.height,
+      this.texelCount,
+      this.bandCount,
+      this.minX,
+      this.minY,
+      this.maxX,
+      this.maxY,
       this.overflow);
 
   final Uint8List pixels;
@@ -454,9 +461,8 @@ GlyphCurveTexture encodeGlyphTexels(List<QuadCurve> curves, GlyphBands bands,
   final height = math.max(1, (texelCount + width - 1) ~/ width);
   final pixels = Uint8List(width * height * 4);
   pixels.setRange(0, texels.length, texels);
-  return GlyphCurveTexture._(pixels, width, height, texelCount,
-      bands.bandCount, bands.minX, bands.minY, bands.maxX, bands.maxY,
-      bands.overflow);
+  return GlyphCurveTexture._(pixels, width, height, texelCount, bands.bandCount,
+      bands.minX, bands.minY, bands.maxX, bands.maxY, bands.overflow);
 }
 
 /// The raw texel stream of one glyph (4 bytes per texel, layout in the
