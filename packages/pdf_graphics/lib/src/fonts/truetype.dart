@@ -108,6 +108,8 @@ class TrueTypeFont {
     );
   }
 
+  final PdfPathBuilder _pathBuilder = PdfPathBuilder();
+
   /// Glyph outline in em units, or null for empty/broken glyphs.
   PdfPath? outlineForGlyph(int glyphId) {
     final hit = _outlineCache[glyphId];
@@ -117,13 +119,14 @@ class TrueTypeFont {
       final contours = _glyphContours(glyphId, 0);
       if (contours != null && contours.isNotEmpty) {
         final scale = 1 / unitsPerEm;
-        final builder = PdfPathBuilder();
+        final builder = _pathBuilder..clear();
         for (final contour in contours) {
           _contourToSegments(contour, scale, builder);
         }
         if (!builder.isEmpty) result = builder.takePath();
       }
     } on Object {
+      _pathBuilder.clear();
       result = null;
     }
     _outlineCache[glyphId] = result;

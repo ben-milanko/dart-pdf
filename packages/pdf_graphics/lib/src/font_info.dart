@@ -552,16 +552,18 @@ class PdfFontInfo {
     return null;
   }
 
-  static const _cacheLimit = 512;
+  static const _cacheLimit = 256;
   static const _missingOutline = PdfPath(<PdfPathSegment>[]);
 
   List<PdfPath?>? _outlineCache;
+  Map<int, double>? _cidWidthCache;
+  Map<int, String>? _cidCharCache;
   late final bool _isSymbolFace = _isSymbol(baseFont);
   late final bool _isZapfDingbatsFace = _isZapfDingbats(baseFont);
 
   /// Real outline for one character code, in em units, or null.
   PdfPath? outlineFor(int code) {
-    if (code >= 0 && code < _cacheLimit) {
+    if (!isCid && code >= 0 && code < _cacheLimit) {
       final cache = _outlineCache ??= List<PdfPath?>.filled(_cacheLimit, null);
       final hit = cache[code];
       if (hit != null) {
@@ -701,7 +703,10 @@ class PdfFontInfo {
       if (hit == hit) return hit;
       return cache[code] = _computeWidthOf(code);
     }
-    return _computeWidthOf(code);
+    final map = _cidWidthCache ??= <int, double>{};
+    final hit = map[code];
+    if (hit != null) return hit;
+    return map[code] = _computeWidthOf(code);
   }
 
   /// Per-code advance memo for simple (non-CID) fonts - the [_charCache]
@@ -771,7 +776,10 @@ class PdfFontInfo {
       if (hit != null) return hit;
       return cache[code] = _computeCharFor(code);
     }
-    return _computeCharFor(code);
+    final map = _cidCharCache ??= <int, String>{};
+    final hit = map[code];
+    if (hit != null) return hit;
+    return map[code] = _computeCharFor(code);
   }
 
   String _computeCharFor(int code) {

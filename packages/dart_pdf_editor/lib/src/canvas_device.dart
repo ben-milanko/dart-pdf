@@ -738,32 +738,17 @@ class CanvasPdfDevice
     final rects =
         pdfThinRectFill(path, pdfThinRectFillMaxThickness / pixelRatio);
     if (rects == null) return;
-    Paint hairlinePaint() {
-      final cached = _thinRectPaint;
-      if (cached != null &&
-          _thinRectColor == color &&
-          _thinRectBlend == blend) {
-        return cached;
-      }
-      _thinRectColor = color;
-      _thinRectBlend = blend;
-      return _thinRectPaint = Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 0
-        ..color = _toColor(color, alpha)
-        ..blendMode = blend;
-    }
-
     if (rects.length == 4) {
       final l = rects[0], b = rects[1], r = rects[2], t = rects[3];
       final w = r - l, h = t - b;
       if (!pdfRectIsRule(w, h)) return;
+      final paint = _hairlinePaint(color, alpha, blend);
       if (w > h) {
         final y = (b + t) / 2;
-        canvas.drawLine(Offset(l, y), Offset(r, y), hairlinePaint());
+        canvas.drawLine(Offset(l, y), Offset(r, y), paint);
       } else {
         final x = (l + r) / 2;
-        canvas.drawLine(Offset(x, b), Offset(x, t), hairlinePaint());
+        canvas.drawLine(Offset(x, b), Offset(x, t), paint);
       }
       return;
     }
@@ -787,7 +772,21 @@ class CanvasPdfDevice
       }
     }
     if (!any) return;
-    canvas.drawPath(lines, hairlinePaint());
+    canvas.drawPath(lines, _hairlinePaint(color, alpha, blend));
+  }
+
+  Paint _hairlinePaint(PdfColor color, double alpha, BlendMode blend) {
+    final cached = _thinRectPaint;
+    if (cached != null && _thinRectColor == color && _thinRectBlend == blend) {
+      return cached;
+    }
+    _thinRectColor = color;
+    _thinRectBlend = blend;
+    return _thinRectPaint = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 0
+      ..color = _toColor(color, alpha)
+      ..blendMode = blend;
   }
 
   @override
