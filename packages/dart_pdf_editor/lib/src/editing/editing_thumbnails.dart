@@ -385,7 +385,8 @@ class _PdfThumbnailSidebarState extends State<PdfThumbnailSidebar> {
   void _moveKeyboardSelection(int delta) {
     final count = widget.controller.document.pageCount;
     if (count == 0) return;
-    final target = (_keyboardBase() + delta).clamp(0, count - 1).toInt();
+    final target = _steppedShownPage(
+        widget.viewerController, _keyboardBase(), delta, count);
     _focusPage(target);
     if (HardwareKeyboard.instance.isShiftPressed) {
       widget.controller.selectPageRange(target);
@@ -750,7 +751,22 @@ class _PdfThumbnailSidebarState extends State<PdfThumbnailSidebar> {
         _scroll, widget.controller.document.pageCount);
   }
 
+  /// The viewer's page filter as of the last build - see
+  /// [PdfViewerController.visiblePages].
+  Set<int>? _lastVisiblePages;
+
+  /// Whether page [index] has a tile under the viewer's page filter.
+  bool _pageShown(int index) => widget.viewerController.isPageVisible(index);
+
+  /// Whether the viewer's page filter is hiding any page of this document.
+  bool get _filtered => widget.viewerController.hasPageFilter;
+
   void _onViewerChanged() {
+    // the strip shows the pages the viewer lays out
+    if (!identical(widget.viewerController.visiblePages, _lastVisiblePages)) {
+      _lastVisiblePages = widget.viewerController.visiblePages;
+      if (mounted) setState(() {});
+    }
     final current = widget.viewerController.currentPage;
     if (current == _lastCurrent) return;
     _lastCurrent = current;
@@ -844,6 +860,13 @@ class _PdfThumbnailSidebarState extends State<PdfThumbnailSidebar> {
       // Every horizontal strip tile has the same outer width: thumbnail
       // raster width plus the tile chip's 21px horizontal inset - plus, in
       // spread mode, the gap in front of every spread but the first.
+      if (_filtered) {
+        var before = 0;
+        for (var i = 0; i < index; i++) {
+          if (_pageShown(i)) before++;
+        }
+        return 8 + before * (thumbWidth + 21);
+      }
       final spreadGaps = layout.facing ? _spreadOf(index, layout.coverPage) : 0;
       return 8 + index * (thumbWidth + 21) + spreadGaps * _spreadGap;
     }
@@ -864,6 +887,7 @@ class _PdfThumbnailSidebarState extends State<PdfThumbnailSidebar> {
     }
     var offset = 8.0; // the list's top padding
     for (var i = 0; i < index; i++) {
+      if (!_pageShown(i)) continue; // a filtered-out page has no tile
       final size = PdfPageRenderer.pageSize(widget.controller.pageAt(i));
       offset += 8 + 28 + 2 + thumbWidth * size.height / size.width;
     }
@@ -934,7 +958,13 @@ class _PdfThumbnailSidebarState extends State<PdfThumbnailSidebar> {
     final horizontal = scrollAxis == Axis.horizontal;
     _layoutAxis = scrollAxis;
     final layout = widget.pageLayout;
-    final spreadRows = layout.facing && !horizontal;
+    _lastVisiblePages = widget.viewerController.visiblePages;
+    // Under the viewer's page filter the strip lists the shown pages in one
+    // run: pairing them into the document's spreads would leave holes, and a
+    // drag reorder would have to guess where among the hidden pages a page
+    // belongs, so reordering waits until the filter is cleared.
+    final filtered = _filtered;
+    final spreadRows = layout.facing && !horizontal && !filtered;
     _layoutSpreads = spreadRows;
     // a bottom sheet supplies its own width and resize affordance, so the
     // strip drops the side resize grip; the tile column keeps its preferred
@@ -1182,6 +1212,12 @@ class _PdfThumbnailSidebarState extends State<PdfThumbnailSidebar> {
                           controller.movePage(from, to);
                         },
                         itemBuilder: (context, index) {
+                          // a page the viewer's filter hides keeps its item
+                          // - indices stay the document's - at no size
+                          if (filtered && !_pageShown(index)) {
+                            return SizedBox.shrink(
+                                key: ValueKey('pdf-thumbnail-hidden-$index'));
+                          }
                           Widget tile = _PageTile(
                             key: _tileKeys[index] ??= GlobalKey(),
                             controller: controller,
@@ -1221,6 +1257,7 @@ class _PdfThumbnailSidebarState extends State<PdfThumbnailSidebar> {
                             // spread groups: a gap in front of every spread
                             // but the first, so the pairs read as openings
                             if (layout.facing &&
+                                !filtered &&
                                 index > 0 &&
                                 _spreadFirstPage(
                                         _spreadOf(index, layout.coverPage),
@@ -1245,7 +1282,7 @@ class _PdfThumbnailSidebarState extends State<PdfThumbnailSidebar> {
                             );
                           }
                           // Without the drag listener no reorder can start.
-                          return widget.allowPageEditing
+                          return widget.allowPageEditing && !filtered
                               ? _ReorderDragStartListener(
                                   key: ValueKey(index),
                                   index: index,
@@ -1666,6 +1703,25 @@ int _spreadFirstPage(int spread, bool coverPage) =>
 bool _isLeftSpreadPage(int index, bool coverPage) =>
     coverPage ? index.isOdd : index.isEven;
 
+/// The page [delta] tiles on from [base] in a panel of [count] pages - over
+/// the pages [viewer]'s page filter shows, so arrow keys never land on a page
+/// the panel has no tile for. Stops at the last shown page in that direction.
+int _steppedShownPage(
+    PdfViewerController viewer, int base, int delta, int count) {
+  if (!viewer.hasPageFilter || delta == 0) {
+    return (base + delta).clamp(0, count - 1).toInt();
+  }
+  final step = delta.sign;
+  var remaining = delta.abs();
+  var target = base;
+  for (var i = base + step; i >= 0 && i < count; i += step) {
+    if (!viewer.isPageVisible(i)) continue;
+    target = i;
+    if (--remaining == 0) break;
+  }
+  return target;
+}
+
 /// Every spread of a [pageCount]-page facing layout, as (first, last) page
 /// indices - equal for a page standing alone.
 List<(int, int)> _spreadsOf(int pageCount, {required bool coverPage}) {
@@ -2076,6 +2132,21 @@ class _PdfThumbnailViewState extends State<PdfThumbnailView>
     // page would compete equally; scroll position drives which render first
     _scroll.addListener(_onScroll);
     _attachDrop(widget.fileDropController);
+    _visiblePages = widget.viewerController.visiblePages;
+    widget.viewerController.addListener(_onViewerFilter);
+  }
+
+  /// The viewer's page filter the grid last built with - see
+  /// [PdfViewerController.visiblePages].
+  Set<int>? _visiblePages;
+
+  /// Rebuilds when the viewer's page filter changes, and only then: viewer
+  /// scrolling repaints the per-tile viewport indicators alone.
+  void _onViewerFilter() {
+    final pages = widget.viewerController.visiblePages;
+    if (identical(pages, _visiblePages)) return;
+    _visiblePages = pages;
+    if (mounted) setState(() {});
   }
 
   @override
@@ -2084,6 +2155,11 @@ class _PdfThumbnailViewState extends State<PdfThumbnailView>
     if (!identical(old.fileDropController, widget.fileDropController)) {
       _detachDrop(old.fileDropController);
       _attachDrop(widget.fileDropController);
+    }
+    if (!identical(old.viewerController, widget.viewerController)) {
+      old.viewerController.removeListener(_onViewerFilter);
+      widget.viewerController.addListener(_onViewerFilter);
+      _visiblePages = widget.viewerController.visiblePages;
     }
     if (!identical(old.controller.preferences, _preferences)) {
       old.controller.preferences.removeListener(_onPreferences);
@@ -2099,6 +2175,7 @@ class _PdfThumbnailViewState extends State<PdfThumbnailView>
   @override
   void dispose() {
     _detachDrop(widget.fileDropController);
+    widget.viewerController.removeListener(_onViewerFilter);
     _preferences.removeListener(_onPreferences);
     HardwareKeyboard.instance.removeHandler(_onKeyEvent);
     // the cache belongs to the session, not this grid - only withdraw its
@@ -2419,7 +2496,8 @@ class _PdfThumbnailViewState extends State<PdfThumbnailView>
   void _moveKeyboardSelection(int delta) {
     final count = widget.controller.document.pageCount;
     if (count == 0) return;
-    final target = (_keyboardBase() + delta).clamp(0, count - 1).toInt();
+    final target = _steppedShownPage(
+        widget.viewerController, _keyboardBase(), delta, count);
     _focusPage(target);
     if (HardwareKeyboard.instance.isShiftPressed) {
       widget.controller.selectPageRange(target);
@@ -2632,6 +2710,8 @@ class _PdfThumbnailViewState extends State<PdfThumbnailView>
                   final dropIndex = widget.fileDropController
                       ?.indicatorIndexFor(_dropResolver);
                   final rtl = Directionality.of(context) == TextDirection.rtl;
+                  // the pages the viewer's filter hides have no cell
+                  final filtered = widget.viewerController.hasPageFilter;
                   return Column(
                     children: [
                       // header: title, the tile-size control, and the page-actions menu
@@ -2698,86 +2778,94 @@ class _PdfThumbnailViewState extends State<PdfThumbnailView>
                                     for (var i = 0;
                                         i < controller.document.pageCount;
                                         i++)
-                                      KeyedSubtree(
-                                        key: _tileKeys[i] ??= GlobalKey(),
-                                        // always present (offset zero at
-                                        // rest) so a slide starting never
-                                        // remounts the cell
-                                        child: AnimatedBuilder(
-                                          animation: _reorderSlide,
-                                          builder: (context, child) =>
-                                              Transform.translate(
-                                            offset: _slideOffset(i),
-                                            child: child,
-                                          ),
-                                          child: SizedBox(
-                                            key: ValueKey(
-                                                'pdf-thumbnail-grid-cell-$i'),
-                                            width: tileWidth,
-                                            child: _GridPageCell(
-                                              controller: controller,
-                                              viewerController:
-                                                  widget.viewerController,
-                                              pageIndex: i,
-                                              pageColor: widget.pageColor,
-                                              showAnnotations:
-                                                  widget.showAnnotations,
-                                              hiddenAnnotationSubtypes: widget
-                                                  .hiddenAnnotationSubtypes,
-                                              allowPageEditing:
-                                                  widget.allowPageEditing,
-                                              onExportPages:
-                                                  widget.onExportPages,
-                                              pageMenuActionsBuilder:
-                                                  widget.pageMenuActionsBuilder,
-                                              pageThumbnailOverlayBuilder: widget
-                                                  .pageThumbnailOverlayBuilder,
-                                              cache: _cache,
-                                              // the tile pads ~21px around the thumbnail
-                                              tileWidth: tileWidth - 21,
-                                              renderWorker: widget.renderWorker,
-                                              onActivatePage: _openPage,
-                                              inRangePreview:
-                                                  rangePreview.contains(i),
-                                              showPasteIndicator:
-                                                  pasteInsertionPage == i,
-                                              reversed: rtl,
-                                              dropEdge: _reorderMark != null
-                                                  ? (_reorderMark!.page == i
-                                                      ? _reorderMark!.edge
-                                                      : null)
-                                                  : _tileDropEdge(
-                                                      dropIndex,
-                                                      i,
-                                                      controller
-                                                          .document.pageCount,
-                                                      Axis.horizontal,
-                                                      reversed: rtl,
-                                                    ),
-                                              showPageActions:
-                                                  !pdfPanelControlsRevealOnHover() ||
-                                                      _hoverPage == i,
-                                              onHover: (hovering) =>
-                                                  _setHover(i, hovering),
-                                              onFocusPage: _focusPage,
-                                              dimmed: _dragPage != null &&
-                                                  i != _dragPage &&
-                                                  controller.isPageSelected(
-                                                      _dragPage!) &&
-                                                  controller.isPageSelected(i),
-                                              onDragStarted: () =>
-                                                  setState(() => _dragPage = i),
-                                              onDragEnded: () {
-                                                if (mounted) {
-                                                  setState(
-                                                      () => _dragPage = null);
-                                                  _endReorderDrag();
-                                                }
-                                              },
+                                      // the viewer's page filter hides a
+                                      // page here too
+                                      if (!filtered ||
+                                          widget.viewerController
+                                              .isPageVisible(i))
+                                        KeyedSubtree(
+                                          key: _tileKeys[i] ??= GlobalKey(),
+                                          // always present (offset zero at
+                                          // rest) so a slide starting never
+                                          // remounts the cell
+                                          child: AnimatedBuilder(
+                                            animation: _reorderSlide,
+                                            builder: (context, child) =>
+                                                Transform.translate(
+                                              offset: _slideOffset(i),
+                                              child: child,
+                                            ),
+                                            child: SizedBox(
+                                              key: ValueKey(
+                                                  'pdf-thumbnail-grid-cell-$i'),
+                                              width: tileWidth,
+                                              child: _GridPageCell(
+                                                controller: controller,
+                                                viewerController:
+                                                    widget.viewerController,
+                                                pageIndex: i,
+                                                pageColor: widget.pageColor,
+                                                showAnnotations:
+                                                    widget.showAnnotations,
+                                                hiddenAnnotationSubtypes: widget
+                                                    .hiddenAnnotationSubtypes,
+                                                allowPageEditing:
+                                                    widget.allowPageEditing,
+                                                onExportPages:
+                                                    widget.onExportPages,
+                                                pageMenuActionsBuilder: widget
+                                                    .pageMenuActionsBuilder,
+                                                pageThumbnailOverlayBuilder: widget
+                                                    .pageThumbnailOverlayBuilder,
+                                                cache: _cache,
+                                                // the tile pads ~21px around the thumbnail
+                                                tileWidth: tileWidth - 21,
+                                                renderWorker:
+                                                    widget.renderWorker,
+                                                onActivatePage: _openPage,
+                                                reorderable: !filtered,
+                                                inRangePreview:
+                                                    rangePreview.contains(i),
+                                                showPasteIndicator:
+                                                    pasteInsertionPage == i,
+                                                reversed: rtl,
+                                                dropEdge: _reorderMark != null
+                                                    ? (_reorderMark!.page == i
+                                                        ? _reorderMark!.edge
+                                                        : null)
+                                                    : _tileDropEdge(
+                                                        dropIndex,
+                                                        i,
+                                                        controller
+                                                            .document.pageCount,
+                                                        Axis.horizontal,
+                                                        reversed: rtl,
+                                                      ),
+                                                showPageActions:
+                                                    !pdfPanelControlsRevealOnHover() ||
+                                                        _hoverPage == i,
+                                                onHover: (hovering) =>
+                                                    _setHover(i, hovering),
+                                                onFocusPage: _focusPage,
+                                                dimmed: _dragPage != null &&
+                                                    i != _dragPage &&
+                                                    controller.isPageSelected(
+                                                        _dragPage!) &&
+                                                    controller
+                                                        .isPageSelected(i),
+                                                onDragStarted: () => setState(
+                                                    () => _dragPage = i),
+                                                onDragEnded: () {
+                                                  if (mounted) {
+                                                    setState(
+                                                        () => _dragPage = null);
+                                                    _endReorderDrag();
+                                                  }
+                                                },
+                                              ),
                                             ),
                                           ),
                                         ),
-                                      ),
                                   ],
                                 ),
                               ),
@@ -2900,6 +2988,7 @@ class _GridPageCell extends StatefulWidget {
     required this.renderWorker,
     this.onActivatePage,
     this.activateOnTap = false,
+    this.reorderable = true,
     required this.dimmed,
     required this.onDragStarted,
     required this.onDragEnded,
@@ -2940,6 +3029,11 @@ class _GridPageCell extends StatefulWidget {
   /// opens a page on double-click; the strip's spread rows keep tap-to-jump.
   final void Function(int pageIndex)? onActivatePage;
   final bool activateOnTap;
+
+  /// Whether the cell can be dragged to reorder (with [allowPageEditing]).
+  /// Off while the viewer's page filter hides pages: a drop between two shown
+  /// pages could not say where among the hidden ones the page belongs.
+  final bool reorderable;
   final bool dimmed;
   final VoidCallback onDragStarted;
   final VoidCallback onDragEnded;
@@ -3004,7 +3098,7 @@ class _GridPageCellState extends State<_GridPageCell> {
   @override
   Widget build(BuildContext context) {
     final tile = _tile();
-    if (!widget.allowPageEditing) return tile;
+    if (!widget.allowPageEditing || !widget.reorderable) return tile;
 
     final draggable = AnimatedOpacity(
       key: ValueKey('pdf-thumbnail-grid-reorder-companion-${widget.pageIndex}'),
