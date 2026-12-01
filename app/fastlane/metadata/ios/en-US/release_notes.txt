@@ -1,3 +1,3 @@
-DartPDF 16.2.0
+DartPDF 16.3.0
 
-Toolbar groups remember your last tool. Pinch to zoom without losing your place. Fixes for editing near page edges, text editing with the keyboard open, and colors in printed PDFs.
+Resize pages from the thumbnail menu. Large PDFs render more efficiently, and rotated pages now show correctly in tab previews. Improved form saving and short annotation drags.
