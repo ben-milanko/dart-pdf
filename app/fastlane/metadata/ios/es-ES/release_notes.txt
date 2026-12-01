@@ -1,3 +1,3 @@
-DartPDF 16.2.0
+DartPDF 16.3.0
 
-Los grupos de la barra recuerdan la última herramienta usada. Amplía con dos dedos sin perder tu posición. Se corrigen problemas al editar cerca del borde de la página, con el teclado abierto y al imprimir colores.
+Cambia el tamaño de las páginas desde el menú de miniaturas. Los PDF grandes se renderizan con más eficiencia y las páginas giradas se muestran correctamente en las vistas previas de las pestañas. Mejoras al guardar formularios y arrastrar anotaciones en recorridos cortos.

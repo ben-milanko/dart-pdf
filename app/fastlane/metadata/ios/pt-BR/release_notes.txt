@@ -1,3 +1,3 @@
-DartPDF 16.2.0
+DartPDF 16.3.0
 
-Os grupos da barra lembram a última ferramenta usada. Amplie com dois dedos sem perder o ponto na página. Correções na edição perto das bordas, no texto com o teclado aberto e nas cores de impressão.
+Redimensione páginas pelo menu de miniaturas. PDFs grandes são renderizados com mais eficiência e páginas giradas aparecem corretamente nas prévias das abas. Melhoria no salvamento de formulários e no arraste de anotações por distâncias curtas.

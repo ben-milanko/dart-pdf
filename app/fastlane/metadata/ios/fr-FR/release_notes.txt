@@ -1,3 +1,3 @@
-DartPDF 16.2.0
+DartPDF 16.3.0
 
-Les groupes d’outils mémorisent le dernier outil utilisé. Zoomez à deux doigts sans perdre votre place. Corrections de l’édition près des bords, de la saisie avec le clavier affiché et des couleurs à l’impression.
+Redimensionnez les pages depuis le menu des miniatures. Le rendu des gros PDF est plus efficace et les pages pivotées s’affichent correctement dans les aperçus des onglets. L’enregistrement des formulaires et les petits déplacements d’annotations ont été améliorés.

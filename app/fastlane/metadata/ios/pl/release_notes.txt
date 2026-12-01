@@ -1,3 +1,3 @@
-DartPDF 16.2.0
+DartPDF 16.3.0
 
-Grupy paska narzędzi zapamiętują ostatnie narzędzie. Powiększaj dwoma palcami bez utraty pozycji. Poprawki edycji przy krawędziach, edycji tekstu przy otwartej klawiaturze i kolorów wydruku.
+Zmieniaj rozmiar stron z menu miniatur. Duże pliki PDF są renderowane wydajniej, a obrócone strony wyświetlają się prawidłowo w podglądach kart. Usprawniono zapisywanie formularzy i przesuwanie adnotacji na krótkie odległości.
