@@ -198,7 +198,16 @@ class ContentStreamParser {
   /// [CosParser.parseObject] for the object kinds that appear in content
   /// streams - no indirect references, no streams.
   static CosObject _parseObject(
-      CosLexer lexer, CosToken first, CosTokenBuffer reuse) {
+      CosLexer lexer, CosToken first, CosTokenBuffer reuse,
+      [int depth = 0]) {
+    if ((first.type == CosTokenType.arrayOpen ||
+            first.type == CosTokenType.dictOpen) &&
+        depth >= CosParser.maxNestingDepth) {
+      // Same limit as CosParser: deeper nesting is hostile, not content.
+      throw CosParseException(
+          'operand nested deeper than ${CosParser.maxNestingDepth}',
+          first.offset);
+    }
     switch (first.type) {
       case CosTokenType.integer:
         return _intObject(first.intValue);
@@ -211,9 +220,9 @@ class ContentStreamParser {
       case CosTokenType.name:
         return CosName(first.textValue);
       case CosTokenType.arrayOpen:
-        return _parseLenientArray(lexer, reuse);
+        return _parseLenientArray(lexer, reuse, depth + 1);
       case CosTokenType.dictOpen:
-        return _parseDictionary(lexer, reuse);
+        return _parseDictionary(lexer, reuse, depth + 1);
       case CosTokenType.keyword:
         switch (first.textValue) {
           case 'true':
@@ -237,7 +246,8 @@ class ContentStreamParser {
   /// operators found inside it. Real-world generators emit junk like
   /// `[(a) 0.0 Tc -250.0 (b)] TJ`; a strict parse would abort the whole page
   /// on the `Tc`.
-  static CosArray _parseLenientArray(CosLexer lexer, CosTokenBuffer reuse) {
+  static CosArray _parseLenientArray(
+      CosLexer lexer, CosTokenBuffer reuse, int depth) {
     final items = <CosObject>[];
     while (true) {
       final t = lexer.nextToken(reuse);
@@ -254,11 +264,11 @@ class ContentStreamParser {
           if (t.textValue == 'true' ||
               t.textValue == 'false' ||
               t.textValue == 'null') {
-            items.add(_parseObject(lexer, t, reuse));
+            items.add(_parseObject(lexer, t, reuse, depth));
           }
         // else: stray operator - drop it
         default:
-          items.add(_parseObject(lexer, t, reuse));
+          items.add(_parseObject(lexer, t, reuse, depth));
       }
     }
   }
@@ -266,7 +276,8 @@ class ContentStreamParser {
   /// Parses a dictionary operand (the `<<` already consumed). Content-stream
   /// dictionaries are property lists for marked content (`BDC`/`DP`); they
   /// never carry a stream.
-  static CosDictionary _parseDictionary(CosLexer lexer, CosTokenBuffer reuse) {
+  static CosDictionary _parseDictionary(
+      CosLexer lexer, CosTokenBuffer reuse, int depth) {
     final dict = CosDictionary();
     while (true) {
       final t = lexer.nextToken(reuse);
@@ -279,7 +290,7 @@ class ContentStreamParser {
             'expected name as dictionary key, found $t', t.offset);
       }
       final key = t.textValue;
-      dict[key] = _parseObject(lexer, lexer.nextToken(reuse), reuse);
+      dict[key] = _parseObject(lexer, lexer.nextToken(reuse), reuse, depth);
     }
   }
 

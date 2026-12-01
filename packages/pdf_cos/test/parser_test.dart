@@ -27,7 +27,8 @@ void main() {
   test('arrays, nested', () {
     final array = parse('[1 [2 3] /N (s) 4 0 R]') as CosArray;
     expect(array.length, 5);
-    expect((array[1] as CosArray).items, [const CosInteger(2), const CosInteger(3)]);
+    expect((array[1] as CosArray).items,
+        [const CosInteger(2), const CosInteger(3)]);
     expect(array[4], const CosReference(4, 0));
   });
 
@@ -42,8 +43,8 @@ void main() {
   });
 
   test('indirect object', () {
-    final obj = CosParser(ascii('7 0 obj << /A 1 >> endobj'))
-        .parseIndirectObject();
+    final obj =
+        CosParser(ascii('7 0 obj << /A 1 >> endobj')).parseIndirectObject();
     expect(obj.objectNumber, 7);
     expect(obj.generation, 0);
     expect((obj.object as CosDictionary)['A'], const CosInteger(1));
@@ -70,17 +71,53 @@ void main() {
     test('indirect /Length uses the resolver', () {
       final parser = CosParser(
         ascii('<< /Length 9 0 R >>\nstream\nHello\nendstream'),
-        resolver: (ref) =>
-            ref == const CosReference(9, 0) ? const CosInteger(5) : CosNull.instance,
+        resolver: (ref) => ref == const CosReference(9, 0)
+            ? const CosInteger(5)
+            : CosNull.instance,
       );
       final stream = parser.parseObject() as CosStream;
       expect(String.fromCharCodes(stream.rawBytes), 'Hello');
     });
 
     test('binary payload containing parens survives', () {
-      final stream = parse('<< /Length 3 >>\nstream\n)((\nendstream')
-          as CosStream;
+      final stream =
+          parse('<< /Length 3 >>\nstream\n)((\nendstream') as CosStream;
       expect(String.fromCharCodes(stream.rawBytes), ')((');
+    });
+  });
+
+  group('nesting limit', () {
+    String nested(String open, String close, int depth) =>
+        '${open * depth}1${close * depth}';
+
+    test('up to the limit parses', () {
+      final depth = CosParser.maxNestingDepth;
+      var value = parse(nested('[', ']', depth));
+      for (var i = 1; i < depth; i++) {
+        value = (value as CosArray)[0];
+      }
+      expect((value as CosArray).items, [const CosInteger(1)]);
+    });
+
+    test('a hostile depth is a parse error, not a stack overflow', () {
+      for (final (open, close) in [('[', ']'), ('<< /A ', ' >>')]) {
+        expect(
+          () => parse(nested(open, close, 100000)),
+          throwsA(isA<CosParseException>()),
+        );
+      }
+    });
+
+    test('one past the limit, mixed arrays and dictionaries', () {
+      final depth = CosParser.maxNestingDepth + 1;
+      final source = '${'[<< /A ' * (depth ~/ 2)}[1]${' >>]' * (depth ~/ 2)}';
+      expect(() => parse(source), throwsA(isA<CosParseException>()));
+    });
+
+    test('the parser is usable again after the error', () {
+      final parser = CosParser(ascii('[' * 100000));
+      expect(parser.parseObject, throwsA(isA<CosParseException>()));
+      expect(CosParser(ascii('[1 [2]]')).parseObject(), isA<CosArray>());
     });
   });
 }
