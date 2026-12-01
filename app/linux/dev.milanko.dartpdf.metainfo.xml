@@ -85,6 +85,9 @@
   </screenshots>
 
   <releases>
+    <release version="16.3.0" date="2026-12-01">
+      <description><p>Resize pages from the thumbnail menu. Large PDFs render more efficiently, and rotated pages now show correctly in tab previews. Improved form saving and short annotation drags.</p></description>
+    </release>
     <release version="16.2.0" date="2026-11-23">
       <description><p>Toolbar groups remember your last tool. Pinch to zoom without losing your place. Fixes for editing near page edges, text editing with the keyboard open, and colors in printed PDFs.</p></description>
     </release>
