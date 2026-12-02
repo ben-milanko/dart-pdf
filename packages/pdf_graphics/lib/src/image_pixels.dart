@@ -1783,6 +1783,9 @@ PdfDecodedPixels? _scaledMaskedDirect8Region(
   final soft = softMask is CosStream;
   final maskDict = maskStream.dictionary;
   if (soft && maskDict.containsKey('Matte')) return null;
+  // A soft mask's /Decode remaps its coverage ([pdfApplySoftMaskDecode]);
+  // this kernel reads the samples raw, so only the identity is exact here.
+  if (soft && _softMaskDecodeTable(cos, maskDict) != null) return null;
   if (_intOf(cos.resolve(maskDict['Width'])) != width ||
       _intOf(cos.resolve(maskDict['Height'])) != height ||
       _intOf(cos.resolve(maskDict['BitsPerComponent']),
@@ -2555,8 +2558,81 @@ Uint8List? pdfImageDctSoftMaskBytes(CosDocument cos, CosDictionary dict) {
 /// Decodes an /SMask: a grayscale image whose samples become the alpha channel
 /// of its parent image (§11.6.5.2). Baseline DCT masks use the portable JPEG
 /// component decoder so render workers can composite them without `dart:ui`.
+/// The mask's own /Decode is honoured ([pdfApplySoftMaskDecode]).
 /// Returns null when there is no /SMask or its shape is unsupported.
 PdfImageSoftMask? pdfImageSoftMask(
+  CosDocument cos,
+  CosDictionary dict, {
+  int? targetWidth,
+  int? targetHeight,
+}) {
+  final mask = _pdfImageSoftMaskSamples(
+    cos,
+    dict,
+    targetWidth: targetWidth,
+    targetHeight: targetHeight,
+  );
+  return mask == null ? null : pdfApplySoftMaskDecode(cos, dict, mask);
+}
+
+/// [mask] - the coverage samples of [imageDict]'s /SMask - mapped through
+/// that mask's /Decode array.
+///
+/// A soft mask is an image, so its samples go through /Decode like any other
+/// (§8.9.5.2) before they become alpha. LibreOffice exports every transparent
+/// PNG as a DCT colour image under a Flate /SMask written with
+/// `/Decode [1 0]` and inverted samples; ignoring the array paints each icon
+/// as its matte background with the artwork punched out of it. Returns [mask]
+/// itself for the identity `[0 1]` (or an absent/malformed array), otherwise
+/// a fresh compact plane - the samples may be a cached stream decode, so they
+/// are never rewritten in place.
+///
+/// The platform-codec DCT mask paths in `dart:ui` call this on the plane they
+/// read back; [pdfImageSoftMask] applies it itself.
+PdfImageSoftMask pdfApplySoftMaskDecode(
+  CosDocument cos,
+  CosDictionary imageDict,
+  PdfImageSoftMask mask,
+) {
+  final smask = cos.resolve(imageDict['SMask']);
+  if (smask is! CosStream) return mask;
+  final table = _softMaskDecodeTable(cos, smask.dictionary);
+  if (table == null) return mask;
+  final count = mask.width * mask.height;
+  final stride = mask.sampleStride;
+  final source = mask.alpha;
+  if (source.length < (count - 1) * stride + 1) return mask;
+  final out = Uint8List(count);
+  for (var i = 0, si = 0; i < count; i++, si += stride) {
+    out[i] = table[source[si]];
+  }
+  return PdfImageSoftMask(out, mask.width, mask.height, matte: mask.matte);
+}
+
+/// The 256-entry coverage -> alpha table of a soft mask's /Decode
+/// `[Dmin Dmax]`, or null for the identity mapping (absent, malformed, or
+/// exactly `[0 1]`).
+Uint8List? _softMaskDecodeTable(CosDocument cos, CosDictionary maskDict) {
+  final decode = cos.resolve(maskDict['Decode']);
+  if (decode is! CosArray || decode.length < 2) return null;
+  final low = cos.resolve(decode[0]);
+  final high = cos.resolve(decode[1]);
+  if ((low is! CosInteger && low is! CosReal) ||
+      (high is! CosInteger && high is! CosReal)) {
+    return null;
+  }
+  final dMin = _numOf(low);
+  final dMax = _numOf(high);
+  if (dMin == 0 && dMax == 1) return null;
+  final table = Uint8List(256);
+  for (var i = 0; i < 256; i++) {
+    final value = (dMin + (dMax - dMin) * i / 255) * 255;
+    table[i] = value.round().clamp(0, 255);
+  }
+  return table;
+}
+
+PdfImageSoftMask? _pdfImageSoftMaskSamples(
   CosDocument cos,
   CosDictionary dict, {
   int? targetWidth,
