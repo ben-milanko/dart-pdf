@@ -2772,7 +2772,8 @@ Future<PdfDecodedPixels?> _decodeWithBrowserCodec(
 
   PdfImageSoftMask? mask;
   if (dctMaskBytes != null) {
-    mask = await _decodeBrowserJpegMask(dctMaskBytes);
+    final dctMask = await _decodeBrowserJpegMask(dctMaskBytes);
+    if (dctMask != null) mask = pdfApplySoftMaskDecode(cos, dict, dctMask);
   }
   mask ??= pdfImageSoftMask(cos, dict) ?? pdfImageStencilMask(cos, dict);
   if (mask == null) {

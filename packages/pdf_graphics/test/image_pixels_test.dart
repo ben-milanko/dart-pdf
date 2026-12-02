@@ -361,6 +361,72 @@ void main() {
     expect(pixels.rgba.sublist(4, 8), [0, 0, 0, 0]);
   });
 
+  test('/SMask honours its own /Decode [1 0]', () {
+    // LibreOffice writes a transparent PNG as a colour image under an
+    // inverted soft mask: 0 is opaque, 255 transparent. Reading the samples
+    // raw punched the artwork out of its matte background.
+    final smask = image({
+      'Width': const CosInteger(3),
+      'Height': const CosInteger(1),
+      'BitsPerComponent': const CosInteger(8),
+      'ColorSpace': const CosName('DeviceGray'),
+      'Decode': CosArray([const CosInteger(1), const CosInteger(0)]),
+    }, [
+      0,
+      255,
+      64
+    ]);
+    final dict = CosDictionary({'SMask': smask});
+    expect(pdfImageSoftMask(cos, dict)!.alpha, [255, 0, 191]);
+
+    final stream = image({
+      'Width': const CosInteger(3),
+      'Height': const CosInteger(1),
+      'BitsPerComponent': const CosInteger(8),
+      'ColorSpace': const CosName('DeviceRGB'),
+      'SMask': smask,
+    }, List.filled(9, 255));
+    final pixels = decodePdfImagePixels(cos, stream)!;
+    expect(pixels.rgba, [255, 255, 255, 255, 0, 0, 0, 0, 191, 191, 191, 191]);
+  });
+
+  test('pdfApplySoftMaskDecode maps a strided plane and keeps identity', () {
+    CosDictionary withDecode(List<num>? decode) => CosDictionary({
+          'SMask': image({
+            'Width': const CosInteger(2),
+            'Height': const CosInteger(1),
+            'BitsPerComponent': const CosInteger(8),
+            'ColorSpace': const CosName('DeviceGray'),
+            if (decode != null)
+              'Decode': CosArray([
+                for (final v in decode)
+                  v is int ? CosInteger(v) : CosReal(v.toDouble())
+              ]),
+          }, [
+            0,
+            0
+          ]),
+        });
+    // A platform codec's RGBA readback: coverage is every fourth byte.
+    final rgba = PdfImageSoftMask(
+      Uint8List.fromList([0, 0, 0, 255, 200, 200, 200, 255]),
+      2,
+      1,
+      sampleStride: 4,
+    );
+    expect(identical(pdfApplySoftMaskDecode(cos, withDecode(null), rgba), rgba),
+        isTrue);
+    expect(
+        identical(pdfApplySoftMaskDecode(cos, withDecode([0, 1]), rgba), rgba),
+        isTrue);
+    final inverted = pdfApplySoftMaskDecode(cos, withDecode([1, 0]), rgba);
+    expect(inverted.sampleStride, 1);
+    expect(inverted.alpha, [255, 55]);
+    // A partial range scales rather than inverts.
+    expect(pdfApplySoftMaskDecode(cos, withDecode([0, 0.5]), rgba).alpha,
+        [0, 100]);
+  });
+
   test('a DCT /SMask decodes and composites on the portable path', () {
     const width = 16;
     final gray = img.Image(width: width, height: 1);

@@ -1572,11 +1572,15 @@ Future<PdfImageSoftMask?> _resolveDartUiMask(
             '${gray.width}x${gray.height} '
             'ms=${(clock.elapsedMicroseconds / 1000).toStringAsFixed(1)}');
       }
-      return PdfImageSoftMask(
-        gray.alpha,
-        gray.width,
-        gray.height,
-        sampleStride: gray.sampleStride,
+      return pdfApplySoftMaskDecode(
+        cos,
+        dict,
+        PdfImageSoftMask(
+          gray.alpha,
+          gray.width,
+          gray.height,
+          sampleStride: gray.sampleStride,
+        ),
       );
     }
     ui.Codec? codec;
@@ -1609,11 +1613,15 @@ Future<PdfImageSoftMask?> _resolveDartUiMask(
               '${image.width}x${image.height} '
               'ms=${(clock.elapsedMicroseconds / 1000).toStringAsFixed(1)}');
         }
-        return PdfImageSoftMask(
-          rgba,
-          image.width,
-          image.height,
-          sampleStride: 4,
+        return pdfApplySoftMaskDecode(
+          cos,
+          dict,
+          PdfImageSoftMask(
+            rgba,
+            image.width,
+            image.height,
+            sampleStride: 4,
+          ),
         );
       }
     } on Exception {
