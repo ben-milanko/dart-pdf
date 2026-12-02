@@ -225,6 +225,10 @@ jobs:
         working-directory: packages/dart_pdf_tabs
         run: flutter test
 
+      - name: Test dart_pdf_editor_secure_storage
+        working-directory: packages/dart_pdf_editor_secure_storage
+        run: flutter test
+
       - name: Test DartPDF app
         working-directory: app
         run: flutter test --coverage
@@ -1025,11 +1029,13 @@ jobs:
           cache: true
       - name: Install desktop dependencies and virtual display
         if: runner.os == 'Linux'
-        # dart_pdf_editor includes secure storage; a fresh host needs its
-        # libsecret/jsoncpp dependencies as well as Flutter's GTK toolchain.
+        # Flutter's GTK toolchain only. libsecret is deliberately absent: a
+        # host that depends on dart_pdf_editor without
+        # dart_pdf_editor_secure_storage must build and run without it (#1340),
+        # so a dependency that brings it back fails this job at CMake.
         run: >-
           sudo apt-get update && sudo apt-get install -y
-          libgtk-3-dev libsecret-1-dev libjsoncpp-dev ninja-build xvfb
+          libgtk-3-dev ninja-build xvfb
       - name: Resolve workspace packages
         run: flutter pub get
       - name: Test a fresh desktop host

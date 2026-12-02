@@ -33,9 +33,6 @@ dependencies:
   # The Material design library (the stock chrome). 7.0 moved off
   # package:flutter/material.dart; see doc/MIGRATING-7.0.0.md.
   material_ui: ^1.11.1
-  # Keychain/Keystore-backed persistence for signing identities
-  # (SecureIdentityStore); the private key never touches shared_preferences.
-  flutter_secure_storage: ^11.2.0
   # Cross-platform HTTP client (VM + web via fetch) for the progressive remote
   # PDF byte source (PdfHttpByteSource); uses Range requests, no dart:io in our
   # code. See src/http_byte_source.dart.

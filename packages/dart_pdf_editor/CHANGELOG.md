@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **BREAKING:** `SecureIdentityStore` and `SecureFormSecretStore` moved to the new companion package `dart_pdf_editor_secure_storage`, and `dart_pdf_editor` no longer depends on `flutter_secure_storage`. A view-only app no longer ships its native plugins; on Linux that removes the `libsecret` build and runtime dependency. Apps that use either store add `dart_pdf_editor_secure_storage` and import `package:dart_pdf_editor_secure_storage/dart_pdf_editor_secure_storage.dart`; the constructors are unchanged. `PdfIdentityStore`, `PdfFormSecretStore` and the in-memory stores stay in `dart_pdf_editor`.
+
 ## 16.3.0
 
 - Add `PdfEditorView.pageThumbnailOverlayBuilder` (also on `PdfReader`, `PdfThumbnailSidebar` and `PdfThumbnailView`) so a host can stack its own widgets over each page thumbnail in the strip and the grid, such as per-page status badges. Called per tile with its page index; return `Positioned` widgets to place them.
