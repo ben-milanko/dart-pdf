@@ -770,6 +770,7 @@
   "tableClipboardError": "क्लिपबोर्ड तालिका अमान्य है या 500 पंक्तियों, 100 कॉलम या 20,000 सेल की सीमा से बड़ी है।",
   "duplicate": "डुप्लिकेट बनाएँ",
   "thumbResizePages": "{count, plural, one{पृष्ठ का आकार बदलें…} other{{count} पृष्ठों का आकार बदलें…}}",
+  "thumbFlattenPages": "{count, plural, one{पृष्ठ फ़्लैटन करें} other{{count} पृष्ठ फ़्लैटन करें}}",
   "pageResizeTitle": "{count, plural, one{पृष्ठ का आकार बदलें} other{{count} पृष्ठों का आकार बदलें}}",
   "pageResizeSize": "पृष्ठ का आकार",
   "pageResizeCustom": "कस्टम",

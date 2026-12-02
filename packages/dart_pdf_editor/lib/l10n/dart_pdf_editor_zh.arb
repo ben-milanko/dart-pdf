@@ -770,6 +770,7 @@
   "tableClipboardError": "剪贴板表格无效，或超过 500 行、100 列或 20,000 个单元格。",
   "duplicate": "复制副本",
   "thumbResizePages": "{count, plural, one{调整页面大小…} other{调整 {count} 页的大小…}}",
+  "thumbFlattenPages": "{count, plural, one{展平页面} other{展平 {count} 页}}",
   "pageResizeTitle": "{count, plural, one{调整页面大小} other{调整 {count} 页的大小}}",
   "pageResizeSize": "页面大小",
   "pageResizeCustom": "自定义",

@@ -2610,6 +2610,17 @@ class DartPdfEditorLocalizationsKo extends DartPdfEditorLocalizations {
   }
 
   @override
+  String thumbFlattenPages(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count개 페이지 병합',
+      one: '페이지 병합',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String pageResizeTitle(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,

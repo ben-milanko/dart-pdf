@@ -770,6 +770,7 @@
   "tableClipboardError": "De klembordtabel is ongeldig of bevat meer dan 500 rijen, 100 kolommen of 20.000 cellen.",
   "duplicate": "Dupliceren",
   "thumbResizePages": "{count, plural, one{Paginaformaat wijzigen…} other{Formaat van {count} pagina's wijzigen…}}",
+  "thumbFlattenPages": "{count, plural, one{Pagina afvlakken} other{{count} pagina's afvlakken}}",
   "pageResizeTitle": "{count, plural, one{Paginaformaat wijzigen} other{Formaat van {count} pagina's wijzigen}}",
   "pageResizeSize": "Paginaformaat",
   "pageResizeCustom": "Aangepast",

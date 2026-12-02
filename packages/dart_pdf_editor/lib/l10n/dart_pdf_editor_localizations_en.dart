@@ -2644,6 +2644,17 @@ class DartPdfEditorLocalizationsEn extends DartPdfEditorLocalizations {
   }
 
   @override
+  String thumbFlattenPages(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Flatten $count pages',
+      one: 'Flatten page',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String pageResizeTitle(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
@@ -5324,6 +5335,17 @@ class DartPdfEditorLocalizationsEnAu extends DartPdfEditorLocalizationsEn {
   }
 
   @override
+  String thumbFlattenPages(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Flatten $count pages',
+      one: 'Flatten page',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String pageResizeTitle(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
@@ -7999,6 +8021,17 @@ class DartPdfEditorLocalizationsEnGb extends DartPdfEditorLocalizationsEn {
       locale: localeName,
       other: 'Resize $count pages…',
       one: 'Resize page…',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String thumbFlattenPages(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Flatten $count pages',
+      one: 'Flatten page',
     );
     return '$_temp0';
   }

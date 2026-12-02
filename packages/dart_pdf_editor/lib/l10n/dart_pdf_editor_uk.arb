@@ -770,6 +770,7 @@
   "tableClipboardError": "Таблиця в буфері обміну некоректна або перевищує 500 рядків, 100 стовпців чи 20 000 клітинок.",
   "duplicate": "Дублювати",
   "thumbResizePages": "{count, plural, one{Змінити розмір {count} сторінки…} few{Змінити розмір {count} сторінок…} many{Змінити розмір {count} сторінок…} other{Змінити розмір {count} сторінки…}}",
+  "thumbFlattenPages": "{count, plural, one{Звести сторінку} few{Звести {count} сторінки} many{Звести {count} сторінок} other{Звести {count} сторінки}}",
   "pageResizeTitle": "{count, plural, one{Змінити розмір {count} сторінки} few{Змінити розмір {count} сторінок} many{Змінити розмір {count} сторінок} other{Змінити розмір {count} сторінки}}",
   "pageResizeSize": "Розмір сторінки",
   "pageResizeCustom": "Власний",

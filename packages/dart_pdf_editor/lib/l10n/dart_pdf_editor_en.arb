@@ -3324,6 +3324,15 @@
       }
     }
   },
+  "thumbFlattenPages": "{count, plural, one{Flatten page} other{Flatten {count} pages}}",
+  "@thumbFlattenPages": {
+    "description": "Page context-menu entry: bake every annotation and form field on the target page(s) into the page content, counted.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "pageResizeTitle": "{count, plural, one{Resize page} other{Resize {count} pages}}",
   "@pageResizeTitle": {
     "description": "Title of the dialog that changes the paper size of the target page(s), counted.",

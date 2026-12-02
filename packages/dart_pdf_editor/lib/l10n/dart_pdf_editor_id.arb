@@ -770,6 +770,7 @@
   "tableClipboardError": "Tabel papan klip tidak valid atau melebihi 500 baris, 100 kolom, atau 20.000 sel.",
   "duplicate": "Duplikat",
   "thumbResizePages": "{count, plural, one{Ubah ukuran halaman…} other{Ubah ukuran {count} halaman…}}",
+  "thumbFlattenPages": "{count, plural, one{Ratakan halaman} other{Ratakan {count} halaman}}",
   "pageResizeTitle": "{count, plural, one{Ubah ukuran halaman} other{Ubah ukuran {count} halaman}}",
   "pageResizeSize": "Ukuran halaman",
   "pageResizeCustom": "Kustom",

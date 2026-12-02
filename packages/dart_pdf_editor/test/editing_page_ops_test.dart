@@ -1606,6 +1606,60 @@ void main() {
       await tester.pump(const Duration(seconds: 2));
     });
 
+    testWidgets('the menu flattens the selected pages, and only them',
+        (tester) async {
+      final editing = await pumpStrip(tester, count: 4);
+      editing.apply((e) {
+        for (var i = 0; i < 4; i++) {
+          e.addSquare(i, const PdfRect(100, 100, 200, 200));
+        }
+      });
+      await tester.pump();
+
+      // a page with nothing to bake offers Flatten dimmed
+      editing.apply((e) => e.flattenAnnotations(3));
+      await tester.pump();
+      await rightClickTile(tester, 'Page 4');
+      final dimmed = tester.widget<PopupMenuItem<Object>>(
+          find.byKey(const ValueKey('pdf-thumbnail-menu-flatten')));
+      expect(dimmed.enabled, isFalse);
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+
+      // pages 2-3 selected: flattening bakes their squares and keeps the rest
+      await tester.tap(find.text('Page 2'));
+      await tester.pump();
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.shift);
+      await tester.tap(find.text('Page 3'));
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.shift);
+      await tester.pump();
+      await rightClickTile(tester, 'Page 3');
+      expect(find.text('Flatten 2 pages'), findsOneWidget);
+      await tester
+          .tap(find.byKey(const ValueKey('pdf-thumbnail-menu-flatten')));
+      await tester.pumpAndSettle();
+
+      final doc = editing.document;
+      expect(doc.page(0).annotations, hasLength(1));
+      expect(doc.page(1).annotations, isEmpty);
+      expect(doc.page(2).annotations, isEmpty);
+      expect(editing.selectedPages, [1, 2], reason: 'selection kept');
+      // one revision: a single undo brings both squares back
+      editing.undo();
+      expect(editing.document.page(1).annotations, hasLength(1));
+      expect(editing.document.page(2).annotations, hasLength(1));
+      await tester.pump(const Duration(seconds: 2));
+    });
+
+    testWidgets('the menu groups its rows with dividers', (tester) async {
+      await pumpStrip(tester, onExportPages: (_) {});
+      await rightClickTile(tester, 'Page 1');
+      // shape | clipboard | insert | export | delete
+      expect(find.byType(PopupMenuDivider), findsNWidgets(4));
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+    });
+
     testWidgets('right-clicking outside the selection re-selects just it',
         (tester) async {
       final editing = await pumpStrip(tester, count: 5);

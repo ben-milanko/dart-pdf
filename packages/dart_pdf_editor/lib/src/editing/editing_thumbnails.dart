@@ -26,11 +26,11 @@ import 'editing_controller.dart';
 import 'editing_panel.dart';
 import 'editing_preferences.dart';
 import 'editing_thumbnail_drop.dart';
+import 'editing_thumbnail_menu.dart';
 import 'page_menu_action.dart';
 import 'thumbnail_cache.dart';
 import '../design/editor_presenter.dart';
 import '../insert_pages_dialog.dart';
-import '../page_resize_dialog.dart';
 
 /// A panel of page thumbnails: tap one to jump there, drag a tile up or
 /// down to reorder pages (with a mouse just drag; on touch, long-press
@@ -441,7 +441,7 @@ class _PdfThumbnailSidebarState extends State<PdfThumbnailSidebar> {
       // action deliberately reveals the newly pasted page instead, once the
       // new list metrics exist - the same route the menu/header paste paths
       // take.
-      unawaited(_jumpToInsertedPage(widget.viewerController, at));
+      unawaited(jumpToInsertedPage(widget.viewerController, at));
     } else {
       _revealPage(at);
     }
@@ -1740,14 +1740,6 @@ List<(int, int)> _spreadsOf(int pageCount, {required bool coverPage}) {
 
 enum _PageAction { paste, insert, export, split }
 
-const _densePopupMenuHeight = 34.0;
-
-TextStyle? _densePopupTextStyle(BuildContext context, {Color? color}) =>
-    Theme.of(context).textTheme.labelMedium?.copyWith(
-          color: color,
-          height: 1.1,
-        );
-
 /// The thumbnail strip's page-document actions: insert the pages of
 /// another PDF (after the current page) and export a page range to a
 /// standalone PDF. Both need the host for file I/O - [onPickPdfToInsert]
@@ -1783,7 +1775,7 @@ class _PageActionsButton extends StatelessWidget {
     // scroll there so the reader sees what landed
     final pastedAt = viewerController.currentPage + 1;
     if (controller.pastePages(at: pastedAt)) {
-      unawaited(_jumpToInsertedPage(viewerController, pastedAt));
+      unawaited(jumpToInsertedPage(viewerController, pastedAt));
     }
   }
 
@@ -1797,7 +1789,7 @@ class _PageActionsButton extends StatelessWidget {
         currentPage: viewerController.currentPage,
       );
       if (inserted != null) {
-        unawaited(_jumpToInsertedPage(viewerController, inserted.pages.first));
+        unawaited(jumpToInsertedPage(viewerController, inserted.pages.first));
       }
       return;
     }
@@ -1814,7 +1806,7 @@ class _PageActionsButton extends StatelessWidget {
       // The structural revision keeps the old reading position by default;
       // this explicit Insert action reveals the newly imported pages once the
       // rebuilt list has its new metrics.
-      unawaited(_jumpToInsertedPage(viewerController, insertedAt));
+      unawaited(jumpToInsertedPage(viewerController, insertedAt));
     } catch (_) {
       // a non-PDF, corrupt, or password-protected file can't be opened -
       // tell the user rather than failing silently
@@ -1894,36 +1886,36 @@ class _PageActionsButton extends StatelessWidget {
           PopupMenuItem(
             key: const ValueKey('pdf-thumbnail-paste-pages'),
             value: _PageAction.paste,
-            height: _densePopupMenuHeight,
+            height: densePopupMenuHeight,
             child: Text(
               pdfL10n(context)
                   .thumbPastePages(controller.pageClipboard.pageCount),
-              style: _densePopupTextStyle(context),
+              style: densePopupTextStyle(context),
             ),
           ),
         if (canInsert)
           PopupMenuItem(
             key: const ValueKey('pdf-thumbnail-insert-pdf'),
             value: _PageAction.insert,
-            height: _densePopupMenuHeight,
+            height: densePopupMenuHeight,
             child: Text(pdfL10n(context).thumbInsertPdf,
-                style: _densePopupTextStyle(context)),
+                style: densePopupTextStyle(context)),
           ),
         if (onSplitPages != null)
           PopupMenuItem(
             key: const ValueKey('pdf-thumbnail-split-pages'),
             value: _PageAction.split,
-            height: _densePopupMenuHeight,
+            height: densePopupMenuHeight,
             child: Text(pdfL10n(context).splitTitle,
-                style: _densePopupTextStyle(context)),
+                style: densePopupTextStyle(context)),
           ),
         if (canExport)
           PopupMenuItem(
             key: const ValueKey('pdf-thumbnail-export-pages'),
             value: _PageAction.export,
-            height: _densePopupMenuHeight,
+            height: densePopupMenuHeight,
             child: Text(pdfL10n(context).thumbExportPagesEllipsis,
-                style: _densePopupTextStyle(context)),
+                style: densePopupTextStyle(context)),
           ),
       ],
     );
@@ -3493,7 +3485,7 @@ class _PageTileState extends State<_PageTile> {
       // on the strip's selection when this tile belongs to it
       onSecondaryTapUp: (details) {
         onFocusPage?.call(pageIndex);
-        _showPageTileMenu(
+        showPageTileMenu(
           context: context,
           position: details.globalPosition,
           controller: controller,
@@ -3807,265 +3799,6 @@ class _InsertionMarker extends StatelessWidget {
     );
   }
 }
-
-/// The page actions a thumbnail's right-click (secondary tap) menu offers.
-enum _PageTileAction {
-  rotateLeft,
-  rotateRight,
-  rotate180,
-  resize,
-  duplicate,
-  copy,
-  cut,
-  paste,
-  insertBefore,
-  insertAfter,
-  export,
-  delete,
-}
-
-/// Shows the thumbnail context menu at [position] (global coordinates) for
-/// the page right-clicked. When that page is already part of a multi-page
-/// strip selection the actions span the whole selection; otherwise the
-/// menu first selects just that page (so its target is unambiguous), then
-/// acts on it alone. Resolves when the menu closes, after the picked
-/// action ran.
-///
-/// [allowPageEditing] gates the structural entries (rotate, resize,
-/// duplicate, insert, delete); [onExportPages] gates Export - each is omitted when
-/// unavailable, so a read-only strip with no export handler never opens a
-/// menu at all.
-Future<void> _showPageTileMenu({
-  required BuildContext context,
-  required Offset position,
-  required PdfEditingController controller,
-  required PdfViewerController viewerController,
-  required int pageIndex,
-  required bool allowPageEditing,
-  required void Function(Uint8List bytes)? onExportPages,
-  PdfPageMenuActionsBuilder? pageMenuActionsBuilder,
-}) async {
-  final canExport = onExportPages != null;
-  if (!allowPageEditing && !canExport && pageMenuActionsBuilder == null) {
-    return;
-  }
-  // right-clicking a tile that isn't already selected selects just it (a
-  // right-click on a tile that is part of a multi-selection keeps the
-  // selection), so the pages the menu acts on always include this one
-  if (!controller.isPageSelected(pageIndex)) controller.selectPage(pageIndex);
-  final targets = controller.selectedPages;
-  final multi = targets.length > 1;
-  final pageCount = controller.document.pageCount;
-  final l10n = pdfL10n(context);
-  // "Duplicate page" / "Export 3 pages" - the verb's object reflects how
-  // many pages the action spans (each verb is its own ICU plural)
-  final count = targets.length;
-  final hostActions = pageMenuActionsBuilder?.call(
-          context, pageIndex, List.unmodifiable(targets)) ??
-      const <PdfPageMenuAction>[];
-
-  // Object-typed so the host's entries (picked as their PdfPageMenuAction)
-  // share the menu with the built-in _PageTileAction rows
-  final items = <PdfMenuEntry<Object>>[
-    if (allowPageEditing) ...[
-      _pageMenuRow(context, _PageTileAction.rotateLeft,
-          tileKey: 'pdf-thumbnail-menu-rotate-left',
-          icon: Icons.rotate_left,
-          label: l10n.thumbRotateLeft),
-      _pageMenuRow(context, _PageTileAction.rotateRight,
-          tileKey: 'pdf-thumbnail-menu-rotate-right',
-          icon: Icons.rotate_right,
-          label: l10n.thumbRotateRight),
-      _pageMenuRow(context, _PageTileAction.rotate180,
-          tileKey: 'pdf-thumbnail-menu-rotate-180',
-          icon: Icons.cached,
-          label: l10n.thumbRotate180),
-      _pageMenuRow(context, _PageTileAction.resize,
-          tileKey: 'pdf-thumbnail-menu-resize',
-          icon: Icons.aspect_ratio,
-          label: l10n.thumbResizePages(count)),
-      _pageMenuRow(context, _PageTileAction.duplicate,
-          tileKey: 'pdf-thumbnail-menu-duplicate',
-          icon: Icons.copy_all_outlined,
-          label: l10n.thumbDuplicatePages(count)),
-      // copy/cut fill the shared page clipboard (cross-tab); paste drops
-      // its pages after the right-clicked page. Cut can't empty the
-      // document, so it dims when it would take every page.
-      _pageMenuRow(context, _PageTileAction.copy,
-          tileKey: 'pdf-thumbnail-menu-copy',
-          icon: Icons.copy_outlined,
-          label: l10n.thumbCopyPages(count)),
-      _pageMenuRow(context, _PageTileAction.cut,
-          tileKey: 'pdf-thumbnail-menu-cut',
-          icon: Icons.content_cut,
-          label: l10n.thumbCutPages(count),
-          enabled: multi ? targets.length < pageCount : pageCount > 1),
-      _pageMenuRow(context, _PageTileAction.paste,
-          tileKey: 'pdf-thumbnail-menu-paste',
-          icon: Icons.content_paste,
-          label: l10n.thumbPastePages(controller.pageClipboard.pageCount),
-          enabled: controller.hasPageClipboard),
-      // insert is relative to the right-clicked page - a single insertion
-      // point - so it stays singular even under a multi-selection
-      _pageMenuRow(context, _PageTileAction.insertBefore,
-          tileKey: 'pdf-thumbnail-menu-insert-before',
-          icon: Icons.vertical_align_top,
-          label: l10n.thumbInsertBlankBefore),
-      _pageMenuRow(context, _PageTileAction.insertAfter,
-          tileKey: 'pdf-thumbnail-menu-insert-after',
-          icon: Icons.vertical_align_bottom,
-          label: l10n.thumbInsertBlankAfter),
-    ],
-    for (final action in hostActions) _hostPageMenuRow(context, action),
-    if (canExport)
-      _pageMenuRow(context, _PageTileAction.export,
-          tileKey: 'pdf-thumbnail-menu-export',
-          icon: Icons.file_download_outlined,
-          label: l10n.thumbExportPagesMenu(count)),
-    if (allowPageEditing)
-      _pageMenuRow(context, _PageTileAction.delete,
-          tileKey: 'pdf-thumbnail-menu-delete',
-          icon: Icons.delete_outline,
-          label: l10n.thumbDeletePages(count),
-          // a document must keep at least one page
-          enabled: multi ? targets.length < pageCount : pageCount > 1),
-  ];
-  if (items.isEmpty) return;
-
-  final picked = await PdfEditorPresenter.of(context).menu(
-    context,
-    PdfMenuRequest<Object>.at(position, entries: items),
-  );
-  switch (picked) {
-    case null:
-      return;
-    case PdfPageMenuAction(:final onSelected):
-      onSelected();
-    case _PageTileAction.rotateLeft:
-      controller.rotatePages(targets, -90);
-    case _PageTileAction.rotateRight:
-      controller.rotatePages(targets, 90);
-    case _PageTileAction.rotate180:
-      controller.rotatePages(targets, 180);
-    case _PageTileAction.resize:
-      // seeded with the right-clicked page's size as displayed
-      final page = controller.document.page(pageIndex);
-      final size = PdfPageRenderer.pageSize(page, rotation: page.rotation);
-      if (!context.mounted) return;
-      final request = await showPdfPageResizeDialog(
-        context,
-        width: size.width,
-        height: size.height,
-        pageCount: targets.length,
-      );
-      if (request == null) return;
-      controller.resizePages(targets, request.width, request.height,
-          mode: request.mode);
-    case _PageTileAction.duplicate:
-      controller.duplicatePages(targets);
-    case _PageTileAction.copy:
-      controller.copyPages(targets);
-    case _PageTileAction.cut:
-      controller.cutPages(targets);
-    case _PageTileAction.paste:
-      final pastedAt = pageIndex + 1;
-      if (controller.pastePages(at: pastedAt)) {
-        unawaited(_jumpToInsertedPage(viewerController, pastedAt));
-      }
-    case _PageTileAction.insertBefore:
-      controller.addBlankPage(at: pageIndex);
-    case _PageTileAction.insertAfter:
-      final insertedPage = pageIndex + 1;
-      controller.addBlankPage(at: insertedPage);
-      unawaited(_jumpToInsertedPage(viewerController, insertedPage));
-    case _PageTileAction.export:
-      onExportPages?.call(controller.exportPages(targets));
-    case _PageTileAction.delete:
-      controller.removeSelectedPages();
-  }
-}
-
-Future<void> _jumpToInsertedPage(
-  PdfViewerController viewerController,
-  int pageIndex,
-) async {
-  // The controller notification first rebuilds the viewer with the new page
-  // list and restores its existing reading anchor. Navigate on the following
-  // frame, after both the new list metrics and that restoration have landed,
-  // so this deliberate reveal of the inserted page wins. `endOfFrame`
-  // schedules a frame when idle and avoids leaving a test-host timer behind.
-  await SchedulerBinding.instance.endOfFrame;
-  await SchedulerBinding.instance.endOfFrame;
-  await viewerController.jumpToPage(pageIndex);
-}
-
-/// A host [PdfPageMenuAction] as a dense menu row matching [_pageMenuRow];
-/// picking it resolves the menu to the action itself.
-PdfMenuItem<Object> _hostPageMenuRow(
-  BuildContext context,
-  PdfPageMenuAction action,
-) {
-  final enabled = action.enabled;
-  final icon = action.icon;
-  final key = action.key;
-  final disabledColor = Theme.of(context).disabledColor;
-  return PdfMenuItem<Object>(
-    // ValueKey<String> exactly: the presenter reads the key back only from
-    // that type (a ValueKey<String?> is silently dropped)
-    key: key == null ? null : ValueKey<String>(key),
-    value: action,
-    label: action.label,
-    icon: icon,
-    enabled: enabled,
-    height: _densePopupMenuHeight,
-    child: Row(children: [
-      if (icon != null)
-        Icon(icon, size: 16, color: enabled ? null : disabledColor)
-      else
-        const SizedBox(width: 16),
-      const SizedBox(width: 8),
-      Flexible(
-        child: Text(
-          action.label,
-          overflow: TextOverflow.ellipsis,
-          style: _densePopupTextStyle(context,
-              color: enabled ? null : disabledColor),
-        ),
-      ),
-    ]),
-  );
-}
-
-PdfMenuItem<_PageTileAction> _pageMenuRow(
-  BuildContext context,
-  _PageTileAction action, {
-  required String tileKey,
-  required IconData icon,
-  required String label,
-  bool enabled = true,
-}) =>
-    PdfMenuItem<_PageTileAction>(
-      key: ValueKey(tileKey),
-      value: action,
-      label: label,
-      icon: icon,
-      enabled: enabled,
-      height: _densePopupMenuHeight,
-      child: Row(children: [
-        // PopupMenuItem dims only its text when disabled; match it on the icon
-        Icon(icon,
-            size: 16, color: enabled ? null : Theme.of(context).disabledColor),
-        const SizedBox(width: 8),
-        Flexible(
-          child: Text(
-            label,
-            overflow: TextOverflow.ellipsis,
-            style: _densePopupTextStyle(context,
-                color: enabled ? null : Theme.of(context).disabledColor),
-          ),
-        ),
-      ]),
-    );
 
 /// Renders a page to a tile-resolution bitmap, served from the session's
 /// shared [PdfThumbnailCache] and keyed by the page's render stamp - an

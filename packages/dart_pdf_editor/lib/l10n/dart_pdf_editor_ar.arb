@@ -770,6 +770,7 @@
   "tableClipboardError": "جدول الحافظة غير صالح أو يتجاوز 500 صف أو 100 عمود أو 20,000 خلية.",
   "duplicate": "تكرار",
   "thumbResizePages": "{count, plural, zero{تغيير حجم {count} صفحة…} one{تغيير حجم الصفحة…} two{تغيير حجم صفحتين…} few{تغيير حجم {count} صفحات…} many{تغيير حجم {count} صفحة…} other{تغيير حجم {count} صفحة…}}",
+  "thumbFlattenPages": "{count, plural, one{تسطيح الصفحة} two{تسطيح صفحتين} few{تسطيح {count} صفحات} many{تسطيح {count} صفحة} other{تسطيح {count} صفحة}}",
   "pageResizeTitle": "{count, plural, zero{تغيير حجم {count} صفحة} one{تغيير حجم الصفحة} two{تغيير حجم صفحتين} few{تغيير حجم {count} صفحات} many{تغيير حجم {count} صفحة} other{تغيير حجم {count} صفحة}}",
   "pageResizeSize": "حجم الصفحة",
   "pageResizeCustom": "مخصص",

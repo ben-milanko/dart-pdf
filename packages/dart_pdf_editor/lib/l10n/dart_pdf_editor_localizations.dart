@@ -4759,6 +4759,12 @@ abstract class DartPdfEditorLocalizations {
   /// **'{count, plural, one{Resize page…} other{Resize {count} pages…}}'**
   String thumbResizePages(int count);
 
+  /// Page context-menu entry: bake every annotation and form field on the target page(s) into the page content, counted.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{Flatten page} other{Flatten {count} pages}}'**
+  String thumbFlattenPages(int count);
+
   /// Title of the dialog that changes the paper size of the target page(s), counted.
   ///
   /// In en, this message translates to:

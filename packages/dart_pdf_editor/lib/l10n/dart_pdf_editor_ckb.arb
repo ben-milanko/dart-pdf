@@ -770,6 +770,7 @@
   "tableClipboardError": "خشتەی کلیپبۆرد نادروستە یان زیاترە لە 500 ڕیز، 100 ستوون یان 20,000 خانە.",
   "duplicate": "دووبارەکردنەوە",
   "thumbResizePages": "{count, plural, one{گۆڕینی قەبارەی پەڕە…} other{گۆڕینی قەبارەی {count} پەڕە…}}",
+  "thumbFlattenPages": "{count, plural, one{تەختکردنی پەڕە} other{تەختکردنی {count} پەڕە}}",
   "pageResizeTitle": "{count, plural, one{گۆڕینی قەبارەی پەڕە} other{گۆڕینی قەبارەی {count} پەڕە}}",
   "pageResizeSize": "قەبارەی پەڕە",
   "pageResizeCustom": "تایبەت",

@@ -770,6 +770,7 @@
   "tableClipboardError": "ตารางในคลิปบอร์ดไม่ถูกต้อง หรือเกิน 500 แถว 100 คอลัมน์ หรือ 20,000 เซลล์",
   "duplicate": "ทำสำเนา",
   "thumbResizePages": "{count, plural, one{ปรับขนาดหน้า…} other{ปรับขนาด {count} หน้า…}}",
+  "thumbFlattenPages": "{count, plural, one{รวมหน้า} other{รวม {count} หน้า}}",
   "pageResizeTitle": "{count, plural, one{ปรับขนาดหน้า} other{ปรับขนาด {count} หน้า}}",
   "pageResizeSize": "ขนาดหน้า",
   "pageResizeCustom": "กำหนดเอง",

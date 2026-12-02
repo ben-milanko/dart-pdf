@@ -2598,6 +2598,17 @@ class DartPdfEditorLocalizationsZh extends DartPdfEditorLocalizations {
   }
 
   @override
+  String thumbFlattenPages(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '展平 $count 页',
+      one: '展平页面',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String pageResizeTitle(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
@@ -5226,6 +5237,17 @@ class DartPdfEditorLocalizationsZhHant extends DartPdfEditorLocalizationsZh {
       locale: localeName,
       other: '調整 $count 頁的大小…',
       one: '調整頁面大小…',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String thumbFlattenPages(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '平面化 $count 頁',
+      one: '平面化頁面',
     );
     return '$_temp0';
   }

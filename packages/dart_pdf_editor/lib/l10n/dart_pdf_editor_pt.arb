@@ -770,6 +770,7 @@
   "tableClipboardError": "A tabela da área de transferência é inválida ou excede 500 linhas, 100 colunas ou 20.000 células.",
   "duplicate": "Duplicar",
   "thumbResizePages": "{count, plural, one{Redimensionar página…} other{Redimensionar {count} páginas…}}",
+  "thumbFlattenPages": "{count, plural, one{Achatar página} other{Achatar {count} páginas}}",
   "pageResizeTitle": "{count, plural, one{Redimensionar página} other{Redimensionar {count} páginas}}",
   "pageResizeSize": "Tamanho da página",
   "pageResizeCustom": "Personalizado",

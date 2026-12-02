@@ -770,6 +770,7 @@
   "tableClipboardError": "剪貼簿表格無效，或超過 500 列、100 欄或 20,000 個儲存格。",
   "duplicate": "製作副本",
   "thumbResizePages": "{count, plural, one{調整頁面大小…} other{調整 {count} 頁的大小…}}",
+  "thumbFlattenPages": "{count, plural, one{平面化頁面} other{平面化 {count} 頁}}",
   "pageResizeTitle": "{count, plural, one{調整頁面大小} other{調整 {count} 頁的大小}}",
   "pageResizeSize": "頁面大小",
   "pageResizeCustom": "自訂",
