@@ -14,6 +14,8 @@ import 'dart:convert';
 import 'dart:math' as math;
 
 import 'package:dart_pdf_editor/dart_pdf_editor.dart';
+import 'package:dart_pdf_printing/dart_pdf_printing.dart'
+    show PrintJobDiagnostics, printJobDiagnostics;
 
 import 'app_info.dart';
 import 'package:flutter/foundation.dart';
@@ -94,6 +96,7 @@ class _DevToolsPanelState extends State<DevToolsPanel> {
   final _tools = AppDevTools.instance;
   Timer? _refresh;
   String _logFilter = '';
+  PrintJobDiagnostics? _printJournal;
 
   @override
   void initState() {
@@ -101,6 +104,18 @@ class _DevToolsPanelState extends State<DevToolsPanel> {
     // Caches, RSS, and PdfPerf have no change notifications; poll while open.
     _refresh =
         Timer.periodic(const Duration(seconds: 1), (_) => setState(() {}));
+    unawaited(_loadPrintJournal());
+  }
+
+  /// Only the Windows print backend keeps a stage journal (#1353).
+  static bool get _hasPrintJournal =>
+      !kIsWeb && defaultTargetPlatform == TargetPlatform.windows;
+
+  Future<PrintJobDiagnostics?> _loadPrintJournal() async {
+    if (!_hasPrintJournal) return null;
+    final journal = await printJobDiagnostics();
+    if (mounted) setState(() => _printJournal = journal);
+    return journal;
   }
 
   @override
@@ -204,6 +219,7 @@ class _DevToolsPanelState extends State<DevToolsPanel> {
             _tileBackendSection(theme),
             _perfSection(theme),
             if (widget.session != null) _sessionSection(theme),
+            if (_printJournal != null) _printingSection(theme, _printJournal!),
             _logSection(theme),
           ],
         ),
@@ -268,6 +284,8 @@ class _DevToolsPanelState extends State<DevToolsPanel> {
   /// One JSON document with everything the panel shows, for offline analysis
   /// (spreadsheets, diffing two sessions, attaching to an issue).
   Future<void> _exportSnapshot() async {
+    final printJournal = await _loadPrintJournal();
+    if (!mounted) return;
     final frames = _tools.frameStats();
     final session = widget.session;
     final store = PdfPageView.tileStoreDetail
@@ -345,6 +363,7 @@ class _DevToolsPanelState extends State<DevToolsPanel> {
           'batches': store.debugBatchesDispatched,
         },
       'pdfPerf': PdfPerf.snapshot().toJson(),
+      if (printJournal != null) 'printing': printJournal.toJson(),
       if (widget.viewerController != null)
         'activeView': {
           'documentTitle': widget.documentTitle,
@@ -1561,6 +1580,41 @@ class _DevToolsPanelState extends State<DevToolsPanel> {
               'revision cursor; redo replays forward until a new edit forks '
               'history.'),
     ]);
+  }
+
+  // --- printing -------------------------------------------------------------
+
+  Widget _printingSection(ThemeData theme, PrintJobDiagnostics journal) {
+    final interrupted = journal.interrupted;
+    return _section(
+      theme,
+      'Printing',
+      [
+        _kv(theme, 'Last job', journal.last?.describe() ?? 'none',
+            help: 'The last stage the most recent print job reached, as the '
+                'Windows print backend recorded it before starting that '
+                'stage. Holds no document name, path or printer name.'),
+        _kv(
+          theme,
+          'Interrupted job',
+          interrupted == null
+              ? 'none'
+              : '${interrupted.describe()}'
+                  '${interrupted.reachedNativeSubmission ? '' : ' - before '
+                      'Windows printing started'}',
+          help: 'A print job that never ended because the app closed during '
+              'it - a crash. Its stage separates the app preparing sheets '
+              '(receiving) from Windows spooling them (submitted through '
+              'deleteDC), which is where a printer or graphics driver fault '
+              'would land. Include it, or the exported JSON, in a crash '
+              'report.',
+        ),
+      ],
+      trailing: TextButton(
+        onPressed: () => unawaited(_loadPrintJournal()),
+        child: const Text('Refresh'),
+      ),
+    );
   }
 
   // --- log ------------------------------------------------------------------

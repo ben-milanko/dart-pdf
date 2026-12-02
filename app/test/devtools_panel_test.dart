@@ -1,6 +1,7 @@
 // The F12 developer tools panel: opens via F12, shows the metric sections,
 // hosts the deep-zoom detail mode switch (#314), and captures logs. The panel
 // exists in debug/profile builds only; tests run in debug, so it's available.
+import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
@@ -283,6 +284,38 @@ void main() {
         findsOneWidget);
     expect(find.byKey(const ValueKey('devtools-download-gpu-linux')),
         findsOneWidget);
+  });
+
+  testWidgets('Windows shows where an interrupted print job stopped (#1353)',
+      (tester) async {
+    tester.view.physicalSize = const Size(1000, 1600);
+    addTearDown(tester.view.resetPhysicalSize);
+    debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+    const channel = MethodChannel('dev.milanko.dart_pdf_printing');
+    final messenger = tester.binding.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      expect(call.method, 'printJobDiagnostics');
+      return {
+        'last': 'v1;state=active;stage=endDoc;page=0;pages=4;route=direct;'
+            'format=vector;started=1000;updated=3500',
+        'interrupted': null,
+        'active': false,
+      };
+    });
+    addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(body: DevToolsPanel(onClose: () {})),
+    ));
+    await tester.pump();
+
+    expect(find.text('Printing'), findsOneWidget);
+    expect(find.text('active at endDoc after 2500 ms (direct, vector)'),
+        findsNWidgets(2),
+        reason: 'the unfinished last job is the interrupted one');
+    // Remove the panel (and its poll timer) before restoring the platform.
+    await tester.pumpWidget(const SizedBox());
+    debugDefaultTargetPlatformOverride = null;
   });
 
   testWidgets('the deep-zoom mode switch flips the tile path statics',

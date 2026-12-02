@@ -38,6 +38,15 @@ void main() {
               .having((e) => e.code, 'code', 'bad_args')),
         );
       }
+      // The crash breadcrumb journal (#1353) recorded the cancelled job
+      // above in the registry, with no document name in it.
+      final journal =
+          await channel.invokeMapMethod<String, dynamic>('printJobDiagnostics');
+      expect(journal?['active'], isFalse);
+      final last = journal?['last'] as String?;
+      expect(last, startsWith('v1;state=cancelled;stage=receiving;'));
+      expect(last, contains(';route=systemDialog;'));
+      expect(last, isNot(contains('Registration test')));
     }
   });
 }

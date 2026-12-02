@@ -11,3 +11,4 @@ export 'src/print_flow.dart';
 export 'src/print_printer.dart';
 export 'src/print_result.dart';
 export 'src/print_preferences.dart';
+export 'src/print_diagnostics.dart';

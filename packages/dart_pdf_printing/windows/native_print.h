@@ -22,6 +22,59 @@
 // One job at a time per instance. Not thread-safe: keep each instance on one
 // thread. Interactive printing and driver properties run on the platform/UI
 // thread; non-prompting background queries use their own separate instances.
+// Crash-durable breadcrumbs for one print job (#1353). Each stage is written
+// to HKCU before the work it names starts, so if a printer or graphics driver
+// takes the process down mid-job the last stage reached survives for the next
+// launch to read. Registry writes reach the kernel's hive as soon as
+// RegSetValueEx returns: a process crash cannot lose them.
+//
+// A record carries no document name, file path, printer name or page content -
+// only the stage, page numbers and timestamps - so it is safe to attach to a
+// public issue. Format: semicolon-separated key=value pairs led by `v1`, e.g.
+// `v1;state=active;stage=drawPage;page=3;pages=12;route=direct;format=vector;
+// started=<unix ms>;updated=<unix ms>`. `state` is `active` until the job
+// ends as `printed`, `cancelled` or `failed`; an `active` record left over
+// from an earlier process is the job that process died in.
+class PrintJournal {
+ public:
+  PrintJournal() = default;
+  ~PrintJournal();
+
+  PrintJournal(const PrintJournal&) = delete;
+  PrintJournal& operator=(const PrintJournal&) = delete;
+
+  // Starts recording a new job. A previous record still `active` - its
+  // process never finished it - is first preserved as the interrupted record.
+  void Start(bool direct);
+
+  // Records that work on |stage| (for |page|, 1-based; 0 when none) is about
+  // to begin. A no-op when no job is being recorded.
+  void Stage(const wchar_t* stage, size_t page = 0);
+
+  // Records the job's sheet count and page format once all pages arrived.
+  void Submitted(size_t pages, bool vector);
+
+  // Ends the record with |state| (`printed`, `cancelled` or `failed`),
+  // keeping the last stage reached.
+  void Finish(const wchar_t* state);
+
+  bool active() const { return key_ != nullptr; }
+
+  // The latest record and the last interrupted one (empty when absent).
+  static void Read(std::wstring* last, std::wstring* interrupted);
+
+ private:
+  void Write(const wchar_t* state);
+
+  HKEY key_ = nullptr;
+  std::wstring route_;
+  std::wstring stage_;
+  std::wstring format_;
+  size_t page_ = 0;
+  size_t pages_ = 0;
+  uint64_t started_ms_ = 0;
+};
+
 class NativePrinter {
  public:
   struct Destination {
@@ -103,6 +156,9 @@ class NativePrinter {
   // Discards the accumulated pages without printing.
   void Cancel();
 
+  // Whether a job is between Begin and End/Cancel in this process.
+  bool job_active() const { return journal_.active(); }
+
  private:
   // One accumulated page: raster bytes to decode, or a vector op stream.
   struct Page {
@@ -116,6 +172,10 @@ class NativePrinter {
   std::wstring printer_;
   std::vector<uint8_t> driver_mode_;
   std::string error_;
+  PrintJournal journal_;
+
+  // End's body: spools |pages_|. End records the outcome around it.
+  bool Spool(HWND owner);
 };
 
 #endif  // RUNNER_NATIVE_PRINT_H_
