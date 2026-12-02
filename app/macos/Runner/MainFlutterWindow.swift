@@ -322,6 +322,9 @@ class MainFlutterWindow: NSWindow {
     // view; Dart registers each window it creates here instead.
     windowDrop = WindowDropService(binaryMessenger: binaryMessenger)
 
+    // Render-state snapshots for windows that stop painting (#1346).
+    RenderDiagnostics.shared.attach(binaryMessenger: binaryMessenger)
+
     RegisterGeneratedPlugins(registry: registry)
   }
 

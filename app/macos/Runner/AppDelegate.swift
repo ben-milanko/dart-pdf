@@ -27,6 +27,7 @@ class AppDelegate: FlutterAppDelegate {
     // combinePDFs(_:userData:error:) on this object.
     NSApp.servicesProvider = self
     guard DartPdfWindowingBootstrap.isEnabled else {
+      RenderDiagnostics.shared.start(servicesWindow: nil)
       super.applicationDidFinishLaunching(notification)
       return
     }
@@ -41,6 +42,8 @@ class AppDelegate: FlutterAppDelegate {
     servicesWindow.orderOut(nil)
     windowingServicesWindow = servicesWindow
     installWindowActivationRepair()
+    // Display-event logging and Help > Dump Render State (#1346).
+    RenderDiagnostics.shared.start(servicesWindow: servicesWindow)
 
     let engine = FlutterEngine(name: "dartpdf-windowing", project: nil)
     windowingEngine = engine
@@ -53,6 +56,7 @@ class AppDelegate: FlutterAppDelegate {
       NotificationCenter.default.removeObserver(observer)
       windowActivationObserver = nil
     }
+    RenderDiagnostics.shared.stop()
     windowingEngine?.shutDownEngine()
     windowingEngine = nil
     super.applicationWillTerminate(notification)

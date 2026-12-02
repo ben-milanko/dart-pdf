@@ -12,6 +12,7 @@ import 'l10n/app_localizations.dart';
 
 import 'app.dart' deferred as app;
 import 'app_info.dart' deferred as app_info;
+import 'render_diagnostics.dart';
 import 'window_support.dart';
 import 'windows_file_dialogs.dart';
 
@@ -36,6 +37,11 @@ Future<void> main(List<String> args) async {
   // the stock file_selector plugin dereferences a Flutter view the runner
   // never creates, so opening or saving a document would crash the process.
   WindowsFileDialogs.installIfNeeded();
+
+  // macOS only: a frame watchdog and the Dart half of Help > Dump Render
+  // State, so a window that stops painting leaves evidence in the unified log
+  // (#1346). Installed before any view exists so the first frame is counted.
+  RenderDiagnostics.installIfSupported();
 
   // Diagnostics: turn on the in-app performance trace (interpret times,
   // render-hold/scheduler transitions, prerender warms, and frame JANK,
