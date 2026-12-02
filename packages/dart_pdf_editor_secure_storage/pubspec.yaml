@@ -1,0 +1,36 @@
+name: dart_pdf_editor_secure_storage
+description: >-
+  Optional Keychain/Keystore stores for dart_pdf_editor signing identities and
+  PDF password-field values, built on flutter_secure_storage.
+version: 0.1.0
+homepage: https://dart-pdf.com
+repository: https://github.com/ben-milanko/dart-pdf/tree/main/packages/dart_pdf_editor_secure_storage
+issue_tracker: https://github.com/ben-milanko/dart-pdf/issues
+topics:
+  - pdf
+  - pdf-editor
+  - digital-signature
+  - secure-storage
+resolution: workspace
+
+environment:
+  sdk: ^3.5.0
+  flutter: '>=3.47.0'
+
+dependencies:
+  flutter:
+    sdk: flutter
+  # The PdfIdentityStore / PdfFormSecretStore interfaces these classes
+  # implement live in the editor package; this package supplies the backend.
+  dart_pdf_editor: ^16.3.0
+  # Keychain (iOS/macOS), Keystore (Android), DPAPI (Windows) and Secret
+  # Service via libsecret (Linux). This is the dependency that is kept out of
+  # dart_pdf_editor: its Linux plugin needs libsecret to build and to start.
+  flutter_secure_storage: ^11.2.0
+  # PdfSigningIdentity (toPem/fromPem).
+  pdf_document: ^16.3.0
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0

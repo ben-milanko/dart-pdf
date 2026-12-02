@@ -32,6 +32,10 @@ dependencies:
   # The optional editor fonts + web render worker; registered at startup so the
   # app keeps the full-featured editor. A viewer-only app would omit this.
   dart_pdf_editor_assets: ^16.3.0
+  # Keychain/Keystore stores for signing identities and password-field values
+  # (SecureIdentityStore, SecureFormSecretStore). A viewer-only app would omit
+  # this, and with it flutter_secure_storage's libsecret dependency on Linux.
+  dart_pdf_editor_secure_storage: ^0.1.0
   pdf_document: ^16.3.0
   pdf_cos: ^16.3.0
   # Scan detection for automatic OCR (pdfDocumentLooksScanned).

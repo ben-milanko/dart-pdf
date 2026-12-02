@@ -2,7 +2,6 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:dart_pdf_editor/dart_pdf_editor.dart';
-import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pdf_cos/pdf_cos.dart';
 import 'package:pdf_cos/perf.dart';
@@ -790,23 +789,6 @@ void main() {
     final key = pdfFormSecretDocumentId(pdfFallbackDocumentId(original));
     expect(c.formSecretDocumentId, key);
     expect(await store.read(key, 'name'), 'v');
-  });
-
-  test('SecureFormSecretStore round-trips through flutter_secure_storage',
-      () async {
-    FlutterSecureStorage.setMockInitialValues({});
-    final store = SecureFormSecretStore();
-    await store.write('doc-a', 'pin', '1234');
-    await store.write('doc-a', 'pw', 'hunter2');
-    await store.write('doc-b', 'pw', 'other');
-    expect(await store.readAll('doc-a'), {'pin': '1234', 'pw': 'hunter2'});
-    await store.remove('doc-a', 'pin');
-    expect(await store.read('doc-a', 'pin'), isNull);
-    await store.clearDocument('doc-a');
-    expect(await store.readAll('doc-a'), isEmpty);
-    expect(await store.read('doc-b', 'pw'), 'other');
-    await store.clearAll();
-    expect(await store.readAll('doc-b'), isEmpty);
   });
 }
 

@@ -25,6 +25,7 @@ on:
       - 'dart_pdf_tabs-v*'
       - 'dart_pdf_editor_flutter_gpu-v*'
       - 'dart_pdf_editor_assets-v*'
+      - 'dart_pdf_editor_secure_storage-v*'
       - 'pdf_ocr_vlm-v*'
       - 'pdf_ocr_ondevice-v*'
 
@@ -118,6 +119,11 @@ jobs:
               package="dart_pdf_editor_assets"
               directory="packages/dart_pdf_editor_assets"
               version="${tag#dart_pdf_editor_assets-v}"
+              ;;
+            dart_pdf_editor_secure_storage-v*)
+              package="dart_pdf_editor_secure_storage"
+              directory="packages/dart_pdf_editor_secure_storage"
+              version="${tag#dart_pdf_editor_secure_storage-v}"
               ;;
             pdf_ocr_vlm-v*)
               package="pdf_ocr_vlm"
@@ -312,3 +318,14 @@ jobs:
     with:
       environment: pub.dev
       working-directory: packages/dart_pdf_tabs
+
+  publish-dart-pdf-editor-secure-storage:
+    needs: check-publish-needed
+    if: needs.check-publish-needed.outputs.package == 'dart_pdf_editor_secure_storage' && needs.check-publish-needed.outputs.publish_needed == 'true'
+    permissions:
+      contents: read
+      id-token: write
+    uses: dart-lang/setup-dart/.github/workflows/publish.yml@2286a0c042b44434fe26d292bbce8d34f7ec662b
+    with:
+      environment: pub.dev
+      working-directory: packages/dart_pdf_editor_secure_storage

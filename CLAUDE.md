@@ -195,9 +195,13 @@ unknown" outside our own `PdfTrustStore`; pair with a default TSA
 `PdfSigningIdentity.generateCa` + `ca.issue(...)` - members chain to a
 shared CA and validate via `PdfTrustStore.trusting([caDer])`. Flutter key
 storage + the "Create signing identity" UI are in dart_pdf_editor
-(`PdfIdentityStore`/`InMemoryIdentityStore`/`SecureIdentityStore` on
-flutter_secure_storage; `CreateSigningIdentityForm` /
-`showCreateSigningIdentityDialog`). Sigstore/Fulcio keyless (Tier 3) is in
+(`PdfIdentityStore`/`InMemoryIdentityStore`; `CreateSigningIdentityForm` /
+`showCreateSigningIdentityDialog`). The flutter_secure_storage backends
+(`SecureIdentityStore`, `SecureFormSecretStore`) are in the opt-in companion
+`dart_pdf_editor_secure_storage`, so a view-only app never links libsecret on
+Linux; dart_pdf_editor itself must not depend on flutter_secure_storage (CI's
+fresh-host Linux print job builds without libsecret). See
+doc/dev-log/2026-12-02-optional-secure-storage.md. Sigstore/Fulcio keyless (Tier 3) is in
 `fulcio.dart` (pdf_document): `fulcioSigningIdentity({oidcToken, transport})`
 mints an ephemeral P-256 key, proves possession (`fulcioProofOfPossession` =
 ECDSA over `sha256(subject)`), POSTs the Fulcio v2 `signingCert` request
