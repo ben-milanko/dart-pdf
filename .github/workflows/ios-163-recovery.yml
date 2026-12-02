@@ -1,0 +1,81 @@
+name: DartPDF iOS 16.3 recovery
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: storeflight-${{ github.repository }}-production
+  cancel-in-progress: false
+
+jobs:
+  upload:
+    if: github.repository_id == '1264447327' && github.ref == 'refs/heads/main'
+    runs-on: macos-15
+    timeout-minutes: 120
+    environment: storeflight-production
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: e88267743db97c44904e3259da14cea70943eaab
+          persist-credentials: false
+      - uses: actions/checkout@v7
+        with:
+          path: .release-recovery
+          ref: ${{ github.sha }}
+          persist-credentials: false
+          sparse-checkout: tool/storeflight
+      - name: Verify frozen release and Xcode
+        shell: bash
+        run: |
+          test "$(git rev-parse HEAD)" = e88267743db97c44904e3259da14cea70943eaab
+          grep -Fx 'version: 16.3.0+58' app/pubspec.yaml
+          xcodebuild -version | grep -Fx 'Xcode 26.3'
+          xcodebuild -version | grep -Fx 'Build version 17C529'
+          printf '%s\n' '.release-recovery/' '.storeflight-cli/' >> .git/info/exclude
+      - name: Restore verified ONNX runtime dependencies
+        env:
+          DARTPDF_IOS163_DEPENDENCY_URL: ${{ secrets.DARTPDF_IOS163_DEPENDENCY_URL }}
+        shell: bash
+        run: |
+          test "$(pod --version)" = 1.17.0
+          test -z "${COCOAPODS_SKIP_CACHE+x}"
+          python3 .release-recovery/tool/storeflight/ios_163_cache.py
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: 3.50.0
+          cache: true
+          pub-cache: true
+      - uses: actions/checkout@v7
+        with:
+          repository: ben-milanko/storeflight
+          ref: 899b3641cf752e4cbc5a368bc59b30e6582d7413
+          ssh-key: ${{ secrets.STOREFLIGHT_DEPLOY_KEY }}
+          persist-credentials: false
+          path: .storeflight-cli
+      - run: dart pub global activate --source path .storeflight-cli
+      - run: npm install --global firebase-tools
+      - uses: apple-actions/import-codesign-certs@v7
+        with:
+          p12-file-base64: ${{ secrets.APPLE_CERTIFICATE_BASE64 }}
+          p12-password: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+      - name: Select App Store distribution signing
+        env:
+          APPLE_PROVISIONING_PROFILE_BASE64: ${{ secrets.APPLE_PROVISIONING_PROFILE_BASE64 }}
+        run: python3 .github/scripts/configure-apple-distribution.py ios
+      - name: Build and upload to App Store Connect only
+        env:
+          ASC_API_KEY_ID: ${{ secrets.ASC_API_KEY_ID }}
+          ASC_API_ISSUER_ID: ${{ secrets.ASC_API_ISSUER_ID }}
+          ASC_API_KEY_P8: ${{ secrets.ASC_API_KEY_P8 }}
+          SHOREBIRD_TOKEN: ${{ secrets.SHOREBIRD_TOKEN }}
+          FIREBASE_TOKEN: ${{ secrets.FIREBASE_TOKEN }}
+        run: >-
+          dart pub global run storeflight:storeflight submit
+          --ci github --config storeflight.yaml --profile production
+          --destination apple --platform ios --until upload --no-wait --yes
