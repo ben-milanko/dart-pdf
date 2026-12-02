@@ -1179,17 +1179,21 @@ class _EditorScreenState extends State<EditorScreen>
 
   // --- opening -------------------------------------------------------------
 
-  /// Opens [bytes] in a brand-new tab and makes it active, recording a recent.
-  void _openBytes(Uint8List bytes, String title,
-      {String? originPath, String? originBookmark}) {
-    _addTab(DocumentTab.document(
+  /// Opens [bytes] in a brand-new tab and makes it active - or, as a
+  /// [background] tab, leaves the document on screen where it is (see
+  /// [_addTab]) - recording a recent.
+  DocumentTab _openBytes(Uint8List bytes, String title,
+      {String? originPath, String? originBookmark, bool background = false}) {
+    final tab = DocumentTab.document(
       title: title,
       bytes: bytes,
       preferences: _prefs,
       originPath: originPath,
       originBookmark: originBookmark,
-    ));
+    );
+    _addTab(tab, background: background);
     _recents.add(title: title, path: originPath, bookmark: originBookmark);
+    return tab;
   }
 
   void _openError(String title, String error) {
@@ -1345,11 +1349,14 @@ class _EditorScreenState extends State<EditorScreen>
   }
 
   /// Adds [tab] to the strip and makes it active - or, from startup restore
-  /// ([restored]), to the restored block (see [DocumentTabs.add]).
-  void _addTab(DocumentTab tab, {bool restored = false}) {
+  /// ([restored]), to the restored block; or, for something that finished on
+  /// its own ([background]), at the end without taking focus (see
+  /// [DocumentTabs.add]).
+  void _addTab(DocumentTab tab,
+      {bool restored = false, bool background = false}) {
     // A new tab shrinks the others to fit; drop any close-streak width hold.
     _tabStrip.clearHold();
-    _tabsModel.add(tab, restored: restored);
+    _tabsModel.add(tab, restored: restored, background: background);
   }
 
   DocumentTab _openLoading(String title,
@@ -2867,15 +2874,20 @@ class _EditorScreenState extends State<EditorScreen>
         onToast: (message) {
           if (mounted) _toast(message);
         },
+        // A job the last run left unfinished completes on its own, often
+        // after the user has opened something - by double-clicking a file to
+        // launch the app, say. Its result must not pull them off that file.
         onComplete: (result, title) {
-          if (mounted) unawaited(_openOcrResult(result, title));
+          if (mounted) {
+            unawaited(_openOcrResult(result, title, background: true));
+          }
         });
   }
 
-  Future<void> _openOcrResult(Uint8List result, String title) async {
-    _openBytes(result, ocrResultTitle(appL10n(context), title));
-    final tab = _active;
-    if (tab == null) return;
+  Future<void> _openOcrResult(Uint8List result, String title,
+      {bool background = false}) async {
+    final tab = _openBytes(result, ocrResultTitle(appL10n(context), title),
+        background: background);
     await _library.snapshot(tab, result);
     await _library.persist();
     // Never discard a completed job just because its tab was displayed. The
