@@ -581,6 +581,10 @@ const List<_Handle> _handles = selectionHandles;
 const double _handleHitRadius = HandleLayout.defaultHitRadius;
 const double _minSizeView = 12;
 
+/// Screen pixels a poly-tool click must move off the previous vertex to add
+/// a new one (smaller is the same vertex, e.g. a finishing double-tap).
+const double _polyVertexSlopScreen = 2;
+
 /// How far the rotation knob floats above the selection's top edge.
 const double _rotateHandleDistance = HandleLayout.defaultRotateHandleDistance;
 
@@ -1139,6 +1143,15 @@ class _EditingPageOverlayState extends State<EditingPageOverlay>
   /// a selection drag is a click stays constant on screen, so zooming in
   /// makes small moves *more* precise instead of swallowing them.
   double get _dragClickSlop => pdfDragClickSlop * _chromeScale;
+
+  /// [pdfCalloutAimSlop] in this overlay's view space - the same travel the
+  /// callout tools' commit uses, so the preview and the release agree.
+  double get _calloutAimSlop => pdfCalloutAimSlop * _chromeScale;
+
+  /// [_polyVertexSlop] in this overlay's view space: clicks closer than this
+  /// on screen are one vertex, at any zoom (a fixed view-space distance
+  /// would merge the vertices of a small polygon drawn deep in).
+  double get _polyVertexSlop => _polyVertexSlopScreen * _chromeScale;
 
   /// Keeps Flutter's Apple-platform two-device-pixel cursor nudge constant in
   /// screen space. The editor lives inside the viewer transform, so the stock
@@ -1787,7 +1800,9 @@ class _EditingPageOverlayState extends State<EditingPageOverlay>
       final last = _polyLastTap;
       _polyTapPaired = fresh &&
           last != null &&
-          (event.localPosition - last).distance <= kDoubleTapSlop;
+          // the recognizer's slop is on screen; this is view space
+          (event.localPosition - last).distance <=
+              kDoubleTapSlop * _chromeScale;
     }
     if (_polyTool) {
       // only the primary button places a vertex: the middle button pans the
@@ -3501,7 +3516,7 @@ class _EditingPageOverlayState extends State<EditingPageOverlay>
   /// drops (view space): at the release point, or a default offset from the
   /// press when the drag is too short to aim.
   Rect _calloutPlacementRect(Offset dragStart, Offset dragCurrent) {
-    final short = (dragCurrent - dragStart).distance < 8;
+    final short = (dragCurrent - dragStart).distance < _calloutAimSlop;
     return _defaultPlacementRect(
         short ? dragStart + const Offset(28, -28) : dragCurrent);
   }
@@ -3641,7 +3656,7 @@ class _EditingPageOverlayState extends State<EditingPageOverlay>
       if (_textEditRect != null ||
           _dragStart == null ||
           _dragCurrent == null ||
-          (_dragCurrent! - _dragStart!).distance < 8) {
+          (_dragCurrent! - _dragStart!).distance < _calloutAimSlop) {
         return null;
       }
       return (
@@ -3667,7 +3682,7 @@ class _EditingPageOverlayState extends State<EditingPageOverlay>
       typing = true;
     } else if (_dragStart != null &&
         _dragCurrent != null &&
-        (_dragCurrent! - _dragStart!).distance >= 8) {
+        (_dragCurrent! - _dragStart!).distance >= _calloutAimSlop) {
       region = Rect.fromPoints(_dragStart!, _dragCurrent!);
       note = _cloudCalloutNoteRect(region);
       typing = false;
@@ -4903,7 +4918,7 @@ class _EditingPageOverlayState extends State<EditingPageOverlay>
         _polyOwner = _tool;
         _polyPoints = [snapped];
         _polyLastRaw = point;
-      } else if ((point - _polyLastRaw!).distance >= 2) {
+      } else if ((point - _polyLastRaw!).distance >= _polyVertexSlop) {
         _polyPoints = [...points, _straightSnap(points.last, snapped)];
         _polyLastRaw = point;
       }
@@ -4960,7 +4975,7 @@ class _EditingPageOverlayState extends State<EditingPageOverlay>
       if (points.isEmpty) {
         points.add(snappedFinal);
       } else if (_polyLastRaw == null ||
-          (finalPoint - _polyLastRaw!).distance >= 2) {
+          (finalPoint - _polyLastRaw!).distance >= _polyVertexSlop) {
         points.add(_straightSnap(points.last, snappedFinal));
       }
     }
@@ -4975,7 +4990,8 @@ class _EditingPageOverlayState extends State<EditingPageOverlay>
     // vertices are already snapped per-segment as they were placed
     final simplified = <Offset>[];
     for (final point in points) {
-      if (simplified.isEmpty || (point - simplified.last).distance >= 2) {
+      if (simplified.isEmpty ||
+          (point - simplified.last).distance >= _polyVertexSlop) {
         simplified.add(point);
       }
     }
@@ -5997,7 +6013,7 @@ class _EditingPageOverlayState extends State<EditingPageOverlay>
       case PdfMeasurementKind.distance || PdfMeasurementKind.slope:
         final start = _dragStart, current = _dragCurrent;
         if (start == null || current == null) return null;
-        if ((current - start).distance < 1) return null;
+        if ((current - start).distance < _chromeScale) return null;
         final a = _geometry.toPagePoint(start);
         final b = _geometry.toPagePoint(current);
         final text = kind == PdfMeasurementKind.slope
@@ -6014,7 +6030,8 @@ class _EditingPageOverlayState extends State<EditingPageOverlay>
         final view = [
           ...points,
           // the live edge to the hover snaps with Shift like the drawn one
-          if (_polyHover != null && (_polyHover! - points.last).distance >= 2)
+          if (_polyHover != null &&
+              (_polyHover! - points.last).distance >= _polyVertexSlop)
             _straightSnap(points.last, _snapPointToGrid(_polyHover!)),
         ];
         final pagePoints = [for (final p in view) _geometry.toPagePoint(p)];
@@ -6065,7 +6082,7 @@ class _EditingPageOverlayState extends State<EditingPageOverlay>
     } else if (_tool != null && _strokeTools.contains(_tool)) {
       if (_dragStart != null &&
           _dragCurrent != null &&
-          (_dragCurrent! - _dragStart!).distance >= 2) {
+          (_dragCurrent! - _dragStart!).distance >= _dragClickSlop) {
         anchor = _dragCurrent!;
       } else if (_polyPoints != null && _polyPoints!.isNotEmpty) {
         anchor = _polyHover ?? _polyPoints!.last;
@@ -6432,7 +6449,7 @@ class _EditingPageOverlayState extends State<EditingPageOverlay>
         : [
             ..._polyPoints!,
             if (_polyHover != null &&
-                (_polyHover! - _polyPoints!.last).distance >= 2)
+                (_polyHover! - _polyPoints!.last).distance >= _polyVertexSlop)
               _straightSnap(_polyPoints!.last, _snapPointToGrid(_polyHover!)),
           ];
     final vertexHandles = _vertexPoints ?? _selectedVertexPoints;
@@ -9429,6 +9446,9 @@ class _OverlayToolHost implements PdfToolHost {
 
   @override
   PdfRect toPageRect(Rect view) => _state._geometry.toPageRect(view);
+
+  @override
+  double get chromeScale => _state._chromeScale;
 
   @override
   void openTextBox(Rect box) => _state._openTextEditor(box, existing: false);

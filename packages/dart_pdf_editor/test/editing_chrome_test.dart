@@ -227,6 +227,79 @@ void main() {
     });
   });
 
+  group('drawing small shapes deep in', () {
+    // 20x the fit-width zoom: a 30 px gesture on screen is ~1.5 units of
+    // the overlay's (pre-zoom) view space and ~1.15 pt on the page. The
+    // drag/click thresholds used to be view-space constants (4 and 2
+    // units), i.e. 80 and 40 px on screen here, so these were swallowed.
+    Future<PdfEditingController> pumpZoomed(WidgetTester tester) async {
+      final editing = PdfEditingController(buildMultiPagePdf(1));
+      final viewer = PdfViewerController();
+      addTearDown(editing.dispose);
+      addTearDown(viewer.dispose);
+      await tester.pumpWidget(MaterialApp(
+        home: Scaffold(
+          body: PdfViewer(
+            initialFit: PdfViewerFit.width,
+            document: editing.document,
+            controller: viewer,
+            editing: editing,
+          ),
+        ),
+      ));
+      await tester.pump();
+      viewer.setZoom(20 * 800 / 612);
+      await tester.pump();
+      return editing;
+    }
+
+    testWidgets('a 30 px rectangle drag places a rectangle', (tester) async {
+      final editing = await pumpZoomed(tester);
+      editing.tool = PdfEditTool.rectangle;
+      await tester.pump();
+
+      final gesture = await tester.startGesture(const Offset(300, 300),
+          kind: PointerDeviceKind.mouse);
+      for (var i = 1; i <= 6; i++) {
+        await gesture.moveTo(Offset(300 + 5.0 * i, 300 + 5.0 * i));
+        await tester.pump();
+      }
+      await gesture.up();
+      await tester.pumpAndSettle(const Duration(milliseconds: 400));
+
+      final annotation = editing.document.page(0).annotations.single;
+      expect(annotation.subtype, 'Square');
+      expect(annotation.rect.width, closeTo(30 / (20 * 800 / 612), 0.05));
+      expect(annotation.rect.height, closeTo(30 / (20 * 800 / 612), 0.05));
+    });
+
+    testWidgets('polygon clicks 30 px apart are separate vertices',
+        (tester) async {
+      final editing = await pumpZoomed(tester);
+      editing.tool = PdfEditTool.polygon;
+      await tester.pump();
+
+      Future<void> click(Offset at) async {
+        final gesture =
+            await tester.startGesture(at, kind: PointerDeviceKind.mouse);
+        await gesture.up();
+      }
+
+      await click(const Offset(300, 300));
+      await tester.pump(const Duration(milliseconds: 400));
+      await click(const Offset(330, 300));
+      await tester.pump(const Duration(milliseconds: 400));
+      await click(const Offset(315, 330));
+      await tester.pump(const Duration(milliseconds: 50));
+      await click(const Offset(315, 330));
+      await tester.pumpAndSettle(const Duration(milliseconds: 400));
+
+      final annotation = editing.document.page(0).annotations.single;
+      expect(annotation.subtype, 'Polygon');
+      expect(annotation.vertices, hasLength(3));
+    });
+  });
+
   group('rotate knob connector', () {
     testWidgets('the line stays under the top-center resize handle',
         (tester) async {
