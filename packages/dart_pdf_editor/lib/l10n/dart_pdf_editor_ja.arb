@@ -770,6 +770,7 @@
   "tableClipboardError": "クリップボードの表が無効か、500 行、100 列、20,000 セルの上限を超えています。",
   "duplicate": "複製",
   "thumbResizePages": "{count, plural, one{ページのサイズを変更…} other{{count} ページのサイズを変更…}}",
+  "thumbFlattenPages": "{count, plural, one{ページを統合} other{{count} ページを統合}}",
   "pageResizeTitle": "{count, plural, one{ページのサイズを変更} other{{count} ページのサイズを変更}}",
   "pageResizeSize": "用紙サイズ",
   "pageResizeCustom": "カスタム",

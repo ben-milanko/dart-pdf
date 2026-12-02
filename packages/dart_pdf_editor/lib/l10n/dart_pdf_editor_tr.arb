@@ -770,6 +770,7 @@
   "tableClipboardError": "Pano tablosu geçersiz veya 500 satır, 100 sütun ya da 20.000 hücre sınırını aşıyor.",
   "duplicate": "Çoğalt",
   "thumbResizePages": "{count, plural, one{Sayfayı yeniden boyutlandır…} other{{count} sayfayı yeniden boyutlandır…}}",
+  "thumbFlattenPages": "{count, plural, one{Sayfayı düzleştir} other{{count} sayfayı düzleştir}}",
   "pageResizeTitle": "{count, plural, one{Sayfayı yeniden boyutlandır} other{{count} sayfayı yeniden boyutlandır}}",
   "pageResizeSize": "Sayfa boyutu",
   "pageResizeCustom": "Özel",

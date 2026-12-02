@@ -770,6 +770,7 @@
   "tableClipboardError": "Таблица в буфере обмена некорректна или превышает 500 строк, 100 столбцов либо 20 000 ячеек.",
   "duplicate": "Дублировать",
   "thumbResizePages": "{count, plural, one{Изменить размер {count} страницы…} few{Изменить размер {count} страниц…} many{Изменить размер {count} страниц…} other{Изменить размер {count} страницы…}}",
+  "thumbFlattenPages": "{count, plural, one{Свести страницу} few{Свести {count} страницы} many{Свести {count} страниц} other{Свести {count} страницы}}",
   "pageResizeTitle": "{count, plural, one{Изменить размер {count} страницы} few{Изменить размер {count} страниц} many{Изменить размер {count} страниц} other{Изменить размер {count} страницы}}",
   "pageResizeSize": "Размер страницы",
   "pageResizeCustom": "Другой",

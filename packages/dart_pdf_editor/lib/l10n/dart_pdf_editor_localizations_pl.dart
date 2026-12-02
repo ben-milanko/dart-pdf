@@ -2705,6 +2705,19 @@ class DartPdfEditorLocalizationsPl extends DartPdfEditorLocalizations {
   }
 
   @override
+  String thumbFlattenPages(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Spłaszcz $count strony',
+      many: 'Spłaszcz $count stron',
+      few: 'Spłaszcz $count strony',
+      one: 'Spłaszcz stronę',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String pageResizeTitle(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,

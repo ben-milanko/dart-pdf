@@ -770,6 +770,7 @@
   "tableClipboardError": "The clipboard table is invalid or exceeds 500 rows, 100 columns or 20,000 cells.",
   "duplicate": "Duplicate",
   "thumbResizePages": "{count, plural, one{Resize page…} other{Resize {count} pages…}}",
+  "thumbFlattenPages": "{count, plural, one{Flatten page} other{Flatten {count} pages}}",
   "pageResizeTitle": "{count, plural, one{Resize page} other{Resize {count} pages}}",
   "pageResizeSize": "Page size",
   "pageResizeCustom": "Custom",

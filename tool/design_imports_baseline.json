@@ -30,6 +30,7 @@
     "packages/dart_pdf_editor/lib/src/editing/editing_stamps.dart",
     "packages/dart_pdf_editor/lib/src/editing/editing_takeoff.dart",
     "packages/dart_pdf_editor/lib/src/editing/editing_text_menu.dart",
+    "packages/dart_pdf_editor/lib/src/editing/editing_thumbnail_menu.dart",
     "packages/dart_pdf_editor/lib/src/editing/editing_thumbnails.dart",
     "packages/dart_pdf_editor/lib/src/editing/editing_tool_catalog.dart",
     "packages/dart_pdf_editor/lib/src/editing/editing_toolbar.dart",

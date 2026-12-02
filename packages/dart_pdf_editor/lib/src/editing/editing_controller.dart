@@ -5661,6 +5661,45 @@ class PdfEditingController extends ChangeNotifier {
     return apply((e) => e.rotatePages(targets, degrees));
   }
 
+  /// Whether any of [indices] carries something [flattenPages] would bake
+  /// in: a visible annotation with an appearance, or a form-field widget
+  /// (whose appearance flattening generates when it is missing).
+  bool canFlattenPages(Iterable<int> indices) => indices.any((i) {
+        if (i < 0 || i >= _document.pageCount) return false;
+        return _page(i).annotations.any((annotation) =>
+            annotation.subtype != 'Popup' &&
+            !annotation.isHidden &&
+            !annotation.isNoView &&
+            (annotation.subtype == 'Widget' ||
+                annotation.normalAppearance != null));
+      });
+
+  /// Flattens [indices] in one edit (one undo): every annotation and form
+  /// field on those pages is baked into the page content and removed
+  /// ([PdfFormAdmin.flattenPages]); other pages keep theirs, and a field
+  /// that also shows on another page stays interactive there. Page indices
+  /// do not shift, so the page selection is preserved, but the slot-based
+  /// annotation selection is cleared because annotations were removed from
+  /// under it. Returns false (a no-op) when nothing valid is given or there
+  /// was nothing to flatten.
+  bool flattenPages(Iterable<int> indices) {
+    final targets = indices
+        .where((i) => i >= 0 && i < _document.pageCount)
+        .toSet()
+        .toList()
+      ..sort();
+    if (targets.isEmpty) return false;
+    final oldSelection = List<(int, int)>.of(_selected);
+    _selected.clear();
+    final changed = apply((e) => e.flattenPages(targets));
+    if (!changed) _selected.addAll(oldSelection);
+    return changed;
+  }
+
+  /// Flattens the pages selected in the strip ([flattenPages]). A no-op
+  /// (returns false) when nothing is selected.
+  bool flattenSelectedPages() => flattenPages(selectedPages);
+
   /// Rotates the selected pages clockwise by [degrees] (default: 90; pass
   /// -90 to turn counterclockwise) in one edit. A no-op (returns false)
   /// when nothing is selected in the strip. The page selection is

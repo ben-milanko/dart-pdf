@@ -770,6 +770,7 @@
   "tableClipboardError": "클립보드 표가 잘못되었거나 500행, 100열 또는 20,000셀을 초과합니다.",
   "duplicate": "복제",
   "thumbResizePages": "{count, plural, one{페이지 크기 조정…} other{{count}개 페이지 크기 조정…}}",
+  "thumbFlattenPages": "{count, plural, one{페이지 병합} other{{count}개 페이지 병합}}",
   "pageResizeTitle": "{count, plural, one{페이지 크기 조정} other{{count}개 페이지 크기 조정}}",
   "pageResizeSize": "페이지 크기",
   "pageResizeCustom": "사용자 지정",

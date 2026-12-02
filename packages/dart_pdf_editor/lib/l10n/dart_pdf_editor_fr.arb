@@ -770,6 +770,7 @@
   "tableClipboardError": "Le tableau du presse-papiers est invalide ou dépasse 500 lignes, 100 colonnes ou 20 000 cellules.",
   "duplicate": "Dupliquer",
   "thumbResizePages": "{count, plural, one{Redimensionner la page…} other{Redimensionner {count} pages…}}",
+  "thumbFlattenPages": "{count, plural, one{Aplatir la page} other{Aplatir {count} pages}}",
   "pageResizeTitle": "{count, plural, one{Redimensionner la page} other{Redimensionner {count} pages}}",
   "pageResizeSize": "Format de page",
   "pageResizeCustom": "Personnalisé",

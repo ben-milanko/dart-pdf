@@ -770,6 +770,7 @@
   "tableClipboardError": "Bảng trong bộ nhớ tạm không hợp lệ hoặc vượt quá 500 hàng, 100 cột hay 20.000 ô.",
   "duplicate": "Nhân bản",
   "thumbResizePages": "{count, plural, one{Đổi kích thước trang…} other{Đổi kích thước {count} trang…}}",
+  "thumbFlattenPages": "{count, plural, one{Làm phẳng trang} other{Làm phẳng {count} trang}}",
   "pageResizeTitle": "{count, plural, one{Đổi kích thước trang} other{Đổi kích thước {count} trang}}",
   "pageResizeSize": "Kích thước trang",
   "pageResizeCustom": "Tùy chỉnh",

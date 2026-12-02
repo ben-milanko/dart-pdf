@@ -770,6 +770,7 @@
   "tableClipboardError": "La tabella negli appunti non è valida o supera 500 righe, 100 colonne o 20.000 celle.",
   "duplicate": "Duplica",
   "thumbResizePages": "{count, plural, one{Ridimensiona pagina…} other{Ridimensiona {count} pagine…}}",
+  "thumbFlattenPages": "{count, plural, one{Integra pagina} other{Integra {count} pagine}}",
   "pageResizeTitle": "{count, plural, one{Ridimensiona pagina} other{Ridimensiona {count} pagine}}",
   "pageResizeSize": "Formato pagina",
   "pageResizeCustom": "Personalizzato",

@@ -770,6 +770,7 @@
   "tableClipboardError": "La tabla del portapapeles no es válida o supera 500 filas, 100 columnas o 20.000 celdas.",
   "duplicate": "Duplicar",
   "thumbResizePages": "{count, plural, one{Cambiar tamaño de página…} other{Cambiar tamaño de {count} páginas…}}",
+  "thumbFlattenPages": "{count, plural, one{Aplanar página} other{Aplanar {count} páginas}}",
   "pageResizeTitle": "{count, plural, one{Cambiar tamaño de página} other{Cambiar tamaño de {count} páginas}}",
   "pageResizeSize": "Tamaño de página",
   "pageResizeCustom": "Personalizado",
