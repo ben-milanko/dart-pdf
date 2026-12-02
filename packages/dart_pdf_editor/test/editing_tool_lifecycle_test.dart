@@ -30,6 +30,10 @@ class _Host implements PdfToolHost {
   PdfRect toPageRect(Rect view) =>
       PdfRect(view.left, 792 - view.bottom, view.right, 792 - view.top);
 
+  /// 1 / zoom; tests raise the zoom to check thresholds hold on screen.
+  @override
+  double chromeScale = 1;
+
   @override
   void openTextBox(Rect box) => calls.add('textBox $box');
   @override
@@ -213,6 +217,34 @@ void main() {
       }
       expect(host.calls, isEmpty);
       expect(editing.document.page(0).annotations, isEmpty);
+    });
+
+    test('the click threshold is on screen, not on the page', () async {
+      // 20x zoom: one view unit is 20 screen px, so a 2-unit box is a 40 px
+      // drag on screen - a real shape, not a click
+      host.chromeScale = 1 / 20;
+      await _of(PdfEditTool.rectangle)
+          .commitRegion(host, const Offset(100, 100), const Offset(102, 102));
+      await _of(PdfEditTool.line)
+          .commitRegion(host, const Offset(100, 100), const Offset(101, 101));
+      expect(host.calls, ['holdShape rectangle true', 'holdLine line true']);
+      expect(editing.document.page(0).annotations.map((a) => a.subtype),
+          ['Square', 'Line']);
+      // ...while a 0.1-unit (2 px) wobble is still a click
+      host.calls.clear();
+      await _of(PdfEditTool.ellipse)
+          .commitRegion(host, const Offset(100, 100), const Offset(100.1, 104));
+      await _of(PdfEditTool.arrow)
+          .commitRegion(host, const Offset(100, 100), const Offset(100.1, 100));
+      expect(host.calls, isEmpty);
+      expect(editing.document.page(0).annotations, hasLength(2));
+    });
+
+    test('a zoomed-in cloud callout drag aims its own region', () async {
+      host.chromeScale = 1 / 20; // 3 view units = 60 screen px
+      await _of(PdfEditTool.cloudCallout)
+          .commitRegion(host, const Offset(10, 20), const Offset(13, 22));
+      expect(host.calls, ['cloud ${const Rect.fromLTRB(10, 20, 13, 22)}']);
     });
 
     test('a line drag commits the segment; a click does not', () async {

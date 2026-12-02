@@ -139,6 +139,13 @@ abstract interface class PdfToolHost {
   (double, double) toPagePoint(Offset view);
   PdfRect toPageRect(Rect view);
 
+  /// View units per screen pixel (1 / viewer zoom). View space is inside the
+  /// viewer's zoom transform, so a gesture threshold meant to feel the same
+  /// at every zoom - "this drag was really a click" - is a screen distance
+  /// scaled by this; a raw view-space constant would grow on screen with the
+  /// zoom and swallow the small shapes deep zoom exists to draw.
+  double get chromeScale;
+
   // the inline text editor
   void openTextBox(Rect box);
   void openCallout(Rect box, Offset terminus);
@@ -420,7 +427,7 @@ class _ShapeTool extends PdfEditToolBehavior {
   @override
   Future<void> commitRegion(PdfToolHost host, Offset start, Offset end) async {
     final box = Rect.fromPoints(start, end);
-    if (_isClick(box)) return;
+    if (_isClick(host, box)) return;
     final before = host.controller.revisionId;
     commitShapeRect(host.controller, host.page, host.toPageRect(box));
     // the drag preview, frozen until the new revision renders
@@ -568,7 +575,7 @@ class _MeasureCustomTool extends PdfEditToolBehavior {
   /// Asks what the drawn segment measures, then stamps it.
   @override
   Future<void> commitRegion(PdfToolHost host, Offset start, Offset end) async {
-    if (_isSegmentClick(start, end)) return;
+    if (_isSegmentClick(host, start, end)) return;
     await host.measureCustom(start, end);
   }
 
@@ -679,16 +686,30 @@ const _inkFields = {'color', 'strokeWidth', 'opacity'};
 // host. Top-level so the const table below can tear them off.
 // ---------------------------------------------------------------------------
 
+/// Screen pixels a dragged-out box (each side) or segment must span before
+/// the press counts as a drag rather than a click. Screen space, so it stays
+/// the same on screen at every zoom - see [PdfToolHost.chromeScale].
+const double pdfRegionClickSlop = 4.0;
+
+/// Screen pixels a callout / cloud-callout placement drag must travel before
+/// it aims (lays out its own leader or region) instead of dropping the
+/// default-offset box. Screen space, like [pdfRegionClickSlop].
+const double pdfCalloutAimSlop = 8.0;
+
 /// A dragged-out box too small to mean anything: the press was a click.
-bool _isClick(Rect box) => box.width < 4 || box.height < 4;
+bool _isClick(PdfToolHost host, Rect box) {
+  final slop = pdfRegionClickSlop * host.chromeScale;
+  return box.width < slop || box.height < slop;
+}
 
 /// A segment drag too short to aim: the press was a click.
-bool _isSegmentClick(Offset start, Offset end) => (end - start).distance < 4;
+bool _isSegmentClick(PdfToolHost host, Offset start, Offset end) =>
+    (end - start).distance < pdfRegionClickSlop * host.chromeScale;
 
 /// The line family and line-shaped measurements: one straight segment.
 Future<void> _commitSegment(PdfEditToolBehavior behavior, PdfToolHost host,
     Offset start, Offset end) async {
-  if (_isSegmentClick(start, end)) return;
+  if (_isSegmentClick(host, start, end)) return;
   final before = host.controller.revisionId;
   behavior.commitLineDrag(host.controller, host.page, host.toPagePoint(start),
       host.toPagePoint(end));
@@ -697,14 +718,14 @@ Future<void> _commitSegment(PdfEditToolBehavior behavior, PdfToolHost host,
 
 Future<void> _calibrateRegion(
     PdfToolHost host, Offset start, Offset end) async {
-  if (_isSegmentClick(start, end)) return;
+  if (_isSegmentClick(host, start, end)) return;
   await host.calibrate(start, end);
 }
 
 /// Free text: type into the box just dragged out, instead of a dialog.
 Future<void> _textBoxRegion(PdfToolHost host, Offset start, Offset end) async {
   final box = Rect.fromPoints(start, end);
-  if (_isClick(box)) return;
+  if (_isClick(host, box)) return;
   host.openTextBox(box);
 }
 
@@ -725,9 +746,10 @@ Future<void> _calloutTap(PdfToolHost host, PdfToolTap tap) async =>
 /// it. A too-short drag drops a default-size cloud.
 Future<void> _cloudCalloutRegion(
         PdfToolHost host, Offset start, Offset end) async =>
-    host.openCloudCallout((end - start).distance < 8
-        ? host.defaultCloudAt(start)
-        : Rect.fromPoints(start, end));
+    host.openCloudCallout(
+        (end - start).distance < pdfCalloutAimSlop * host.chromeScale
+            ? host.defaultCloudAt(start)
+            : Rect.fromPoints(start, end));
 
 /// A tap drops a default-size cloud there and opens its note.
 Future<void> _cloudCalloutTap(PdfToolHost host, PdfToolTap tap) async =>
@@ -752,7 +774,7 @@ Future<void> _signatureTap(PdfToolHost host, PdfToolTap tap) async =>
 /// A dragged-out stamp: the active custom stamp, else a captioned one.
 Future<void> _stampRegion(PdfToolHost host, Offset start, Offset end) async {
   final box = Rect.fromPoints(start, end);
-  if (_isClick(box)) return;
+  if (_isClick(host, box)) return;
   final controller = host.controller;
   final rect = host.toPageRect(box);
   final stamp = controller.activeStamp;
@@ -791,7 +813,7 @@ Future<void> _stampTap(PdfToolHost host, PdfToolTap tap) async {
 
 Future<void> _imageRegion(PdfToolHost host, Offset start, Offset end) async {
   final box = Rect.fromPoints(start, end);
-  if (_isClick(box)) return;
+  if (_isClick(host, box)) return;
   await host.addImageIn(host.toPageRect(box));
 }
 
@@ -800,7 +822,7 @@ Future<void> _imageTap(PdfToolHost host, PdfToolTap tap) =>
 
 Future<void> _formRegion(PdfToolHost host, Offset start, Offset end) async {
   final box = Rect.fromPoints(start, end);
-  if (_isClick(box)) return;
+  if (_isClick(host, box)) return;
   host.controller.addFormField(
       host.controller.newFormFieldKind, host.page, host.toPageRect(box));
 }
@@ -816,33 +838,33 @@ Future<void> _contentTap(PdfToolHost host, PdfToolTap tap) async =>
 
 Future<void> _redactRegion(PdfToolHost host, Offset start, Offset end) async {
   final box = Rect.fromPoints(start, end);
-  if (_isClick(box)) return;
+  if (_isClick(host, box)) return;
   host.controller.addRedaction(host.page, host.toPageRect(box));
 }
 
 Future<void> _contentDeleteRegion(
     PdfToolHost host, Offset start, Offset end) async {
   final box = Rect.fromPoints(start, end);
-  if (_isClick(box)) return;
+  if (_isClick(host, box)) return;
   host.controller.deleteElementsInRect(host.page, host.toPageRect(box));
 }
 
 Future<void> _linkRegion(PdfToolHost host, Offset start, Offset end) async {
   final box = Rect.fromPoints(start, end);
-  if (_isClick(box)) return;
+  if (_isClick(host, box)) return;
   await host.addLinkIn(host.toPageRect(box));
 }
 
 Future<void> _signatureBoxRegion(
     PdfToolHost host, Offset start, Offset end) async {
   final box = Rect.fromPoints(start, end);
-  if (_isClick(box)) return;
+  if (_isClick(host, box)) return;
   await host.placeSignatureBox(host.toPageRect(box));
 }
 
 Future<void> _snapshotRegion(PdfToolHost host, Offset start, Offset end) async {
   final box = Rect.fromPoints(start, end);
-  if (_isClick(box)) return;
+  if (_isClick(host, box)) return;
   await host.snapshot(box, host.toPageRect(box));
 }
 
