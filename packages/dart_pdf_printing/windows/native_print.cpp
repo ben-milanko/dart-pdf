@@ -722,7 +722,8 @@ void ReplayImage(StreamReader* r, HDC hdc, const DeviceTransform& t) {
 // false only when the page could not be started or ended (a decode error in
 // the middle still runs EndPage to keep the DC sane).
 bool RenderVectorPage(HDC hdc, const std::vector<uint8_t>& stream,
-                      bool use_document_page_size) {
+                      bool use_document_page_size, PrintJournal* journal,
+                      size_t page) {
   if (stream.size() < 12) return false;
   StreamReader r{stream.data(), stream.data() + stream.size()};
   // Header: magic 'V' 'P' 'R' 1, then f32 page width/height in points.
@@ -751,7 +752,9 @@ bool RenderVectorPage(HDC hdc, const std::vector<uint8_t>& stream,
   t.off_y = use_document_page_size ? -::GetDeviceCaps(hdc, PHYSICALOFFSETY)
                                    : (res_y - page_px_h * fit) / 2.0;
 
+  journal->Stage(L"startPage", page);
   if (::StartPage(hdc) <= 0) return false;
+  journal->Stage(L"drawPage", page);
   ::SetGraphicsMode(hdc, GM_ADVANCED);
   while (r.ok && r.p < r.end) {
     const uint8_t op = r.U8();
@@ -782,6 +785,7 @@ bool RenderVectorPage(HDC hdc, const std::vector<uint8_t>& stream,
         break;
     }
   }
+  journal->Stage(L"endPage", page);
   const bool page_ok = ::EndPage(hdc) > 0;
   return r.ok && page_ok;
 }
@@ -831,7 +835,8 @@ bool DecodeToBgra(const std::vector<uint8_t>& bytes, UINT* width, UINT* height,
 // Blits one decoded BGRA page onto the printer DC, scaled to fit the printable
 // area, preserving aspect ratio and centred.
 bool BlitPage(HDC hdc, UINT width, UINT height,
-              const std::vector<uint8_t>& bgra) {
+              const std::vector<uint8_t>& bgra, PrintJournal* journal,
+              size_t page) {
   BITMAPINFO bmi = {};
   bmi.bmiHeader.biSize = sizeof(BITMAPINFOHEADER);
   bmi.bmiHeader.biWidth = static_cast<LONG>(width);
@@ -849,7 +854,9 @@ bool BlitPage(HDC hdc, UINT width, UINT height,
   const int off_x = (page_w - draw_w) / 2;
   const int off_y = (page_h - draw_h) / 2;
 
+  journal->Stage(L"startPage", page);
   if (::StartPage(hdc) <= 0) return false;
+  journal->Stage(L"drawPage", page);
   // HALFTONE gives the best downscale; it requires the brush origin reset.
   ::SetStretchBltMode(hdc, HALFTONE);
   ::SetBrushOrgEx(hdc, 0, 0, nullptr);
@@ -857,11 +864,136 @@ bool BlitPage(HDC hdc, UINT width, UINT height,
       hdc, off_x, off_y, draw_w, draw_h, 0, 0, static_cast<int>(width),
       static_cast<int>(height), bgra.data(), &bmi, DIB_RGB_COLORS, SRCCOPY);
   const bool blitted = result != static_cast<int>(GDI_ERROR) && result != 0;
+  journal->Stage(L"endPage", page);
   const bool page_ok = ::EndPage(hdc) > 0;  // must run to keep the DC sane
   return blitted && page_ok;
 }
 
 }  // namespace
+
+// ---------------------------------------------------------------------------
+// PrintJournal
+// ---------------------------------------------------------------------------
+
+namespace {
+constexpr wchar_t kLastJobValue[] = L"LastJob";
+constexpr wchar_t kInterruptedJobValue[] = L"InterruptedJob";
+
+std::wstring JournalKey() { return PrintSettingsKey() + L"\\Diagnostics"; }
+
+uint64_t UnixMillis() {
+  FILETIME now;
+  ::GetSystemTimeAsFileTime(&now);
+  const uint64_t ticks =
+      (static_cast<uint64_t>(now.dwHighDateTime) << 32) | now.dwLowDateTime;
+  // FILETIME counts 100 ns ticks from 1601-01-01.
+  constexpr uint64_t kUnixEpochTicks = 116444736000000000ULL;
+  return ticks < kUnixEpochTicks ? 0 : (ticks - kUnixEpochTicks) / 10000;
+}
+
+std::wstring ReadJournalValue(HKEY key, const wchar_t* name) {
+  DWORD size = 0;
+  if (::RegGetValueW(key, nullptr, name, RRF_RT_REG_SZ, nullptr, nullptr,
+                     &size) != ERROR_SUCCESS ||
+      size < sizeof(wchar_t) || size > 4096) {
+    return {};
+  }
+  std::wstring text(size / sizeof(wchar_t), L'\0');
+  if (::RegGetValueW(key, nullptr, name, RRF_RT_REG_SZ, nullptr, text.data(),
+                     &size) != ERROR_SUCCESS) {
+    return {};
+  }
+  text.resize(::wcsnlen(text.c_str(), text.size()));
+  return text;
+}
+
+void WriteJournalValue(HKEY key, const wchar_t* name,
+                       const std::wstring& text) {
+  // Best effort: diagnostics must never fail or slow down the print job.
+  ::RegSetValueExW(key, name, 0, REG_SZ,
+                   reinterpret_cast<const BYTE*>(text.c_str()),
+                   static_cast<DWORD>((text.size() + 1) * sizeof(wchar_t)));
+}
+}  // namespace
+
+PrintJournal::~PrintJournal() {
+  if (key_ != nullptr) ::RegCloseKey(key_);
+}
+
+void PrintJournal::Start(bool direct) {
+  if (key_ != nullptr) Finish(L"cancelled");
+  if (::RegCreateKeyExW(HKEY_CURRENT_USER, JournalKey().c_str(), 0, nullptr, 0,
+                        KEY_QUERY_VALUE | KEY_SET_VALUE, nullptr, &key_,
+                        nullptr) != ERROR_SUCCESS) {
+    key_ = nullptr;
+    return;
+  }
+  // Still active means the process recording it never reached Finish.
+  const std::wstring previous = ReadJournalValue(key_, kLastJobValue);
+  if (previous.find(L";state=active;") != std::wstring::npos) {
+    WriteJournalValue(key_, kInterruptedJobValue, previous);
+  }
+  route_ = direct ? L"direct" : L"systemDialog";
+  stage_ = L"begin";
+  format_.clear();
+  page_ = 0;
+  pages_ = 0;
+  started_ms_ = UnixMillis();
+  Write(L"active");
+}
+
+void PrintJournal::Stage(const wchar_t* stage, size_t page) {
+  if (key_ == nullptr) return;
+  stage_ = stage;
+  page_ = page;
+  Write(L"active");
+}
+
+void PrintJournal::Submitted(size_t pages, bool vector) {
+  if (key_ == nullptr) return;
+  pages_ = pages;
+  format_ = vector ? L"vector" : L"raster";
+  stage_ = L"submitted";
+  page_ = 0;
+  Write(L"active");
+}
+
+void PrintJournal::Finish(const wchar_t* state) {
+  if (key_ == nullptr) return;
+  Write(state);
+  ::RegCloseKey(key_);
+  key_ = nullptr;
+}
+
+void PrintJournal::Write(const wchar_t* state) {
+  std::wstring record = L"v1;state=";
+  record += state;
+  record += L";stage=" + stage_;
+  record += L";page=" + std::to_wstring(page_);
+  record += L";pages=" + std::to_wstring(pages_);
+  record += L";route=" + route_;
+  if (!format_.empty()) record += L";format=" + format_;
+  record += L";started=" + std::to_wstring(started_ms_);
+  record += L";updated=" + std::to_wstring(UnixMillis());
+  WriteJournalValue(key_, kLastJobValue, record);
+}
+
+void PrintJournal::Read(std::wstring* last, std::wstring* interrupted) {
+  last->clear();
+  interrupted->clear();
+  HKEY key = nullptr;
+  if (::RegOpenKeyExW(HKEY_CURRENT_USER, JournalKey().c_str(), 0,
+                      KEY_QUERY_VALUE, &key) != ERROR_SUCCESS) {
+    return;
+  }
+  *last = ReadJournalValue(key, kLastJobValue);
+  *interrupted = ReadJournalValue(key, kInterruptedJobValue);
+  ::RegCloseKey(key);
+}
+
+// ---------------------------------------------------------------------------
+// NativePrinter
+// ---------------------------------------------------------------------------
 
 bool NativePrinter::ListPrinters(std::vector<Destination>* printers) {
   error_.clear();
@@ -972,17 +1104,24 @@ bool NativePrinter::Begin(const std::wstring& document_name,
                           bool use_document_page_size, const Options& options) {
   Cancel();
   error_.clear();
+  journal_.Start(!options.printer.empty());
   if (!options.printer.empty()) {
+    journal_.Stage(L"configurePrinter");
     PrinterDriver driver;
     std::vector<uint8_t> mode;
     if (!driver.Open(options.printer, &error_) ||
-        !LoadMode(driver, options.printer, &mode, &error_))
+        !LoadMode(driver, options.printer, &mode, &error_) ||
+        !ApplyOptions(driver, options, &mode, &error_) ||
+        !driver.Merge(nullptr, mode, false, &driver_mode_, &error_) ||
+        !SaveMode(options.printer, driver_mode_, &error_)) {
+      driver_mode_.clear();
+      journal_.Finish(L"failed");
       return false;
-    if (!ApplyOptions(driver, options, &mode, &error_)) return false;
-    if (!driver.Merge(nullptr, mode, false, &driver_mode_, &error_) ||
-        !SaveMode(options.printer, driver_mode_, &error_))
-      return false;
+    }
   }
+  // "receiving" page N: N sheets have arrived and the app is preparing the
+  // next one. A record that stops here never reached native submission.
+  journal_.Stage(L"receiving", 0);
   doc_name_ = document_name;
   printer_ = options.printer;
   use_document_page_size_ = use_document_page_size;
@@ -991,15 +1130,27 @@ bool NativePrinter::Begin(const std::wstring& document_name,
 
 bool NativePrinter::AddPage(const std::vector<uint8_t>& image) {
   pages_.push_back(Page{image, false});
+  journal_.Stage(L"receiving", pages_.size());
   return true;
 }
 
 bool NativePrinter::AddVectorPage(const std::vector<uint8_t>& stream) {
   pages_.push_back(Page{stream, true});
+  journal_.Stage(L"receiving", pages_.size());
   return true;
 }
 
 bool NativePrinter::End(HWND owner) {
+  journal_.Submitted(pages_.size(),
+                     !pages_.empty() && pages_.front().is_vector);
+  const bool printed = Spool(owner);
+  journal_.Finish(printed          ? L"printed"
+                  : error_.empty() ? L"cancelled"
+                                   : L"failed");
+  return printed;
+}
+
+bool NativePrinter::Spool(HWND owner) {
   // Take ownership of the accumulated pages and reset first, so every return
   // path below leaves the printer idle for the next job.
   std::vector<Page> pages;
@@ -1020,6 +1171,7 @@ bool NativePrinter::End(HWND owner) {
   bool print_to_file = false;
   PrinterDriver direct_driver;
   if (!printer.empty()) {
+    journal_.Stage(L"createDC");
     if (!direct_driver.Open(printer, &error_)) return false;
     if (!ValidMode(selected_mode)) {
       error_ = "The selected printer's preferences are unavailable.";
@@ -1028,6 +1180,7 @@ bool NativePrinter::End(HWND owner) {
     hdc = ::CreateDCW(L"WINSPOOL", printer.c_str(), nullptr,
                       reinterpret_cast<DEVMODEW*>(selected_mode.data()));
   } else {
+    journal_.Stage(L"systemDialog");
     PRINTDLGEXW pd = {};
     pd.lStructSize = sizeof(pd);
     pd.hwndOwner = owner;
@@ -1096,6 +1249,7 @@ bool NativePrinter::End(HWND owner) {
       if (mode != nullptr) ::GlobalUnlock(pd.hDevMode);
     }
     FreePrintDialogBlocks(pd.hDevMode, pd.hDevNames);
+    journal_.Stage(L"createDC");
     hdc = pd.hDC;
     print_to_file = (pd.Flags & PD_PRINTTOFILE) != 0;
   }
@@ -1132,6 +1286,7 @@ bool NativePrinter::End(HWND owner) {
       return false;
     }
     auto* mode = reinterpret_cast<DEVMODEW*>(selected_mode.data());
+    journal_.Stage(L"resetDC");
     // Apply copies=1 before StartDoc, since some drivers capture the job's
     // copy count there rather than on the first StartPage.
     const HDC updated = ::ResetDCW(hdc, mode);
@@ -1156,6 +1311,7 @@ bool NativePrinter::End(HWND owner) {
   // not carry it into StartDoc. FILE: asks Windows for the output filename
   // using its localized system prompt, then writes the selected driver's data.
   di.lpszOutput = print_to_file ? L"FILE:" : nullptr;
+  journal_.Stage(L"startDoc");
   ::SetLastError(ERROR_SUCCESS);
   if (::StartDocW(hdc, &di) <= 0) {
     if (::GetLastError() != ERROR_CANCELLED &&
@@ -1167,7 +1323,9 @@ bool NativePrinter::End(HWND owner) {
   }
 
   bool ok = true;
+  size_t page_number = 0;
   for (const auto& page : pages) {
+    ++page_number;
     if (page.is_vector) {
       if (prepared) {
         double width = 0, height = 0;
@@ -1182,6 +1340,7 @@ bool NativePrinter::End(HWND owner) {
             break;
           }
           auto* mode = reinterpret_cast<DEVMODEW*>(selected_mode.data());
+          journal_.Stage(L"resetDC", page_number);
           // ResetDC is legal between pages and may replace the handle. Never
           // continue on failure using the preceding sheet's media size.
           const HDC updated = ::ResetDCW(hdc, mode);
@@ -1203,7 +1362,8 @@ bool NativePrinter::End(HWND owner) {
           configured_height = height;
         }
       }
-      if (!RenderVectorPage(hdc, page.bytes, prepared)) {
+      if (!RenderVectorPage(hdc, page.bytes, prepared, &journal_,
+                            page_number)) {
         Fail(&error_, "Could not print a page");
         ok = false;
         break;
@@ -1213,12 +1373,13 @@ bool NativePrinter::End(HWND owner) {
     UINT w = 0;
     UINT h = 0;
     std::vector<uint8_t> bgra;
+    journal_.Stage(L"decodePage", page_number);
     if (!DecodeToBgra(page.bytes, &w, &h, &bgra)) {
       error_ = "Could not decode a print page.";
       ok = false;
       break;
     }
-    if (!BlitPage(hdc, w, h, bgra)) {
+    if (!BlitPage(hdc, w, h, bgra, &journal_, page_number)) {
       Fail(&error_, "Could not print a page");
       ok = false;
       break;
@@ -1226,18 +1387,22 @@ bool NativePrinter::End(HWND owner) {
   }
 
   if (ok) {
+    journal_.Stage(L"endDoc");
     if (::EndDoc(hdc) <= 0) {
       Fail(&error_, "Could not finish the print job");
       ok = false;
     }
   } else {
+    journal_.Stage(L"abortDoc", page_number);
     ::AbortDoc(hdc);
   }
+  journal_.Stage(L"deleteDC");
   ::DeleteDC(hdc);
   return ok;
 }
 
 void NativePrinter::Cancel() {
+  journal_.Finish(L"cancelled");
   doc_name_.clear();
   pages_.clear();
   use_document_page_size_ = false;

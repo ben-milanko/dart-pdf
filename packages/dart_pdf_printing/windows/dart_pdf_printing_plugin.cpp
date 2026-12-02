@@ -362,6 +362,23 @@ void DartPdfPrintingPlugin::HandleMethodCall(
     } else {
       result->Success(flutter::EncodableValue(printed));
     }
+  } else if (call.method_name() == "printJobDiagnostics") {
+    // Stage breadcrumbs for the last job, and the last one a crash cut short
+    // (#1353). Contains no document name, path or printer name.
+    std::wstring last;
+    std::wstring interrupted;
+    PrintJournal::Read(&last, &interrupted);
+    auto record = [](const std::wstring& text) {
+      return text.empty()
+                 ? flutter::EncodableValue()
+                 : flutter::EncodableValue(Utf8FromUtf16(text.c_str()));
+    };
+    result->Success(flutter::EncodableValue(flutter::EncodableMap{
+        {flutter::EncodableValue("last"), record(last)},
+        {flutter::EncodableValue("interrupted"), record(interrupted)},
+        {flutter::EncodableValue("active"),
+         flutter::EncodableValue(native_printer_.job_active())},
+    }));
   } else if (call.method_name() == "cancelJob") {
     native_printer_.Cancel();
     result->Success();
