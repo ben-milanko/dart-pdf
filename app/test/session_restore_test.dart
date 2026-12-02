@@ -6,13 +6,16 @@ import 'package:dart_pdf_editor/dart_pdf_editor.dart';
 import 'package:file_selector_platform_interface/file_selector_platform_interface.dart'
     as fs;
 import 'package:material_ui/material_ui.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pdf_test_fixtures/pdf_test_fixtures.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'package:dart_pdf_editor_app/document_tab.dart';
 import 'package:dart_pdf_editor_app/editor_screen.dart';
 import 'package:dart_pdf_editor_app/incoming_file.dart';
+import 'package:dart_pdf_editor_app/ocr.dart';
 import 'package:dart_pdf_editor_app/recent_thumbnails.dart';
 import 'package:dart_pdf_editor_app/recents.dart';
 import 'package:dart_pdf_editor_app/session_store.dart';
@@ -61,8 +64,28 @@ class _StalledXFile extends fs.XFile {
 class _DelayedRecoveryStore extends InMemoryUnsavedChangesStore {
   final gate = Completer<List<UnsavedRecord>>();
 
+  /// What the store really holds, for completing [gate] with.
+  Future<List<UnsavedRecord>> records() => super.list();
+
   @override
   Future<List<UnsavedRecord>> list() => gate.future;
+}
+
+/// An OCR job the last run left unfinished, which recovery completes once the
+/// test releases [gate].
+class _ResumedOcr extends OnDeviceOcr {
+  final gate = Completer<void>();
+
+  @override
+  Future<void> recover(
+    BuildContext context, {
+    required void Function(String) onToast,
+    required void Function(Uint8List, String) onComplete,
+    bool Function()? automaticEnabled,
+  }) async {
+    await gate.future;
+    onComplete(Uint8List.fromList(buildClassicPdf()), 'scan.pdf');
+  }
 }
 
 void main() {
@@ -496,6 +519,158 @@ void main() {
     expect(
         tester.widget<MiddleEllipsisText>(tabTitle('a.pdf')).style?.fontWeight,
         FontWeight.w600);
+  });
+
+  // A store holding one document whose edits a previous run lost, exactly as
+  // a crash mid-edit leaves it.
+  Future<T> withLostWork<T extends InMemoryUnsavedChangesStore>(
+      T store, String originPath) async {
+    final tab = DocumentTab.document(
+      title: 'unsaved.pdf',
+      bytes: Uint8List.fromList(buildClassicPdf()),
+      preferences: prefs,
+      originPath: originPath,
+    );
+    expect(tab.session!.addBookmark('work in progress'), isTrue);
+    await store.write(
+      UnsavedRecord(
+        id: 'lost-1',
+        title: 'unsaved.pdf',
+        length: tab.session!.bytes.length,
+        originPath: originPath,
+        savedLength: tab.savedLength,
+      ),
+      tab.session!.bytes,
+    );
+    tab.dispose();
+    return store;
+  }
+
+  FontWeight? weightOf(WidgetTester tester, String title) =>
+      tester.widget<MiddleEllipsisText>(tabTitle(title)).style?.fontWeight;
+
+  for (final osFirst in [true, false]) {
+    testWidgets(
+        'recovered unsaved work does not take focus from an OS file-open '
+        '(${osFirst ? 'file arrives first' : 'recovery finishes first'})',
+        (tester) async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.macOS;
+      final unsaved = seedFile('unsaved.pdf');
+      final clicked = seedFile('clicked.pdf');
+      final recovery = _DelayedRecoveryStore();
+      await withLostWork(recovery, unsaved);
+
+      await tester.runAsync(() async {
+        await tester.pumpWidget(MaterialApp(
+          home: EditorScreen(prefs: prefs, unsavedChangesStore: recovery),
+        ));
+        await tester.pump();
+        if (osFirst) {
+          await deliverOpenFile(tester, name: 'clicked.pdf', path: clicked);
+          await pumpFrames(tester);
+          recovery.gate.complete(recovery.records());
+          await pumpFrames(tester);
+        } else {
+          recovery.gate.complete(recovery.records());
+          await pumpFrames(tester);
+          await deliverOpenFile(tester, name: 'clicked.pdf', path: clicked);
+          await pumpFrames(tester);
+        }
+      });
+      await tester.pump();
+      debugDefaultTargetPlatformOverride = null;
+
+      expect(tabTitle('unsaved.pdf'), findsOneWidget);
+      expect(tabTitle('clicked.pdf'), findsOneWidget);
+      expect(weightOf(tester, 'clicked.pdf'), FontWeight.w600);
+      expect(weightOf(tester, 'unsaved.pdf'), FontWeight.normal);
+    });
+  }
+
+  // Windows: the double-clicked file is on the command line *and* answered by
+  // `getInitialFiles`, which the runner holds back ~500 ms for other processes
+  // of a multi-file launch to forward theirs.
+  for (final withSession in [false, true]) {
+    testWidgets(
+        'Windows: recovered unsaved work does not take focus from the '
+        'double-clicked file${withSession ? ' (with a stored session)' : ''}',
+        (tester) async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+      final unsaved = seedFile('unsaved.pdf');
+      final other = seedFile('other.pdf');
+      final clicked = seedFile('clicked.pdf');
+      if (withSession) {
+        seedSession([
+          (title: 'unsaved.pdf', path: unsaved),
+          (title: 'other.pdf', path: other),
+        ]);
+      }
+      final store = await withLostWork(InMemoryUnsavedChangesStore(), unsaved);
+      final initial = Completer<Object?>();
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+          const MethodChannel(IncomingFileService.channelName), (call) async {
+        if (call.method == 'getInitialFiles') return initial.future;
+        return null;
+      });
+
+      await tester.runAsync(() async {
+        await tester.pumpWidget(MaterialApp(
+          home: EditorScreen(
+            prefs: prefs,
+            unsavedChangesStore: store,
+            launchArgs: [clicked],
+          ),
+        ));
+        await pumpFrames(tester);
+        initial.complete([
+          {'name': 'clicked.pdf', 'path': clicked}
+        ]);
+        await pumpFrames(tester);
+        await pumpFrames(tester);
+      });
+      await tester.pump();
+      debugDefaultTargetPlatformOverride = null;
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+          const MethodChannel(IncomingFileService.channelName), null);
+
+      expect(tabTitle('unsaved.pdf'), findsOneWidget);
+      expect(tabTitle('clicked.pdf'), findsOneWidget);
+      expect(weightOf(tester, 'clicked.pdf'), FontWeight.w600);
+      expect(weightOf(tester, 'unsaved.pdf'), FontWeight.normal);
+    });
+  }
+
+  testWidgets('a resumed OCR job opens its result behind the clicked file',
+      (tester) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+    final clicked = seedFile('clicked.pdf');
+    final ocr = _ResumedOcr();
+
+    await tester.runAsync(() async {
+      await tester.pumpWidget(MaterialApp(
+        home: EditorScreen(prefs: prefs, ocr: ocr, launchArgs: [clicked]),
+      ));
+      await pumpFrames(tester);
+      await deliverOpenFile(tester, name: 'clicked.pdf', path: clicked);
+      await pumpFrames(tester);
+      // The job finishes while the user is already reading their file.
+      ocr.gate.complete();
+      await pumpFrames(tester);
+    });
+    await tester.pump();
+    debugDefaultTargetPlatformOverride = null;
+
+    final resultTab = find.descendant(
+        of: find.byKey(const ValueKey('tab-strip')),
+        matching: find.byWidgetPredicate(
+            (w) => w is MiddleEllipsisText && w.data.startsWith('scan')));
+    expect(resultTab, findsOneWidget);
+    expect(weightOf(tester, 'clicked.pdf'), FontWeight.w600);
+    expect(tester.widget<MiddleEllipsisText>(resultTab).style?.fontWeight,
+        FontWeight.normal);
+    // In the strip after the clicked file, as a background tab.
+    expect(tester.getCenter(tabTitle('clicked.pdf')).dx,
+        lessThan(tester.getCenter(resultTab).dx));
   });
 }
 

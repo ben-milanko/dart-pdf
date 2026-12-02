@@ -1,3 +1,9 @@
+## Unreleased
+
+- `DocumentTabs.add(background: true)` appends a tab without moving the
+  selection (it still takes focus when the strip is empty), for documents
+  that finish on their own rather than at the user's request.
+
 ## 0.1.0
 
 - Initial release, extracted from the DartPDF app: `DocumentTabs` (the

@@ -83,8 +83,15 @@ class DocumentTabs<T extends DocumentTabEntry> extends ChangeNotifier {
   /// the user asked for keeps its place
   /// at the end and stays the one on screen, whichever order the two
   /// asynchronous sources happen to resolve in.
-  void add(T tab, {bool restored = false}) {
-    if (!restored) {
+  ///
+  /// A [background] tab - one that finished on its own, such as a job resumed
+  /// from the last run - also joins at the end but leaves the tab on screen
+  /// where it is, taking focus only while nothing else is open.
+  void add(T tab, {bool restored = false, bool background = false}) {
+    if (background && !restored) {
+      _tabs.add(tab);
+      if (_tabs.length == 1) _activeIndex = 0;
+    } else if (!restored) {
       _tabs.add(tab);
       _activeIndex = _tabs.length - 1;
     } else {

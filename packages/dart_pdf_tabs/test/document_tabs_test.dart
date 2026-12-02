@@ -70,6 +70,21 @@ void main() {
     expect(tabs.active!.title, 'restored');
   });
 
+  test('a background tab joins at the end without taking focus', () {
+    tabs
+      ..add(_Tab('restored'), restored: true)
+      ..add(_Tab('launched'))
+      ..add(_Tab('finished job'), background: true);
+    expect(titles(), ['restored', 'launched', 'finished job']);
+    expect(tabs.active!.title, 'launched');
+    expect(tabs.restoredCount, 1);
+  });
+
+  test('a background tab takes focus only while nothing else is open', () {
+    tabs.add(_Tab('finished job'), background: true);
+    expect(tabs.active!.title, 'finished job');
+  });
+
   test('re-opening a restored placeholder moves it to the end', () {
     final placeholder = _Loading('report');
     tabs
