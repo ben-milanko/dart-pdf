@@ -2619,7 +2619,9 @@ class _PdfViewerState extends State<PdfViewer>
 
   /// Set when a raw-pointer gesture (mouse double-click word select) has
   /// consumed the press, so the tap recognizer's late-firing callback for
-  /// the same press must not clear it again. Reset on every pointer down.
+  /// the same press must not clear it again. Reset on every pointer down -
+  /// and set again right there when the eyedropper is armed, because the
+  /// eyedropper owns that press (see [_onPointerDown]).
   bool _suppressTap = false;
 
   @override
@@ -7588,7 +7590,13 @@ class _PdfViewerState extends State<PdfViewer>
       widget.editing ?? widget.formController;
 
   void _onPointerDown(PointerDownEvent event) {
-    _suppressTap = false;
+    // A press that starts with the eyedropper armed is a sample, never a
+    // page tap. The overlay commits it on pointer-up, which disarms the
+    // tool - and a touch tap only reaches [_onTapUp] once the double-tap
+    // window has passed, so by then `isPickingColor` reads false and the
+    // tap fell through to `onPlainTap`: sampling a colour on a phone
+    // toggled the auto-hide chrome away (and the status bar with it).
+    _suppressTap = widget.editing?.isPickingColor ?? false;
     _lastPointerKind = event.kind;
     _lastPointerLocal = event.localPosition;
     // Direct manipulation supersedes any programmatic jump whose target has

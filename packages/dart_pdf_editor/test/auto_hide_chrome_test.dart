@@ -204,6 +204,34 @@ void main() {
     expect(headerShown(tester), isTrue);
   });
 
+  testWidgets('an eyedropper tap samples without toggling the chrome',
+      (tester) async {
+    screen(tester, phone);
+    final editing = PdfEditingController(buildMultiPagePdf(6))
+      ..tool = PdfEditTool.select;
+    addTearDown(editing.dispose);
+    await pump(tester,
+        PdfEditorView(controller: editing, initialFit: PdfViewerFit.width));
+    expect(headerShown(tester), isTrue);
+
+    editing.startColorPick();
+    await tester.pumpAndSettle();
+    await tester.tap(find.byType(PdfViewer));
+    // the sample commits as soon as the page raster lands - before the
+    // double-tap window lets the viewer's own tap through
+    for (var i = 0; i < 40 && editing.isPickingColor; i++) {
+      await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 50)));
+      await tester.pump();
+    }
+    expect(editing.isPickingColor, isFalse, reason: 'the tap sampled');
+    await tester.pump(kDoubleTapTimeout + const Duration(milliseconds: 50));
+    await tester.pumpAndSettle();
+    expect(headerShown(tester), isTrue,
+        reason: 'the press belonged to the eyedropper, not to reading');
+    expect(toolbarShown(tester), isTrue);
+  });
+
   testWidgets('editor: an armed tool keeps the chrome up', (tester) async {
     screen(tester, phone);
     final editing = PdfEditingController(buildMultiPagePdf(6));
