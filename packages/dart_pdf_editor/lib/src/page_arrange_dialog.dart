@@ -76,7 +76,7 @@ class _PdfPageArrangeDialogState extends State<_PdfPageArrangeDialog> {
       for (final i in _arrangement.sequence(_pages)) '${i + 1}',
     ];
     if (numbers.length <= _previewLimit) return numbers.join(', ');
-    return '${numbers.take(_previewLimit - 2).join(', ')}, … , '
+    return '${numbers.take(_previewLimit - 1).join(', ')}, …, '
         '${numbers.last}';
   }
 

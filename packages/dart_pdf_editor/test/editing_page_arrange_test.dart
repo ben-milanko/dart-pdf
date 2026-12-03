@@ -1,5 +1,6 @@
 import 'package:flutter/gestures.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pdf_document/pdf_document.dart';
 import 'package:dart_pdf_editor/dart_pdf_editor.dart';
@@ -77,7 +78,7 @@ void main() {
 
   group('reorder pages dialog', () {
     Future<PdfEditingController> pumpStrip(WidgetTester tester,
-        {int count = 4}) async {
+        {int count = 4, void Function(Uint8List bytes)? onExportPages}) async {
       tester.view.physicalSize = const Size(800, 1400);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(tester.view.reset);
@@ -89,7 +90,11 @@ void main() {
       await tester.pumpWidget(MaterialApp(
         home: Scaffold(
           body: Row(children: [
-            PdfThumbnailSidebar(controller: editing, viewerController: viewer),
+            PdfThumbnailSidebar(
+              controller: editing,
+              viewerController: viewer,
+              onExportPages: onExportPages,
+            ),
             const Expanded(child: SizedBox()),
           ]),
         ),
@@ -177,6 +182,54 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('pdf-page-arrange-cancel')));
       await tester.pumpAndSettle();
       expect(editing.canUndo, isFalse);
+      await tester.pump(const Duration(seconds: 2));
+    });
+
+    testWidgets('a long preview elides the middle', (tester) async {
+      await pumpStrip(tester, count: 20);
+      await openFromMenu(tester, 'Page 1');
+      expect(
+        preview(tester),
+        'New order: 20, 19, 18, 17, 16, 15, 14, 13, 12, 11, 10, 9, 8, 7, 6, '
+        '…, 1',
+      );
+      await tester.pump(const Duration(seconds: 2));
+    });
+
+    testWidgets('Enter cannot submit an arrangement that changes nothing',
+        (tester) async {
+      final editing = await pumpStrip(tester);
+      editing.selectPage(0);
+      editing.togglePageSelection(1);
+      await openFromMenu(tester, 'Page 1');
+      await tester
+          .tap(find.byKey(const ValueKey('pdf-page-arrange-interleave')));
+      await tester.pump();
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pumpAndSettle();
+      // still open, nothing committed
+      expect(find.byKey(const ValueKey('pdf-page-arrange-dialog')),
+          findsOneWidget);
+      expect(editing.canUndo, isFalse);
+      await tester.tap(find.byKey(const ValueKey('pdf-page-arrange-cancel')));
+      await tester.pumpAndSettle();
+      await tester.pump(const Duration(seconds: 2));
+    });
+
+    testWidgets('the page-actions menu opens it for the whole document',
+        (tester) async {
+      // the page-actions button shows once the host wires a document action
+      final editing = await pumpStrip(tester, count: 3, onExportPages: (_) {});
+      await tester
+          .tap(find.byKey(const ValueKey('pdf-thumbnail-page-actions')));
+      await tester.pumpAndSettle();
+      await tester
+          .tap(find.byKey(const ValueKey('pdf-thumbnail-arrange-pages')));
+      await tester.pumpAndSettle();
+      expect(preview(tester), 'New order: 3, 2, 1');
+      await tester.tap(find.byKey(const ValueKey('pdf-page-arrange-confirm')));
+      await tester.pumpAndSettle();
+      expect(labelsOf(editing.document), ['Page 3', 'Page 2', 'Page 1']);
       await tester.pump(const Duration(seconds: 2));
     });
 
