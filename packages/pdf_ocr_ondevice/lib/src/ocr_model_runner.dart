@@ -37,3 +37,22 @@ abstract class OcrModelRunner {
   /// Releases native resources.
   Future<void> dispose();
 }
+
+/// An [OcrModelRunner] whose in-flight [recognize] calls can be stopped
+/// before the page is done - a page of a large drawing can take many seconds,
+/// and a user who cancels should not wait for it.
+abstract interface class CancellableOcrModelRunner implements OcrModelRunner {
+  /// Stops every [recognize] already in flight at its next model call; each
+  /// then throws [OcrRecognitionCancelled]. Calls made after this run
+  /// normally, so a runner stays usable for the next job.
+  void cancel();
+}
+
+/// Thrown by a [CancellableOcrModelRunner.recognize] stopped by
+/// [CancellableOcrModelRunner.cancel].
+class OcrRecognitionCancelled implements Exception {
+  const OcrRecognitionCancelled();
+
+  @override
+  String toString() => 'OCR recognition cancelled';
+}

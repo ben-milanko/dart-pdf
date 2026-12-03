@@ -33,7 +33,8 @@ class OnDeviceOcr {
   /// listens to this to show a progress chip with a cancel button.
   final ValueNotifier<OcrJobStatus?> status = ValueNotifier(null);
 
-  bool _cancelled = false;
+  /// The running (or about-to-run) job's stop signal; see [cancel].
+  OcrCancellation? _cancellation;
   bool _disposed = false;
   String? _jobId;
   bool _recovering = false;
@@ -114,14 +115,23 @@ class OnDeviceOcr {
     status.dispose();
   }
 
-  /// Asks the running job to stop. It finishes the current page request and
-  /// then bails without producing a result.
+  /// Stops the running job now: the model load and the page in flight are
+  /// abandoned (recognition stops at its next model call) and no result is
+  /// produced.
   void cancel() {
-    if (isBusy) {
-      _cancelled = true;
-      final id = _jobId;
-      if (id != null) unawaited(_jobs.cancel(id));
+    if (!isBusy) return;
+    final cancellation = _cancellation;
+    final id = _jobId;
+    if (id == null) {
+      cancellation?.cancel();
+      return;
     }
+    // Durable first, so the marker can't land after the job's records are
+    // deleted and be left behind.
+    unawaited(_jobs
+        .cancel(id)
+        .catchError((Object _) {})
+        .whenComplete(() => cancellation?.cancel()));
   }
 
   /// Starts OCR over [bytes]. The first run confirms the model download, then
@@ -184,13 +194,13 @@ class OnDeviceOcr {
       }
       _approved = true;
     }
-    _cancelled = false;
+    final cancellation = _cancellation = OcrCancellation();
 
     OcrRunnerEngine? engine;
     OcrJobLease? lease;
+    OcrSavedJob? job;
     try {
-      var job =
-          resume ?? await _jobs.create(bytes, title, automatic: automatic);
+      job = resume ?? await _jobs.create(bytes, title, automatic: automatic);
       _jobId = job.id;
       lease = await _jobs.storage.claim(job.id);
       if (lease == null) return;
@@ -217,6 +227,7 @@ class OnDeviceOcr {
       // the fraction is still held monotonic as a guard.
       var shownFraction = 0.0;
       _setProgressListener((String stage, num loaded, num total) {
+        if (cancellation.isCancelled) return;
         if (stage == 'preparing') {
           _status(OcrJobStatus(phase: OcrPhase.preparing, title: title));
           return;
@@ -231,35 +242,41 @@ class OnDeviceOcr {
         ));
       });
       try {
-        await _ocrLoad().toDart;
+        // A first-use download can take a while; a cancel must not wait it
+        // out (the bridge keeps what it fetched for next time).
+        await cancellation.guard(_ocrLoad().toDart);
       } finally {
         _setProgressListener(null);
       }
       // The bridge is up, so the heap it got is known; size the work to it.
       final pipeline = browserOcrPipeline(_BrowserOcrInference(),
           heapBytes: _ocrHeapLimitHook == null ? 0 : _ocrHeapLimit().toDartInt);
-      engine = OcrRunnerEngine(pipeline);
-      await pipeline.load();
-      if (_cancelled) {
-        onToast(l10n.ocrCancelled);
-        return;
-      }
+      final runner = engine = OcrRunnerEngine(pipeline);
+      // Stops the page in flight at its next model call.
+      unawaited(cancellation.whenCancelled.then((_) => runner.cancel()));
+      await cancellation.guard(pipeline.load());
 
       final editor = PdfEditor(PdfDocument.open(bytes));
       void onPage(int i, int count) {
-        void report([double? pageFraction]) => _status(OcrJobStatus(
-              phase: OcrPhase.recognising,
-              title: title,
-              page: i + 1,
-              pageCount: count,
-              pageFraction: pageFraction,
-            ));
+        void report([double? pageFraction]) {
+          // An abandoned page can still report before it reaches its stop.
+          if (cancellation.isCancelled) return;
+          _status(OcrJobStatus(
+            phase: OcrPhase.recognising,
+            title: title,
+            page: i + 1,
+            pageCount: count,
+            pageFraction: pageFraction,
+          ));
+        }
+
         report();
         pipeline.onProgress = report;
       }
 
       await _jobs.run(
         job,
+        cancellation: cancellation,
         shouldPause: () => _disposed || ocrShouldPause,
         onProgress: (j) =>
             onPage(j.nextPage.clamp(0, j.pageCount - 1), j.pageCount),
@@ -296,7 +313,14 @@ class OnDeviceOcr {
         onComplete?.call(result);
       }
     } catch (e) {
-      if (!_disposed) onToast(l10n.ocrFailed(e.toString()));
+      if (_disposed) return;
+      if (cancellation.isCancelled) {
+        // Stopped before recognition started (model load): nothing to keep.
+        if (job != null && lease != null) await _jobs.delete(job.id);
+        onToast(l10n.ocrCancelled);
+      } else {
+        onToast(l10n.ocrFailed(e.toString()));
+      }
     } finally {
       await engine?.dispose();
       await lease?.release();
