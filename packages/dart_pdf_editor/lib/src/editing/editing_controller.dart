@@ -5327,6 +5327,44 @@ class PdfEditingController extends ChangeNotifier {
     return true;
   }
 
+  /// Rearranges the pages at [indices] within the positions they occupy -
+  /// reversed, interleaved or separated (see [PdfPageArrangement]) - in one
+  /// edit (one undo). Every other page stays put. Returns false, committing
+  /// nothing, when no valid index is given or the arrangement would leave
+  /// the order unchanged.
+  ///
+  /// The arranged positions are the same set before and after, so a page
+  /// selection over exactly those pages survives - the arrangement can be
+  /// re-applied, or followed by another, without re-selecting. Any other
+  /// page selection is cleared.
+  bool arrangePages(Iterable<int> indices, PdfPageArrangement arrangement) {
+    final slots = indices
+        .where((i) => i >= 0 && i < _document.pageCount)
+        .toSet()
+        .toList()
+      ..sort();
+    if (!arrangement.changes(slots.length)) return false;
+    final keepSelection = _selectedPages.length == slots.length &&
+        _selectedPages.containsAll(slots);
+    final anchor = _pageSelectionAnchor;
+    _selected.clear();
+    _selectedPages.clear();
+    _pageSelectionAnchor = null;
+    final changed = apply((e) => e.arrangePages(slots, arrangement));
+    if (keepSelection) {
+      // the commit drops the page selection on any structural edit; the
+      // arranged slots are the same set, so put it back
+      _selectedPages.addAll(slots);
+      _pageSelectionAnchor = anchor;
+      notifyListeners();
+    }
+    return changed;
+  }
+
+  /// [arrangePages] over the strip's selected pages.
+  bool arrangeSelectedPages(PdfPageArrangement arrangement) =>
+      arrangePages(selectedPages, arrangement);
+
   /// Removes the page at [index]. Refused (a no-op) on the last page -
   /// a document must keep at least one.
   void removePage(int index) {

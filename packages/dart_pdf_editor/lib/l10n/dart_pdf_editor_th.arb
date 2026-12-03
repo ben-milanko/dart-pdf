@@ -781,5 +781,20 @@
   "pageResizeScaleToFit": "ปรับขนาดเนื้อหาให้พอดี",
   "pageResizeKeepSize": "คงขนาดเนื้อหาไว้",
   "pageResizeConfirm": "ปรับขนาด",
-  "pageResizeInvalid": "ป้อนความกว้างและความสูงระหว่าง 0 ถึง 200 นิ้ว"
+  "pageResizeInvalid": "ป้อนความกว้างและความสูงระหว่าง 0 ถึง 200 นิ้ว",
+  "thumbArrangePages": "จัดเรียงหน้าใหม่…",
+  "pageArrangeTitle": "จัดเรียงหน้าใหม่",
+  "pageArrangeSelected": "{count, plural, other{{count} หน้าที่เลือก}}",
+  "pageArrangeAll": "ทุกหน้า",
+  "pageArrangeReverse": "กลับลำดับ",
+  "pageArrangeReverseHint": "หน้าสุดท้ายขึ้นก่อน",
+  "pageArrangeInterleave": "สลับครึ่งแรกกับครึ่งหลัง",
+  "pageArrangeInterleaveHint": "สลับครึ่งแรกกับครึ่งหลังทีละหน้า",
+  "pageArrangeInterleaveReversed": "สลับ โดยกลับลำดับครึ่งหลัง",
+  "pageArrangeInterleaveReversedHint": "รวมงานสแกนสองหน้าที่ด้านหลังออกมาจากหน้าสุดท้ายก่อน",
+  "pageArrangeSeparate": "แยกหน้าคี่และหน้าคู่",
+  "pageArrangeSeparateHint": "ตำแหน่งคี่ก่อน แล้วตามด้วยคู่ ใช้ย้อนการสลับ",
+  "pageArrangePreview": "ลำดับใหม่: {pages}",
+  "pageArrangeUnchanged": "ไม่มีอะไรเปลี่ยนสำหรับหน้าเหล่านี้",
+  "pageArrangeConfirm": "จัดเรียงใหม่"
 }

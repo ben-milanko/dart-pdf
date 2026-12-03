@@ -781,5 +781,20 @@
   "pageResizeScaleToFit": "İçeriği sığacak şekilde ölçekle",
   "pageResizeKeepSize": "İçerik boyutunu koru",
   "pageResizeConfirm": "Yeniden boyutlandır",
-  "pageResizeInvalid": "0 ile 200 inç arasında bir genişlik ve yükseklik girin."
+  "pageResizeInvalid": "0 ile 200 inç arasında bir genişlik ve yükseklik girin.",
+  "thumbArrangePages": "Sayfaları yeniden sırala…",
+  "pageArrangeTitle": "Sayfaları yeniden sırala",
+  "pageArrangeSelected": "{count, plural, other{{count} seçili sayfa}}",
+  "pageArrangeAll": "Tüm sayfalar",
+  "pageArrangeReverse": "Sırayı tersine çevir",
+  "pageArrangeReverseHint": "Son sayfa önce.",
+  "pageArrangeInterleave": "Yarıları iç içe geçir",
+  "pageArrangeInterleaveHint": "İlk yarıyı ikinci yarıyla birer sayfa dönüşümlü dizer.",
+  "pageArrangeInterleaveReversed": "İç içe geçir, ikinci yarı ters",
+  "pageArrangeInterleaveReversedHint": "Arka yüzleri sondan başa çıkmış çift taraflı bir taramayı birleştirir.",
+  "pageArrangeSeparate": "Tek ve çiftleri ayır",
+  "pageArrangeSeparateHint": "Önce tek konumlar, sonra çiftler. İç içe geçirmeyi geri alır.",
+  "pageArrangePreview": "Yeni sıra: {pages}",
+  "pageArrangeUnchanged": "Bu sayfalar için değişecek bir şey yok.",
+  "pageArrangeConfirm": "Yeniden sırala"
 }

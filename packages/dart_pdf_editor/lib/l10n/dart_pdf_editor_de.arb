@@ -781,5 +781,20 @@
   "pageResizeScaleToFit": "Inhalt passend skalieren",
   "pageResizeKeepSize": "Inhaltsgröße beibehalten",
   "pageResizeConfirm": "Größe ändern",
-  "pageResizeInvalid": "Geben Sie eine Breite und Höhe zwischen 0 und 200 Zoll ein."
+  "pageResizeInvalid": "Geben Sie eine Breite und Höhe zwischen 0 und 200 Zoll ein.",
+  "thumbArrangePages": "Seiten neu anordnen…",
+  "pageArrangeTitle": "Seiten neu anordnen",
+  "pageArrangeSelected": "{count, plural, one{{count} ausgewählte Seite} other{{count} ausgewählte Seiten}}",
+  "pageArrangeAll": "Alle Seiten",
+  "pageArrangeReverse": "Reihenfolge umkehren",
+  "pageArrangeReverseHint": "Letzte Seite zuerst.",
+  "pageArrangeInterleave": "Hälften verschachteln",
+  "pageArrangeInterleaveHint": "Erste und zweite Hälfte abwechselnd, je eine Seite.",
+  "pageArrangeInterleaveReversed": "Verschachteln, zweite Hälfte umgekehrt",
+  "pageArrangeInterleaveReversedHint": "Fügt einen beidseitigen Scan zusammen, dessen Rückseiten von hinten nach vorne kamen.",
+  "pageArrangeSeparate": "Ungerade und gerade trennen",
+  "pageArrangeSeparateHint": "Ungerade Positionen zuerst, dann gerade. Macht ein Verschachteln rückgängig.",
+  "pageArrangePreview": "Neue Reihenfolge: {pages}",
+  "pageArrangeUnchanged": "Für diese Seiten ändert sich nichts.",
+  "pageArrangeConfirm": "Neu anordnen"
 }

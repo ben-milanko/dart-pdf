@@ -2660,4 +2660,59 @@ class DartPdfEditorLocalizationsKo extends DartPdfEditorLocalizations {
 
   @override
   String get pageResizeInvalid => '너비와 높이를 0~200인치 사이로 입력하세요.';
+
+  @override
+  String get thumbArrangePages => '페이지 순서 변경…';
+
+  @override
+  String get pageArrangeTitle => '페이지 순서 변경';
+
+  @override
+  String pageArrangeSelected(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '선택한 페이지 $count개',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get pageArrangeAll => '모든 페이지';
+
+  @override
+  String get pageArrangeReverse => '순서 뒤집기';
+
+  @override
+  String get pageArrangeReverseHint => '마지막 페이지를 맨 앞으로.';
+
+  @override
+  String get pageArrangeInterleave => '절반씩 교차';
+
+  @override
+  String get pageArrangeInterleaveHint => '앞쪽 절반과 뒤쪽 절반을 한 페이지씩 번갈아 배치합니다.';
+
+  @override
+  String get pageArrangeInterleaveReversed => '교차, 뒤쪽 절반 역순';
+
+  @override
+  String get pageArrangeInterleaveReversedHint =>
+      '뒷면이 마지막 페이지부터 나온 양면 스캔을 합칩니다.';
+
+  @override
+  String get pageArrangeSeparate => '홀수와 짝수 분리';
+
+  @override
+  String get pageArrangeSeparateHint => '홀수 위치를 먼저, 그다음 짝수. 교차 배치를 되돌립니다.';
+
+  @override
+  String pageArrangePreview(String pages) {
+    return '새 순서: $pages';
+  }
+
+  @override
+  String get pageArrangeUnchanged => '이 페이지들은 바뀌는 것이 없습니다.';
+
+  @override
+  String get pageArrangeConfirm => '순서 변경';
 }

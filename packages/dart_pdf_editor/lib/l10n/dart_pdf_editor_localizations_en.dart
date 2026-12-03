@@ -2695,6 +2695,65 @@ class DartPdfEditorLocalizationsEn extends DartPdfEditorLocalizations {
   @override
   String get pageResizeInvalid =>
       'Enter a width and height between 0 and 200 inches.';
+
+  @override
+  String get thumbArrangePages => 'Reorder pages…';
+
+  @override
+  String get pageArrangeTitle => 'Reorder pages';
+
+  @override
+  String pageArrangeSelected(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count selected pages',
+      one: '$count selected page',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get pageArrangeAll => 'All pages';
+
+  @override
+  String get pageArrangeReverse => 'Reverse order';
+
+  @override
+  String get pageArrangeReverseHint => 'Last page first.';
+
+  @override
+  String get pageArrangeInterleave => 'Interleave halves';
+
+  @override
+  String get pageArrangeInterleaveHint =>
+      'Weave the first half with the second, one page each.';
+
+  @override
+  String get pageArrangeInterleaveReversed =>
+      'Interleave, second half reversed';
+
+  @override
+  String get pageArrangeInterleaveReversedHint =>
+      'Joins a double-sided scan whose backs came out last page first.';
+
+  @override
+  String get pageArrangeSeparate => 'Separate odd and even';
+
+  @override
+  String get pageArrangeSeparateHint =>
+      'Odd positions first, then even. Undoes an interleave.';
+
+  @override
+  String pageArrangePreview(String pages) {
+    return 'New order: $pages';
+  }
+
+  @override
+  String get pageArrangeUnchanged => 'Nothing to change for these pages.';
+
+  @override
+  String get pageArrangeConfirm => 'Reorder';
 }
 
 /// The translations for English, as used in Australia (`en_AU`).
@@ -5386,6 +5445,65 @@ class DartPdfEditorLocalizationsEnAu extends DartPdfEditorLocalizationsEn {
   @override
   String get pageResizeInvalid =>
       'Enter a width and height between 0 and 200 inches.';
+
+  @override
+  String get thumbArrangePages => 'Reorder pages…';
+
+  @override
+  String get pageArrangeTitle => 'Reorder pages';
+
+  @override
+  String pageArrangeSelected(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count selected pages',
+      one: '$count selected page',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get pageArrangeAll => 'All pages';
+
+  @override
+  String get pageArrangeReverse => 'Reverse order';
+
+  @override
+  String get pageArrangeReverseHint => 'Last page first.';
+
+  @override
+  String get pageArrangeInterleave => 'Interleave halves';
+
+  @override
+  String get pageArrangeInterleaveHint =>
+      'Weave the first half with the second, one page each.';
+
+  @override
+  String get pageArrangeInterleaveReversed =>
+      'Interleave, second half reversed';
+
+  @override
+  String get pageArrangeInterleaveReversedHint =>
+      'Joins a double-sided scan whose backs came out last page first.';
+
+  @override
+  String get pageArrangeSeparate => 'Separate odd and even';
+
+  @override
+  String get pageArrangeSeparateHint =>
+      'Odd positions first, then even. Undoes an interleave.';
+
+  @override
+  String pageArrangePreview(String pages) {
+    return 'New order: $pages';
+  }
+
+  @override
+  String get pageArrangeUnchanged => 'Nothing to change for these pages.';
+
+  @override
+  String get pageArrangeConfirm => 'Reorder';
 }
 
 /// The translations for English, as used in the United Kingdom (`en_GB`).
@@ -8077,4 +8195,63 @@ class DartPdfEditorLocalizationsEnGb extends DartPdfEditorLocalizationsEn {
   @override
   String get pageResizeInvalid =>
       'Enter a width and height between 0 and 200 inches.';
+
+  @override
+  String get thumbArrangePages => 'Reorder pages…';
+
+  @override
+  String get pageArrangeTitle => 'Reorder pages';
+
+  @override
+  String pageArrangeSelected(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count selected pages',
+      one: '$count selected page',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get pageArrangeAll => 'All pages';
+
+  @override
+  String get pageArrangeReverse => 'Reverse order';
+
+  @override
+  String get pageArrangeReverseHint => 'Last page first.';
+
+  @override
+  String get pageArrangeInterleave => 'Interleave halves';
+
+  @override
+  String get pageArrangeInterleaveHint =>
+      'Weave the first half with the second, one page each.';
+
+  @override
+  String get pageArrangeInterleaveReversed =>
+      'Interleave, second half reversed';
+
+  @override
+  String get pageArrangeInterleaveReversedHint =>
+      'Joins a double-sided scan whose backs came out last page first.';
+
+  @override
+  String get pageArrangeSeparate => 'Separate odd and even';
+
+  @override
+  String get pageArrangeSeparateHint =>
+      'Odd positions first, then even. Undoes an interleave.';
+
+  @override
+  String pageArrangePreview(String pages) {
+    return 'New order: $pages';
+  }
+
+  @override
+  String get pageArrangeUnchanged => 'Nothing to change for these pages.';
+
+  @override
+  String get pageArrangeConfirm => 'Reorder';
 }

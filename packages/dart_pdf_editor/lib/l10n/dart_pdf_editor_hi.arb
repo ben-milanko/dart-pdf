@@ -781,5 +781,20 @@
   "pageResizeScaleToFit": "सामग्री को फ़िट करने के लिए स्केल करें",
   "pageResizeKeepSize": "सामग्री का आकार बनाए रखें",
   "pageResizeConfirm": "आकार बदलें",
-  "pageResizeInvalid": "0 से 200 इंच के बीच चौड़ाई और ऊंचाई दर्ज करें।"
+  "pageResizeInvalid": "0 से 200 इंच के बीच चौड़ाई और ऊंचाई दर्ज करें।",
+  "thumbArrangePages": "पृष्ठों का क्रम बदलें…",
+  "pageArrangeTitle": "पृष्ठों का क्रम बदलें",
+  "pageArrangeSelected": "{count, plural, one{{count} चयनित पृष्ठ} other{{count} चयनित पृष्ठ}}",
+  "pageArrangeAll": "सभी पृष्ठ",
+  "pageArrangeReverse": "क्रम उलटें",
+  "pageArrangeReverseHint": "अंतिम पृष्ठ पहले।",
+  "pageArrangeInterleave": "आधे भागों को बारी-बारी रखें",
+  "pageArrangeInterleaveHint": "पहले आधे भाग को दूसरे के साथ एक-एक पृष्ठ करके बारी-बारी रखें।",
+  "pageArrangeInterleaveReversed": "बारी-बारी, दूसरा आधा उलटा",
+  "pageArrangeInterleaveReversedHint": "ऐसे दो-तरफ़ा स्कैन को जोड़ता है जिसके पिछले पृष्ठ अंतिम से पहले की ओर निकले।",
+  "pageArrangeSeparate": "विषम और सम अलग करें",
+  "pageArrangeSeparateHint": "पहले विषम स्थान, फिर सम। बारी-बारी क्रम को पूर्ववत करता है।",
+  "pageArrangePreview": "नया क्रम: {pages}",
+  "pageArrangeUnchanged": "इन पृष्ठों के लिए कुछ नहीं बदलेगा।",
+  "pageArrangeConfirm": "क्रम बदलें"
 }

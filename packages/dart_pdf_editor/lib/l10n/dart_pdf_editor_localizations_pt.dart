@@ -2708,4 +2708,63 @@ class DartPdfEditorLocalizationsPt extends DartPdfEditorLocalizations {
   @override
   String get pageResizeInvalid =>
       'Insira uma largura e uma altura entre 0 e 200 polegadas.';
+
+  @override
+  String get thumbArrangePages => 'Reordenar páginas…';
+
+  @override
+  String get pageArrangeTitle => 'Reordenar páginas';
+
+  @override
+  String pageArrangeSelected(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count páginas selecionadas',
+      one: '$count página selecionada',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get pageArrangeAll => 'Todas as páginas';
+
+  @override
+  String get pageArrangeReverse => 'Inverter ordem';
+
+  @override
+  String get pageArrangeReverseHint => 'Última página primeiro.';
+
+  @override
+  String get pageArrangeInterleave => 'Intercalar metades';
+
+  @override
+  String get pageArrangeInterleaveHint =>
+      'Alterna a primeira metade com a segunda, uma página por vez.';
+
+  @override
+  String get pageArrangeInterleaveReversed =>
+      'Intercalar, segunda metade invertida';
+
+  @override
+  String get pageArrangeInterleaveReversedHint =>
+      'Junta uma digitalização frente e verso cujos versos saíram da última para a primeira.';
+
+  @override
+  String get pageArrangeSeparate => 'Separar ímpares e pares';
+
+  @override
+  String get pageArrangeSeparateHint =>
+      'Posições ímpares primeiro, depois as pares. Desfaz uma intercalação.';
+
+  @override
+  String pageArrangePreview(String pages) {
+    return 'Nova ordem: $pages';
+  }
+
+  @override
+  String get pageArrangeUnchanged => 'Nada a alterar nestas páginas.';
+
+  @override
+  String get pageArrangeConfirm => 'Reordenar';
 }

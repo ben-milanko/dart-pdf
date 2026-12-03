@@ -781,5 +781,20 @@
   "pageResizeScaleToFit": "내용을 크기에 맞게 조정",
   "pageResizeKeepSize": "내용 크기 유지",
   "pageResizeConfirm": "크기 조정",
-  "pageResizeInvalid": "너비와 높이를 0~200인치 사이로 입력하세요."
+  "pageResizeInvalid": "너비와 높이를 0~200인치 사이로 입력하세요.",
+  "thumbArrangePages": "페이지 순서 변경…",
+  "pageArrangeTitle": "페이지 순서 변경",
+  "pageArrangeSelected": "{count, plural, other{선택한 페이지 {count}개}}",
+  "pageArrangeAll": "모든 페이지",
+  "pageArrangeReverse": "순서 뒤집기",
+  "pageArrangeReverseHint": "마지막 페이지를 맨 앞으로.",
+  "pageArrangeInterleave": "절반씩 교차",
+  "pageArrangeInterleaveHint": "앞쪽 절반과 뒤쪽 절반을 한 페이지씩 번갈아 배치합니다.",
+  "pageArrangeInterleaveReversed": "교차, 뒤쪽 절반 역순",
+  "pageArrangeInterleaveReversedHint": "뒷면이 마지막 페이지부터 나온 양면 스캔을 합칩니다.",
+  "pageArrangeSeparate": "홀수와 짝수 분리",
+  "pageArrangeSeparateHint": "홀수 위치를 먼저, 그다음 짝수. 교차 배치를 되돌립니다.",
+  "pageArrangePreview": "새 순서: {pages}",
+  "pageArrangeUnchanged": "이 페이지들은 바뀌는 것이 없습니다.",
+  "pageArrangeConfirm": "순서 변경"
 }

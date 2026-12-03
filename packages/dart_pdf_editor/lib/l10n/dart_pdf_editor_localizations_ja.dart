@@ -2659,4 +2659,59 @@ class DartPdfEditorLocalizationsJa extends DartPdfEditorLocalizations {
 
   @override
   String get pageResizeInvalid => '幅と高さを 0〜200 インチの範囲で入力してください。';
+
+  @override
+  String get thumbArrangePages => 'ページを並べ替え…';
+
+  @override
+  String get pageArrangeTitle => 'ページを並べ替え';
+
+  @override
+  String pageArrangeSelected(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '選択した $count ページ',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get pageArrangeAll => 'すべてのページ';
+
+  @override
+  String get pageArrangeReverse => '順序を逆にする';
+
+  @override
+  String get pageArrangeReverseHint => '最後のページを先頭に。';
+
+  @override
+  String get pageArrangeInterleave => '前半と後半を交互に';
+
+  @override
+  String get pageArrangeInterleaveHint => '前半と後半を 1 ページずつ交互に並べます。';
+
+  @override
+  String get pageArrangeInterleaveReversed => '交互に（後半は逆順）';
+
+  @override
+  String get pageArrangeInterleaveReversedHint =>
+      '裏面が最後のページから出力された両面スキャンを結合します。';
+
+  @override
+  String get pageArrangeSeparate => '奇数と偶数に分ける';
+
+  @override
+  String get pageArrangeSeparateHint => '奇数番目を先に、次に偶数番目。交互の並びを元に戻します。';
+
+  @override
+  String pageArrangePreview(String pages) {
+    return '新しい順序: $pages';
+  }
+
+  @override
+  String get pageArrangeUnchanged => 'これらのページは変わりません。';
+
+  @override
+  String get pageArrangeConfirm => '並べ替え';
 }

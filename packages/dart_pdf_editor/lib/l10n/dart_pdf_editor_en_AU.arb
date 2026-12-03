@@ -781,5 +781,20 @@
   "pageResizeScaleToFit": "Scale content to fit",
   "pageResizeKeepSize": "Keep content size",
   "pageResizeConfirm": "Resize",
-  "pageResizeInvalid": "Enter a width and height between 0 and 200 inches."
+  "pageResizeInvalid": "Enter a width and height between 0 and 200 inches.",
+  "thumbArrangePages": "Reorder pages…",
+  "pageArrangeTitle": "Reorder pages",
+  "pageArrangeSelected": "{count, plural, one{{count} selected page} other{{count} selected pages}}",
+  "pageArrangeAll": "All pages",
+  "pageArrangeReverse": "Reverse order",
+  "pageArrangeReverseHint": "Last page first.",
+  "pageArrangeInterleave": "Interleave halves",
+  "pageArrangeInterleaveHint": "Weave the first half with the second, one page each.",
+  "pageArrangeInterleaveReversed": "Interleave, second half reversed",
+  "pageArrangeInterleaveReversedHint": "Joins a double-sided scan whose backs came out last page first.",
+  "pageArrangeSeparate": "Separate odd and even",
+  "pageArrangeSeparateHint": "Odd positions first, then even. Undoes an interleave.",
+  "pageArrangePreview": "New order: {pages}",
+  "pageArrangeUnchanged": "Nothing to change for these pages.",
+  "pageArrangeConfirm": "Reorder"
 }

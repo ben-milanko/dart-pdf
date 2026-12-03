@@ -781,5 +781,20 @@
   "pageResizeScaleToFit": "Skaluj zawartość, aby pasowała",
   "pageResizeKeepSize": "Zachowaj rozmiar zawartości",
   "pageResizeConfirm": "Zmień rozmiar",
-  "pageResizeInvalid": "Podaj szerokość i wysokość od 0 do 200 cali."
+  "pageResizeInvalid": "Podaj szerokość i wysokość od 0 do 200 cali.",
+  "thumbArrangePages": "Zmień kolejność stron…",
+  "pageArrangeTitle": "Zmień kolejność stron",
+  "pageArrangeSelected": "{count, plural, one{{count} zaznaczona strona} few{{count} zaznaczone strony} many{{count} zaznaczonych stron} other{{count} zaznaczonej strony}}",
+  "pageArrangeAll": "Wszystkie strony",
+  "pageArrangeReverse": "Odwróć kolejność",
+  "pageArrangeReverseHint": "Ostatnia strona jako pierwsza.",
+  "pageArrangeInterleave": "Przeplataj połowy",
+  "pageArrangeInterleaveHint": "Przeplata pierwszą połowę z drugą, po jednej stronie.",
+  "pageArrangeInterleaveReversed": "Przeplataj, druga połowa odwrócona",
+  "pageArrangeInterleaveReversedHint": "Łączy skan dwustronny, którego tylne strony wyszły od ostatniej do pierwszej.",
+  "pageArrangeSeparate": "Rozdziel nieparzyste i parzyste",
+  "pageArrangeSeparateHint": "Najpierw pozycje nieparzyste, potem parzyste. Cofa przeplatanie.",
+  "pageArrangePreview": "Nowa kolejność: {pages}",
+  "pageArrangeUnchanged": "Brak zmian dla tych stron.",
+  "pageArrangeConfirm": "Zmień kolejność"
 }

@@ -2760,4 +2760,65 @@ class DartPdfEditorLocalizationsPl extends DartPdfEditorLocalizations {
   @override
   String get pageResizeInvalid =>
       'Podaj szerokość i wysokość od 0 do 200 cali.';
+
+  @override
+  String get thumbArrangePages => 'Zmień kolejność stron…';
+
+  @override
+  String get pageArrangeTitle => 'Zmień kolejność stron';
+
+  @override
+  String pageArrangeSelected(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count zaznaczonej strony',
+      many: '$count zaznaczonych stron',
+      few: '$count zaznaczone strony',
+      one: '$count zaznaczona strona',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get pageArrangeAll => 'Wszystkie strony';
+
+  @override
+  String get pageArrangeReverse => 'Odwróć kolejność';
+
+  @override
+  String get pageArrangeReverseHint => 'Ostatnia strona jako pierwsza.';
+
+  @override
+  String get pageArrangeInterleave => 'Przeplataj połowy';
+
+  @override
+  String get pageArrangeInterleaveHint =>
+      'Przeplata pierwszą połowę z drugą, po jednej stronie.';
+
+  @override
+  String get pageArrangeInterleaveReversed =>
+      'Przeplataj, druga połowa odwrócona';
+
+  @override
+  String get pageArrangeInterleaveReversedHint =>
+      'Łączy skan dwustronny, którego tylne strony wyszły od ostatniej do pierwszej.';
+
+  @override
+  String get pageArrangeSeparate => 'Rozdziel nieparzyste i parzyste';
+
+  @override
+  String get pageArrangeSeparateHint =>
+      'Najpierw pozycje nieparzyste, potem parzyste. Cofa przeplatanie.';
+
+  @override
+  String pageArrangePreview(String pages) {
+    return 'Nowa kolejność: $pages';
+  }
+
+  @override
+  String get pageArrangeUnchanged => 'Brak zmian dla tych stron.';
+
+  @override
+  String get pageArrangeConfirm => 'Zmień kolejność';
 }

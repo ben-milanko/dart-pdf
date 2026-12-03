@@ -1605,6 +1605,14 @@ class _PageSelectionBar extends StatelessWidget {
           tooltip: pdfL10n(context).thumbCutSelectedPages,
           onPressed: () => controller.cutSelectedPages(),
         ),
+        if (controller.selectedPageCount > 1)
+          _action(
+            key: 'pdf-thumbnail-arrange-selected',
+            icon: Icons.swap_vert,
+            tooltip: pdfL10n(context).thumbArrangePages,
+            onPressed: () =>
+                unawaited(arrangePagesInteractively(context, controller)),
+          ),
       ],
       if (onExportPages != null)
         _action(
@@ -1738,7 +1746,7 @@ List<(int, int)> _spreadsOf(int pageCount, {required bool coverPage}) {
   ];
 }
 
-enum _PageAction { paste, insert, export, split }
+enum _PageAction { paste, insert, arrange, export, split }
 
 /// The thumbnail strip's page-document actions: insert the pages of
 /// another PDF (after the current page) and export a page range to a
@@ -1875,6 +1883,8 @@ class _PageActionsButton extends StatelessWidget {
             _paste();
           case _PageAction.insert:
             _insert(context);
+          case _PageAction.arrange:
+            unawaited(arrangePagesInteractively(context, controller));
           case _PageAction.export:
             _export(context);
           case _PageAction.split:
@@ -1899,6 +1909,14 @@ class _PageActionsButton extends StatelessWidget {
             value: _PageAction.insert,
             height: densePopupMenuHeight,
             child: Text(pdfL10n(context).thumbInsertPdf,
+                style: densePopupTextStyle(context)),
+          ),
+        if (allowPageEditing && controller.document.pageCount > 1)
+          PopupMenuItem(
+            key: const ValueKey('pdf-thumbnail-arrange-pages'),
+            value: _PageAction.arrange,
+            height: densePopupMenuHeight,
+            child: Text(pdfL10n(context).thumbArrangePages,
                 style: densePopupTextStyle(context)),
           ),
         if (onSplitPages != null)

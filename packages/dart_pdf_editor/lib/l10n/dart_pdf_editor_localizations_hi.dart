@@ -2700,4 +2700,62 @@ class DartPdfEditorLocalizationsHi extends DartPdfEditorLocalizations {
   @override
   String get pageResizeInvalid =>
       '0 से 200 इंच के बीच चौड़ाई और ऊंचाई दर्ज करें।';
+
+  @override
+  String get thumbArrangePages => 'पृष्ठों का क्रम बदलें…';
+
+  @override
+  String get pageArrangeTitle => 'पृष्ठों का क्रम बदलें';
+
+  @override
+  String pageArrangeSelected(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count चयनित पृष्ठ',
+      one: '$count चयनित पृष्ठ',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get pageArrangeAll => 'सभी पृष्ठ';
+
+  @override
+  String get pageArrangeReverse => 'क्रम उलटें';
+
+  @override
+  String get pageArrangeReverseHint => 'अंतिम पृष्ठ पहले।';
+
+  @override
+  String get pageArrangeInterleave => 'आधे भागों को बारी-बारी रखें';
+
+  @override
+  String get pageArrangeInterleaveHint =>
+      'पहले आधे भाग को दूसरे के साथ एक-एक पृष्ठ करके बारी-बारी रखें।';
+
+  @override
+  String get pageArrangeInterleaveReversed => 'बारी-बारी, दूसरा आधा उलटा';
+
+  @override
+  String get pageArrangeInterleaveReversedHint =>
+      'ऐसे दो-तरफ़ा स्कैन को जोड़ता है जिसके पिछले पृष्ठ अंतिम से पहले की ओर निकले।';
+
+  @override
+  String get pageArrangeSeparate => 'विषम और सम अलग करें';
+
+  @override
+  String get pageArrangeSeparateHint =>
+      'पहले विषम स्थान, फिर सम। बारी-बारी क्रम को पूर्ववत करता है।';
+
+  @override
+  String pageArrangePreview(String pages) {
+    return 'नया क्रम: $pages';
+  }
+
+  @override
+  String get pageArrangeUnchanged => 'इन पृष्ठों के लिए कुछ नहीं बदलेगा।';
+
+  @override
+  String get pageArrangeConfirm => 'क्रम बदलें';
 }

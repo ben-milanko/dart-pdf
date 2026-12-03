@@ -781,5 +781,20 @@
   "pageResizeScaleToFit": "گونجاندنی ناوەڕۆک لەگەڵ قەبارە",
   "pageResizeKeepSize": "پاراستنی قەبارەی ناوەڕۆک",
   "pageResizeConfirm": "گۆڕینی قەبارە",
-  "pageResizeInvalid": "پانی و بەرزییەک لە نێوان 0 و 200 ئینج بنووسە."
+  "pageResizeInvalid": "پانی و بەرزییەک لە نێوان 0 و 200 ئینج بنووسە.",
+  "thumbArrangePages": "ڕیزکردنەوەی پەڕەکان…",
+  "pageArrangeTitle": "ڕیزکردنەوەی پەڕەکان",
+  "pageArrangeSelected": "{count, plural, one{{count} پەڕەی دیاریکراو} other{{count} پەڕەی دیاریکراو}}",
+  "pageArrangeAll": "هەموو پەڕەکان",
+  "pageArrangeReverse": "پێچەوانەکردنەوەی ڕیز",
+  "pageArrangeReverseHint": "دوایین پەڕە یەکەم.",
+  "pageArrangeInterleave": "تێکەڵکردنی نیوەکان",
+  "pageArrangeInterleaveHint": "نیوەی یەکەم و نیوەی دووەم پەڕە بە پەڕە تێکەڵ دەکات.",
+  "pageArrangeInterleaveReversed": "تێکەڵکردن، نیوەی دووەم پێچەوانە",
+  "pageArrangeInterleaveReversedHint": "سکانێکی دوو ڕوو کۆدەکاتەوە کە پشتەکانی لە دوایینەوە دەرچوون.",
+  "pageArrangeSeparate": "جیاکردنەوەی تاک و جووت",
+  "pageArrangeSeparateHint": "سەرەتا شوێنە تاکەکان، پاشان جووتەکان. تێکەڵکردن هەڵدەوەشێنێتەوە.",
+  "pageArrangePreview": "ڕیزی نوێ: {pages}",
+  "pageArrangeUnchanged": "هیچ شتێک بۆ ئەم پەڕانە ناگۆڕێت.",
+  "pageArrangeConfirm": "ڕیزکردنەوە"
 }

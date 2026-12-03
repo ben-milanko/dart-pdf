@@ -2696,4 +2696,61 @@ class DartPdfEditorLocalizationsVi extends DartPdfEditorLocalizations {
   @override
   String get pageResizeInvalid =>
       'Nhập chiều rộng và chiều cao từ 0 đến 200 inch.';
+
+  @override
+  String get thumbArrangePages => 'Sắp xếp lại trang…';
+
+  @override
+  String get pageArrangeTitle => 'Sắp xếp lại trang';
+
+  @override
+  String pageArrangeSelected(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count trang đã chọn',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get pageArrangeAll => 'Tất cả trang';
+
+  @override
+  String get pageArrangeReverse => 'Đảo ngược thứ tự';
+
+  @override
+  String get pageArrangeReverseHint => 'Trang cuối lên đầu.';
+
+  @override
+  String get pageArrangeInterleave => 'Xen kẽ hai nửa';
+
+  @override
+  String get pageArrangeInterleaveHint =>
+      'Xen kẽ nửa đầu với nửa sau, mỗi lần một trang.';
+
+  @override
+  String get pageArrangeInterleaveReversed => 'Xen kẽ, nửa sau đảo ngược';
+
+  @override
+  String get pageArrangeInterleaveReversedHint =>
+      'Ghép bản quét hai mặt có mặt sau ra theo thứ tự từ cuối lên đầu.';
+
+  @override
+  String get pageArrangeSeparate => 'Tách trang lẻ và chẵn';
+
+  @override
+  String get pageArrangeSeparateHint =>
+      'Vị trí lẻ trước, rồi đến chẵn. Hoàn tác thao tác xen kẽ.';
+
+  @override
+  String pageArrangePreview(String pages) {
+    return 'Thứ tự mới: $pages';
+  }
+
+  @override
+  String get pageArrangeUnchanged => 'Không có gì thay đổi cho các trang này.';
+
+  @override
+  String get pageArrangeConfirm => 'Sắp xếp lại';
 }

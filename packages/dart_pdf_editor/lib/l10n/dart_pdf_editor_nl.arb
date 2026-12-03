@@ -781,5 +781,20 @@
   "pageResizeScaleToFit": "Inhoud passend schalen",
   "pageResizeKeepSize": "Inhoudsformaat behouden",
   "pageResizeConfirm": "Formaat wijzigen",
-  "pageResizeInvalid": "Voer een breedte en hoogte tussen 0 en 200 inch in."
+  "pageResizeInvalid": "Voer een breedte en hoogte tussen 0 en 200 inch in.",
+  "thumbArrangePages": "Pagina’s herschikken…",
+  "pageArrangeTitle": "Pagina’s herschikken",
+  "pageArrangeSelected": "{count, plural, one{{count} geselecteerde pagina} other{{count} geselecteerde pagina’s}}",
+  "pageArrangeAll": "Alle pagina’s",
+  "pageArrangeReverse": "Volgorde omkeren",
+  "pageArrangeReverseHint": "Laatste pagina eerst.",
+  "pageArrangeInterleave": "Helften afwisselen",
+  "pageArrangeInterleaveHint": "Wissel de eerste helft af met de tweede, één pagina per keer.",
+  "pageArrangeInterleaveReversed": "Afwisselen, tweede helft omgekeerd",
+  "pageArrangeInterleaveReversedHint": "Voegt een dubbelzijdige scan samen waarvan de achterkanten van achter naar voren kwamen.",
+  "pageArrangeSeparate": "Oneven en even scheiden",
+  "pageArrangeSeparateHint": "Eerst oneven posities, dan even. Maakt afwisselen ongedaan.",
+  "pageArrangePreview": "Nieuwe volgorde: {pages}",
+  "pageArrangeUnchanged": "Niets te wijzigen voor deze pagina’s.",
+  "pageArrangeConfirm": "Herschikken"
 }

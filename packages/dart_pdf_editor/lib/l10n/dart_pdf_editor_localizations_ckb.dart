@@ -2707,4 +2707,62 @@ class DartPdfEditorLocalizationsCkb extends DartPdfEditorLocalizations {
   @override
   String get pageResizeInvalid =>
       'پانی و بەرزییەک لە نێوان 0 و 200 ئینج بنووسە.';
+
+  @override
+  String get thumbArrangePages => 'ڕیزکردنەوەی پەڕەکان…';
+
+  @override
+  String get pageArrangeTitle => 'ڕیزکردنەوەی پەڕەکان';
+
+  @override
+  String pageArrangeSelected(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count پەڕەی دیاریکراو',
+      one: '$count پەڕەی دیاریکراو',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get pageArrangeAll => 'هەموو پەڕەکان';
+
+  @override
+  String get pageArrangeReverse => 'پێچەوانەکردنەوەی ڕیز';
+
+  @override
+  String get pageArrangeReverseHint => 'دوایین پەڕە یەکەم.';
+
+  @override
+  String get pageArrangeInterleave => 'تێکەڵکردنی نیوەکان';
+
+  @override
+  String get pageArrangeInterleaveHint =>
+      'نیوەی یەکەم و نیوەی دووەم پەڕە بە پەڕە تێکەڵ دەکات.';
+
+  @override
+  String get pageArrangeInterleaveReversed => 'تێکەڵکردن، نیوەی دووەم پێچەوانە';
+
+  @override
+  String get pageArrangeInterleaveReversedHint =>
+      'سکانێکی دوو ڕوو کۆدەکاتەوە کە پشتەکانی لە دوایینەوە دەرچوون.';
+
+  @override
+  String get pageArrangeSeparate => 'جیاکردنەوەی تاک و جووت';
+
+  @override
+  String get pageArrangeSeparateHint =>
+      'سەرەتا شوێنە تاکەکان، پاشان جووتەکان. تێکەڵکردن هەڵدەوەشێنێتەوە.';
+
+  @override
+  String pageArrangePreview(String pages) {
+    return 'ڕیزی نوێ: $pages';
+  }
+
+  @override
+  String get pageArrangeUnchanged => 'هیچ شتێک بۆ ئەم پەڕانە ناگۆڕێت.';
+
+  @override
+  String get pageArrangeConfirm => 'ڕیزکردنەوە';
 }

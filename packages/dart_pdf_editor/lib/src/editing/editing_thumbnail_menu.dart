@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../design/editor_presenter.dart';
 import '../l10n/pdf_l10n.dart';
+import '../page_arrange_dialog.dart';
 import '../page_resize_dialog.dart';
 import '../pdf_viewer.dart';
 import '../renderer.dart';
@@ -35,6 +36,7 @@ enum _PageTileAction {
   rotate180,
   resize,
   flatten,
+  arrange,
   duplicate,
   copy,
   cut,
@@ -124,6 +126,11 @@ Future<void> showPageTileMenu({
         row(_PageTileAction.flatten, 'flatten', Icons.layers_clear_outlined,
             l10n.thumbFlattenPages(count),
             enabled: controller.canFlattenPages(targets)),
+        // reverse / interleave / separate - the selection when there is
+        // one, else the dialog offers the whole document
+        row(_PageTileAction.arrange, 'arrange', Icons.swap_vert,
+            l10n.thumbArrangePages,
+            enabled: pageCount > 1),
       ],
       // copy/cut fill the shared page clipboard (cross-tab); paste drops
       // its pages after the right-clicked page
@@ -200,6 +207,9 @@ Future<void> showPageTileMenu({
           mode: request.mode);
     case _PageTileAction.flatten:
       controller.flattenPages(targets);
+    case _PageTileAction.arrange:
+      if (!context.mounted) return;
+      await arrangePagesInteractively(context, controller);
     case _PageTileAction.duplicate:
       controller.duplicatePages(targets);
     case _PageTileAction.copy:
@@ -222,6 +232,27 @@ Future<void> showPageTileMenu({
     case _PageTileAction.delete:
       controller.removeSelectedPages();
   }
+}
+
+/// Opens [showPdfPageArrangeDialog] over [controller]'s document - scoped to
+/// the strip's page selection when it holds two or more pages - and applies
+/// the arrangement picked. Resolves to whether the page order changed.
+Future<bool> arrangePagesInteractively(
+  BuildContext context,
+  PdfEditingController controller,
+) async {
+  final document = controller.document;
+  final request = await showPdfPageArrangeDialog(
+    context,
+    pageCount: document.pageCount,
+    selectedPages: controller.selectedPages,
+  );
+  // a revision that landed while the dialog was open may have shifted the
+  // pages the request names
+  if (request == null || !identical(controller.document, document)) {
+    return false;
+  }
+  return controller.arrangePages(request.pages, request.arrangement);
 }
 
 /// Scrolls [viewerController] to [pageIndex], a page an action just
