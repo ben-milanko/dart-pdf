@@ -152,4 +152,104 @@ void main() {
         reason: 'backing out commits the stroke, never drops it');
     expect(editing.document.page(0).annotations.single.subtype, 'Ink');
   });
+
+  group('under a commands scope covering the viewer (the stock shell)', () {
+    /// Viewer wrapped in [PdfEditorCommandsScope], as [PdfEditorView] does,
+    /// with the keyboard parked elsewhere.
+    Future<(PdfEditingController, PdfEditorCommands, FocusNode)> pumpScoped(
+        WidgetTester tester) async {
+      final editing = PdfEditingController(buildMultiPagePdf(1));
+      final viewer = PdfViewerController();
+      final commands =
+          PdfEditorCommands(controller: editing, viewerController: viewer);
+      final elsewhere = FocusNode(debugLabel: 'elsewhere');
+      addTearDown(editing.dispose);
+      addTearDown(viewer.dispose);
+      addTearDown(commands.dispose);
+      addTearDown(elsewhere.dispose);
+      await tester.pumpWidget(MaterialApp(
+        home: Scaffold(
+          appBar: PreferredSize(
+            preferredSize: const Size.fromHeight(8),
+            child:
+                Focus(focusNode: elsewhere, child: const SizedBox(height: 8)),
+          ),
+          body: PdfEditorCommandsScope(
+            commands: commands,
+            child: PdfViewer(
+              initialFit: PdfViewerFit.width,
+              controller: viewer,
+              editing: editing,
+            ),
+          ),
+        ),
+      ));
+      await tester.pump();
+      elsewhere.requestFocus();
+      await tester.pump();
+      return (editing, commands, elsewhere);
+    }
+
+    PdfToolGroup group(String id) =>
+        pdfToolGroups.firstWhere((group) => group.id == id);
+
+    testWidgets('Escape goes through the commands, so the strip follows',
+        (tester) async {
+      final (editing, commands, _) = await pumpScoped(tester);
+      commands.activateSelectMode();
+      commands.openGroup(group('shapes'));
+      await tester.pump();
+      expect(editing.tool, PdfEditTool.rectangle);
+      expect(commands.currentGroupId, 'shapes');
+
+      await escape(tester);
+      expect(editing.tool, PdfEditTool.select);
+      expect(commands.currentGroupId, isNot('shapes'));
+
+      commands.activateHandMode();
+      commands.openGroup(group('shapes'));
+      await tester.pump();
+      await escape(tester);
+      expect(editing.isHandMode, isTrue);
+      expect(commands.currentGroupId, isNull);
+      await settle(tester);
+    });
+
+    testWidgets('a signature box backs out to Hand once Hand was used',
+        (tester) async {
+      final (editing, commands, _) = await pumpScoped(tester);
+      commands.activateHandMode();
+      editing.tool = PdfEditTool.signatureBox;
+      await tester.pump();
+
+      await escape(tester);
+      expect(editing.isHandMode, isTrue);
+      await settle(tester);
+    });
+
+    testWidgets('disarming a measure or signature tool returns the keyboard',
+        (tester) async {
+      final (editing, commands, elsewhere) = await pumpScoped(tester);
+      final context = tester.element(find.byType(PdfViewer));
+      for (final tool in [
+        PdfEditTool.measureDistance,
+        PdfEditTool.signature,
+      ]) {
+        editing.tool = tool;
+        elsewhere.requestFocus();
+        await tester.pump();
+        await commands.toggleTool(context, tool);
+        await tester.pump();
+        expect(editing.tool, PdfEditTool.select);
+
+        // armed behind the toolbar's back: only the returned focus lets
+        // Escape reach it
+        editing.tool = PdfEditTool.rectangle;
+        await tester.pump();
+        await escape(tester);
+        expect(editing.tool, PdfEditTool.select, reason: '$tool');
+      }
+      await settle(tester);
+    });
+  });
 }
