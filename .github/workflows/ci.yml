@@ -247,7 +247,11 @@ jobs:
         run: >-
           flutter test --platform chrome
           test/english_regional_localization_test.dart
-          test/reduce_file_size_localization_test.dart
+      - name: Test browser optimizer regional localisation
+        working-directory: packages/dart_pdf_optimizer
+        run: >-
+          flutter test --platform chrome
+          test/optimizer_localization_test.dart
       - name: Upload app coverage
         uses: codecov/codecov-action@v7
         with:
