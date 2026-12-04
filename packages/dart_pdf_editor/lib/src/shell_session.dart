@@ -199,7 +199,7 @@ class PdfShellSessionLifecycle {
     final preferencesInputChanged =
         !identical(preferences, _externalPreferences);
     final sessionChanged = !identical(controller, _externalController) ||
-        !identical(bytes, _bytes) ||
+        !_sameByteView(bytes, _bytes) ||
         (controller == null && preferencesInputChanged);
     final viewerChanged = !identical(viewerController, _externalViewer);
     final performanceChanged =
@@ -270,6 +270,18 @@ class PdfShellSessionLifecycle {
       viewerChanged: viewerChanged,
       documentKeyChanged: keyChanged,
     );
+  }
+
+  /// Treats two [Uint8List] views over the same backing buffer, offset, and
+  /// length as unchanged so passing `controller.bytes` (or another
+  /// `Uint8List.sublistView` over the same revision) across widget rebuilds
+  /// does not tear down the document and respawn render workers.
+  static bool _sameByteView(Uint8List? a, Uint8List? b) {
+    if (identical(a, b)) return true;
+    if (a == null || b == null) return false;
+    return a.buffer == b.buffer &&
+        a.offsetInBytes == b.offsetInBytes &&
+        a.lengthInBytes == b.lengthInBytes;
   }
 
   /// Disposes an owned controller the host just replaced with its own - at

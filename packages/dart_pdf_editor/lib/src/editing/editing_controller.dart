@@ -1128,9 +1128,30 @@ class PdfEditingController extends ChangeNotifier {
   /// viewer using stable page identities.
   PdfEditImpact? get lastRevisionImpact => _lastRevisionImpact;
 
+  Uint8List? _bytesViewSource;
+  int _bytesViewLength = -1;
+  Uint8List? _bytesView;
+
   /// The current revision's bytes - what "save to disk" should write.
-  Uint8List get bytes =>
-      Uint8List.sublistView(_bytes, 0, _history.current.length);
+  ///
+  /// The returned view is cached for the active backing buffer and revision
+  /// length so repeated reads between edits (such as
+  /// `PdfReader(bytes: controller.bytes)` across widget rebuilds) return an
+  /// `identical` instance without allocating a fresh `Uint8List.sublistView`.
+  Uint8List get bytes {
+    final length = _history.current.length;
+    final cached = _bytesView;
+    if (cached != null &&
+        identical(_bytesViewSource, _bytes) &&
+        _bytesViewLength == length) {
+      return cached;
+    }
+    final view = Uint8List.sublistView(_bytes, 0, length);
+    _bytesViewSource = _bytes;
+    _bytesViewLength = length;
+    _bytesView = view;
+    return view;
+  }
 
   /// Set once a redaction burn replaces the byte buffer: the undo history
   /// is reset to a single revision, so the cursor no longer reflects that
@@ -1395,11 +1416,22 @@ class PdfEditingController extends ChangeNotifier {
   }) {
     final newLength = beforeLength + tail.length;
     if (newLength > _bytes.length) {
-      // Amortised doubling: a realloc every ~log(n) revisions instead of one
-      // whole-file copy per revision.
-      var capacity = _bytes.isEmpty ? newLength : _bytes.length;
-      while (capacity < newLength) {
-        capacity *= 2;
+      // Small buffers double for amortised O(log n) reallocs; large PDFs
+      // (>= 8 MiB) grow with bounded slack (at most 9 MiB) instead of doubling
+      // a 200 MiB drawing set to 400 MiB on the first ink stroke.
+      const maxHeadroom = 8 << 20;
+      final int capacity;
+      if (_bytes.isEmpty) {
+        capacity = newLength;
+      } else if (_bytes.length < maxHeadroom) {
+        var doubled = _bytes.length;
+        while (doubled < newLength) {
+          doubled *= 2;
+        }
+        capacity = doubled;
+      } else {
+        final slack = math.min(newLength >> 4, maxHeadroom) + (1 << 20);
+        capacity = newLength + slack;
       }
       final grown = Uint8List(capacity)..setRange(0, beforeLength, _bytes);
       _bytes = grown;
@@ -2291,6 +2323,106 @@ class PdfEditingController extends ChangeNotifier {
             },
           );
       }
+    } finally {
+      _committingRemoteRevision = false;
+      _applyingRemote = false;
+    }
+  }
+
+  /// Replays a batch of [changes] from another device or session in a **single**
+  /// PDF revision, a single undo checkpoint, a single worker delta, and a
+  /// single annotation-baseline advance.
+  ///
+  /// Equivalent to calling [applyRemoteChange] for each entry in order, without
+  /// paying O(N × pages) whole-document scans or N separate incremental saves
+  /// when hydrating or toggling dozens/hundreds of marks on a large drawing.
+  /// Returns whether the document changed.
+  bool applyRemoteChanges(List<PdfAnnotationChange> changes) {
+    if (changes.isEmpty) return false;
+    if (changes.length == 1) return applyRemoteChange(changes.single);
+
+    _applyingRemote = true;
+    _committingRemoteRevision = true;
+    try {
+      final pageCount = _document.pageCount;
+      // Locate every named annotation in one walk so both removals and upserts
+      // avoid O(pages) scans per change.
+      final existingByName = <String, List<(int, PdfAnnotation)>>{};
+      for (var pageIndex = 0; pageIndex < pageCount; pageIndex++) {
+        for (final annotation in _page(pageIndex).annotations) {
+          final name = annotation.name;
+          if (name != null) {
+            (existingByName[name] ??= []).add((pageIndex, annotation));
+          }
+        }
+      }
+
+      final touchedPages = <int>{};
+      final mutatedNames = <String>{};
+      final pendingRemovals = <int, List<PdfAnnotation>>{};
+
+      void flushRemovals(PdfEditor editor) {
+        if (pendingRemovals.isEmpty) return;
+        pendingRemovals.forEach(editor.removeAnnotations);
+        pendingRemovals.clear();
+      }
+
+      final changed = apply((editor) {
+        for (final change in changes) {
+          switch (change.kind) {
+            case PdfAnnotationChangeKind.created:
+            case PdfAnnotationChangeKind.modified:
+              final snapshot = change.snapshot;
+              final name = snapshot?.name;
+              if (snapshot == null || name == null) continue;
+              if (change.pageIndex < 0 || change.pageIndex >= pageCount) {
+                continue;
+              }
+              touchedPages.add(change.pageIndex);
+              final existing = existingByName[name];
+              if (existing != null) {
+                for (final loc in existing) {
+                  touchedPages.add(loc.$1);
+                }
+              }
+              if (!mutatedNames.add(name)) {
+                // Same /NM touched earlier in this batch: flush and fall back
+                // to upsertAnnotation so exact sequential semantics hold.
+                flushRemovals(editor);
+                editor.upsertAnnotation(change.pageIndex, snapshot);
+              } else if (existing != null) {
+                for (final loc in existing) {
+                  (pendingRemovals[loc.$1] ??= []).add(loc.$2);
+                }
+                flushRemovals(editor);
+                editor.pasteAnnotation(change.pageIndex, snapshot);
+              } else {
+                flushRemovals(editor);
+                editor.pasteAnnotation(change.pageIndex, snapshot);
+              }
+            case PdfAnnotationChangeKind.removed:
+              final name = change.name;
+              if (name == null) continue;
+              if (!mutatedNames.add(name)) {
+                flushRemovals(editor);
+                editor.removeAnnotationByName(name);
+              } else {
+                final existing = existingByName[name];
+                if (existing == null) continue;
+                for (final loc in existing) {
+                  touchedPages.add(loc.$1);
+                  (pendingRemovals[loc.$1] ??= []).add(loc.$2);
+                }
+              }
+          }
+        }
+        flushRemovals(editor);
+      });
+
+      if (changed && touchedPages.isNotEmpty) {
+        _selected.removeWhere((slot) => touchedPages.contains(slot.$1));
+      }
+      return changed;
     } finally {
       _committingRemoteRevision = false;
       _applyingRemote = false;
