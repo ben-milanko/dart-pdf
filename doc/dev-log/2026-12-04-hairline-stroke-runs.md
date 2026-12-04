@@ -101,22 +101,50 @@ interleaved runs against a worktree at the parent commit):
 
 ## Replay: `drawRawPoints` for merged runs (dart_pdf_editor)
 
-The first web A/B (`tool/perf.sh webdiff <parent> open-line-art`, 6
-iterations) showed first content 751 → 665 ms (-11.5%) and agent memory
-398 → 128 MB (-68%), but frame build p50 went **up** 4.7 → 6.25 ms on every
-run. On the web every `ui.Path` verb is a call across the WASM boundary, and a
-merged run is a 4096-verb path rebuilt by `_cachedUiPath`. Before the change,
-each one-line stroke took the `drawLine` fast path, which builds no path.
-
-`CanvasPdfDevice.strokePath` now checks for a hairline path made only of
+`CanvasPdfDevice.strokePath` checks for a hairline path made only of
 `moveTo`/`lineTo` pairs, and draws it with
 `canvas.drawRawPoints(PointMode.lines, ...)`. This is one call with one
-`Float32List`. The array is cached per `PdfPath` in an `Expando`, the same
-way as the `ui.Path` cache. An empty array marks a path that is not pairs, so
-the walk runs once. Skia's `drawPoints(lines)` is the same primitive
-`drawLine` uses, so it is pixel-identical too: the pixel test still reports 0
-differing bytes. Native replay of the merged page drops from ~30 ms (merged
-`drawPath`) to ~10 ms; the original was ~120 ms.
+`Float32List`, not one `ui.Path` verb per point; on the web each verb is a
+call across the WASM boundary. The array is cached per `PdfPath` in an
+`Expando`, the same way as the `ui.Path` cache. An empty array marks a path
+that is not pairs, so the walk runs once. Skia's `drawPoints(lines)` is the
+same primitive `drawLine` uses, so it is pixel-identical too: the pixel test
+still reports 0 differing bytes. Native replay of the merged page drops from
+~30 ms (merged `drawPath`) to ~10 ms; the original was ~120 ms.
+
+## Web A/B (real Chrome)
+
+`tool/perf.sh webdiff <parent> open-line-art --iterations 6`, both commits:
+
+| metric | before | after |
+|---|---:|---:|
+| `openFirstContentMs` (progressive partial) | 716 ms | 656 ms (-8%) |
+| agent memory | 398 MB | 102 MB (-74%) |
+| build p95 | 64.6 ms | 59.9 ms |
+| build p50 | 4.4 ms | 5.6 ms (flagged) |
+
+**The build p50 flag is not a regression.** The scenario records only 8
+frames. A per-frame dump (`window.__perfFrames` plus the `[perf]` lines, 3
+runs a side) shows that the two builds produce different frame sequences.
+
+Before the change:
+
+- The worker interprets the page in 2.1-2.3 s (build 0.9-1.2 s, replay
+  0.85-1.07 s).
+- The page lands at ~2.6 s in one frame with 1.6-1.9 s of raster.
+- The trace ends at ~4.3 s.
+
+After the change:
+
+- The worker interprets the page in 0.42-0.48 s (build 60-76 ms, replay
+  15-24 ms).
+- The page lands at ~0.9 s.
+- The heaviest frame is 0.39-0.44 s, with a 13-26 ms build.
+- The trace ends at ~1.9 s.
+
+The median of eight frames moved because that one heavier-build frame
+joined the set. No frame got slower. The progressive partial also shrank from
+1,364 commands to 6, because each command is now a merged run.
 
 ## Fixture and scenarios
 
