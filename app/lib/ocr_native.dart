@@ -39,7 +39,8 @@ class OnDeviceOcr {
   /// listens to this to show a progress chip with a cancel button.
   final ValueNotifier<OcrJobStatus?> status = ValueNotifier(null);
 
-  bool _cancelled = false;
+  /// The running (or about-to-run) job's stop signal; see [cancel].
+  OcrCancellation? _cancellation;
   bool _disposed = false;
   String? _jobId;
   bool _recovering = false;
@@ -82,6 +83,7 @@ class OnDeviceOcr {
         }
         if (_disposed || !context.mounted) return;
         await _runSaved(job,
+            cancellation: _cancellation = OcrCancellation(),
             onToast: onToast,
             onComplete: (bytes) => onComplete(bytes, job.title),
             l10n: appL10n(context));
@@ -101,18 +103,23 @@ class OnDeviceOcr {
 
   Future<void> _runSaved(
     OcrSavedJob job, {
+    required OcrCancellation cancellation,
     required void Function(String) onToast,
     required AppLocalizations l10n,
     void Function(Uint8List)? onComplete,
     void Function(Map<int, List<PdfOcrSpan>>)? onRecognized,
   }) async {
     _jobId = job.id;
-    void progress(OcrSavedJob j) => _status(OcrJobStatus(
-          phase: j.workPhase,
-          title: j.title,
-          page: (j.nextPage + 1).clamp(1, j.pageCount),
-          pageCount: j.pageCount,
-        ));
+    void progress(OcrSavedJob j) {
+      if (cancellation.isCancelled) return;
+      _status(OcrJobStatus(
+        phase: j.workPhase,
+        title: j.title,
+        page: (j.nextPage + 1).clamp(1, j.pageCount),
+        pageCount: j.pageCount,
+      ));
+    }
+
     _status(OcrJobStatus(phase: OcrPhase.preparing, title: job.title));
     if (job.state != OcrJobState.complete) {
       final lease = await _jobs.storage.claim(job.id);
@@ -127,7 +134,8 @@ class OnDeviceOcr {
             job.state != OcrJobState.cancelled) {
           await _runJob(_jobs, job,
               onProgress: progress,
-              shouldPause: () => _disposed || ocrShouldPause);
+              shouldPause: () => _disposed || ocrShouldPause,
+              cancellation: cancellation);
         }
       } finally {
         await lease.release();
@@ -177,14 +185,24 @@ class OnDeviceOcr {
     status.dispose();
   }
 
-  /// Asks the running job to stop. It finishes the current page (and any
-  /// in-flight model download) and then bails without producing a result.
+  /// Stops the running job now: the model download, the page in flight and
+  /// the worker's inference all stop, and no result is produced. Pages already
+  /// recognized are discarded with the job.
   void cancel() {
-    if (isBusy) {
-      _cancelled = true;
-      final id = _jobId;
-      if (id != null) unawaited(_jobs.cancel(id));
+    if (!isBusy) return;
+    final cancellation = _cancellation;
+    final id = _jobId;
+    if (id == null) {
+      cancellation?.cancel();
+      return;
     }
+    // Durable first, so a cancelled job the app is killed in the middle of
+    // discarding never resumes - and so the marker can't land after the job's
+    // files are deleted and be left behind.
+    unawaited(_jobs
+        .cancel(id)
+        .catchError((Object _) {})
+        .whenComplete(() => cancellation?.cancel()));
   }
 
   /// Starts a resumable OCR job over [bytes] in the open app and returns once it
@@ -217,7 +235,7 @@ class OnDeviceOcr {
       if (!automatic) onToast(l10n.ocrNotAvailable);
       return;
     }
-    _cancelled = false;
+    final cancellation = _cancellation = OcrCancellation();
     _status(OcrJobStatus(phase: OcrPhase.preparing, title: title));
 
     // Make sure the model is present (download it on first use).
@@ -243,7 +261,7 @@ class OnDeviceOcr {
       onToast(l10n.ocrDownloadFailed(e.toString()));
       return;
     }
-    if (_cancelled) {
+    if (cancellation.isCancelled) {
       _status(null);
       onToast(l10n.ocrCancelled);
       return;
@@ -252,6 +270,7 @@ class OnDeviceOcr {
     try {
       final job = await _jobs.create(bytes, title, automatic: automatic);
       await _runSaved(job,
+          cancellation: cancellation,
           l10n: l10n,
           onToast: onToast,
           onComplete: onComplete,

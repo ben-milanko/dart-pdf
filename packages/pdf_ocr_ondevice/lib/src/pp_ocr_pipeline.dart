@@ -48,7 +48,7 @@ abstract class PpOcrInference {
 /// Pure Dart apart from the [inference] calls, so it compiles for the VM and
 /// the web alike. The defaults are the ones the accuracy benchmark
 /// (`test/accuracy/ocr_accuracy_test.dart`) chose; see the package README.
-class PpOcrPipeline implements OcrModelRunner {
+class PpOcrPipeline implements CancellableOcrModelRunner {
   PpOcrPipeline(
     this.inference, {
     this.detectionSideLimit = 4000,
@@ -111,6 +111,13 @@ class PpOcrPipeline implements OcrModelRunner {
   CtcDecoder? _decoder;
   Future<void>? _loading;
 
+  /// Bumped by [cancel] (and [dispose]); a [recognize] that started under an
+  /// older value stops at its next model call.
+  int _epoch = 0;
+
+  @override
+  void cancel() => _epoch++;
+
   @override
   Future<void> load() => _loading ??=
           _load().then((_) {}, onError: (Object error, StackTrace stack) {
@@ -130,6 +137,10 @@ class PpOcrPipeline implements OcrModelRunner {
     if (decoder == null) {
       throw StateError('PpOcrPipeline.load() must run before recognize()');
     }
+    final epoch = _epoch;
+    void stopIfCancelled() {
+      if (epoch != _epoch) throw const OcrRecognitionCancelled();
+    }
 
     // --- detection ---
     final size = detectionResize(image.width, image.height,
@@ -139,6 +150,7 @@ class PpOcrPipeline implements OcrModelRunner {
         toNchwFloat32(resized, mean: detectionMean, std: detectionStd);
     final probMap =
         (await inference.detect(detInput, size.width, size.height)).data;
+    stopIfCancelled();
     final boxes = extractDetectionBoxes(
       probMap,
       size.width,
@@ -167,6 +179,7 @@ class PpOcrPipeline implements OcrModelRunner {
     final batchSize = recognitionBatchSize < 1 ? 1 : recognitionBatchSize;
     var done = 0;
     for (var start = 0; start < order.length; start += batchSize) {
+      stopIfCancelled();
       final batch = order.sublist(start,
           start + batchSize > order.length ? order.length : start + batchSize);
       var width = recognitionMinWidth;
@@ -185,6 +198,7 @@ class PpOcrPipeline implements OcrModelRunner {
       }
       final scores = await inference.recognize(
           tensor, batch.length, recognitionImageHeight, width);
+      stopIfCancelled();
       done += batch.length;
       onProgress?.call(0.1 + 0.9 * done / boxes.length);
       final vocab = scores.shape.isEmpty ? 0 : scores.shape.last;
@@ -215,6 +229,8 @@ class PpOcrPipeline implements OcrModelRunner {
 
   @override
   Future<void> dispose() async {
+    // A recognize still in flight must not outlive the sessions it runs on.
+    cancel();
     final loading = _loading;
     _loading = null;
     _decoder = null;

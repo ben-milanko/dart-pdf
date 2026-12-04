@@ -17,7 +17,7 @@ import 'text_cleanup.dart';
 /// and this class wires those calls to the native runtime. ONNX Runtime ships
 /// prebuilt for Android, iOS, macOS, Windows, and Linux, so one Dart path
 /// covers every supported platform.
-class OnnxOcrModelRunner implements OcrModelRunner {
+class OnnxOcrModelRunner implements CancellableOcrModelRunner {
   OnnxOcrModelRunner({
     required this.detectionModelPath,
     required this.recognitionModelPath,
@@ -93,6 +93,9 @@ class OnnxOcrModelRunner implements OcrModelRunner {
   @override
   Future<List<RecognizedTextLine>> recognize(OcrImage image) =>
       _pipeline.recognize(image);
+
+  @override
+  void cancel() => _pipeline.cancel();
 
   @override
   Future<void> dispose() => _pipeline.dispose();
