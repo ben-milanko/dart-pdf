@@ -53,6 +53,8 @@ dependencies:
   file_selector_platform_interface: ^2.7.0
   share_plus: ^13.3.1
   url_launcher: ^6.3.3
+  # The Reduce file size dialog and background optimiser worker.
+  dart_pdf_optimizer: ^0.1.0
   # Optional preview, sheet composition and native system printing.
   dart_pdf_printing: ^0.13.0
   # The browser-style tab strip, tabs overview and tab-set model, extracted

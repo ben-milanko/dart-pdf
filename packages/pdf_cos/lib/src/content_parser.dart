@@ -457,6 +457,12 @@ class ContentOperationCursor {
   /// Whether EOF or [operationLimit] has been reached.
   bool get isFinished => _finished;
 
+  /// Byte offset just past the operator [nextOperator] last returned (the
+  /// end of the stream once it returns null). An operation's source bytes
+  /// are the span from the previous operation's [offset] to its own, so a
+  /// rewriter can splice the original text instead of re-serializing it.
+  int get offset => _lexer.position;
+
   /// The pending operator's operands when [pendingIsNumeric]: entries
   /// `[0, numberCount)`, as doubles.
   ///

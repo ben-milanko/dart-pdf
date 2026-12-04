@@ -5,7 +5,7 @@ import 'package:pdf_document/pdf_document.dart';
 
 /// Metadata travels as JSON while the PDF storage is transferred separately.
 /// Keep a version on each envelope so mismatched cached workers fail clearly.
-const compressionWorkerProtocolVersion = 1;
+const compressionWorkerProtocolVersion = 2;
 
 String compressionOptionsToJson(PdfCompressionOptions options) => jsonEncode({
       'version': compressionWorkerProtocolVersion,
@@ -13,6 +13,7 @@ String compressionOptionsToJson(PdfCompressionOptions options) => jsonEncode({
       'removeUnusedResources': options.removeUnusedResources,
       'deduplicate': options.deduplicate,
       'subsetFonts': options.subsetFonts,
+      'convertScannedLineArt': options.convertScannedLineArt,
       'targetDpi': options.targetDpi,
       'jpegQuality': options.jpegQuality,
       'deflateLevel': options.deflateLevel,
@@ -30,6 +31,7 @@ PdfCompressionOptions compressionOptionsFromJson(String json) {
     removeUnusedResources: _field<bool>(values, 'removeUnusedResources'),
     deduplicate: _field<bool>(values, 'deduplicate'),
     subsetFonts: _field<bool>(values, 'subsetFonts'),
+    convertScannedLineArt: _field<bool>(values, 'convertScannedLineArt'),
     targetDpi: (dpi as num?)?.toDouble(),
     jpegQuality: _field<int>(values, 'jpegQuality'),
     deflateLevel: _field<int>(values, 'deflateLevel'),
@@ -50,6 +52,8 @@ String compressionReportToJson(PdfCompressionResult result) => jsonEncode({
       'duplicatesRemoved': result.duplicatesRemoved,
       'fontsSubset': result.fontsSubset,
       'imagesRecompressed': result.imagesRecompressed,
+      'lineArtConverted': result.lineArtConverted,
+      'unconvertedLineArtStrokes': result.unconvertedLineArtStrokes,
       'steps': [
         for (final step in result.steps)
           {
@@ -100,6 +104,8 @@ PdfCompressionResult compressionResultFromJson(Uint8List bytes, String json) {
     duplicatesRemoved: _field<int>(values, 'duplicatesRemoved'),
     fontsSubset: _field<int>(values, 'fontsSubset'),
     imagesRecompressed: _field<int>(values, 'imagesRecompressed'),
+    lineArtConverted: _field<int>(values, 'lineArtConverted'),
+    unconvertedLineArtStrokes: _field<int>(values, 'unconvertedLineArtStrokes'),
     steps: steps,
     warnings: warnings.cast<String>(),
   );

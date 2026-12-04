@@ -1,13 +1,9 @@
 import 'dart:async';
 
-import 'package:dart_pdf_editor_app/file_io.dart';
-import 'package:dart_pdf_editor_app/l10n/app_delegates.dart';
-import 'package:dart_pdf_editor_app/l10n/app_localizations.dart';
-import 'package:dart_pdf_editor_app/language_names.dart';
-import 'package:dart_pdf_editor_app/reduce_file_size.dart';
+import 'package:dart_pdf_optimizer/dart_pdf_optimizer.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:pdf_document/pdf_document.dart';
+import 'package:pdf_document/pdf_document.dart' show PdfBlankDocument;
 
 void main() {
   for (final scenario in [
@@ -42,17 +38,19 @@ void main() {
       final pending = Completer<PdfCompressionResult>();
       final bytes = PdfBlankDocument.create();
       await tester.pumpWidget(MaterialApp(
-        localizationsDelegates: appLocalizationsDelegates,
-        supportedLocales: AppLocalizations.supportedLocales,
+        localizationsDelegates:
+            DartPdfOptimizerLocalizations.localizationsDelegates,
+        supportedLocales: DartPdfOptimizerLocalizations.supportedLocales,
         home: Builder(builder: (context) {
           return TextButton(
-            onPressed: () => showReduceFileSizeDialog(
+            onPressed: () => showPdfOptimizerDialog(
               context,
               bytes: bytes,
               title: 'Report.pdf',
               hasSignatures: false,
               runner: (_, __) => pending.future,
-              saveCopy: (_, __, ___) async => SaveResult.cancelled,
+              saveCopy: (_, __, ___) async =>
+                  const PdfOptimizerSaveOutcome.cancelled(),
             ),
             child: const Text('Open'),
           );
@@ -101,16 +99,4 @@ void main() {
       expect(tester.takeException(), isNull);
     });
   }
-
-  test('regional English choices have distinct language-picker labels', () {
-    expect(
-        AppLocalizations.supportedLocales, contains(const Locale('en', 'AU')));
-    expect(
-        AppLocalizations.supportedLocales, contains(const Locale('en', 'GB')));
-    expect(
-        languageDisplayName(const Locale('en', 'AU')), 'English (Australia)');
-    expect(languageDisplayName(const Locale('en', 'GB')),
-        'English (United Kingdom)');
-    expect(languageDisplayName(const Locale('en')), 'English');
-  });
 }

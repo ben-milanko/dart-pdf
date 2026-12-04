@@ -53,4 +53,11 @@ echo "generating public corpus into $OUT"
 (cd "$ROOT" &&
   $DART packages/pdf_cos/tool/gen_type3_pdf.dart \
     "$OUT/type3-text-6p.pdf" 6 9000 20260724)
+# Raster-to-vector scan: one A3 page of ~320k hairline `m l S` strokes, one
+# per pixel run - the shape of a real (unredistributable) correlation sheet.
+# Interpreter hairline-run coalescing and the optimiser's scanned-line-art
+# pass (line-art-scan-render / open-line-art / zoom-line-art).
+(cd "$ROOT" &&
+  $DART packages/pdf_test_fixtures/tool/gen_line_art_scan_pdf.dart \
+    "$OUT/line-art-scan-1p.pdf" 800 20261204)
 ls -la "$OUT" | awk 'NR>1 {print "  " $NF "\t" $5 " bytes"}' | grep -v '^\s*\.'

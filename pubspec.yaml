@@ -18,6 +18,7 @@ workspace:
   - packages/dart_pdf_editor_assets
   - packages/dart_pdf_editor_secure_storage
   - packages/dart_pdf_tabs
+  - packages/dart_pdf_optimizer
   - packages/dart_pdf_editor/example
   - packages/pdf_test_fixtures
   - app

@@ -3,6 +3,8 @@ import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:dart_pdf_editor/dart_pdf_editor.dart';
+import 'package:dart_pdf_optimizer/dart_pdf_optimizer.dart'
+    show PdfOptimizerRunner, PdfOptimizerSaveOutcome, showPdfOptimizerDialog;
 import 'package:dart_pdf_printing/dart_pdf_printing.dart';
 import 'package:dart_pdf_tabs/dart_pdf_tabs.dart';
 import 'package:desktop_drop/desktop_drop.dart';
@@ -43,7 +45,6 @@ import 'open_error.dart';
 import 'pdf_cache.dart';
 import 'recent_thumbnails.dart';
 import 'recents.dart';
-import 'reduce_file_size.dart';
 import 'rename_document.dart';
 import 'session_store.dart';
 import 'window_sessions.dart';
@@ -241,7 +242,7 @@ class EditorScreen extends StatefulWidget {
 
   /// Overrides the optimizer worker for tests or a host-provided executor.
   /// Results are offered as a copy through [saveDocumentAs].
-  final PdfCompressionRunner? compressDocument;
+  final PdfOptimizerRunner? compressDocument;
 
   /// Override for writing a captured snapshot to the system clipboard. Tests
   /// inject a fake to assert the Snapshot tool's clipboard wiring without the
@@ -3488,13 +3489,20 @@ class _EditorScreenState extends State<EditorScreen>
     if (!mounted || !identical(tab.session, session)) return;
     session.finishInk();
     final bytes = Uint8List.fromList(session.bytes);
-    await showReduceFileSizeDialog(
+    await showPdfOptimizerDialog(
       context,
       bytes: bytes,
       title: tab.title,
       hasSignatures: PdfSignature.of(session.document).isNotEmpty,
       runner: widget.compressDocument,
-      saveCopy: _saveAsDocument,
+      saveCopy: (context, bytes, name) async {
+        final saved = await _saveAsDocument(context, bytes, name);
+        if (saved.succeeded) return const PdfOptimizerSaveOutcome.saved();
+        final message = saved.message;
+        return message == null
+            ? const PdfOptimizerSaveOutcome.cancelled()
+            : PdfOptimizerSaveOutcome.failed(message);
+      },
     );
   }
 
