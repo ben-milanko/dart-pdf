@@ -1,17 +1,7 @@
 name: Release Windows Store
 
-# Builds the Microsoft Store MSIX and pushes it into the Partner Center
-# submission for DartPDF. Entirely CLI-driven: `dart run msix:create --store`
-# for the package, the Microsoft Store Developer CLI for the upload.
-#
-# Safe by default. A tag push uploads a **draft** submission - nothing reaches
-# the public Store until a human reviews it in Partner Center, mirroring how
-# release-app.yml creates a *draft* GitHub Release. Committing to certification
-# is an explicit workflow_dispatch choice.
-#
-# The job no-ops (it does not fail) when the Partner Center secrets are not
-# configured, so it cannot block a release before the account exists. Setup is
-# documented in app/packaging/msstore/README.md.
+# Fallback Windows Store draft upload. Certification takes place in Partner
+# Center once the exact package and current What's New have been verified.
 
 on:
   # The app-v* tag trigger is retired: Storeflight's microsoft_store lane
@@ -22,13 +12,6 @@ on:
     inputs:
       version:
         description: 'Version name, e.g. 3.0.0 (defaults to app/pubspec.yaml)'
-        required: false
-      commit:
-        description: 'Commit the submission to Store certification (otherwise leave it a draft)'
-        type: boolean
-        default: false
-      rollout_percentage:
-        description: 'Package rollout percentage 0-100 (only with commit; blank = no staged rollout)'
         required: false
 
 permissions:
@@ -132,6 +115,13 @@ jobs:
       - run: flutter pub get
         if: steps.gate.outputs.enabled == 'true'
 
+      - name: Validate current Windows Store release notes
+        if: steps.gate.outputs.enabled == 'true'
+        shell: bash
+        env:
+          REQUESTED_VERSION: ${{ steps.v.outputs.version }}
+        run: python3 app/packaging/msstore/check_release_notes.py --version "$REQUESTED_VERSION" >> "$GITHUB_STEP_SUMMARY"
+
       - name: Build Store MSIX
         if: steps.gate.outputs.enabled == 'true'
         shell: pwsh
@@ -151,7 +141,7 @@ jobs:
           name: windows-store-msix
           path: app/build/windows/msstore/*.msix
 
-      - name: Publish to Microsoft Store
+      - name: Stage the Microsoft Store draft only
         if: steps.gate.outputs.enabled == 'true'
         shell: pwsh
         run: |
@@ -159,12 +149,4 @@ jobs:
             Select-Object -First 1).FullName
           if (-not $msix) { throw 'No .msix to publish' }
 
-          $params = @{ MsixPath = $msix }
-          # Only a manual run may commit; a tag push always leaves a draft.
-          if ('${{ github.event.inputs.commit }}' -eq 'true') {
-            $params['Commit'] = $true
-            if ('${{ github.event.inputs.rollout_percentage }}') {
-              $params['RolloutPercentage'] = [int]'${{ github.event.inputs.rollout_percentage }}'
-            }
-          }
-          ./app/packaging/msstore/publish-msix.ps1 @params
+          ./app/packaging/msstore/publish-msix.ps1 -MsixPath $msix

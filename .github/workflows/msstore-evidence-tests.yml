@@ -4,6 +4,15 @@ on:
     paths:
       - 'app/packaging/msstore/read_evidence.py'
       - 'app/packaging/msstore/test_read_evidence.py'
+      - 'app/packaging/msstore/check_release_notes.py'
+      - 'app/packaging/msstore/test_release_notes.py'
+      - 'app/packaging/msstore/publish-msix.ps1'
+      - 'app/packaging/msstore/listing/**'
+      - 'app/release-notes/**'
+      - 'app/pubspec.yaml'
+      - '.github/workflows/storeflight.yml'
+      - '.github/workflows/release-windows-store.yml'
+      - 'storeflight.yaml'
       - '.github/workflows/msstore-readonly-evidence.yml'
       - '.github/workflows/msstore-evidence-tests.yml'
   push:
@@ -11,6 +20,15 @@ on:
     paths:
       - 'app/packaging/msstore/read_evidence.py'
       - 'app/packaging/msstore/test_read_evidence.py'
+      - 'app/packaging/msstore/check_release_notes.py'
+      - 'app/packaging/msstore/test_release_notes.py'
+      - 'app/packaging/msstore/publish-msix.ps1'
+      - 'app/packaging/msstore/listing/**'
+      - 'app/release-notes/**'
+      - 'app/pubspec.yaml'
+      - '.github/workflows/storeflight.yml'
+      - '.github/workflows/release-windows-store.yml'
+      - 'storeflight.yaml'
       - '.github/workflows/msstore-readonly-evidence.yml'
       - '.github/workflows/msstore-evidence-tests.yml'
 permissions:
@@ -29,3 +47,5 @@ jobs:
       - run: python -m pip install cryptography==46.0.3
       - name: Exercise five offline reader boundary tests
         run: python -m unittest discover -v -s app/packaging/msstore -p 'test_read_evidence.py'
+      - name: Verify the Windows release-notes gate
+        run: python -m unittest discover -v -s app/packaging/msstore -p 'test_release_notes.py'
