@@ -2403,6 +2403,7 @@ class PdfEditingController extends ChangeNotifier {
     if (next.tool != PdfEditTool.eraser) _eraserToggledOn = false;
     _rememberToolLeft(next.tool);
     _mode = next;
+    if (next is PdfHandMode || next.armsSelect) _navigationMode = next;
     if (next.tool != PdfEditTool.select) _selected.clear();
     if (next.tool != PdfEditTool.content) _selectedElement = null;
     _cropModeArmed = false;
@@ -2423,6 +2424,21 @@ class PdfEditingController extends ChangeNotifier {
     notifyListeners();
     if (deferInkCommit) Timer.run(finishInk);
   }
+
+  // the last of Hand or Select entered; see [navigationMode]
+  PdfEditingMode? _navigationMode;
+
+  /// The navigation mode used most recently - [PdfHandMode] or Select
+  /// ([PdfToolMode] with [PdfEditTool.select]) - which Escape returns to
+  /// from an armed tool, a markup kind or a saved-annotation placement
+  /// ([returnToNavigationMode]). Plain [PdfReaderMode] until either has
+  /// been entered, so a host that never offers them keeps backing out to
+  /// the reader.
+  PdfEditingMode get navigationMode => _navigationMode ?? const PdfReaderMode();
+
+  /// Backs out of whatever is armed to [navigationMode]. Leaving an ink
+  /// tool commits its pending stroke, as any mode change does.
+  void returnToNavigationMode() => _enterMode(navigationMode);
 
   /// Whether a press on an annotation selects it: the Select tool, or a
   /// default-mode annotation selection already in play.
@@ -2486,8 +2502,9 @@ class PdfEditingController extends ChangeNotifier {
   ///
   /// Hand mode differs from the ordinary tool-free reader state: mouse
   /// drags always pan and touch long-presses do not select text. Links and
-  /// form controls remain interactive. Assigning [tool] (including null),
-  /// arming a markup, or pressing Escape leaves Hand mode.
+  /// form controls remain interactive. Assigning [tool] (including null) or
+  /// arming a markup leaves Hand mode. Hand is a navigation mode: Escape
+  /// from a tool armed after it comes back here ([navigationMode]).
   bool get isHandMode => _handMode;
 
   /// Disarms editing and markup tools and enters explicit Hand mode.
@@ -7476,7 +7493,7 @@ class PdfEditingController extends ChangeNotifier {
   /// Cancels the pointer-following library placement mode.
   void cancelSavedAnnotationPlacement() {
     if (_activeSavedAnnotationId == null) return;
-    _enterMode(const PdfReaderMode());
+    returnToNavigationMode();
   }
 
   /// Drops the active library item centered on ([x], [y]) and keeps it armed

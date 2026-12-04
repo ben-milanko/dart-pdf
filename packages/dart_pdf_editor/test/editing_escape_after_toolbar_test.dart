@@ -7,8 +7,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 /// Escape must back out of whatever the toolbar just armed, without a click
 /// on the page first: every toolbar path that changes the mode hands the
-/// keyboard back to the viewer, and the viewer's Escape leaves every mode
-/// (Hand included).
+/// keyboard back to the viewer. It backs out to whichever of Hand or Select
+/// was used last, and rests there.
 void main() {
   setUp(() => SharedPreferences.setMockInitialValues({}));
 
@@ -53,21 +53,29 @@ void main() {
   Future<void> settle(WidgetTester tester) =>
       tester.pumpAndSettle(const Duration(milliseconds: 300));
 
-  testWidgets('opening a tool group, then Escape, disarms its tool',
-      (tester) async {
+  Finder dock(String mode) => find.byKey(ValueKey('pdf-$mode'));
+
+  testWidgets('Escape from a group tool returns to Select', (tester) async {
     final editing = await pumpEditor(tester);
+    await tester.tap(dock('group-select'));
+    await tester.pump();
     await tester.tap(find.byKey(const ValueKey('pdf-group-shapes')));
     await tester.pump();
     expect(editing.tool, PdfEditTool.rectangle);
 
     await escape(tester);
-    expect(editing.tool, isNull,
-        reason: 'the group tap must hand the keyboard back to the viewer');
+    expect(editing.tool, PdfEditTool.select,
+        reason: 'the group tap must hand the keyboard back to the viewer, '
+            'and Escape lands on the navigation mode used last');
     await settle(tester);
+    expect(find.byTooltip('Ellipse (O)'), findsNothing,
+        reason: "the Shapes strip closes with the tool it armed");
   });
 
-  testWidgets('a strip tool, then Escape, disarms it', (tester) async {
+  testWidgets('Escape from a strip tool returns to Hand', (tester) async {
     final editing = await pumpEditor(tester);
+    await tester.tap(dock('mode-hand'));
+    await tester.pump();
     await tester.tap(find.byKey(const ValueKey('pdf-group-shapes')));
     await tester.pump();
     await tester.tap(find.byTooltip('Ellipse (O)'));
@@ -75,33 +83,73 @@ void main() {
     expect(editing.tool, PdfEditTool.ellipse);
 
     await escape(tester);
-    expect(editing.tool, isNull);
+    expect(editing.isHandMode, isTrue);
     await settle(tester);
+    expect(find.byTooltip('Ellipse (O)'), findsNothing);
   });
 
-  testWidgets('the Select dock button, then Escape, drops to the reader',
-      (tester) async {
+  testWidgets('the navigation mode used last wins', (tester) async {
     final editing = await pumpEditor(tester);
-    await tester.tap(find.byKey(const ValueKey('pdf-mode-hand')));
+    await tester.tap(dock('mode-hand'));
     await tester.pump();
-    await tester.tap(find.byKey(const ValueKey('pdf-group-select')));
+    await tester.tap(dock('group-select'));
     await tester.pump();
+    editing.tool = PdfEditTool.ink;
+    await tester.pump();
+    await escape(tester);
     expect(editing.tool, PdfEditTool.select);
 
+    await tester.tap(dock('mode-hand'));
+    await tester.pump();
+    editing.markupTool = PdfMarkupKind.highlight;
+    await tester.pump();
     await escape(tester);
-    expect(editing.tool, isNull);
+    expect(editing.markupTool, isNull);
+    expect(editing.isHandMode, isTrue);
     await settle(tester);
   });
 
-  testWidgets('Hand mode, then Escape, leaves Hand mode', (tester) async {
+  testWidgets('Escape rests in Hand and in Select', (tester) async {
     final editing = await pumpEditor(tester);
-    await tester.tap(find.byKey(const ValueKey('pdf-mode-hand')));
+    await tester.tap(dock('mode-hand'));
     await tester.pump();
+    await escape(tester);
     expect(editing.isHandMode, isTrue);
 
+    await tester.tap(dock('group-select'));
+    await tester.pump();
     await escape(tester);
-    expect(editing.isHandMode, isFalse);
+    expect(editing.tool, PdfEditTool.select);
+    await settle(tester);
+  });
+
+  testWidgets('without Hand or Select used, Escape backs out to the reader',
+      (tester) async {
+    final editing = await pumpEditor(tester);
+    expect(editing.navigationMode, const PdfReaderMode());
+    await tester.tap(find.byKey(const ValueKey('pdf-group-shapes')));
+    await tester.pump();
+    expect(editing.tool, PdfEditTool.rectangle);
+
+    await escape(tester);
     expect(editing.mode, const PdfReaderMode());
     await settle(tester);
+  });
+
+  test('returnToNavigationMode lands on the last of Hand or Select', () {
+    final editing = PdfEditingController(buildMultiPagePdf(1))
+      ..activateHandMode()
+      ..tool = PdfEditTool.rectangle;
+    addTearDown(editing.dispose);
+    editing.returnToNavigationMode();
+    expect(editing.isHandMode, isTrue);
+    editing.tool = PdfEditTool.select;
+    editing.tool = PdfEditTool.ink;
+    editing.addInkStroke(0, [(100, 650), (160, 690)]);
+    editing.returnToNavigationMode();
+    expect(editing.tool, PdfEditTool.select);
+    expect(editing.hasPendingInk, isFalse,
+        reason: 'backing out commits the stroke, never drops it');
+    expect(editing.document.page(0).annotations.single.subtype, 'Ink');
   });
 }

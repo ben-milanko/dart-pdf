@@ -419,6 +419,17 @@ class PdfEditorCommands extends ChangeNotifier {
     viewerController.clearSelection();
   }
 
+  /// Backs out of the armed tool, markup kind or saved-annotation placement
+  /// to whichever of Hand or Select was used last
+  /// ([PdfEditingController.navigationMode]) - what Escape does. The open
+  /// strip follows: Select's resting dock, or none for Hand.
+  void returnToNavigationMode() {
+    final next = _controller.navigationMode;
+    openGroupId = next.armsSelect ? _restingGroupIdIn(_toolGroups) : null;
+    _controller.returnToNavigationMode();
+    _returnKeyboard();
+  }
+
   /// Disarms whatever tool or markup kind is armed, to plain-reader mode.
   void clearTool() {
     _returnKeyboard();
@@ -717,6 +728,10 @@ class PdfEditorCommands extends ChangeNotifier {
     if (choice == _lastObservedTool) return;
     _lastObservedTool = choice;
     _rememberGroupTool(choice.tool);
+    // Hand opens no strip. Entering it behind these commands' back - the
+    // viewer's Escape backing a tool out to it, when the commands scope
+    // covers only the toolbar - closes the strip the tool left open.
+    if (_controller.isHandMode) openGroupId = null;
     // Null is Hand/reader mode rather than Select. Temporary null transitions
     // while changing tools must not displace genuine history.
     if (choice.tool == null && choice.markup == null) return;
