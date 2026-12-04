@@ -91,6 +91,33 @@ The UI-isolate work (deserialize plus replay) drops from about 190 ms to about
 30 ms, and raster time halves. A plain `fvm dart` VM sweep interprets the page
 to a NullDevice in ~120 ms, half of it Flate, and does not change.
 
+Formal render A/B (`benchmark_render_test.dart`, scale 2, repeat 5, three
+interleaved runs against a worktree at the parent commit):
+
+| page | before | after |
+|---|---:|---:|
+| `line-art-scan-1p.pdf` | 473 ms | 244 ms (-48%) |
+| the user's page | 460 ms | 242 ms (-47%) |
+
+## Replay: `drawRawPoints` for merged runs (dart_pdf_editor)
+
+The first web A/B (`tool/perf.sh webdiff <parent> open-line-art`, 6
+iterations) showed first content 751 → 665 ms (-11.5%) and agent memory
+398 → 128 MB (-68%), but frame build p50 went **up** 4.7 → 6.25 ms on every
+run. On the web every `ui.Path` verb is a call across the WASM boundary, and a
+merged run is a 4096-verb path rebuilt by `_cachedUiPath`. Before the change,
+each one-line stroke took the `drawLine` fast path, which builds no path.
+
+`CanvasPdfDevice.strokePath` now checks for a hairline path made only of
+`moveTo`/`lineTo` pairs, and draws it with
+`canvas.drawRawPoints(PointMode.lines, ...)`. This is one call with one
+`Float32List`. The array is cached per `PdfPath` in an `Expando`, the same
+way as the `ui.Path` cache. An empty array marks a path that is not pairs, so
+the walk runs once. Skia's `drawPoints(lines)` is the same primitive
+`drawLine` uses, so it is pixel-identical too: the pixel test still reports 0
+differing bytes. Native replay of the merged page drops from ~30 ms (merged
+`drawPath`) to ~10 ms; the original was ~120 ms.
+
 ## Fixture and scenarios
 
 `buildSyntheticLineArtScan` (pdf_test_fixtures, `line_art_scan.dart`) is the
