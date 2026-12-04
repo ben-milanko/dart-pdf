@@ -507,6 +507,18 @@ class PdfPathBuilder {
     }
   }
 
+  /// Appends every verb and coordinate of [other], which is left unchanged.
+  void addBuilder(PdfPathBuilder other) {
+    final verbs = other._verbCount;
+    final coordinates = other._coordinateCount;
+    _ensure(verbs, coordinates);
+    _verbs.setRange(_verbCount, _verbCount + verbs, other._verbs);
+    _coordinates.setRange(
+        _coordinateCount, _coordinateCount + coordinates, other._coordinates);
+    _verbCount += verbs;
+    _coordinateCount += coordinates;
+  }
+
   PdfPath takePath() {
     if (_verbCount == 0) return const PdfPath(<PdfPathSegment>[]);
     final verbs = Uint8List(_verbCount)..setRange(0, _verbCount, _verbs);

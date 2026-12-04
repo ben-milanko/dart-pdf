@@ -6,6 +6,7 @@ export 'src/encrypted.dart';
 export 'src/icc_profiles.dart';
 export 'src/jbig2_encoder.dart';
 export 'src/jpx_fixture.dart';
+export 'src/line_art_scan.dart';
 export 'src/list_box_form.dart';
 export 'src/ocr_accuracy.dart';
 export 'src/ocr_drawing_sheet.dart';

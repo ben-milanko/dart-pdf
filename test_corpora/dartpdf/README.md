@@ -37,6 +37,7 @@ is exactly the kind of diff to review deliberately.
 | `prose-report-20p.pdf` | real-vocabulary prose | English set one `Tj` per line in unembedded (substituted) Helvetica, drawn from ~840 distinct words by an order-2 word chain over repo-authored text; the 26-word office documents above fit any word or word-piece cache after one line and flatter it, so this is the substituted-text cold-paint class (#649/#962, `substituted-text-cold-render`) |
 | `letterhead-report-40p.pdf` | corporate report | the office text above under one small shared letterhead image XObject per page - the ordinary "every page declares an /XObject" shape that a has-an-image? render policy misreads as expensive |
 | `type3-text-6p.pdf` | Type3-font text (TeX-era class) | ~7400 CharProc glyph executions/page over 26 procs (half vector, half 1-bit inline ImageMask); per-occurrence re-interpretation (#535) and the inline-image worker-decline path |
+| `line-art-scan-1p.pdf` | raster-to-vector scan (A3) | ~320k hairline `m l S` strokes, one per run of black pixels on a 400 dpi lattice under a `0.12` CTM (11 MB of content): per-stroke command/codec/replay/raster overhead, hairline-run coalescing, and the optimiser's scanned-line-art pass |
 | `image-scan-4p.pdf` | scan-like images | full-page RGB decode (Flate), image cache |
 | `cmyk-jpeg-1p.pdf` | print-image color edge (#370) | Adobe YCCK (transform=2) and plain CMYK (transform=0) DCTDecode twins of the same swatches - polarity must render both rows identically |
 | `annotated-10p.pdf` | markup revision | annotation appearances (highlight/underline/strikeout/ink/square/circle/line/free text/note), incremental-update parsing |
@@ -58,13 +59,16 @@ book from an app-OOM bug report (trivial ops, decoded-pixel memory is the
 whole workload), and `raster-underlay` an ~8 MB single-page survey drawing
 (two 9460×2918 DCTDecode underlays under non-DCT gray soft masks and 71 OCG
 layers - ~220 MB RGBA resident, the giant-single-image + soft-mask class
-that overruns the web image-cache budget when decoded at native resolution). Keep the originals in the gitignored `corpus/` for the
+that overruns the web image-cache budget when decoded at native resolution),
+and `line-art-scan` a single-page A3 correlation sheet from a raster-to-vector
+scan product (299k one-pixel-run hairline strokes, 10.4 MB of content). Keep the originals in the gitignored `corpus/` for the
 `local-corpus-sweep` scenario; when you meet a new document class worth
 covering, profile it the same way and add a seeded builder for its shape.
 
 Generators: `packages/pdf_document/tool/gen_public_corpus.dart`,
 `packages/pdf_cos/tool/gen_cad_pdf.dart`, and
-`packages/pdf_test_fixtures/tool/gen_raster_underlay_pdf.dart`, orchestrated
+`packages/pdf_test_fixtures/tool/gen_raster_underlay_pdf.dart` and
+`gen_line_art_scan_pdf.dart`, orchestrated
 by `tool/gen_corpus.sh`. New classes welcome - add a builder, keep it seeded
 and deterministic, document it here.
 

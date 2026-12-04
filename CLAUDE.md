@@ -484,7 +484,15 @@ callback returning `PdfOptimizerSaveOutcome`); the engine stays
 Its opt-in `convertScannedLineArt` pass (`compressor_line_art.dart`) rebuilds
 scan-vectorizer output - one hairline `m l S` per pixel run - as 1-bit
 `/ImageMask`s, splicing the stream via `ContentOperationCursor.offset`; see
-doc/dev-log/2026-12-04-scanned-line-art-optimizer-package.md.
+doc/dev-log/2026-12-04-scanned-line-art-optimizer-package.md. Unconverted,
+such pages render through `PdfInterpreter.coalesceHairlineStrokes`: consecutive
+opaque same-paint `0 w` strokes reach the device as one path (≤4096 verbs,
+pixel-identical because hairline subpaths rasterize independently); a run is
+flushed by any operator that could reach the device and by every content loop's
+exit, and stays open across resumable-walk chunks so chunked and one-shot walks
+record the same commands. Fixture: `buildSyntheticLineArtScan` /
+`test_corpora/dartpdf/line-art-scan-1p.pdf`; see
+doc/dev-log/2026-12-04-hairline-stroke-runs.md.
 Page management UI: `PdfThumbnailSidebar` (editing_thumbnails.dart) -
 display-list thumbnails (`renderPicture` replayed scaled, no
 rasterization), tap to jump, long-press drag to reorder

@@ -419,6 +419,26 @@ class PdfInterpreter {
   /// against.
   static bool debugResolveOverprint = true;
 
+  /// Whether consecutive opaque hairline strokes reach the device as one
+  /// stroked path ([_coalesceHairline]).
+  ///
+  /// Raster-to-vector scans write a drawing as one `0 w` stroke per pixel
+  /// run - hundreds of thousands of `m l S` per page - and every stroke used
+  /// to cost a device call, a render command, a codec record, a replay step
+  /// and a raster draw of its own. A hairline (§8.4.3.2: one device pixel at
+  /// any scale) has no joins between subpaths, and each subpath is drawn as
+  /// an independent hairline, so one path holding a run of them paints what
+  /// the run painted. Only runs that composite plainly are merged: full
+  /// alpha, Normal blend, no soft mask, no overprint, no dash, no clip, and
+  /// the same colour and stroke style. A run ends at any operator other than
+  /// path construction, `S`/`s`, colour, `w`/`J`/`j`/`M` or `cm`, and at
+  /// [_maxHairlineRunVerbs] verbs, so each merged path stays a local band the
+  /// viewport index can still cull. False is the A/B baseline.
+  static bool coalesceHairlineStrokes = true;
+
+  /// The most path verbs one merged hairline run carries (two per `m l S`).
+  static const int _maxHairlineRunVerbs = 4096;
+
   /// The colorant buffer for the page being walked, or null when the page
   /// enables no overprint (the overwhelmingly common case) or [resolveOverprint]
   /// is off.
@@ -566,6 +586,16 @@ class PdfInterpreter {
 
   // current path, built in page space
   PdfPathBuilder _segments = PdfPathBuilder();
+
+  // The pending merged hairline run ([_coalesceHairline]): its geometry, how
+  // many strokes it holds (0 = none pending) and the paint they share.
+  final PdfPathBuilder _hairlines = PdfPathBuilder(
+      verbCapacity: _maxHairlineRunVerbs + 16,
+      coordinateCapacity: 2 * _maxHairlineRunVerbs + 48);
+  int _hairlineCount = 0;
+  PdfColor _hairlineColor = const PdfColor(0, 0, 0);
+  PdfStroke _hairlineStroke = const PdfStroke(width: 0);
+  double _hairlineAlpha = 1;
   double _currentX = 0, _currentY = 0; // user-space current point
   double _startX = 0, _startY = 0;
   PdfFillRule? _pendingClip;
@@ -753,6 +783,9 @@ class PdfInterpreter {
   void _endPageContent(
       int previousFormDepth, int previousVisibilityDepth, bool completed) {
     try {
+      // Before the soft mask and the page's restore, as the one-shot walk's
+      // loop end does - also when a malformed token ended the walk early.
+      _flushHairlines();
       if (completed) {
         final mask = _state.softMask;
         if (mask != null) _finalizeSoftMask(mask);
@@ -1547,6 +1580,7 @@ class PdfInterpreter {
     try {
       _runOps(ops, resources, formDepth);
     } finally {
+      _flushHairlines();
       _unwindVisibility(previousVisibilityDepth);
       while (_mcidStack.length > previousVisibilityDepth) {
         _mcidStack.removeLast();
@@ -1563,6 +1597,7 @@ class PdfInterpreter {
     try {
       _runCursorOps(cursor, resources, formDepth);
     } finally {
+      _flushHairlines();
       _unwindVisibility(previousVisibilityDepth);
       while (_mcidStack.length > previousVisibilityDepth) {
         _mcidStack.removeLast();
@@ -1579,6 +1614,7 @@ class PdfInterpreter {
     try {
       await _runOpsAsync(ops, resources, formDepth, yieldInterval);
     } finally {
+      _flushHairlines();
       _unwindVisibility(previousVisibilityDepth);
       while (_mcidStack.length > previousVisibilityDepth) {
         _mcidStack.removeLast();
@@ -1638,6 +1674,9 @@ class PdfInterpreter {
       if (cursor.pendingIsNumeric && _execNumeric(cursor)) continue;
       _execOp(cursor.takeOperation(), resources, formDepth);
     }
+    // A pending hairline run stays open across the chunk boundary, so a
+    // chunked walk records exactly what one walk does; a progressive snapshot
+    // taken here just shows those strokes one chunk later.
     return false;
   }
 
@@ -1682,6 +1721,9 @@ class PdfInterpreter {
   bool _execNumeric(ContentOperationCursor cursor) {
     final n = cursor.numbers;
     final count = cursor.numberCount;
+    if (_hairlineCount > 0 && !_keepsHairlineRunCode(cursor.operatorCode)) {
+      _flushHairlines();
+    }
     switch (cursor.operatorCode) {
       // --- path construction ---
       case 0x6c: // l
@@ -1857,6 +1899,9 @@ class PdfInterpreter {
   static double _z(double v) => _isWeb ? v + 0.0 : v;
 
   void _execOp(ContentOperation op, CosDictionary resources, int formDepth) {
+    if (_hairlineCount > 0 && !_keepsHairlineRun(op.operator)) {
+      _flushHairlines();
+    }
     final numbers = op.numberOperands;
     if (numbers != null) {
       // The incremental parser leaves number-only instructions unboxed. Keep
@@ -2746,6 +2791,110 @@ class PdfInterpreter {
       _state.blendMode == PdfBlendMode.normal &&
       _state.softMask == null;
 
+  /// The stroke style in page space: width and dashes scaled by the CTM.
+  PdfStroke _scaledStroke() {
+    final ctm = _state.ctm;
+    final rawStroke = _state.stroke;
+    if (identical(ctm, _lastStrokeCtm) && identical(rawStroke, _lastStroke)) {
+      return _lastScaledStroke!;
+    }
+    final PdfStroke scaled;
+    final k = ctm.scaleFactor;
+    if (k == 1.0) {
+      scaled = rawStroke;
+    } else {
+      final dashes = rawStroke.dashArray;
+      scaled = rawStroke.copyWith(
+        // A zero width stays zero: PDF 32000-1 8.4.3.2 defines it as "the
+        // thinnest line that can be rendered at device resolution: 1
+        // device pixel", which is a device-space rule.
+        width: rawStroke.width * k,
+        // dash lengths live in user space too (§8.4.3.6)
+        dashArray: dashes.isEmpty ? const [] : [for (final d in dashes) d * k],
+        dashPhase: rawStroke.dashPhase * k,
+      );
+    }
+    _lastStrokeCtm = ctm;
+    _lastStroke = rawStroke;
+    _lastScaledStroke = scaled;
+    return scaled;
+  }
+
+  /// Adds the current path to the pending hairline run when a plain `S`
+  /// can join it ([coalesceHairlineStrokes]), returning false - with nothing
+  /// changed - when the stroke must be painted the ordinary way.
+  bool _coalesceHairline() {
+    if (!coalesceHairlineStrokes ||
+        _pendingClip != null ||
+        !_contentVisible ||
+        _segments.isEmpty ||
+        // A long path gains nothing from a run and would only be copied.
+        _segments.length > _maxHairlineRunVerbs ~/ 2 ||
+        _overprint != null) {
+      return false;
+    }
+    final alpha = _state.strokeAlpha;
+    if (!_opaquePaint(alpha) ||
+        _state.strokeOverprint ||
+        _state.fillOverprint != _deliveredFillOverprint ||
+        _deliveredStrokeOverprint ||
+        _state.overprintMode != _deliveredOverprintMode) {
+      // The ordinary path delivers the overprint tuple first; that is a
+      // device call, so it must not be reordered past a pending run.
+      return false;
+    }
+    final stroke = _scaledStroke();
+    if (stroke.width != 0 || stroke.dashArray.isNotEmpty) return false;
+    final color = _state.strokeColor;
+    if (_hairlineCount > 0 &&
+        (_hairlines.length + _segments.length > _maxHairlineRunVerbs ||
+            _hairlineColor != color ||
+            !_sameHairlineStyle(_hairlineStroke, stroke))) {
+      _flushHairlines();
+    }
+    if (_hairlineCount == 0) {
+      _hairlineColor = color;
+      _hairlineStroke = stroke;
+      _hairlineAlpha = alpha;
+    }
+    _hairlines.addBuilder(_segments);
+    _hairlineCount++;
+    _segments.clear();
+    return true;
+  }
+
+  static bool _sameHairlineStyle(PdfStroke a, PdfStroke b) =>
+      identical(a, b) ||
+      (a.cap == b.cap && a.join == b.join && a.miterLimit == b.miterLimit);
+
+  /// Paints the pending hairline run, if any.
+  void _flushHairlines() {
+    if (_hairlineCount == 0) return;
+    _hairlineCount = 0;
+    device.strokePath(
+        _hairlines.takePath(), _hairlineColor, _hairlineStroke, _hairlineAlpha);
+  }
+
+  /// Operators that leave a pending hairline run open: they build a path,
+  /// stroke it, or change only state the run's merge test re-reads, and none
+  /// of them reaches the device. Any other operator paints the run first.
+  static bool _keepsHairlineRun(String op) => switch (op) {
+        'm' || 'l' || 'c' || 'v' || 'y' || 'h' || 're' => true,
+        'S' || 's' => true,
+        'w' || 'J' || 'j' || 'M' || 'cm' => true,
+        'g' || 'G' || 'rg' || 'RG' || 'k' || 'K' => true,
+        _ => false,
+      };
+
+  /// [_keepsHairlineRun] by [ContentOperationCursor.operatorCode].
+  static bool _keepsHairlineRunCode(int code) => switch (code) {
+        0x6d || 0x6c || 0x63 || 0x76 || 0x79 || 0x68 || 0x6572 => true,
+        0x53 || 0x73 => true,
+        0x77 || 0x4a || 0x6a || 0x4d || 0x6d63 => true,
+        0x67 || 0x47 || 0x6772 || 0x4752 || 0x6b || 0x4b => true,
+        _ => false,
+      };
+
   void _paint({PdfFillRule? fill, bool stroke = false}) {
     // Image-scan and text-only walks build no segment list. Only a tiling
     // pattern fill can draw nested images or text, and it just needs the fill
@@ -2771,6 +2920,8 @@ class PdfInterpreter {
       _resetScanBox();
       return;
     }
+    if (stroke && fill == null && _coalesceHairline()) return;
+    _flushHairlines();
     final path = _segments.takePath();
     // Reset the builder *before* dispatching: a pattern fill below re-enters
     // the interpreter to run the pattern's cell content, and with the live
@@ -2816,33 +2967,7 @@ class PdfInterpreter {
         }
       }
       if (stroke) {
-        final ctm = _state.ctm;
-        final rawStroke = _state.stroke;
-        final PdfStroke scaled;
-        if (identical(ctm, _lastStrokeCtm) &&
-            identical(rawStroke, _lastStroke)) {
-          scaled = _lastScaledStroke!;
-        } else {
-          final k = ctm.scaleFactor;
-          if (k == 1.0) {
-            scaled = rawStroke;
-          } else {
-            final dashes = rawStroke.dashArray;
-            scaled = rawStroke.copyWith(
-              // A zero width stays zero: PDF 32000-1 8.4.3.2 defines it as "the
-              // thinnest line that can be rendered at device resolution: 1
-              // device pixel", which is a device-space rule.
-              width: rawStroke.width * k,
-              // dash lengths live in user space too (§8.4.3.6)
-              dashArray:
-                  dashes.isEmpty ? const [] : [for (final d in dashes) d * k],
-              dashPhase: rawStroke.dashPhase * k,
-            );
-          }
-          _lastStrokeCtm = ctm;
-          _lastStroke = rawStroke;
-          _lastScaledStroke = scaled;
-        }
+        final scaled = _scaledStroke();
         final resolved = overprint?.strokeShape(
             path, scaled, _state.strokeColor, _state.strokeInk,
             blendInk: _state.strokeBlendInk,

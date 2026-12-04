@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- Pages drawn as hundreds of thousands of hairline strokes (raster-to-vector scans write one `0 w` `m l S` per run of black pixels) render about twice as fast and send a fraction of the commands to the UI thread. `PdfInterpreter` now passes consecutive opaque hairline strokes with the same paint to the device as one path, in bands of at most 4096 path verbs. A 299k-stroke A3 page records 428 commands instead of 299,136. Each hairline subpath is still rasterized on its own, so the pixels do not change. Strokes with a width, alpha, a blend mode, a soft mask, overprint, a dash or a clip are painted one by one as before. `PdfInterpreter.coalesceHairlineStrokes` switches the merge off.
+- New `PdfPathBuilder.addBuilder`.
+
 ## 16.3.0
 
 - See the [16.3.0 migration guide](https://github.com/ben-milanko/dart-pdf/blob/main/doc/MIGRATING-16.3.0.md) for compatibility.
