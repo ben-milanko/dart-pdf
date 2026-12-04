@@ -275,6 +275,10 @@ class CanvasPdfDevice
   /// outline cache), so it needs no bound and frees with the font.
   static final _glyphPaths = Expando<ui.Path>('glyphUiPaths');
 
+  /// A hairline run's segments as `PointMode.lines` pairs, keyed by its path
+  /// ([_hairlineSegments]); an empty list marks a path that is not one.
+  static final _hairlinePairs = Expando<Float32List>('hairlinePairs');
+
   /// Drops every cached text layout (memory pressure / tests). The
   /// decoded-image cache ([PdfImageCache]) is separate.
   static void clearTextLayoutCache() {
@@ -869,6 +873,17 @@ class CanvasPdfDevice
         }
       }
     }
+    if (debugDrawSimpleLines &&
+        path.segmentCount > 2 &&
+        stroke.dashArray.isEmpty &&
+        strokeWidthFor(stroke.width) == 0) {
+      final points = _hairlineSegments(path);
+      if (points != null) {
+        canvas.drawRawPoints(ui.PointMode.lines, points,
+            _solidStrokePaint(color, stroke, alpha));
+        return;
+      }
+    }
     var uiPath = _cachedUiPath(path, PdfFillRule.nonzero);
     if (stroke.dashArray.any((d) => d > 0)) {
       uiPath = _dashPath(uiPath, stroke.dashArray, stroke.dashPhase);
@@ -877,6 +892,41 @@ class CanvasPdfDevice
       uiPath,
       _solidStrokePaint(color, stroke, alpha),
     );
+  }
+
+  /// The endpoints of a path made only of two-point subpaths (`m l`, `m l`,
+  /// ...), as `PointMode.lines` pairs - the shape of a merged hairline run
+  /// (`PdfInterpreter.coalesceHairlineStrokes`). Null for any other path.
+  ///
+  /// Skia's `drawLine` is `drawPoints(lines)` with one pair, so one call with
+  /// every pair paints exactly what one `drawLine` per subpath did. It is one
+  /// engine call where building a `ui.Path` is one per verb - on the web each
+  /// of those crosses into WASM.
+  static Float32List? _hairlineSegments(PdfPath path) {
+    final cached = _hairlinePairs[path];
+    if (cached != null) return cached.isEmpty ? null : cached;
+    final count = path.segmentCount;
+    Float32List? points;
+    if (count.isEven) {
+      final pairs = Float32List(count * 2);
+      final cursor = path.cursor();
+      var i = 0;
+      var ok = true;
+      while (cursor.moveNext()) {
+        // Even points open a subpath, odd points end it.
+        final expected =
+            (i >> 1).isEven ? PdfPathVerb.moveTo : PdfPathVerb.lineTo;
+        if (cursor.verb != expected) {
+          ok = false;
+          break;
+        }
+        pairs[i++] = cursor.x1;
+        pairs[i++] = cursor.y1;
+      }
+      if (ok) points = pairs;
+    }
+    _hairlinePairs[path] = points ?? Float32List(0);
+    return points;
   }
 
   Paint _solidFillPaint(PdfColor color, double alpha) {

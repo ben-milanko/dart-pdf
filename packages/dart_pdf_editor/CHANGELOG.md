@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- `CanvasPdfDevice` draws a hairline stroke made only of two-point subpaths (a merged run from `PdfInterpreter.coalesceHairlineStrokes`) with one `drawRawPoints(PointMode.lines)` call. That paints what one `drawLine` per subpath did, without building a `ui.Path` one verb at a time. On the web, each of those verbs is a call into WASM.
 - The compression worker carries `convertScannedLineArt`, `lineArtConverted` and `unconvertedLineArtStrokes`. Its protocol version is now 2, so a cached older web worker fails clearly instead of dropping the option. Rebuild the bundled worker.
 - The **Reduce file size** dialog is now the `dart_pdf_optimizer` package.
 
