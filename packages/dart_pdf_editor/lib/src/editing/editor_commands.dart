@@ -335,6 +335,7 @@ class PdfEditorCommands extends ChangeNotifier {
   /// back to Select; opening Select while Select is armed drops to
   /// plain-reader mode.
   void openGroup(PdfToolGroup group) {
+    _returnKeyboard();
     final navigation = group.kind == PdfEditToolGroup.select;
     if (currentGroupId == group.id && !navigation) {
       openGroupId = _restingGroupIdIn(_toolGroups);
@@ -402,6 +403,7 @@ class PdfEditorCommands extends ChangeNotifier {
 
   /// Hand mode: no tool, pages pan.
   void activateHandMode() {
+    _returnKeyboard();
     if (_controller.isHandMode) return;
     openGroupId = null;
     _controller.activateHandMode();
@@ -410,6 +412,7 @@ class PdfEditorCommands extends ChangeNotifier {
 
   /// Select mode: pick, move and resize what is on the page.
   void activateSelectMode() {
+    _returnKeyboard();
     if (_controller.tool == PdfEditTool.select) return;
     openGroupId = _restingGroupIdIn(_toolGroups);
     _controller.tool = PdfEditTool.select;
@@ -418,6 +421,7 @@ class PdfEditorCommands extends ChangeNotifier {
 
   /// Disarms whatever tool or markup kind is armed, to plain-reader mode.
   void clearTool() {
+    _returnKeyboard();
     if (_controller.tool == null && _controller.markupTool == null) return;
     openGroupId = null;
     _controller.tool = null;
@@ -469,13 +473,22 @@ class PdfEditorCommands extends ChangeNotifier {
     }
     _controller.tool = _controller.tool == tool ? PdfEditTool.select : tool;
     viewerController.clearSelection();
-    // The toolbar/menu may own focus. Re-arm the viewer's Escape and tool
-    // shortcuts immediately, without requiring a click that could place it.
-    viewerController.requestKeyboardFocus();
+    _returnKeyboard();
   }
 
-  /// Arms the stamp tool for its picker menu (no toggle).
+  /// Hands the keyboard back to the viewer after a toolbar or menu control
+  /// changed the mode. The control may own focus, and the viewer's Escape
+  /// and tool keys only fire while the viewer has it - so without this,
+  /// Escape after opening a group (which arms its last tool), choosing
+  /// Hand/Select or a markup kind reached nothing until a click on the
+  /// page, which with a tool armed would also have placed something.
+  void _returnKeyboard() => viewerController.requestKeyboardFocus();
+
+  /// Arms the stamp tool for its picker menu (no toggle). Focus goes to the
+  /// viewer before the menu opens, so it is where focus returns when the
+  /// menu closes and Escape then disarms the stamp.
   void armStampTool() {
+    _returnKeyboard();
     if (_controller.tool == PdfEditTool.stamp) return;
     _controller.tool = PdfEditTool.stamp;
     viewerController.clearSelection();
@@ -485,6 +498,7 @@ class PdfEditorCommands extends ChangeNotifier {
       BuildContext context, PdfEditTool tool) async {
     if (_controller.tool == tool) {
       _controller.tool = PdfEditTool.select;
+      _returnKeyboard();
       return;
     }
     if (!_controller.hasMeasurementScale) {
@@ -497,6 +511,7 @@ class PdfEditorCommands extends ChangeNotifier {
   Future<void> _toggleSignatureTool(BuildContext context) async {
     if (_controller.tool == PdfEditTool.signature) {
       _controller.tool = PdfEditTool.select;
+      _returnKeyboard();
       return;
     }
     final drawn = _controller.activeSavedSignature == null;
@@ -539,6 +554,7 @@ class PdfEditorCommands extends ChangeNotifier {
   /// straight away and clears the selection.
   void applyMarkup(PdfMarkupKind kind) {
     _controller.markupTool = kind;
+    _returnKeyboard();
     if (!viewerController.hasSelection) return;
     markupSelection(kind);
     viewerController.clearSelection();

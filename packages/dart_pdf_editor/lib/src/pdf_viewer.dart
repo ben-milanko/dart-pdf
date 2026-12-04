@@ -7523,8 +7523,8 @@ class _PdfViewerState extends State<PdfViewer>
   }
 
   /// Escape backs out of editing state layer by layer before it clears
-  /// the text selection: annotation or element selection → armed tool →
-  /// pending ink.
+  /// the text selection: annotation or element selection → armed tool or
+  /// Hand mode → pending ink.
   ///
   /// Leaving the ink tool commits any pending stroke through the
   /// controller's tool setter. Escape must not throw away a fresh drawing;
@@ -7561,7 +7561,10 @@ class _PdfViewerState extends State<PdfViewer>
         editing.markupTool = null;
         return;
       }
-      if (editing.tool != null) {
+      // Hand mode arms no tool, so it needs its own check - assigning null
+      // leaves it for the plain reader, as [PdfEditingController.isHandMode]
+      // promises
+      if (editing.tool != null || editing.isHandMode) {
         editing.tool = null;
         return;
       }
