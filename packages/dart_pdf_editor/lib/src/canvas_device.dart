@@ -100,6 +100,24 @@ class CanvasPdfDevice
     return width * pixelRatio < 1 ? 0 : width;
   }
 
+  /// The engine cap for PDF line cap [cap] (§8.4.3.3) on a stroke painted
+  /// [paintedWidth] wide - the width after [strokeWidthFor].
+  ///
+  /// A round cap on a hairline (painted width 0) becomes a square cap.
+  /// Impeller paints **nothing** for a zero-width round-capped stroke once the
+  /// canvas scale passes about 5x (butt and square are unaffected at every
+  /// scale), and [strokeWidthFor] turns every sub-pixel stroke into exactly
+  /// that hairline. So a CAD table ruled in 0.36 pt `1 J` lines lost every
+  /// line in its deep-zoom tiles while the closed rectangles around it, which
+  /// have no caps, still drew. On a one-pixel hairline the two caps reach the
+  /// same half pixel past each end, so this changes nothing visible elsewhere.
+  @visibleForTesting
+  static StrokeCap strokeCapFor(int cap, double paintedWidth) => switch (cap) {
+        1 => paintedWidth <= 0 ? StrokeCap.square : StrokeCap.round,
+        2 => StrokeCap.square,
+        _ => StrokeCap.butt,
+      };
+
   /// Darkens small glyph fills so their stems read as ink rather than haze
   /// (#912). **Off by default** - a deliberate deviation from exact coverage.
   ///
@@ -910,11 +928,7 @@ class CanvasPdfDevice
         ..style = PaintingStyle.stroke
         ..color = _toColor(color, alpha)
         ..strokeWidth = strokeWidthFor(stroke.width)
-        ..strokeCap = switch (stroke.cap) {
-          1 => StrokeCap.round,
-          2 => StrokeCap.square,
-          _ => StrokeCap.butt,
-        }
+        ..strokeCap = strokeCapFor(stroke.cap, strokeWidthFor(stroke.width))
         ..strokeJoin = switch (stroke.join) {
           1 => StrokeJoin.round,
           2 => StrokeJoin.bevel,
@@ -944,11 +958,7 @@ class CanvasPdfDevice
       ..style = PaintingStyle.stroke
       ..color = _toColor(color, alpha)
       ..strokeWidth = strokeWidthFor(stroke.width)
-      ..strokeCap = switch (stroke.cap) {
-        1 => StrokeCap.round,
-        2 => StrokeCap.square,
-        _ => StrokeCap.butt,
-      }
+      ..strokeCap = strokeCapFor(stroke.cap, strokeWidthFor(stroke.width))
       ..strokeJoin = switch (stroke.join) {
         1 => StrokeJoin.round,
         2 => StrokeJoin.bevel,

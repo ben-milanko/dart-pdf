@@ -190,12 +190,16 @@ jobs:
       # Every other render test here runs on Skia, but the shipped Android app
       # runs on Impeller - which honours a slightly different subset of the
       # canvas API (issue #675: a draw paint's blend mode is dropped when the
-      # same paint carries a colour filter). Run the compositing tests that
-      # encode those invariants on Impeller too, so the divergence is caught
-      # here rather than on a device.
+      # same paint carries a colour filter; a zero-width round-capped stroke
+      # paints nothing past ~5x scale). Run the tests that encode those
+      # invariants on Impeller too, so the divergence is caught here rather
+      # than on a device.
       - name: Test dart_pdf_editor compositing on Impeller
         working-directory: packages/dart_pdf_editor
-        run: flutter test --enable-impeller test/image_soft_mask_composite_test.dart
+        run: >-
+          flutter test --enable-impeller
+          test/image_soft_mask_composite_test.dart
+          test/round_cap_hairline_test.dart
 
       # The optional flutter_gpu tile backend is the default wherever the
       # platform supports it (Android ships with it enabled), and its corpus
