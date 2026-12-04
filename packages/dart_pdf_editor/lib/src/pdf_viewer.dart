@@ -34,6 +34,7 @@ import 'editing/editing_form_layer.dart';
 import 'editing/editing_interaction.dart';
 import 'editing/editing_menu.dart';
 import 'editing/editing_overlay.dart';
+import 'editing/editing_mode.dart' show PdfHandMode, PdfReaderMode;
 import 'editing/editing_table.dart';
 import 'editing/browser_paste.dart';
 import 'editing/paste_routing.dart';
@@ -7523,11 +7524,14 @@ class _PdfViewerState extends State<PdfViewer>
   }
 
   /// Escape backs out of editing state layer by layer before it clears
-  /// the text selection: annotation or element selection → armed tool →
-  /// pending ink.
+  /// the text selection: annotation or element selection → armed tool,
+  /// markup kind or placement → pending ink. Backing out of a tool lands on
+  /// whichever of Hand or Select was used last
+  /// ([PdfEditingController.navigationMode]); those two are where Escape
+  /// rests, so it never drops out of them.
   ///
   /// Leaving the ink tool commits any pending stroke through the
-  /// controller's tool setter. Escape must not throw away a fresh drawing;
+  /// controller's mode change. Escape must not throw away a fresh drawing;
   /// the toolbar's explicit discard action is the destructive path.
   void _onEscape() {
     final editing = widget.editing;
@@ -7541,12 +7545,18 @@ class _PdfViewerState extends State<PdfViewer>
         return;
       }
       if (editing.mode.escapesFirst) {
-        editing.tool = PdfEditTool.select;
+        // a one-step host placement (the signature box) lands somewhere
+        // selectable even when no navigation mode has been used yet
+        if (editing.navigationMode is PdfReaderMode) {
+          editing.tool = PdfEditTool.select;
+        } else {
+          _returnToNavigationMode(editing);
+        }
         _clearSelection();
         return;
       }
       if (editing.activeSavedAnnotation != null) {
-        editing.cancelSavedAnnotationPlacement();
+        _returnToNavigationMode(editing);
         return;
       }
       if (editing.hasAnnotationSelection) {
@@ -7557,12 +7567,13 @@ class _PdfViewerState extends State<PdfViewer>
         editing.clearElementSelection();
         return;
       }
-      if (editing.markupTool != null) {
-        editing.markupTool = null;
-        return;
-      }
-      if (editing.tool != null) {
-        editing.tool = null;
+      // Hand and Select are where Escape comes to rest: anything else
+      // armed backs out to the one used last
+      final mode = editing.mode;
+      final resting =
+          mode is PdfHandMode || mode is PdfReaderMode || mode.armsSelect;
+      if (!resting) {
+        _returnToNavigationMode(editing);
         return;
       }
       if (editing.hasPendingInk) {
@@ -7571,6 +7582,20 @@ class _PdfViewerState extends State<PdfViewer>
       }
     }
     _clearSelection();
+  }
+
+  /// Backs [editing] out to its navigation mode, through the editor's
+  /// commands when they drive this session so the toolbar's open strip
+  /// follows (see [_armTool]).
+  void _returnToNavigationMode(PdfEditingController editing) {
+    final commands = context
+        .getInheritedWidgetOfExactType<PdfEditorCommandsScope>()
+        ?.commands;
+    if (commands != null && identical(commands.controller, editing)) {
+      commands.returnToNavigationMode();
+    } else {
+      editing.returnToNavigationMode();
+    }
   }
 
   /// Reclaims keyboard focus after the in-place text editor closes while it
