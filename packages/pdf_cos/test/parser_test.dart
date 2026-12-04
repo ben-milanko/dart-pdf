@@ -115,9 +115,14 @@ void main() {
     });
 
     test('the parser is usable again after the error', () {
-      final parser = CosParser(ascii('[' * 100000));
+      final tooDeep = '[' * 100000;
+      final valid = nested('[', ']', CosParser.maxNestingDepth);
+      final parser = CosParser(ascii('$tooDeep $valid'));
       expect(parser.parseObject, throwsA(isA<CosParseException>()));
-      expect(CosParser(ascii('[1 [2]]')).parseObject(), isA<CosArray>());
+
+      parser.seek(tooDeep.length + 1);
+      // Parsing at the limit detects even a single leaked depth increment.
+      expect(parser.parseObject(), isA<CosArray>());
     });
   });
 }
