@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- The compression worker carries `convertScannedLineArt`, `lineArtConverted` and `unconvertedLineArtStrokes`. Its protocol version is now 2, so a cached older web worker fails clearly instead of dropping the option. Rebuild the bundled worker.
+- The **Reduce file size** dialog is now the `dart_pdf_optimizer` package.
+
 - **BREAKING:** `SecureIdentityStore` and `SecureFormSecretStore` moved to the new companion package `dart_pdf_editor_secure_storage`, and `dart_pdf_editor` no longer depends on `flutter_secure_storage`. A view-only app no longer ships its native plugins; on Linux that removes the `libsecret` build and runtime dependency. Apps that use either store add `dart_pdf_editor_secure_storage` and import `package:dart_pdf_editor_secure_storage/dart_pdf_editor_secure_storage.dart`; the constructors are unchanged. `PdfIdentityStore`, `PdfFormSecretStore` and the in-memory stores stay in `dart_pdf_editor`.
 
 ## 16.3.0

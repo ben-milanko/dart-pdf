@@ -1,55 +1,61 @@
-import 'package:dart_pdf_editor/dart_pdf_editor.dart';
+import 'dart:typed_data';
+
 import 'package:dart_pdf_editor/compression_worker.dart';
-import 'package:flutter/foundation.dart';
-import 'package:material_ui/material_ui.dart';
+import 'package:dart_pdf_editor/dart_pdf_editor.dart'
+    show PdfDialogSubmit, showPdfDialog;
 import 'package:intl/intl.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:pdf_document/pdf_document.dart';
 
-import 'file_io.dart';
-import 'l10n/app_l10n.dart';
-import 'l10n/app_localizations.dart';
+import '../l10n/dart_pdf_optimizer_localizations.dart';
+import 'optimizer_l10n.dart';
 
-/// An injectable worker for the reduce-file-size dialog.
-typedef PdfCompressionRunner = Future<PdfCompressionResult> Function(
+/// Runs one optimisation. Inject one into [showPdfOptimizerDialog] to replace
+/// the background worker (tests, a server round-trip, a custom isolate pool).
+typedef PdfOptimizerRunner = Future<PdfCompressionResult> Function(
   Uint8List bytes,
   PdfCompressionOptions options,
 );
 
-/// Runs optimisation off the UI thread on native platforms and the web.
-Future<PdfCompressionResult> reducePdfBytes(
+/// What the host's save callback did with the optimised copy.
+class PdfOptimizerSaveOutcome {
+  const PdfOptimizerSaveOutcome._(this.saved, this.message);
+
+  /// The copy was written; the dialog closes.
+  const PdfOptimizerSaveOutcome.saved() : this._(true, null);
+
+  /// The user dismissed the save picker; the report stays up for another try.
+  const PdfOptimizerSaveOutcome.cancelled() : this._(false, null);
+
+  /// Saving failed; [message] is shown in the dialog, which stays open.
+  const PdfOptimizerSaveOutcome.failed(String message) : this._(false, message);
+
+  final bool saved;
+  final String? message;
+}
+
+/// Saves the optimised copy. [suggestedName] comes from
+/// [optimizedPdfFileName]; the host owns the platform save flow (file
+/// picker, download, share sheet).
+typedef PdfOptimizerSaveCopy = Future<PdfOptimizerSaveOutcome> Function(
+  BuildContext context,
   Uint8List bytes,
-  PdfCompressionOptions options,
-) =>
+  String suggestedName,
+);
+
+/// Optimises [bytes] off the UI thread: a dedicated isolate on native
+/// platforms, a dedicated Web Worker on the web (the host must bundle the
+/// DartPDF worker script - see `PdfCompressionTask`).
+Future<PdfCompressionResult> optimizePdfInBackground(
+  Uint8List bytes, [
+  PdfCompressionOptions options = const PdfCompressionOptions(),
+]) =>
     PdfCompressionTask.start(bytes, options: options).result;
 
-/// Optimizes a fixed revision and offers a separate save dialog for its copy.
-/// Closing/cancelling stops the worker. Neither a run
-/// nor saving its result replaces the open document or its undo history.
-Future<void> showReduceFileSizeDialog(
-  BuildContext context, {
-  required Uint8List bytes,
-  required String title,
-  required bool hasSignatures,
-  required Future<SaveResult> Function(
-    BuildContext context,
-    Uint8List bytes,
-    String suggestedName,
-  ) saveCopy,
-  PdfCompressionRunner? runner,
-}) =>
-    showPdfDialog<void>(
-      context: context,
-      barrierDismissible: false,
-      builder: (_) => _ReduceFileSizeDialog(
-        bytes: bytes,
-        title: title,
-        hasSignatures: hasSignatures,
-        runner: runner,
-        saveCopy: saveCopy,
-      ),
-    );
-
-String reducedPdfFileName(String title) {
+/// The file name offered for the optimised copy of a document titled
+/// [title]: `Report.pdf` → `Report-reduced.pdf`. Never the original name, so
+/// a hurried save cannot overwrite the source.
+String optimizedPdfFileName(String title) {
   var stem = title.trim();
   if (stem.toLowerCase().endsWith('.pdf')) {
     stem = stem.substring(0, stem.length - 4).trim();
@@ -57,11 +63,50 @@ String reducedPdfFileName(String title) {
   return '${stem.isEmpty ? 'document' : stem}-reduced.pdf';
 }
 
-class _ReduceFileSizeDialog extends StatefulWidget {
-  const _ReduceFileSizeDialog({
+/// Shows the **Reduce file size** dialog for a fixed revision [bytes].
+///
+/// The user picks a preset (or individual passes under *Advanced*), the
+/// optimiser runs in the background ([runner], default
+/// [optimizePdfInBackground]), and the dialog reports the savings per step
+/// before offering [saveCopy]. Nothing replaces the open document: closing
+/// or cancelling stops the worker, and the result is only ever a copy.
+///
+/// Encrypted documents and partially loaded ones are refused by the
+/// optimiser; check `document.cos.isEncrypted` / `populatedRanges` first if
+/// you want a friendlier message than the dialog's error line. Set
+/// [hasSignatures] for a signed document (`PdfSignature.of(doc).isNotEmpty`):
+/// the user must then consent to invalidating its signatures.
+///
+/// Strings come from [DartPdfOptimizerLocalizations]; add its `delegate` to
+/// your app to translate them (English is used otherwise).
+Future<void> showPdfOptimizerDialog(
+  BuildContext context, {
+  required Uint8List bytes,
+  required String title,
+  required PdfOptimizerSaveCopy saveCopy,
+  bool hasSignatures = false,
+  PdfCompressionPreset initialPreset = PdfCompressionPreset.lossless,
+  PdfOptimizerRunner? runner,
+}) =>
+    showPdfDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => _OptimizerDialog(
+        bytes: bytes,
+        title: title,
+        hasSignatures: hasSignatures,
+        initialPreset: initialPreset,
+        runner: runner,
+        saveCopy: saveCopy,
+      ),
+    );
+
+class _OptimizerDialog extends StatefulWidget {
+  const _OptimizerDialog({
     required this.bytes,
     required this.title,
     required this.hasSignatures,
+    required this.initialPreset,
     required this.runner,
     required this.saveCopy,
   });
@@ -69,22 +114,24 @@ class _ReduceFileSizeDialog extends StatefulWidget {
   final Uint8List bytes;
   final String title;
   final bool hasSignatures;
-  final PdfCompressionRunner? runner;
-  final Future<SaveResult> Function(BuildContext, Uint8List, String) saveCopy;
+  final PdfCompressionPreset initialPreset;
+  final PdfOptimizerRunner? runner;
+  final PdfOptimizerSaveCopy saveCopy;
 
   @override
-  State<_ReduceFileSizeDialog> createState() => _ReduceFileSizeDialogState();
+  State<_OptimizerDialog> createState() => _OptimizerDialogState();
 }
 
-class _ReduceFileSizeDialogState extends State<_ReduceFileSizeDialog> {
-  PdfCompressionPreset _preset = PdfCompressionPreset.lossless;
+class _OptimizerDialogState extends State<_OptimizerDialog> {
+  late PdfCompressionPreset _preset;
   bool _custom = false;
-  bool _recompress = true;
-  bool _unused = true;
-  bool _deduplicate = true;
-  bool _subsetFonts = true;
+  late bool _recompress;
+  late bool _unused;
+  late bool _deduplicate;
+  late bool _subsetFonts;
+  late bool _lineArt;
   double? _dpi;
-  int _quality = 85;
+  late int _quality;
   bool _allowInvalidateSignatures = false;
   bool _running = false;
   bool _saving = false;
@@ -92,6 +139,12 @@ class _ReduceFileSizeDialogState extends State<_ReduceFileSizeDialog> {
   String? _error;
   PdfCompressionTask? _task;
   bool _closing = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _applyPreset(widget.initialPreset);
+  }
 
   void _cancelWork() {
     _closing = true;
@@ -109,24 +162,24 @@ class _ReduceFileSizeDialogState extends State<_ReduceFileSizeDialog> {
     super.dispose();
   }
 
-  void _setPreset(PdfCompressionPreset preset) {
+  void _applyPreset(PdfCompressionPreset preset) {
     final options = preset.options;
-    setState(() {
-      _preset = preset;
-      _custom = false;
-      _recompress = options.recompressStreams;
-      _unused = options.removeUnusedResources;
-      _deduplicate = options.deduplicate;
-      _subsetFonts = options.subsetFonts;
-      _dpi = options.targetDpi;
-      _quality = options.jpegQuality;
-    });
+    _preset = preset;
+    _custom = false;
+    _recompress = options.recompressStreams;
+    _unused = options.removeUnusedResources;
+    _deduplicate = options.deduplicate;
+    _subsetFonts = options.subsetFonts;
+    _lineArt = options.convertScannedLineArt;
+    _dpi = options.targetDpi;
+    _quality = options.jpegQuality;
   }
 
   Future<void> _run() async {
-    final l10n = appL10n(context);
+    final l10n = optimizerL10n(context);
     setState(() {
       _running = true;
+      _result = null;
       _error = null;
     });
     try {
@@ -138,6 +191,7 @@ class _ReduceFileSizeDialogState extends State<_ReduceFileSizeDialog> {
         removeUnusedResources: _unused,
         deduplicate: _deduplicate,
         subsetFonts: _subsetFonts,
+        convertScannedLineArt: _lineArt,
         targetDpi: _dpi,
         jpegQuality: _quality,
         allowInvalidateSignatures: _allowInvalidateSignatures,
@@ -163,8 +217,18 @@ class _ReduceFileSizeDialogState extends State<_ReduceFileSizeDialog> {
     }
   }
 
+  /// Re-runs with scanned line-art conversion switched on, from the report's
+  /// hint.
+  void _convertLineArt() {
+    setState(() {
+      _custom = true;
+      _lineArt = true;
+    });
+    _run();
+  }
+
   Future<void> _saveCopy() async {
-    final l10n = appL10n(context);
+    final l10n = optimizerL10n(context);
     setState(() {
       _saving = true;
       _error = null;
@@ -173,10 +237,10 @@ class _ReduceFileSizeDialogState extends State<_ReduceFileSizeDialog> {
       final saved = await widget.saveCopy(
         context,
         _result!.bytes,
-        reducedPdfFileName(widget.title),
+        optimizedPdfFileName(widget.title),
       );
       if (!mounted) return;
-      if (saved.succeeded) {
+      if (saved.saved) {
         Navigator.of(context).pop();
       } else if (saved.message != null) {
         setState(() => _error = saved.message);
@@ -192,7 +256,7 @@ class _ReduceFileSizeDialogState extends State<_ReduceFileSizeDialog> {
 
   @override
   Widget build(BuildContext context) {
-    final l10n = appL10n(context);
+    final l10n = optimizerL10n(context);
     final result = _result;
     return PopScope(
       canPop: !_saving,
@@ -239,7 +303,8 @@ class _ReduceFileSizeDialogState extends State<_ReduceFileSizeDialog> {
           TextButton(
             key: const ValueKey('reduce-size-cancel'),
             onPressed: _saving ? null : _close,
-            child: Text(result == null ? l10n.cancel : l10n.close),
+            child: Text(
+                result == null ? l10n.reduceSizeCancel : l10n.reduceSizeClose),
           ),
           if (result != null) ...[
             TextButton(
@@ -281,7 +346,7 @@ class _ReduceFileSizeDialogState extends State<_ReduceFileSizeDialog> {
     );
   }
 
-  Widget _settings(AppLocalizations l10n) => Column(
+  Widget _settings(DartPdfOptimizerLocalizations l10n) => Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -304,7 +369,7 @@ class _ReduceFileSizeDialogState extends State<_ReduceFileSizeDialog> {
                     ),
                 ],
                 onChanged: (preset) {
-                  if (preset != null) _setPreset(preset);
+                  if (preset != null) setState(() => _applyPreset(preset));
                 },
               ),
             ),
@@ -327,6 +392,8 @@ class _ReduceFileSizeDialogState extends State<_ReduceFileSizeDialog> {
                   (value) => _deduplicate = value),
               _toggle('fonts', l10n.reduceSizeSubsetFonts, _subsetFonts,
                   (value) => _subsetFonts = value),
+              _toggle('line-art', l10n.reduceSizeLineArt, _lineArt,
+                  (value) => _lineArt = value),
               const SizedBox(height: 12),
               DropdownButtonFormField<double>(
                 // Preset changes must reset the FormField's cached selection.
@@ -341,7 +408,7 @@ class _ReduceFileSizeDialogState extends State<_ReduceFileSizeDialog> {
                   for (final dpi in [72.0, 96.0, 150.0, 300.0, 600.0])
                     DropdownMenuItem(
                       value: dpi,
-                      child: Text(l10n.imgExportDpiValue(dpi.toInt())),
+                      child: Text(l10n.reduceSizeDpiValue(dpi.toInt())),
                     ),
                 ],
                 onChanged: (value) =>
@@ -398,7 +465,8 @@ class _ReduceFileSizeDialogState extends State<_ReduceFileSizeDialog> {
         update();
       });
 
-  Widget _report(AppLocalizations l10n, PdfCompressionResult result) {
+  Widget _report(
+      DartPdfOptimizerLocalizations l10n, PdfCompressionResult result) {
     final locale = Localizations.localeOf(context).toString();
     final number = NumberFormat.decimalPattern(locale);
     String size(int bytes) {
@@ -432,6 +500,20 @@ class _ReduceFileSizeDialogState extends State<_ReduceFileSizeDialog> {
           const SizedBox(height: 8),
           Text(l10n.reduceSizeNoSavings),
         ],
+        if (result.unconvertedLineArtStrokes > 0) ...[
+          const SizedBox(height: 12),
+          Text(
+            l10n.reduceSizeLineArtFound(
+                number.format(result.unconvertedLineArtStrokes)),
+            key: const ValueKey('reduce-size-line-art-hint'),
+          ),
+          const SizedBox(height: 8),
+          OutlinedButton(
+            key: const ValueKey('reduce-size-convert-line-art'),
+            onPressed: _saving ? null : _convertLineArt,
+            child: Text(l10n.reduceSizeConvertLineArt),
+          ),
+        ],
         if (result.steps.isNotEmpty) ...[
           const Divider(height: 24),
           Text(l10n.reduceSizeReportHint),
@@ -447,7 +529,8 @@ class _ReduceFileSizeDialogState extends State<_ReduceFileSizeDialog> {
   }
 }
 
-String _presetLabel(AppLocalizations l10n, PdfCompressionPreset preset) =>
+String _presetLabel(
+        DartPdfOptimizerLocalizations l10n, PdfCompressionPreset preset) =>
     switch (preset) {
       PdfCompressionPreset.lossless => l10n.reduceSizeLossless,
       PdfCompressionPreset.screen => l10n.reduceSizeScreen,
@@ -455,10 +538,12 @@ String _presetLabel(AppLocalizations l10n, PdfCompressionPreset preset) =>
       PdfCompressionPreset.printer => l10n.reduceSizePrinter,
     };
 
-String _stepLabel(AppLocalizations l10n, PdfCompressionKind kind) =>
+String _stepLabel(
+        DartPdfOptimizerLocalizations l10n, PdfCompressionKind kind) =>
     switch (kind) {
       PdfCompressionKind.structure => l10n.reduceSizeStructure,
       PdfCompressionKind.resources => l10n.reduceSizeResources,
+      PdfCompressionKind.lineArt => l10n.reduceSizeLineArtStep,
       PdfCompressionKind.fonts => l10n.reduceSizeFonts,
       PdfCompressionKind.images => l10n.reduceSizeImages,
       PdfCompressionKind.duplicates => l10n.reduceSizeDuplicates,

@@ -15,6 +15,7 @@ void main() {
         removeUnusedResources: false,
         deduplicate: false,
         subsetFonts: false,
+        convertScannedLineArt: true,
         targetDpi: 144.5,
         jpegQuality: 17,
         deflateLevel: 2,
@@ -27,6 +28,7 @@ void main() {
       expect(result.removeUnusedResources, original.removeUnusedResources);
       expect(result.deduplicate, original.deduplicate);
       expect(result.subsetFonts, original.subsetFonts);
+      expect(result.convertScannedLineArt, original.convertScannedLineArt);
       expect(result.targetDpi, original.targetDpi);
       expect(result.jpegQuality, original.jpegQuality);
       expect(result.deflateLevel, original.deflateLevel);
@@ -55,6 +57,9 @@ void main() {
     expect(result.duplicatesRemoved, original.duplicatesRemoved);
     expect(result.fontsSubset, original.fontsSubset);
     expect(result.imagesRecompressed, original.imagesRecompressed);
+    expect(result.lineArtConverted, original.lineArtConverted);
+    expect(
+        result.unconvertedLineArtStrokes, original.unconvertedLineArtStrokes);
     expect(result.bytesSaved, original.bytesSaved);
     expect(result.ratio, original.ratio);
     expect(result.warnings, original.warnings);
@@ -143,6 +148,8 @@ PdfCompressionResult _result() => PdfCompressionResult(
       duplicatesRemoved: 13,
       fontsSubset: 5,
       imagesRecompressed: 3,
+      lineArtConverted: 2,
+      unconvertedLineArtStrokes: 7,
       steps: [
         for (final kind in PdfCompressionKind.values)
           PdfCompressionStep(

@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- `PdfCompressionOptions.convertScannedLineArt` rebuilds scanned drawings stored as one hairline vector stroke per pixel run (raster-to-vector scan output, often hundreds of thousands of `m l S` strokes on a page) as 1-bit image masks. Visually lossless at the scan's resolution, so it is opt-in: on in the Screen, eBook and Print presets. A 1.7 MB single-page A3 drawing goes to 160 KB. Off, the optimiser still counts such strokes in `PdfCompressionResult.unconvertedLineArtStrokes`. New `PdfCompressionKind.lineArt` step and `PdfCompressionResult.lineArtConverted`.
+- The image pass no longer reports `/ImageMask` stencils as preserved images. They were never candidates.
+
 ## 16.3.0
 
 - Add `PdfEditor.resizePages`, which resizes pages to a new paper size as displayed, either scaling the content to fit or keeping its size. Content streams stay byte-identical (a clip-and-transform prologue wraps them) and annotations follow the content.

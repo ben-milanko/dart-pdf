@@ -225,6 +225,10 @@ jobs:
         working-directory: packages/dart_pdf_tabs
         run: flutter test
 
+      - name: Test dart_pdf_optimizer
+        working-directory: packages/dart_pdf_optimizer
+        run: flutter test
+
       - name: Test dart_pdf_editor_secure_storage
         working-directory: packages/dart_pdf_editor_secure_storage
         run: flutter test

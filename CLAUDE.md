@@ -476,6 +476,15 @@ The app's browser-style tabs (strip, overview grid, `DocumentTabs` model,
 can reuse them; the app keeps only its extras (cross-window drag, hover
 previews, menus) and wires them through `DocumentTabStrip.tabBuilder` - see
 doc/dev-log/2026-11-26-dart-pdf-tabs-package.md.
+The **Reduce file size** dialog likewise lives in `packages/dart_pdf_optimizer`
+(`showPdfOptimizerDialog`, own `DartPdfOptimizerLocalizations`, host save
+callback returning `PdfOptimizerSaveOutcome`); the engine stays
+`PdfCompressor` in pdf_document and the worker stays in dart_pdf_editor
+(`compression_worker.dart`, protocol version bumped with every new option).
+Its opt-in `convertScannedLineArt` pass (`compressor_line_art.dart`) rebuilds
+scan-vectorizer output - one hairline `m l S` per pixel run - as 1-bit
+`/ImageMask`s, splicing the stream via `ContentOperationCursor.offset`; see
+doc/dev-log/2026-12-04-scanned-line-art-optimizer-package.md.
 Page management UI: `PdfThumbnailSidebar` (editing_thumbnails.dart) -
 display-list thumbnails (`renderPicture` replayed scaled, no
 rasterization), tap to jump, long-press drag to reorder

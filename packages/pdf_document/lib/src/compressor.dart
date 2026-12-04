@@ -4,6 +4,7 @@ import 'package:pdf_cos/pdf_cos.dart';
 
 import 'compressor_fonts.dart';
 import 'compressor_images.dart';
+import 'compressor_line_art.dart';
 import 'compressor_resources.dart';
 import 'document.dart';
 import 'signature.dart';
@@ -15,6 +16,7 @@ class PdfCompressionOptions {
     this.removeUnusedResources = true,
     this.deduplicate = true,
     this.subsetFonts = true,
+    this.convertScannedLineArt = false,
     this.targetDpi,
     this.jpegQuality = 85,
     this.deflateLevel = 9,
@@ -25,6 +27,13 @@ class PdfCompressionOptions {
   final bool removeUnusedResources;
   final bool deduplicate;
   final bool subsetFonts;
+
+  /// Rebuilds scanned drawings that a raster-to-vector converter stored as
+  /// hundreds of thousands of hairline strokes (one per run of black pixels)
+  /// as 1-bit image masks. Visually lossless at the scan's resolution but not
+  /// pixel-identical, so it is opt-in. When off, the optimiser still counts
+  /// such strokes in [PdfCompressionResult.unconvertedLineArtStrokes].
+  final bool convertScannedLineArt;
 
   /// Null preserves image samples. Otherwise reduces eligible colour/gray
   /// images to this resolution at their largest placement in the document.
@@ -53,13 +62,23 @@ enum PdfCompressionPreset {
 
   PdfCompressionOptions get options => switch (this) {
         lossless => const PdfCompressionOptions(),
-        screen => const PdfCompressionOptions(targetDpi: 72, jpegQuality: 60),
-        ebook => const PdfCompressionOptions(targetDpi: 150, jpegQuality: 75),
-        printer => const PdfCompressionOptions(targetDpi: 300, jpegQuality: 90),
+        screen => const PdfCompressionOptions(
+            targetDpi: 72, jpegQuality: 60, convertScannedLineArt: true),
+        ebook => const PdfCompressionOptions(
+            targetDpi: 150, jpegQuality: 75, convertScannedLineArt: true),
+        printer => const PdfCompressionOptions(
+            targetDpi: 300, jpegQuality: 90, convertScannedLineArt: true),
       };
 }
 
-enum PdfCompressionKind { structure, resources, fonts, images, duplicates }
+enum PdfCompressionKind {
+  structure,
+  resources,
+  lineArt,
+  fonts,
+  images,
+  duplicates,
+}
 
 /// Exact sequential file-size accounting, including writer overhead.
 class PdfCompressionStep {
@@ -76,6 +95,7 @@ class PdfCompressionStep {
   String get label => switch (kind) {
         PdfCompressionKind.structure => 'Document structure and streams',
         PdfCompressionKind.resources => 'Unused resources',
+        PdfCompressionKind.lineArt => 'Scanned line art',
         PdfCompressionKind.fonts => 'Font subsetting',
         PdfCompressionKind.images => 'Image optimisation',
         PdfCompressionKind.duplicates => 'Duplicate resources',
@@ -96,6 +116,8 @@ class PdfCompressionResult {
     this.duplicatesRemoved = 0,
     this.fontsSubset = 0,
     this.imagesRecompressed = 0,
+    this.lineArtConverted = 0,
+    this.unconvertedLineArtStrokes = 0,
     this.steps = const [],
     this.warnings = const [],
   });
@@ -111,6 +133,15 @@ class PdfCompressionResult {
   final int duplicatesRemoved;
   final int fontsSubset;
   final int imagesRecompressed;
+
+  /// Scanned drawings rebuilt from vector strokes as images.
+  final int lineArtConverted;
+
+  /// Strokes of scanned drawings found but left as vectors because
+  /// [PdfCompressionOptions.convertScannedLineArt] was off. Non-zero means
+  /// re-running with it on would likely shrink the file a lot; hosts can
+  /// offer that.
+  final int unconvertedLineArtStrokes;
 
   /// Empty when no smaller file was found. Otherwise these savings sum to
   /// [bytesSaved]. Structural framing can cost bytes on very small inputs.
@@ -208,6 +239,8 @@ class PdfCompressor {
     }
 
     var resources = 0;
+    var lineArt = 0;
+    var unconvertedLineArt = 0;
     var fonts = 0;
     var images = 0;
     var duplicates = 0;
@@ -218,6 +251,17 @@ class PdfCompressor {
           changed: result.resourcesRemoved > 0)) {
         resources = result.resourcesRemoved;
       }
+    }
+    if (options.convertScannedLineArt) {
+      final result =
+          convertPdfScannedLineArt(working, deflateLevel: options.deflateLevel);
+      if (finishPass(PdfCompressionKind.lineArt,
+          changed: result.drawingsConverted > 0)) {
+        lineArt = result.drawingsConverted;
+      }
+    } else {
+      unconvertedLineArt =
+          convertPdfScannedLineArt(working, apply: false).strokesReplaced;
     }
     if (options.subsetFonts) {
       final result = subsetPdfFonts(working);
@@ -263,6 +307,8 @@ class PdfCompressor {
       resourcesRemoved: smaller ? resources : 0,
       fontsSubset: smaller ? fonts : 0,
       imagesRecompressed: smaller ? images : 0,
+      lineArtConverted: smaller ? lineArt : 0,
+      unconvertedLineArtStrokes: unconvertedLineArt,
       duplicatesRemoved: smaller ? duplicates : 0,
       steps: smaller ? List.unmodifiable(steps) : const [],
       warnings: List.unmodifiable(warnings.toSet()),

@@ -140,7 +140,7 @@ void main() {
           actual.steps.fold<int>(0, (sum, step) => sum + step.bytesSaved));
       if (options.targetDpi != null) {
         expect(actual.warnings, isNotEmpty,
-            reason: 'the mask preservation warning must cross the boundary');
+            reason: 'the image preservation warning must cross the boundary');
         expect(actual.resourcesRemoved, greaterThan(0));
         expect(actual.duplicatesRemoved, greaterThan(0));
       } else {
@@ -183,8 +183,8 @@ void main() {
   }
 }
 
-/// A real PDF with a large reachable stream, an unused resource, and two
-/// identical masks. The stream exercises deflate without spending the test's
+/// A real PDF with a large reachable stream, an unused resource, two
+/// identical masks, and a 1-bit gray image the image pass cannot process. The stream exercises deflate without spending the test's
 /// time constructing millions of drawing operators. Small versions also cover
 /// resource pruning, deduplication, and image-preservation warning transport.
 Uint8List _compressionPdf({int payloadLength = 32 * 1024}) {
@@ -220,12 +220,24 @@ Uint8List _compressionPdf({int payloadLength = 32 * 1024}) {
         'First': mask(),
         'Second': mask(),
         'Unused': mask(),
+        // Bitonal gray: preserved by the image pass, with a warning.
+        'Bitonal': builder.add(CosStream(
+          CosDictionary({
+            'Type': const CosName('XObject'),
+            'Subtype': const CosName('Image'),
+            'Width': const CosInteger(64),
+            'Height': const CosInteger(64),
+            'ColorSpace': const CosName('DeviceGray'),
+            'BitsPerComponent': const CosInteger(1),
+          }),
+          Uint8List(512)..fillRange(0, 512, 0x33),
+        )),
       }),
     }),
     'Contents': builder.add(CosStream(
         CosDictionary(),
         Uint8List.fromList(
-            'q 64 0 0 64 0 0 cm /First Do /Second Do Q'.codeUnits))),
+            'q 64 0 0 64 0 0 cm /First Do /Second Do /Bitonal Do Q'.codeUnits))),
   }));
   pages['Kids'] = CosArray([page]);
   pages['Count'] = const CosInteger(1);
