@@ -35,6 +35,20 @@ updates. Use `storeflight metadata` only for a reviewed, deliberate metadata
 change; check active tests first. For the first store release without a live
 listing, use an explicitly reviewed `release_listing_policy: sync` bootstrap.
 
+## Microsoft Store What's New
+
+For every Windows application release, update
+`release-notes/<version>-stores.txt` and
+`packaging/msstore/listing/en-US.json` with the same version-matched text.
+Both Windows upload workflows check those files and create a draft only.
+In Partner Center, open the exact DartPDF production draft, check that its
+MSIX is `<version>.0`, paste the approved text into **What's new in this
+version**, save and reopen the same draft to verify the text before submitting
+it for certification. Preserve other listing fields, existing locales and
+publish controls. Do not recreate a draft to update its notes. After release,
+verify the same submission is public and read the notes back. Package-only and
+beta releases must not overwrite the public listing.
+
 ## Version source
 
 `app/pubspec.yaml` `version:` is the single source of truth (`X.Y.Z+build`).
