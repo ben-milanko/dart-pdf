@@ -29,6 +29,19 @@ void main() {
           'active at drawPage on sheet 3 of 12 after 1250 ms (direct, vector)');
     });
 
+    test('splits preparation from spooling once the job was submitted', () {
+      final trace = PrintJobTrace.parse(
+          'v1;state=active;stage=drawPage;page=87;pages=87;route=direct;'
+          'format=vector;started=1000;submitted=61000;updated=181000')!;
+      expect(trace.submitted,
+          DateTime.fromMillisecondsSinceEpoch(61000, isUtc: true));
+      expect(trace.toJson()['submitted'], trace.submitted!.toIso8601String());
+      expect(
+          trace.describe(),
+          'active at drawPage on sheet 87 of 87 after 180000 ms '
+          '(60000 ms preparing, 120000 ms spooling) (direct, vector)');
+    });
+
     test('a record that stops while receiving never reached Windows', () {
       final trace = PrintJobTrace.parse(
           'v1;state=active;stage=receiving;page=4;pages=0;route=direct;'

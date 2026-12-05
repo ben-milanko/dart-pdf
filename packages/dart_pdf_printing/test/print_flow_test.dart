@@ -239,4 +239,73 @@ void main() {
     expect(find.byType(PrintPreviewDialog), findsNothing);
     expect(calls, isEmpty);
   });
+
+  testWidgets(
+      'a direct job keeps its progress dialog until the spool ends and can '
+      'be cancelled there (#1377)', (tester) async {
+    // Completed from the channel handler, so made inside runAsync below.
+    late Completer<bool> spooled;
+    late Completer<void> submitted;
+    final methods = <String>[];
+    var sent = 0;
+    PrintDialogResult? outcome;
+    binding.defaultBinaryMessenger.setMockMethodCallHandler(channel,
+        (call) async {
+      methods.add(call.method);
+      switch (call.method) {
+        case 'beginJob':
+          return {'vector': true, 'spoolProgress': true};
+        case 'endJob':
+          if (!submitted.isCompleted) submitted.complete();
+          return spooled.future;
+        case 'jobProgress':
+          return {'stage': 'drawPage', 'sent': sent, 'sheets': 3};
+        case 'cancelJob':
+          if (!spooled.isCompleted) spooled.complete(false);
+          return null;
+      }
+      return true;
+    });
+    await tester.pumpWidget(MaterialApp(
+      localizationsDelegates: const [
+        DartPdfPrintingLocalizations.delegate,
+        ...GlobalMaterialLocalizations.delegates,
+      ],
+      supportedLocales: DartPdfPrintingLocalizations.supportedLocales,
+      home: const Scaffold(),
+    ));
+    final hostContext = tester.element(find.byType(Scaffold));
+    late Future<void> pending;
+    await tester.runAsync(() async {
+      spooled = Completer<bool>();
+      submitted = Completer<void>();
+      pending = printPdfWithProgress(hostContext,
+              bytes: buildMultiPagePdf(3),
+              title: 'Report',
+              destination: const PrintDestination(printer: 'Office'))
+          .then((value) => outcome = value);
+      await submitted.future.timeout(const Duration(seconds: 10));
+      sent = 2;
+      // Let a poll land.
+      await Future<void>.delayed(const Duration(milliseconds: 400));
+    });
+    await tester.pump();
+    // Every sheet was prepared, yet the dialog stays up for the spool.
+    expect(find.byType(PrintProgressDialog), findsOneWidget);
+    expect(find.text('Sending page 3 of 3 to the printer…'), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('print-progress-cancel')));
+    await tester.pump();
+    expect(find.text('Canceling…'), findsOneWidget);
+    await tester.runAsync(() async {
+      for (var i = 0; i < 100 && outcome == null; i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 10));
+      }
+      await pending;
+    });
+    await tester.pumpAndSettle();
+    expect(outcome, PrintDialogResult.cancelled);
+    expect(methods, contains('cancelJob'));
+    expect(find.byType(PrintProgressDialog), findsNothing);
+  });
 }

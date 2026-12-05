@@ -4,7 +4,9 @@
 
 #include <exception>
 #include <functional>
+#include <memory>
 #include <optional>
+#include <string>
 #include <thread>
 
 namespace dart_pdf_printing {
@@ -330,6 +332,9 @@ void DartPdfPrintingPlugin::HandleMethodCall(
     result->Success(flutter::EncodableValue(flutter::EncodableMap{
         {flutter::EncodableValue("dpi"), flutter::EncodableValue(300)},
         {flutter::EncodableValue("vector"), flutter::EncodableValue(true)},
+        // endJob spools on a worker and answers jobProgress meanwhile.
+        {flutter::EncodableValue("spoolProgress"),
+         flutter::EncodableValue(true)},
     }));
   } else if (call.method_name() == "printPage") {
     const flutter::EncodableValue* image_value =
@@ -355,13 +360,34 @@ void DartPdfPrintingPlugin::HandleMethodCall(
     result->Success(
         flutter::EncodableValue(native_printer_.AddVectorPage(*page)));
   } else if (call.method_name() == "endJob") {
-    const HWND owner = OwnerWindow();
-    const bool printed = native_printer_.End(owner);
-    if (!printed && !native_printer_.error().empty()) {
-      result->Error("print_failed", native_printer_.error());
-    } else {
-      result->Success(flutter::EncodableValue(printed));
-    }
+    // Answers when the job leaves the spool, from the worker thread that ran
+    // it: the reply is thread-safe (see RunPrinterQueryAsync). Until then
+    // the platform thread stays free to pump the window and to answer
+    // jobProgress/cancelJob (#1377).
+    auto reply =
+        std::shared_ptr<flutter::MethodResult<flutter::EncodableValue>>(
+            std::move(result));
+    native_printer_.End(
+        OwnerWindow(), [reply](bool printed, const std::string& error) {
+          if (!printed && !error.empty()) {
+            reply->Error("print_failed", error);
+          } else {
+            reply->Success(flutter::EncodableValue(printed));
+          }
+        });
+  } else if (call.method_name() == "jobProgress") {
+    // The spooling job's stage and finished sheets, for the progress dialog.
+    const auto progress = native_printer_.progress();
+    result->Success(flutter::EncodableValue(flutter::EncodableMap{
+        {flutter::EncodableValue("running"),
+         flutter::EncodableValue(progress.running)},
+        {flutter::EncodableValue("stage"),
+         flutter::EncodableValue(Utf8FromUtf16(progress.stage.c_str()))},
+        {flutter::EncodableValue("sent"),
+         flutter::EncodableValue(static_cast<int64_t>(progress.sent))},
+        {flutter::EncodableValue("sheets"),
+         flutter::EncodableValue(static_cast<int64_t>(progress.sheets))},
+    }));
   } else if (call.method_name() == "printJobDiagnostics") {
     // Stage breadcrumbs for the last job, and the last one a crash cut short
     // (#1353). Contains no document name, path or printer name.

@@ -3,7 +3,11 @@
 
 #include <windows.h>
 
+#include <atomic>
 #include <cstdint>
+#include <functional>
+#include <memory>
+#include <mutex>
 #include <optional>
 #include <string>
 #include <vector>
@@ -22,6 +26,38 @@
 // One job at a time per instance. Not thread-safe: keep each instance on one
 // thread. Interactive printing and driver properties run on the platform/UI
 // thread; non-prompting background queries use their own separate instances.
+// End() hands the accumulated job to a worker thread of its own (#1377): the
+// instance keeps only a PrintSpoolStatus to poll and cancel it through.
+
+// The live state of a job whose sheets are being spooled on a worker thread,
+// shared between that worker and the platform thread: the platform thread
+// polls it for the progress dialog and requests cancellation through it; the
+// worker publishes its stage and the sheets it has finished.
+class PrintSpoolStatus {
+ public:
+  void SetStage(const wchar_t* name) {
+    std::lock_guard<std::mutex> lock(mutex_);
+    stage_ = name;
+  }
+  std::wstring stage() const {
+    std::lock_guard<std::mutex> lock(mutex_);
+    return stage_;
+  }
+
+  // Sheets in the job, copies and blank backs included.
+  std::atomic<size_t> sheets{0};
+  // Sheets the driver has finished (EndPage returned).
+  std::atomic<size_t> sent{0};
+  // Set by the platform thread; the worker aborts at the next sheet boundary.
+  std::atomic<bool> cancel_requested{false};
+  // Cleared by the worker just before it replies.
+  std::atomic<bool> running{true};
+
+ private:
+  mutable std::mutex mutex_;
+  std::wstring stage_;
+};
+
 // Crash-durable breadcrumbs for one print job (#1353). Each stage is written
 // to HKCU before the work it names starts, so if a printer or graphics driver
 // takes the process down mid-job the last stage reached survives for the next
@@ -42,6 +78,10 @@ class PrintJournal {
 
   PrintJournal(const PrintJournal&) = delete;
   PrintJournal& operator=(const PrintJournal&) = delete;
+  // Moving hands a job's record to the thread that finishes it; the source is
+  // left inactive.
+  PrintJournal(PrintJournal&& other) noexcept;
+  PrintJournal& operator=(PrintJournal&& other) noexcept;
 
   // Starts recording a new job. A previous record still `active` - its
   // process never finished it - is first preserved as the interrupted record.
@@ -51,8 +91,16 @@ class PrintJournal {
   // to begin. A no-op when no job is being recorded.
   void Stage(const wchar_t* stage, size_t page = 0);
 
-  // Records the job's sheet count and page format once all pages arrived.
+  // Records the job's sheet count and page format once all pages arrived,
+  // and when (the record's `submitted` time splits sheet preparation in the
+  // app from the native spool).
   void Submitted(size_t pages, bool vector);
+
+  // Mirrors every later stage into |status|, even when the registry is
+  // unavailable, for the live progress poll.
+  void Track(std::shared_ptr<PrintSpoolStatus> status) {
+    status_ = std::move(status);
+  }
 
   // Ends the record with |state| (`printed`, `cancelled` or `failed`),
   // keeping the last stage reached.
@@ -73,6 +121,8 @@ class PrintJournal {
   size_t page_ = 0;
   size_t pages_ = 0;
   uint64_t started_ms_ = 0;
+  uint64_t submitted_ms_ = 0;
+  std::shared_ptr<PrintSpoolStatus> status_;
 };
 
 class NativePrinter {
@@ -148,22 +198,62 @@ class NativePrinter {
   // printer DC in End(). Returns true.
   bool AddVectorPage(const std::vector<uint8_t>& stream);
 
-  // Spools directly when Begin received a printer, otherwise preserves the
-  // legacy system dialog. False with an empty error means user cancellation;
-  // failures set error(). Clears the job either way.
-  bool End(HWND owner);
+  // How a job ended: |printed|, or not with an empty |error| for a
+  // cancellation (the system dialog dismissed, or Cancel() during the spool).
+  using EndCallback =
+      std::function<void(bool printed, const std::string& error)>;
 
-  // Discards the accumulated pages without printing.
+  // Submits the job and clears it here. Spools directly when Begin received a
+  // printer, otherwise first shows the legacy system dialog - on this thread,
+  // owned by |owner|. The printer DC, every sheet, EndDoc and cleanup then run
+  // on a worker thread, so the window keeps pumping (and the app's progress
+  // dialog keeps drawing) however long the driver takes. |done| runs exactly
+  // once: on the worker, or before End returns when the job ends early. It
+  // must be safe to call from any thread.
+  void End(HWND owner, EndCallback done);
+
+  // Discards the accumulated pages without printing. A job already spooling
+  // is asked to abort at its next sheet; its End callback reports the
+  // cancellation (or whatever the driver did first).
   void Cancel();
 
-  // Whether a job is between Begin and End/Cancel in this process.
-  bool job_active() const { return journal_.active(); }
+  // Whether a job is between Begin and End/Cancel in this process, or still
+  // spooling on its worker.
+  bool job_active() const { return journal_.active() || spooling(); }
+
+  // Whether an earlier job's worker is still spooling. Begin refuses a new
+  // job until it finishes.
+  bool spooling() const { return spooling_ != nullptr && spooling_->running; }
+
+  struct Progress {
+    bool running = false;
+    std::wstring stage;
+    size_t sent = 0;
+    size_t sheets = 0;
+  };
+
+  // The spooling job's live progress; `running` false when there is none.
+  Progress progress() const;
 
  private:
   // One accumulated page: raster bytes to decode, or a vector op stream.
   struct Page {
     std::vector<uint8_t> bytes;
     bool is_vector = false;
+  };
+
+  // Everything one submitted job needs, owned by the thread spooling it.
+  struct Job {
+    std::vector<Page> pages;
+    std::wstring name;
+    bool prepared = false;
+    std::wstring printer;
+    std::vector<uint8_t> mode;
+    // From the system dialog; null for a direct job, whose worker creates it.
+    HDC hdc = nullptr;
+    bool print_to_file = false;
+    std::string error;
+    PrintJournal journal;
   };
 
   std::wstring doc_name_;
@@ -173,9 +263,16 @@ class NativePrinter {
   std::vector<uint8_t> driver_mode_;
   std::string error_;
   PrintJournal journal_;
+  std::shared_ptr<PrintSpoolStatus> spooling_;
 
-  // End's body: spools |pages_|. End records the outcome around it.
-  bool Spool(HWND owner);
+  // The legacy route's Windows print dialog (platform thread). Fills |job|'s
+  // DC, print-to-file flag and the selected DEVMODE. False with an empty
+  // error when the user dismissed it.
+  static bool ChooseSystemPrinter(HWND owner, Job* job);
+
+  // Spools |job| onto its printer: the worker thread's half of End. Never
+  // touches the NativePrinter, which may be destroyed meanwhile.
+  static bool Spool(Job* job, PrintSpoolStatus* status);
 };
 
 #endif  // RUNNER_NATIVE_PRINT_H_

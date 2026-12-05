@@ -22,6 +22,21 @@ class DartPdfPrintingLocalizationsEn extends DartPdfPrintingLocalizations {
   }
 
   @override
+  String printDlgSending(int sent, int total) {
+    return 'Sending page $sent of $total to the printer…';
+  }
+
+  @override
+  String get printDlgSendingUnknown => 'Sending to the printer…';
+
+  @override
+  String get printDlgCancelling => 'Canceling…';
+
+  @override
+  String get printDlgNotResponding =>
+      'The printer isn\'t responding. Cancel stops waiting; anything already sent may stay in the print queue.';
+
+  @override
   String get printDlgTitle => 'Printing';
 
   @override
@@ -376,6 +391,21 @@ class DartPdfPrintingLocalizationsEnAu extends DartPdfPrintingLocalizationsEn {
   }
 
   @override
+  String printDlgSending(int sent, int total) {
+    return 'Sending page $sent of $total to the printer…';
+  }
+
+  @override
+  String get printDlgSendingUnknown => 'Sending to the printer…';
+
+  @override
+  String get printDlgCancelling => 'Cancelling…';
+
+  @override
+  String get printDlgNotResponding =>
+      'The printer isn\'t responding. Cancel stops waiting; anything already sent may stay in the print queue.';
+
+  @override
   String get printDlgTitle => 'Printing';
 
   @override
@@ -728,6 +758,21 @@ class DartPdfPrintingLocalizationsEnGb extends DartPdfPrintingLocalizationsEn {
   String printDlgRendering(int rendered, int total) {
     return 'Rendering page $rendered of $total…';
   }
+
+  @override
+  String printDlgSending(int sent, int total) {
+    return 'Sending page $sent of $total to the printer…';
+  }
+
+  @override
+  String get printDlgSendingUnknown => 'Sending to the printer…';
+
+  @override
+  String get printDlgCancelling => 'Cancelling…';
+
+  @override
+  String get printDlgNotResponding =>
+      'The printer isn\'t responding. Cancel stops waiting; anything already sent may stay in the print queue.';
 
   @override
   String get printDlgTitle => 'Printing';

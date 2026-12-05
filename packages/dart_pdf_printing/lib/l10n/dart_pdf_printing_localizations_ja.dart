@@ -22,6 +22,21 @@ class DartPdfPrintingLocalizationsJa extends DartPdfPrintingLocalizations {
   }
 
   @override
+  String printDlgSending(int sent, int total) {
+    return '$total ページ中 $sent ページ目をプリンターに送信しています…';
+  }
+
+  @override
+  String get printDlgSendingUnknown => 'プリンターに送信しています…';
+
+  @override
+  String get printDlgCancelling => 'キャンセルしています…';
+
+  @override
+  String get printDlgNotResponding =>
+      'プリンターが応答していません。キャンセルすると待機を中止します。送信済みの内容は印刷キューに残る場合があります。';
+
+  @override
   String get printDlgTitle => '印刷中';
 
   @override

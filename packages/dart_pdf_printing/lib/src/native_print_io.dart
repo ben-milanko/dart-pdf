@@ -1,7 +1,10 @@
+import 'dart:async';
+
 import 'package:dart_pdf_editor/dart_pdf_editor.dart';
 import 'package:flutter/services.dart';
 import 'package:pdf_document/pdf_document.dart' show PdfPage;
 
+import 'print_job.dart';
 import 'print_printer.dart';
 import 'print_result.dart';
 
@@ -47,15 +50,35 @@ final _activeChannels = <String>{};
 /// [destination] submits directly to that Windows queue with no system print
 /// dialog. A missing queue or spool failure propagates to the caller.
 ///
+/// [onSending] reports the hand-off once every sheet has been prepared, which
+/// is where a long job spends its last stretch: the runner replays every
+/// sheet onto the printer (#1377). It fires once as `endJob` starts and, on a
+/// runner that spools off its UI thread and says so in `beginJob`
+/// (`spoolProgress: true`, Windows), again every [spoolPollInterval] with the
+/// sheets sent so far, flagged `stalled` once nothing has moved for
+/// [stallAfter].
+///
+/// [cancellation] stops the job: before the next sheet while preparing, or by
+/// asking the runner to abandon the spool. When the runner has not settled
+/// [cancelGrace] after that request (a printer driver stuck in a call), this
+/// stops waiting and throws a [PlatformException] coded
+/// [printNotRespondingCode]: the job may still be in the print queue.
+///
 /// Returns [PrintDialogResult.cancelled] when the runner reports that the user
-/// dismissed its print dialog (`printPdf` or `endJob` answering `false`).
+/// dismissed its print dialog (`printPdf` or `endJob` answering `false`), or
+/// after [cancellation] stopped the job.
 Future<PrintDialogResult> printDocumentPages(
   Uint8List pdfBytes, {
   required String name,
   MethodChannel channel = _channel,
   void Function(int rendered, int total)? onProgress,
+  void Function(PrintSpoolProgress progress)? onSending,
+  PrintJobCancellation? cancellation,
   bool useDocumentPageSize = false,
   PrintDestination? destination,
+  Duration spoolPollInterval = const Duration(milliseconds: 250),
+  Duration stallAfter = const Duration(seconds: 45),
+  Duration cancelGrace = const Duration(seconds: 5),
 }) async {
   if (!_activeChannels.add(channel.name)) {
     throw PlatformException(
@@ -67,8 +90,13 @@ Future<PrintDialogResult> printDocumentPages(
         name: name,
         channel: channel,
         onProgress: onProgress,
+        onSending: onSending,
+        cancellation: cancellation,
         useDocumentPageSize: useDocumentPageSize,
-        destination: destination);
+        destination: destination,
+        spoolPollInterval: spoolPollInterval,
+        stallAfter: stallAfter,
+        cancelGrace: cancelGrace);
   } finally {
     _activeChannels.remove(channel.name);
   }
@@ -79,8 +107,13 @@ Future<PrintDialogResult> _printDocumentPages(
   required String name,
   required MethodChannel channel,
   void Function(int rendered, int total)? onProgress,
+  void Function(PrintSpoolProgress progress)? onSending,
+  PrintJobCancellation? cancellation,
   required bool useDocumentPageSize,
   PrintDestination? destination,
+  required Duration spoolPollInterval,
+  required Duration stallAfter,
+  required Duration cancelGrace,
 }) async {
   // Prepared jobs are ordinary PDFs. Tell PDF-native runners the first sheet's
   // dimensions without making Android parse or rasterise another copy. Desktop
@@ -132,6 +165,7 @@ Future<PrintDialogResult> _printDocumentPages(
     },
   );
   final vector = info?['vector'] == true;
+  final reportsSpool = info?['spoolProgress'] == true;
   final dpi = _resolveDpi(info);
   // Copies are laid out by the print options as repeated page dictionaries
   // that share one content stream, so 10 copies of a 2-page file arrive as
@@ -151,6 +185,7 @@ Future<PrintDialogResult> _printDocumentPages(
   var cachedBytes = 0;
   try {
     for (var i = 0; i < document.pageCount; i++) {
+      if (cancellation?.isCancelled ?? false) throw const _Cancelled();
       final key = keys[i];
       final left = remaining[key] = remaining[key]! - 1;
       var bytes = left == 0 ? encoded.remove(key) : encoded[key];
@@ -192,9 +227,27 @@ Future<PrintDialogResult> _printDocumentPages(
         onProgress?.call(seen.length, total);
       }
     }
+    if (cancellation?.isCancelled ?? false) throw const _Cancelled();
     // endJob returns false when the user cancels the print dialog; spool
     // failures arrive as PlatformExceptions.
-    return _resultOf(await channel.invokeMethod<bool>('endJob'));
+    return _resultOf(await _spool(
+      channel,
+      sheets: document.pageCount,
+      reportsProgress: reportsSpool,
+      onSending: onSending,
+      cancellation: cancellation,
+      pollInterval: spoolPollInterval,
+      stallAfter: stallAfter,
+      cancelGrace: cancelGrace,
+    ));
+  } on _Cancelled {
+    // Stopped before submission: discard the sheets the runner holds.
+    try {
+      await channel.invokeMethod<void>('cancelJob');
+    } catch (_) {
+      // best effort - the job is being discarded anyway
+    }
+    return PrintDialogResult.cancelled;
   } catch (error) {
     // Tear down the half-accumulated job so the next print starts clean.
     try {
@@ -208,6 +261,96 @@ Future<PrintDialogResult> _printDocumentPages(
       message: 'native printing failed: $error',
     );
   }
+}
+
+/// Thrown inside the sheet loop when the caller cancels before submission.
+class _Cancelled implements Exception {
+  const _Cancelled();
+}
+
+/// Runs `endJob` and reports its progress until it settles.
+///
+/// A runner that announced `spoolProgress` answers `jobProgress` with
+/// `{sent, sheets}` while its spool runs off the UI thread; others are only
+/// reported once, with an unknown count. On cancellation this asks the runner
+/// to abandon the job (`cancelJob`) and gives it [cancelGrace] to settle.
+Future<bool?> _spool(
+  MethodChannel channel, {
+  required int sheets,
+  required bool reportsProgress,
+  required void Function(PrintSpoolProgress progress)? onSending,
+  required PrintJobCancellation? cancellation,
+  required Duration pollInterval,
+  required Duration stallAfter,
+  required Duration cancelGrace,
+}) async {
+  onSending?.call(
+      PrintSpoolProgress(total: sheets, sent: reportsProgress ? 0 : null));
+  final job = channel.invokeMethod<bool>('endJob');
+  var settled = false;
+  final done = job.then<void>((_) => settled = true,
+      onError: (Object _) => settled = true);
+  var polling = reportsProgress && onSending != null;
+  var last = PrintSpoolProgress(total: sheets, sent: polling ? 0 : null);
+  var lastMoved = DateTime.now();
+  String? lastStage;
+  while (!settled) {
+    await _firstOf([
+      done,
+      if (cancellation != null) cancellation.whenCancelled,
+    ], polling ? pollInterval : null);
+    if (settled) break;
+    if (cancellation?.isCancelled ?? false) {
+      try {
+        await channel.invokeMethod<void>('cancelJob');
+      } catch (_) {
+        // the runner may be gone; the grace period below still applies
+      }
+      await _firstOf([done], cancelGrace);
+      if (!settled) {
+        throw PlatformException(
+          code: printNotRespondingCode,
+          message: 'the printer driver did not stop after the job was '
+              'cancelled; it may still be in the print queue',
+        );
+      }
+      break;
+    }
+    if (!polling) continue;
+    Object? reply;
+    try {
+      reply = await channel.invokeMethod<Object?>('jobProgress');
+    } on MissingPluginException {
+      polling = false;
+    } on PlatformException {
+      polling = false;
+    }
+    if (reply is! Map) polling = false;
+    if (settled || reply is! Map) continue;
+    final status = reply.cast<String, dynamic>();
+    final sent = (status['sent'] as num?)?.toInt() ?? last.sent ?? 0;
+    final stage = status['stage'] as String?;
+    final now = DateTime.now();
+    if (sent != last.sent || stage != lastStage) lastMoved = now;
+    lastStage = stage;
+    final next = PrintSpoolProgress(
+      total: (status['sheets'] as num?)?.toInt() ?? sheets,
+      sent: sent,
+      stalled: now.difference(lastMoved) >= stallAfter,
+    );
+    if (next != last) onSending?.call(next);
+    last = next;
+  }
+  return job;
+}
+
+/// Completes when the first of [futures] does, or after [timeout] when
+/// given, without leaving a timer behind.
+Future<void> _firstOf(List<Future<void>> futures, Duration? timeout) {
+  final timedOut = Completer<void>();
+  final timer = timeout == null ? null : Timer(timeout, timedOut.complete);
+  return Future.any<void>([...futures, timedOut.future])
+      .whenComplete(() => timer?.cancel());
 }
 
 PrintDialogResult _resultOf(bool? printed) => printed == false

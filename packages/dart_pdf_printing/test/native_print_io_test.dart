@@ -2,6 +2,7 @@
 // vector where the OS can (printPdf), else by rasterising each page and
 // streaming it (beginJob/printPage/endJob) on Windows/Linux. The real channel
 // needs a runner, so here we mock it and assert both paths.
+import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:flutter/services.dart';
@@ -375,6 +376,197 @@ void main() {
         throwsA(isA<PlatformException>()),
       );
       expect(cancels, 1);
+    });
+  });
+
+  group('spool progress and cancellation (#1377)', () {
+    const direct = PrintDestination(printer: 'Office printer');
+    const fast = Duration(milliseconds: 5);
+
+    testWidgets('a runner without spool progress is reported once, unknown',
+        (tester) async {
+      await tester.runAsync(() async {
+        final methods = <String>[];
+        messenger.setMockMethodCallHandler(channel, (call) async {
+          methods.add(call.method);
+          if (call.method == 'beginJob') return {'vector': true};
+          if (call.method == 'endJob') {
+            await Future<void>.delayed(const Duration(milliseconds: 50));
+          }
+          return true;
+        });
+        final sending = <PrintSpoolProgress>[];
+        final result = await printDocumentPages(buildMultiPagePdf(3),
+            name: 'Direct',
+            destination: direct,
+            spoolPollInterval: fast,
+            onSending: sending.add);
+        expect(result, PrintDialogResult.handedToSystem);
+        expect(sending, [const PrintSpoolProgress(total: 3)]);
+        expect(methods, isNot(contains('jobProgress')));
+      });
+    });
+
+    testWidgets('polls the sheets sent while the runner spools',
+        (tester) async {
+      await tester.runAsync(() async {
+        final spooled = Completer<bool>();
+        var sent = 0;
+        messenger.setMockMethodCallHandler(channel, (call) async {
+          switch (call.method) {
+            case 'beginJob':
+              return {'vector': true, 'spoolProgress': true};
+            case 'endJob':
+              return spooled.future;
+            case 'jobProgress':
+              // A poll that races the reply is not reported, so finish one
+              // poll after the last sheet.
+              if (sent > 3 && !spooled.isCompleted) spooled.complete(true);
+              return {
+                'stage': 'drawPage',
+                'sent': (sent++).clamp(0, 3),
+                'sheets': 3
+              };
+          }
+          return true;
+        });
+        final sending = <PrintSpoolProgress>[];
+        final result = await printDocumentPages(buildMultiPagePdf(3),
+            name: 'Direct',
+            destination: direct,
+            spoolPollInterval: fast,
+            onSending: sending.add);
+        expect(result, PrintDialogResult.handedToSystem);
+        expect(sending.map((p) => p.sent), [0, 1, 2, 3]);
+        expect(sending.every((p) => p.total == 3 && !p.stalled), isTrue);
+      });
+    });
+
+    testWidgets('a spool that stops moving is flagged as stalled',
+        (tester) async {
+      await tester.runAsync(() async {
+        final spooled = Completer<bool>();
+        messenger.setMockMethodCallHandler(channel, (call) async {
+          switch (call.method) {
+            case 'beginJob':
+              return {'vector': true, 'spoolProgress': true};
+            case 'endJob':
+              return spooled.future;
+            case 'jobProgress':
+              return {'stage': 'drawPage', 'sent': 1, 'sheets': 3};
+          }
+          return true;
+        });
+        final sending = <PrintSpoolProgress>[];
+        final job = printDocumentPages(buildMultiPagePdf(3),
+            name: 'Direct',
+            destination: direct,
+            spoolPollInterval: fast,
+            stallAfter: const Duration(milliseconds: 40), onSending: (p) {
+          sending.add(p);
+          if (p.stalled && !spooled.isCompleted) spooled.complete(true);
+        });
+        expect(await job.timeout(const Duration(seconds: 10)),
+            PrintDialogResult.handedToSystem);
+        expect(sending.first.stalled, isFalse);
+        expect(sending.last,
+            const PrintSpoolProgress(total: 3, sent: 1, stalled: true));
+      });
+    });
+
+    testWidgets('cancelling while preparing stops before submission',
+        (tester) async {
+      await tester.runAsync(() async {
+        final methods = <String>[];
+        final cancellation = PrintJobCancellation();
+        messenger.setMockMethodCallHandler(channel, (call) async {
+          methods.add(call.method);
+          if (call.method == 'beginJob') return {'vector': true};
+          return true;
+        });
+        final result = await printDocumentPages(buildMultiPagePdf(3),
+            name: 'Direct',
+            destination: direct,
+            cancellation: cancellation, onProgress: (rendered, _) {
+          if (rendered == 1) cancellation.cancel();
+        });
+        expect(result, PrintDialogResult.cancelled);
+        expect(methods, ['beginJob', 'printPageVector', 'cancelJob']);
+      });
+    });
+
+    testWidgets('cancelling while spooling asks the runner to abandon the job',
+        (tester) async {
+      await tester.runAsync(() async {
+        final methods = <String>[];
+        final cancellation = PrintJobCancellation();
+        final spooled = Completer<bool>();
+        messenger.setMockMethodCallHandler(channel, (call) async {
+          methods.add(call.method);
+          switch (call.method) {
+            case 'beginJob':
+              return {'vector': true, 'spoolProgress': true};
+            case 'endJob':
+              return spooled.future;
+            case 'jobProgress':
+              return {'stage': 'drawPage', 'sent': 1, 'sheets': 3};
+            case 'cancelJob':
+              // The runner aborts at the next sheet and reports a cancel.
+              spooled.complete(false);
+              return null;
+          }
+          return true;
+        });
+        final result = await printDocumentPages(buildMultiPagePdf(3),
+            name: 'Direct',
+            destination: direct,
+            cancellation: cancellation,
+            spoolPollInterval: fast, onSending: (progress) {
+          // The user presses Cancel once a sheet is through.
+          if (progress.sent == 1) cancellation.cancel();
+        });
+        expect(result, PrintDialogResult.cancelled);
+        expect(methods.where((m) => m == 'cancelJob'), hasLength(1));
+        expect(methods.last, 'cancelJob');
+      });
+    });
+
+    testWidgets('a runner stuck after a cancel is abandoned with an error',
+        (tester) async {
+      await tester.runAsync(() async {
+        final cancellation = PrintJobCancellation();
+        messenger.setMockMethodCallHandler(channel, (call) async {
+          switch (call.method) {
+            case 'beginJob':
+              return {'vector': true, 'spoolProgress': true};
+            case 'endJob':
+              return Completer<bool>().future; // a driver that never returns
+            case 'jobProgress':
+              return {'stage': 'endDoc', 'sent': 3, 'sheets': 3};
+          }
+          return null;
+        });
+        final job = printDocumentPages(buildMultiPagePdf(3),
+            name: 'Direct',
+            destination: direct,
+            cancellation: cancellation,
+            spoolPollInterval: fast,
+            cancelGrace: const Duration(milliseconds: 50),
+            onSending: (p) => cancellation.cancel());
+        await expectLater(
+            job.timeout(const Duration(seconds: 10)),
+            throwsA(isA<PlatformException>()
+                .having((e) => e.code, 'code', printNotRespondingCode)));
+        // The channel is free for the next attempt.
+        messenger.setMockMethodCallHandler(channel, (call) async {
+          if (call.method == 'beginJob') return {'vector': true};
+          return true;
+        });
+        expect(
+            await printDocumentPages(buildMultiPagePdf(1),
+                name: 'Again', destination: direct),
+            PrintDialogResult.handedToSystem);
+      });
     });
   });
 }
