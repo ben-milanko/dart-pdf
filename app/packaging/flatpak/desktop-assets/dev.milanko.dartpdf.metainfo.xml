@@ -85,6 +85,9 @@
   </screenshots>
 
   <releases>
+    <release version="16.4.0" date="2026-12-05">
+      <description><p>Reverse, interleave or separate selected pages. Large PDFs use less memory. Reduce the file size of scanned line art, and cancel OCR without waiting for the current page.</p></description>
+    </release>
     <release version="16.3.0" date="2026-12-01">
       <description><p>Resize pages from the thumbnail menu. Large PDFs render more efficiently, and rotated pages now show correctly in tab previews. Improved form saving and short annotation drags.</p></description>
     </release>

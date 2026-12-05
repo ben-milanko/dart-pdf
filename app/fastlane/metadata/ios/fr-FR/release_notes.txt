@@ -1,3 +1,3 @@
-DartPDF 16.3.0
+DartPDF 16.4.0
 
-Redimensionnez les pages depuis le menu des miniatures. Le rendu des gros PDF est plus efficace et les pages pivotées s’affichent correctement dans les aperçus des onglets. L’enregistrement des formulaires et les petits déplacements d’annotations ont été améliorés.
+Inversez, entrelacez ou séparez les pages sélectionnées. Les PDF volumineux utilisent moins de mémoire. Réduisez la taille des dessins au trait numérisés, annulez immédiatement l’OCR.

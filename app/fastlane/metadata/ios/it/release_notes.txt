@@ -1,3 +1,3 @@
-DartPDF 16.3.0
+DartPDF 16.4.0
 
-Ridimensiona le pagine dal menu delle miniature. I PDF di grandi dimensioni vengono renderizzati in modo più efficiente e le pagine ruotate appaiono correttamente nelle anteprime delle schede. Migliorati il salvataggio dei moduli e i brevi trascinamenti delle annotazioni.
+Inverti, alterna o separa le pagine selezionate. I PDF di grandi dimensioni usano meno memoria. Riduci le dimensioni dei disegni al tratto scansionati, annulla subito l’OCR.
