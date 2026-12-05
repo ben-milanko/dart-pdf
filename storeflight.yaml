@@ -120,7 +120,9 @@ ci:
 
 profiles:
   production:
-    until: review
+    # The default must permit a Windows draft. CI selects the terminal phase
+    # explicitly for each destination, and always caps Windows at upload.
+    until: upload
     wait: true
     destinations:
       apple:
