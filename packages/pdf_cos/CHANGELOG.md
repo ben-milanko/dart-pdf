@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 16.4.0
 
 - `ContentOperationCursor.offset`: the byte offset just past the current operator, so a rewriter can splice a stream's original text instead of re-serializing it.
 

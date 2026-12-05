@@ -22,13 +22,13 @@ dependencies:
     sdk: flutter
   # The PdfIdentityStore / PdfFormSecretStore interfaces these classes
   # implement live in the editor package; this package supplies the backend.
-  dart_pdf_editor: ^16.3.0
+  dart_pdf_editor: ^16.4.0
   # Keychain (iOS/macOS), Keystore (Android), DPAPI (Windows) and Secret
   # Service via libsecret (Linux). This is the dependency that is kept out of
   # dart_pdf_editor: its Linux plugin needs libsecret to build and to start.
   flutter_secure_storage: ^11.2.0
   # PdfSigningIdentity (toPem/fromPem).
-  pdf_document: ^16.3.0
+  pdf_document: ^16.4.0
 
 dev_dependencies:
   flutter_test:

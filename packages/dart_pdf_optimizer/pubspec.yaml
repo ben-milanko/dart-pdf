@@ -25,15 +25,15 @@ dependencies:
     sdk: flutter
   intl: ^0.20.2
   material_ui: ^1.11.1
-  dart_pdf_editor: ^16.3.0
-  pdf_document: ^16.3.0
+  dart_pdf_editor: ^16.4.0
+  pdf_document: ^16.4.0
 
 dev_dependencies:
   flutter_lints: ^6.0.0
   flutter_test:
     sdk: flutter
-  pdf_cos: ^16.3.0
-  pdf_test_fixtures: ^16.3.0
+  pdf_cos: ^16.4.0
+  pdf_test_fixtures: ^16.4.0
 
 flutter:
   generate: true
