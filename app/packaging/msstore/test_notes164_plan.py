@@ -94,3 +94,17 @@ class DraftTests(unittest.TestCase):
     _,exact=self.prepare(); actual=dict(deepcopy(exact),id=g.DRAFT,status='PendingCommit')
     actual['listings']['fr-fr']['baseListing']['releaseNotes']='Changed'
     with self.assertRaises(g.Refused): g.verify(self.app,actual,exact)
+
+
+class SchemaShapeTest(unittest.TestCase):
+    def test_schema_shape_does_not_emit_unknown_field_names_or_values(self):
+        payload = {"unverified-private-key": "private-root-value",
+                   "pricing": {"trialPeriod": "private-trial-value"},
+                   "applicationPackages": [{"fileName": "private-file-value",
+                                            "unverified-package-key": "private-package-value"}]}
+        result = service.schema_shape(payload)
+        self.assertEqual(result["root"]["unrecognized"], 1)
+        self.assertEqual(result["packages"][0]["unrecognized"], 1)
+        self.assertIn("trialPeriod", result["pricing"]["known"])
+        self.assertNotIn("private", str(result))
+        self.assertNotIn("unverified", str(result))
