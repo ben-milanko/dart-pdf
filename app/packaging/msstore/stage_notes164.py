@@ -18,9 +18,64 @@ TARGET=read.BASE+plan.PRODUCT+'/submissions/'+plan.DRAFT
 SCOPE='DARTPDF:16.4.0.0:1152921505702603199:EN-US-NOTES-ONLY'
 STEP='Save only exact English release notes'
 
+def schema_shape(submission):
+    """Report known key names, fixed type booleans and counts, never values."""
+    def shape(obj, known):
+        if not isinstance(obj, dict):
+            return {"is_object": False}
+        return {"is_object": True, "known": sorted(known.intersection(obj)),
+                "unrecognized": len(set(obj)-known)}
+
+    root = plan.WRITABLE | plan.RECEIPT | {"sales"}
+    pricing_keys = {"priceId", "marketSpecificPricings", "trialPeriod", "sales",
+                    "isAdvancedPricingModel"}
+    origin = shape(submission, root)
+    if not origin["is_object"]:
+        return {"root": origin}
+    pricing = submission.get("pricing")
+    summary = {"root": origin, "pricing": shape(pricing, pricing_keys)}
+    if isinstance(pricing, dict):
+        summary["pricing"].update(
+            base_is_free=pricing.get("priceId") == "Free",
+            trial_is_string=isinstance(pricing.get("trialPeriod"), str),
+            advanced_is_bool_or_absent=("isAdvancedPricingModel" not in pricing or
+                                        isinstance(pricing["isAdvancedPricingModel"], bool)),
+            has_legacy_sales=bool(pricing.get("sales")),
+        )
+        markets = pricing.get("marketSpecificPricings")
+        summary["pricing"]["two_string_overrides"] = (
+            isinstance(markets, dict) and len(markets) == 2 and
+            all(isinstance(k, str) and isinstance(v, str) for k, v in markets.items())
+        )
+    summary["device_default_is_bool"] = isinstance(
+        submission.get("allowMicrosoftDecideAppAvailabilityToFutureDeviceFamilies"), bool)
+    families = submission.get("allowTargetFutureDeviceFamilies")
+    summary["device_map_is_nonempty_bools"] = (
+        isinstance(families, dict) and bool(families) and
+        all(isinstance(k, str) and isinstance(v, bool) for k, v in families.items()))
+    packages = submission.get("applicationPackages")
+    summary["packages"] = [shape(p, plan.PACKAGE_WRITE | plan.PACKAGE_RECEIPT)
+                           for p in packages[:3]] if isinstance(packages, list) else None
+    summary["package_count"] = len(packages) if isinstance(packages, list) else None
+    # One fixed classification, not the exception text.
+    try:
+        plan.state(submission)
+        summary["admitted"] = True
+    except (plan.Refused, KeyError, TypeError):
+        summary["admitted"] = False
+    return summary
+
+
 def once(before, first, mode, no_prior, put, journal, package_sha, phase=lambda _name: None):
     phase("provider-read")
     app,live,draft=before()
+    if mode == "inspect":
+        plan.ids(app)
+        plan.require(live.get("id") == plan.PUBLISHED and draft.get("id") == plan.DRAFT,
+                     "wrong schema evidence scope")
+        print("DARTPDF_SCHEMA_SHAPES=" + json.dumps(
+            {"published": schema_shape(live), "draft": schema_shape(draft)},
+            sort_keys=True), flush=True)
     wire,expected=plan.prepare(app,live,draft,first,package_sha=package_sha,phase=phase)
     if wire is None:
         plan.verify(app,draft,expected)
