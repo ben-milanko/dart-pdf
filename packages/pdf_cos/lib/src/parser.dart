@@ -17,6 +17,15 @@ class CosParser {
 
   final CosLexer _lexer;
   final CosResolver? _resolver;
+
+  /// Deepest nesting of arrays and dictionaries [parseObject] accepts.
+  ///
+  /// Parsing recurses once per level, so a hostile file made of nothing but
+  /// `[[[[...` (a few hundred kilobytes) would otherwise overflow the stack.
+  /// Real documents nest a handful of levels; qpdf stops at 500 as well.
+  static const int maxNestingDepth = 500;
+
+  int _depth = 0;
   // Fixed 4-slot ring buffer for token lookahead (eliminates List.removeAt(0)
   // shifts on every parsed object and integer).
   final List<CosToken?> _ring = List<CosToken?>.filled(4, null);
@@ -102,9 +111,9 @@ class CosParser {
         nextToken();
         return CosName(t.textValue);
       case CosTokenType.arrayOpen:
-        return _parseArray();
+        return _nested(t, _parseArray);
       case CosTokenType.dictOpen:
-        return _parseDictionaryOrStream();
+        return _nested(t, _parseDictionaryOrStream);
       case CosTokenType.keyword:
         nextToken();
         switch (t.textValue) {
@@ -122,6 +131,20 @@ class CosParser {
       case CosTokenType.arrayClose:
       case CosTokenType.dictClose:
         throw CosParseException('unexpected token $t', t.offset);
+    }
+  }
+
+  T _nested<T>(CosToken open, T Function() parse) {
+    if (_depth >= maxNestingDepth) {
+      throw CosParseException(
+          'arrays and dictionaries nested deeper than $maxNestingDepth',
+          open.offset);
+    }
+    _depth++;
+    try {
+      return parse();
+    } finally {
+      _depth--;
     }
   }
 
