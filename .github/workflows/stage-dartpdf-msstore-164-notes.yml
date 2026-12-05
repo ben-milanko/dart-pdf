@@ -1,0 +1,53 @@
+name: Exact DartPDF 16.4 Windows draft notes
+on:
+  workflow_dispatch:
+    inputs:
+      confirm_notes_only:
+        description: 'Blank reads only. Exact scope can save one existing draft; it cannot commit.'
+        required: false
+        type: string
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: storeflight-${{ github.repository }}-production
+  cancel-in-progress: false
+jobs:
+  notes:
+    if: github.repository_id == '1264447327' && github.ref == 'refs/heads/main' && github.ref_protected
+    runs-on: ubuntu-24.04
+    environment: storeflight-production
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+      - run: python -m pip install cryptography==46.0.3
+      - name: Verify exact draft boundaries offline
+        run: |
+          python -m unittest discover -s app/packaging/msstore -p 'test_notes164_plan.py'
+          python -m unittest discover -s app/packaging/msstore -p 'test_read_evidence.py'
+      - name: Inspect the exact draft without changing it
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MSSTORE_TENANT_ID: ${{ secrets.MSSTORE_TENANT_ID }}
+          MSSTORE_CLIENT_ID: ${{ secrets.MSSTORE_CLIENT_ID }}
+          MSSTORE_CERTIFICATE_BASE64: ${{ secrets.MSSTORE_CERTIFICATE_BASE64 }}
+          MSSTORE_CERTIFICATE_PASSWORD: ${{ secrets.MSSTORE_CERTIFICATE_PASSWORD }}
+        run: python app/packaging/msstore/stage_notes164.py inspect
+      - name: Save only exact English release notes
+        if: inputs.confirm_notes_only == 'DARTPDF:16.4.0.0:1152921505702603199:EN-US-NOTES-ONLY'
+        env:
+          CONFIRM_NOTES_ONLY: ${{ inputs.confirm_notes_only }}
+          GH_TOKEN: ${{ github.token }}
+          MSSTORE_TENANT_ID: ${{ secrets.MSSTORE_TENANT_ID }}
+          MSSTORE_CLIENT_ID: ${{ secrets.MSSTORE_CLIENT_ID }}
+          MSSTORE_CERTIFICATE_BASE64: ${{ secrets.MSSTORE_CERTIFICATE_BASE64 }}
+          MSSTORE_CERTIFICATE_PASSWORD: ${{ secrets.MSSTORE_CERTIFICATE_PASSWORD }}
+        run: python app/packaging/msstore/stage_notes164.py save
+      - name: Reject invalid write scope
+        if: inputs.confirm_notes_only != '' && inputs.confirm_notes_only != 'DARTPDF:16.4.0.0:1152921505702603199:EN-US-NOTES-ONLY'
+        run: exit 1

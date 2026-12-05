@@ -123,10 +123,7 @@ def encrypt(value, recipient):
     return {'schema': aad.decode(), 'key': base64.b64encode(wrapped).decode(), 'nonce': base64.b64encode(nonce).decode(), 'ciphertext': base64.b64encode(ciphertext).decode()}
 
 
-def main():
-    recipient = serialization.load_pem_public_key(os.environ['EVIDENCE_PUBLIC_KEY'].encode())
-    if not isinstance(recipient, rsa.RSAPublicKey) or recipient.key_size < 3072:
-        raise ValueError('Invalid evidence recipient')
+def token_for_store():
     env = os.environ
     tenant, client = env['MSSTORE_TENANT_ID'], env['MSSTORE_CLIENT_ID']
     if not re.fullmatch(r'[0-9a-fA-F-]{36}', tenant):
@@ -140,7 +137,15 @@ def main():
     unsigned = b64(canonical(header)) + b'.' + b64(canonical(claims))
     assertion = unsigned + b'.' + b64(key.sign(unsigned, padding.PKCS1v15(), hashes.SHA256()))
     body = urllib.parse.urlencode({'grant_type': 'client_credentials', 'client_id': client, 'resource': 'https://manage.devcenter.microsoft.com', 'client_assertion_type': 'urn:ietf:params:oauth:client-assertion-type:jwt-bearer', 'client_assertion': assertion.decode()}).encode()
-    token = request(url, 'POST', body, {'Content-Type': 'application/x-www-form-urlencoded'})['access_token']
+    return request(url, 'POST', body, {'Content-Type': 'application/x-www-form-urlencoded'})['access_token']
+
+
+def main():
+    recipient = serialization.load_pem_public_key(os.environ['EVIDENCE_PUBLIC_KEY'].encode())
+    if not isinstance(recipient, rsa.RSAPublicKey) or recipient.key_size < 3072:
+        raise ValueError('Invalid evidence recipient')
+    env = os.environ
+    token = token_for_store()
     evidence = collect(lambda url: request(url, headers={'Authorization': 'Bearer ' + token}),
                        env.get('EXPECTED_PENDING_SUBMISSION', ''))
     with open('msstore-evidence.encrypted.json', 'x') as output:
