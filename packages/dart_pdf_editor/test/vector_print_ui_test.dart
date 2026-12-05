@@ -5,6 +5,7 @@
 import 'dart:typed_data';
 
 import 'package:dart_pdf_editor/dart_pdf_editor.dart';
+import 'package:dart_pdf_editor/src/image_readback.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pdf_graphics/pdf_graphics.dart';
 
@@ -85,7 +86,8 @@ void main() {
         imageWidth: 2,
         imageHeight: 1,
       ));
-      final page = decodeVectorPrint(await encodePageForVectorPrinting(doc.page(0)));
+      final page =
+          decodeVectorPrint(await encodePageForVectorPrinting(doc.page(0)));
       final images = page.ops.whereType<VpImage>().toList();
       expect(images, hasLength(1));
       expect(images.single.width, 2);
@@ -110,11 +112,39 @@ void main() {
         imageWidth: 2,
         imageHeight: 1,
       ));
-      final page = decodeVectorPrint(await encodePageForVectorPrinting(doc.page(0)));
+      final page =
+          decodeVectorPrint(await encodePageForVectorPrinting(doc.page(0)));
       final images = page.ops.whereType<VpImage>().toList();
       expect(images, hasLength(2));
       // Same content, so identical pixel bytes from the shared readback.
       expect(images[1].rgba, equals(images[0].rgba));
+    });
+  });
+
+  testWidgets(
+      'the raster-thread readback lowers images byte-identically (#1353)',
+      (tester) async {
+    await tester.runAsync(() async {
+      // Windows/Linux print through the copy; the stream must not change.
+      final doc = PdfDocument.open(buildPagePdf(
+        'q 200 0 0 100 20 30 cm /Im0 Do Q',
+        imageBytes: <int>[
+          for (var i = 0; i < 4 * 3 * 3; i++) (i * 37) & 0xFF,
+        ],
+        imageWidth: 4,
+        imageHeight: 3,
+      ));
+      try {
+        debugReadbackThroughRasterCopy = false;
+        final direct = await encodePageForVectorPrinting(doc.page(0));
+        debugReadbackThroughRasterCopy = true;
+        final copied = await encodePageForVectorPrinting(doc.page(0));
+        expect(
+            decodeVectorPrint(copied).ops.whereType<VpImage>(), hasLength(1));
+        expect(copied, equals(direct));
+      } finally {
+        debugReadbackThroughRasterCopy = null;
+      }
     });
   });
 }

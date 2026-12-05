@@ -8,6 +8,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:pdf_cos/pdf_cos.dart';
 import 'package:dart_pdf_editor/src/canvas_device.dart';
 import 'package:dart_pdf_editor/src/image_decoder.dart';
+import 'package:dart_pdf_editor/src/image_readback.dart';
 import 'package:pdf_document/pdf_document.dart';
 import 'package:pdf_graphics/pdf_graphics.dart';
 import 'package:pdf_test_fixtures/pdf_test_fixtures.dart';
@@ -1022,6 +1023,51 @@ void main() {
       expect(pixels[1], greaterThan(200));
       expect(pixels[2], greaterThan(200));
       expect(pixels[3], 255);
+    });
+  });
+
+  testWidgets('the raster-thread readback leaves JPEG post-processing exact',
+      (tester) async {
+    await tester.runAsync(() async {
+      // /Decode and a color key both read the engine-decoded JPEG back; on
+      // Windows/Linux that goes through the raster copy (#1353, #1369).
+      CosStream jpeg() => CosStream(
+            CosDictionary({
+              'Width': const CosInteger(8),
+              'Height': const CosInteger(8),
+              'BitsPerComponent': const CosInteger(8),
+              'ColorSpace': const CosName('DeviceRGB'),
+              'Filter': const CosName('DCTDecode'),
+              'Decode': CosArray([
+                const CosInteger(1), const CosInteger(0), //
+                const CosInteger(1), const CosInteger(0),
+                const CosInteger(1), const CosInteger(0),
+              ]),
+              // Keys match raw samples (red), before /Decode inverts them.
+              'Mask': CosArray([
+                const CosInteger(200), const CosInteger(255), //
+                const CosInteger(0), const CosInteger(50),
+                const CosInteger(0), const CosInteger(50),
+              ]),
+            }),
+            buildTestJpeg(),
+          );
+      Future<Uint8List> decode({required bool rasterCopy}) async {
+        debugReadbackThroughRasterCopy = rasterCopy;
+        final image = jpeg();
+        final images = await decodeImages(cos, [req(image)]);
+        return pixelsOf(images[image]!);
+      }
+
+      try {
+        final direct = await decode(rasterCopy: false);
+        final copied = await decode(rasterCopy: true);
+        // Keyed out, so the readback really fed the post-processing.
+        expect(direct[3], 0);
+        expect(copied, equals(direct));
+      } finally {
+        debugReadbackThroughRasterCopy = null;
+      }
     });
   });
 

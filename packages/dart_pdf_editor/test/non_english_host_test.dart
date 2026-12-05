@@ -1,9 +1,12 @@
-// Non-English locales under a material_ui MaterialApp. The generated
-// DartPdfEditorLocalizations.localizationsDelegates still lists the legacy
-// flutter_localizations delegates, so an app that registers it gets no
+// Non-English locales under a material_ui MaterialApp. Before Flutter 3.50.2
+// the generated DartPdfEditorLocalizations.localizationsDelegates listed the
+// legacy flutter_localizations delegates, so an app that registered it got no
 // material_ui MaterialLocalizations for, say, Ukrainian (material_ui's own
 // defaults are English-only): before the wrapper filled them in, the editor
-// crashed there. PdfEditorLocalizations.delegates is the list to register.
+// crashed there. 3.50.2's gen-l10n lists material_ui's delegates instead
+// (flutter/flutter#197319); the test accepts either generation, since the
+// package still supports 3.50.0. PdfEditorLocalizations.delegates is the list
+// to register.
 
 import 'package:dart_pdf_editor/dart_pdf_editor.dart';
 import 'package:flutter/gestures.dart';
@@ -63,9 +66,13 @@ void main() {
     await _pump(tester, PdfEditorView(bytes: buildMultiPagePdf(2)),
         locale: const Locale('uk'),
         delegates: DartPdfEditorLocalizations.localizationsDelegates);
-    // the host's own misconfiguration, reported once by its Localizations
-    // (material_ui's app defaults are English-only) - not an editor error
-    expect('${tester.takeException()}', contains('is not supported'));
+    // A list generated before 3.50.2 is the host's own misconfiguration,
+    // reported once by its Localizations (material_ui's app defaults are
+    // English-only) - not an editor error. 3.50.2's list reports nothing.
+    final hostError = tester.takeException();
+    if (hostError != null) {
+      expect('$hostError', contains('is not supported'));
+    }
     expectNoHostErrors(tester);
     await _exercise(tester, check: (dialog) {
       // the wrapper supplied material_ui's Ukrainian strings

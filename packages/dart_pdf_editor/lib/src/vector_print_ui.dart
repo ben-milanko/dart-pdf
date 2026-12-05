@@ -1,11 +1,11 @@
 import 'dart:typed_data';
-import 'dart:ui' as ui;
 
 import 'package:pdf_cos/pdf_cos.dart';
 import 'package:pdf_document/pdf_document.dart';
 import 'package:pdf_graphics/pdf_graphics.dart';
 
 import 'image_decoder.dart';
+import 'image_readback.dart';
 
 /// Encodes [page] as a vector-print op stream (see [encodeVectorPrintPage])
 /// using the app's full `dart:ui`-backed image decode, so baseline-JPEG
@@ -29,6 +29,10 @@ Future<Uint8List> encodePageForVectorPrinting(PdfPage page,
 /// `dart:ui` decoder the renderer uses, then reads each decoded image back to
 /// premultiplied RGBA. Undecodable images are omitted (the encoder skips them),
 /// exactly as the on-screen renderer skips an image it can't decode.
+///
+/// The readback goes through [readImagePixels]: these are engine-decoded
+/// (IO-owned) images, read back while the print progress dialog animates,
+/// which is the IO-thread/raster-thread overlap behind #1353.
 Future<Map<PdfImageRequest, PdfDecodedPixels>> _decodeVectorPrintImages(
     CosDocument cos, List<PdfImageRequest> requests) async {
   // Cold decode (no cache): printing is infrequent and we dispose the images
@@ -50,7 +54,7 @@ Future<Map<PdfImageRequest, PdfDecodedPixels>> _decodeVectorPrintImages(
       }
       final image = images[key];
       if (image == null) continue;
-      final data = await image.toByteData(format: ui.ImageByteFormat.rawRgba);
+      final data = await readImagePixels(image);
       if (data == null) continue;
       final pixels = PdfDecodedPixels(
         data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes),
