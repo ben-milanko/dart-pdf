@@ -96,6 +96,11 @@ def collect(get, expected_pending=''):
                 'priceIdVerified': pricing['priceId'] == 'Free' or bool(
                     re.fullmatch(r'Tier[0-9]+', pricing['priceId'])),
                 'marketOverrideCount': len(pricing.get('marketSpecificPricings') or {}),
+                'pricingFieldFingerprints': {
+                    name: hashlib.sha256(canonical(value)).hexdigest()
+                    for name, value in pricing.items()
+                    if name != 'sales'
+                },
                 'devicePolicyAvailable': isinstance(
                     submission.get('allowMicrosoftDecideAppAvailabilityToFutureDeviceFamilies'), bool)
                     and isinstance(submission.get('allowTargetFutureDeviceFamilies'), dict),
