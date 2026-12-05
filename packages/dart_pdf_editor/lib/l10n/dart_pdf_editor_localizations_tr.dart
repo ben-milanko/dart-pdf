@@ -2703,4 +2703,61 @@ class DartPdfEditorLocalizationsTr extends DartPdfEditorLocalizations {
   @override
   String get pageResizeInvalid =>
       '0 ile 200 inç arasında bir genişlik ve yükseklik girin.';
+
+  @override
+  String get thumbArrangePages => 'Sayfaları yeniden sırala…';
+
+  @override
+  String get pageArrangeTitle => 'Sayfaları yeniden sırala';
+
+  @override
+  String pageArrangeSelected(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count seçili sayfa',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get pageArrangeAll => 'Tüm sayfalar';
+
+  @override
+  String get pageArrangeReverse => 'Sırayı tersine çevir';
+
+  @override
+  String get pageArrangeReverseHint => 'Son sayfa önce.';
+
+  @override
+  String get pageArrangeInterleave => 'Yarıları iç içe geçir';
+
+  @override
+  String get pageArrangeInterleaveHint =>
+      'İlk yarıyı ikinci yarıyla birer sayfa dönüşümlü dizer.';
+
+  @override
+  String get pageArrangeInterleaveReversed => 'İç içe geçir, ikinci yarı ters';
+
+  @override
+  String get pageArrangeInterleaveReversedHint =>
+      'Arka yüzleri sondan başa çıkmış çift taraflı bir taramayı birleştirir.';
+
+  @override
+  String get pageArrangeSeparate => 'Tek ve çiftleri ayır';
+
+  @override
+  String get pageArrangeSeparateHint =>
+      'Önce tek konumlar, sonra çiftler. İç içe geçirmeyi geri alır.';
+
+  @override
+  String pageArrangePreview(String pages) {
+    return 'Yeni sıra: $pages';
+  }
+
+  @override
+  String get pageArrangeUnchanged => 'Bu sayfalar için değişecek bir şey yok.';
+
+  @override
+  String get pageArrangeConfirm => 'Yeniden sırala';
 }

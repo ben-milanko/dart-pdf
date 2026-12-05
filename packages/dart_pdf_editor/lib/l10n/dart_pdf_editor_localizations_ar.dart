@@ -2765,4 +2765,66 @@ class DartPdfEditorLocalizationsAr extends DartPdfEditorLocalizations {
 
   @override
   String get pageResizeInvalid => 'أدخل عرضًا وارتفاعًا بين 0 و200 بوصة.';
+
+  @override
+  String get thumbArrangePages => 'إعادة ترتيب الصفحات…';
+
+  @override
+  String get pageArrangeTitle => 'إعادة ترتيب الصفحات';
+
+  @override
+  String pageArrangeSelected(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count صفحة محددة',
+      many: '$count صفحة محددة',
+      few: '$count صفحات محددة',
+      two: 'صفحتان محددتان',
+      one: 'صفحة محددة واحدة',
+      zero: 'لا صفحات محددة',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get pageArrangeAll => 'كل الصفحات';
+
+  @override
+  String get pageArrangeReverse => 'عكس الترتيب';
+
+  @override
+  String get pageArrangeReverseHint => 'الصفحة الأخيرة أولًا.';
+
+  @override
+  String get pageArrangeInterleave => 'تبديل النصفين';
+
+  @override
+  String get pageArrangeInterleaveHint =>
+      'يناوب بين النصف الأول والنصف الثاني، صفحة بصفحة.';
+
+  @override
+  String get pageArrangeInterleaveReversed => 'تبديل، مع عكس النصف الثاني';
+
+  @override
+  String get pageArrangeInterleaveReversedHint =>
+      'يدمج مسحًا ضوئيًا على الوجهين خرجت ظهوره من الأخيرة إلى الأولى.';
+
+  @override
+  String get pageArrangeSeparate => 'فصل الفردية والزوجية';
+
+  @override
+  String get pageArrangeSeparateHint =>
+      'المواضع الفردية أولًا، ثم الزوجية. يتراجع عن التبديل.';
+
+  @override
+  String pageArrangePreview(String pages) {
+    return 'الترتيب الجديد: $pages';
+  }
+
+  @override
+  String get pageArrangeUnchanged => 'لا شيء سيتغير في هذه الصفحات.';
+
+  @override
+  String get pageArrangeConfirm => 'إعادة الترتيب';
 }

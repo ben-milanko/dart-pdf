@@ -781,5 +781,20 @@
   "pageResizeScaleToFit": "内容を合わせて拡大縮小",
   "pageResizeKeepSize": "内容のサイズを維持",
   "pageResizeConfirm": "サイズを変更",
-  "pageResizeInvalid": "幅と高さを 0〜200 インチの範囲で入力してください。"
+  "pageResizeInvalid": "幅と高さを 0〜200 インチの範囲で入力してください。",
+  "thumbArrangePages": "ページを並べ替え…",
+  "pageArrangeTitle": "ページを並べ替え",
+  "pageArrangeSelected": "{count, plural, other{選択した {count} ページ}}",
+  "pageArrangeAll": "すべてのページ",
+  "pageArrangeReverse": "順序を逆にする",
+  "pageArrangeReverseHint": "最後のページを先頭に。",
+  "pageArrangeInterleave": "前半と後半を交互に",
+  "pageArrangeInterleaveHint": "前半と後半を 1 ページずつ交互に並べます。",
+  "pageArrangeInterleaveReversed": "交互に（後半は逆順）",
+  "pageArrangeInterleaveReversedHint": "裏面が最後のページから出力された両面スキャンを結合します。",
+  "pageArrangeSeparate": "奇数と偶数に分ける",
+  "pageArrangeSeparateHint": "奇数番目を先に、次に偶数番目。交互の並びを元に戻します。",
+  "pageArrangePreview": "新しい順序: {pages}",
+  "pageArrangeUnchanged": "これらのページは変わりません。",
+  "pageArrangeConfirm": "並べ替え"
 }

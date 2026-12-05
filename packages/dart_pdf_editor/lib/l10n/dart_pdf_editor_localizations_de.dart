@@ -2713,4 +2713,63 @@ class DartPdfEditorLocalizationsDe extends DartPdfEditorLocalizations {
   @override
   String get pageResizeInvalid =>
       'Geben Sie eine Breite und Höhe zwischen 0 und 200 Zoll ein.';
+
+  @override
+  String get thumbArrangePages => 'Seiten neu anordnen…';
+
+  @override
+  String get pageArrangeTitle => 'Seiten neu anordnen';
+
+  @override
+  String pageArrangeSelected(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count ausgewählte Seiten',
+      one: '$count ausgewählte Seite',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get pageArrangeAll => 'Alle Seiten';
+
+  @override
+  String get pageArrangeReverse => 'Reihenfolge umkehren';
+
+  @override
+  String get pageArrangeReverseHint => 'Letzte Seite zuerst.';
+
+  @override
+  String get pageArrangeInterleave => 'Hälften verschachteln';
+
+  @override
+  String get pageArrangeInterleaveHint =>
+      'Erste und zweite Hälfte abwechselnd, je eine Seite.';
+
+  @override
+  String get pageArrangeInterleaveReversed =>
+      'Verschachteln, zweite Hälfte umgekehrt';
+
+  @override
+  String get pageArrangeInterleaveReversedHint =>
+      'Fügt einen beidseitigen Scan zusammen, dessen Rückseiten von hinten nach vorne kamen.';
+
+  @override
+  String get pageArrangeSeparate => 'Ungerade und gerade trennen';
+
+  @override
+  String get pageArrangeSeparateHint =>
+      'Ungerade Positionen zuerst, dann gerade. Macht ein Verschachteln rückgängig.';
+
+  @override
+  String pageArrangePreview(String pages) {
+    return 'Neue Reihenfolge: $pages';
+  }
+
+  @override
+  String get pageArrangeUnchanged => 'Für diese Seiten ändert sich nichts.';
+
+  @override
+  String get pageArrangeConfirm => 'Neu anordnen';
 }

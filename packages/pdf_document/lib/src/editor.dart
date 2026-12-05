@@ -70,6 +70,7 @@ part 'ocr_editor.dart';
 part 'table_editor.dart';
 part 'pades_editor.dart';
 part 'page_editor.dart';
+part 'page_arrange.dart';
 part 'page_insert.dart';
 part 'page_resize.dart';
 part 'document_merge.dart';

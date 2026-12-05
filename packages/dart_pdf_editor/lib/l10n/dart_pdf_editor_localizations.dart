@@ -4830,6 +4830,96 @@ abstract class DartPdfEditorLocalizations {
   /// In en, this message translates to:
   /// **'Enter a width and height between 0 and 200 inches.'**
   String get pageResizeInvalid;
+
+  /// Page context-menu, selection-bar and page-actions entry: open the reorder-pages dialog (reverse/interleave/separate).
+  ///
+  /// In en, this message translates to:
+  /// **'Reorder pages…'**
+  String get thumbArrangePages;
+
+  /// Reorder-pages dialog: title.
+  ///
+  /// In en, this message translates to:
+  /// **'Reorder pages'**
+  String get pageArrangeTitle;
+
+  /// Reorder-pages dialog: scope option arranging only the selected pages, counted.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{{count} selected page} other{{count} selected pages}}'**
+  String pageArrangeSelected(int count);
+
+  /// Reorder-pages dialog: scope option arranging every page of the document.
+  ///
+  /// In en, this message translates to:
+  /// **'All pages'**
+  String get pageArrangeAll;
+
+  /// Reorder-pages dialog: arrangement that puts the last page first.
+  ///
+  /// In en, this message translates to:
+  /// **'Reverse order'**
+  String get pageArrangeReverse;
+
+  /// Reorder-pages dialog: explanation under 'Reverse order'.
+  ///
+  /// In en, this message translates to:
+  /// **'Last page first.'**
+  String get pageArrangeReverseHint;
+
+  /// Reorder-pages dialog: arrangement weaving the first half of the pages with the second half.
+  ///
+  /// In en, this message translates to:
+  /// **'Interleave halves'**
+  String get pageArrangeInterleave;
+
+  /// Reorder-pages dialog: explanation under 'Interleave halves'.
+  ///
+  /// In en, this message translates to:
+  /// **'Weave the first half with the second, one page each.'**
+  String get pageArrangeInterleaveHint;
+
+  /// Reorder-pages dialog: arrangement weaving the first half with the second half taken last-to-first.
+  ///
+  /// In en, this message translates to:
+  /// **'Interleave, second half reversed'**
+  String get pageArrangeInterleaveReversed;
+
+  /// Reorder-pages dialog: explanation under 'Interleave, second half reversed' (single-sided scanner, stack flipped for the back sides).
+  ///
+  /// In en, this message translates to:
+  /// **'Joins a double-sided scan whose backs came out last page first.'**
+  String get pageArrangeInterleaveReversedHint;
+
+  /// Reorder-pages dialog: arrangement putting odd positions first, then even (de-interleave).
+  ///
+  /// In en, this message translates to:
+  /// **'Separate odd and even'**
+  String get pageArrangeSeparate;
+
+  /// Reorder-pages dialog: explanation under 'Separate odd and even'.
+  ///
+  /// In en, this message translates to:
+  /// **'Odd positions first, then even. Undoes an interleave.'**
+  String get pageArrangeSeparateHint;
+
+  /// Reorder-pages dialog: live preview of the resulting page numbers, e.g. 'New order: 1, 4, 2, 5, 3, 6'.
+  ///
+  /// In en, this message translates to:
+  /// **'New order: {pages}'**
+  String pageArrangePreview(String pages);
+
+  /// Reorder-pages dialog: shown instead of the preview when the arrangement would leave the order unchanged.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing to change for these pages.'**
+  String get pageArrangeUnchanged;
+
+  /// Reorder-pages dialog: confirm button.
+  ///
+  /// In en, this message translates to:
+  /// **'Reorder'**
+  String get pageArrangeConfirm;
 }
 
 class _DartPdfEditorLocalizationsDelegate

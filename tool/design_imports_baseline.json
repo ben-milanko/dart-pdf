@@ -40,6 +40,7 @@
     "packages/dart_pdf_editor/lib/src/insert_pages_dialog.dart",
     "packages/dart_pdf_editor/lib/src/l10n/editor_localizations.dart",
     "packages/dart_pdf_editor/lib/src/legacy/legacy_host_bridge.dart",
+    "packages/dart_pdf_editor/lib/src/page_arrange_dialog.dart",
     "packages/dart_pdf_editor/lib/src/page_number_field.dart",
     "packages/dart_pdf_editor/lib/src/page_range_dialog.dart",
     "packages/dart_pdf_editor/lib/src/page_resize_dialog.dart",

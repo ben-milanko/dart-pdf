@@ -781,5 +781,20 @@
   "pageResizeScaleToFit": "Skalakan konten agar pas",
   "pageResizeKeepSize": "Pertahankan ukuran konten",
   "pageResizeConfirm": "Ubah ukuran",
-  "pageResizeInvalid": "Masukkan lebar dan tinggi antara 0 dan 200 inci."
+  "pageResizeInvalid": "Masukkan lebar dan tinggi antara 0 dan 200 inci.",
+  "thumbArrangePages": "Urutkan ulang halaman…",
+  "pageArrangeTitle": "Urutkan ulang halaman",
+  "pageArrangeSelected": "{count, plural, other{{count} halaman dipilih}}",
+  "pageArrangeAll": "Semua halaman",
+  "pageArrangeReverse": "Balik urutan",
+  "pageArrangeReverseHint": "Halaman terakhir lebih dulu.",
+  "pageArrangeInterleave": "Selang-seling paruhan",
+  "pageArrangeInterleaveHint": "Menyelang-nyeling paruh pertama dengan paruh kedua, satu halaman tiap kali.",
+  "pageArrangeInterleaveReversed": "Selang-seling, paruh kedua dibalik",
+  "pageArrangeInterleaveReversedHint": "Menggabungkan pindaian dua sisi yang sisi belakangnya keluar dari halaman terakhir.",
+  "pageArrangeSeparate": "Pisahkan ganjil dan genap",
+  "pageArrangeSeparateHint": "Posisi ganjil dulu, lalu genap. Membatalkan selang-seling.",
+  "pageArrangePreview": "Urutan baru: {pages}",
+  "pageArrangeUnchanged": "Tidak ada yang berubah untuk halaman ini.",
+  "pageArrangeConfirm": "Urutkan ulang"
 }

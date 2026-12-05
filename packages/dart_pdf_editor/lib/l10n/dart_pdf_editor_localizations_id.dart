@@ -2707,4 +2707,63 @@ class DartPdfEditorLocalizationsId extends DartPdfEditorLocalizations {
   @override
   String get pageResizeInvalid =>
       'Masukkan lebar dan tinggi antara 0 dan 200 inci.';
+
+  @override
+  String get thumbArrangePages => 'Urutkan ulang halaman…';
+
+  @override
+  String get pageArrangeTitle => 'Urutkan ulang halaman';
+
+  @override
+  String pageArrangeSelected(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count halaman dipilih',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get pageArrangeAll => 'Semua halaman';
+
+  @override
+  String get pageArrangeReverse => 'Balik urutan';
+
+  @override
+  String get pageArrangeReverseHint => 'Halaman terakhir lebih dulu.';
+
+  @override
+  String get pageArrangeInterleave => 'Selang-seling paruhan';
+
+  @override
+  String get pageArrangeInterleaveHint =>
+      'Menyelang-nyeling paruh pertama dengan paruh kedua, satu halaman tiap kali.';
+
+  @override
+  String get pageArrangeInterleaveReversed =>
+      'Selang-seling, paruh kedua dibalik';
+
+  @override
+  String get pageArrangeInterleaveReversedHint =>
+      'Menggabungkan pindaian dua sisi yang sisi belakangnya keluar dari halaman terakhir.';
+
+  @override
+  String get pageArrangeSeparate => 'Pisahkan ganjil dan genap';
+
+  @override
+  String get pageArrangeSeparateHint =>
+      'Posisi ganjil dulu, lalu genap. Membatalkan selang-seling.';
+
+  @override
+  String pageArrangePreview(String pages) {
+    return 'Urutan baru: $pages';
+  }
+
+  @override
+  String get pageArrangeUnchanged =>
+      'Tidak ada yang berubah untuk halaman ini.';
+
+  @override
+  String get pageArrangeConfirm => 'Urutkan ulang';
 }

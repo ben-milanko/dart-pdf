@@ -781,5 +781,20 @@
   "pageResizeScaleToFit": "Масштабувати вміст за розміром",
   "pageResizeKeepSize": "Зберегти розмір вмісту",
   "pageResizeConfirm": "Змінити розмір",
-  "pageResizeInvalid": "Введіть ширину й висоту від 0 до 200 дюймів."
+  "pageResizeInvalid": "Введіть ширину й висоту від 0 до 200 дюймів.",
+  "thumbArrangePages": "Змінити порядок сторінок…",
+  "pageArrangeTitle": "Змінити порядок сторінок",
+  "pageArrangeSelected": "{count, plural, one{{count} вибрана сторінка} few{{count} вибрані сторінки} many{{count} вибраних сторінок} other{{count} вибраної сторінки}}",
+  "pageArrangeAll": "Усі сторінки",
+  "pageArrangeReverse": "Зворотний порядок",
+  "pageArrangeReverseHint": "Остання сторінка першою.",
+  "pageArrangeInterleave": "Чергувати половини",
+  "pageArrangeInterleaveHint": "Чергує першу половину з другою, по одній сторінці.",
+  "pageArrangeInterleaveReversed": "Чергувати, друга половина у зворотному порядку",
+  "pageArrangeInterleaveReversedHint": "Збирає двобічне сканування, звороти якого йшли від останнього до першого.",
+  "pageArrangeSeparate": "Розділити непарні й парні",
+  "pageArrangeSeparateHint": "Спочатку непарні позиції, потім парні. Скасовує чергування.",
+  "pageArrangePreview": "Новий порядок: {pages}",
+  "pageArrangeUnchanged": "Для цих сторінок нічого не зміниться.",
+  "pageArrangeConfirm": "Змінити порядок"
 }

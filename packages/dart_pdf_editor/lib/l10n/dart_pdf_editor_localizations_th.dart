@@ -2676,4 +2676,60 @@ class DartPdfEditorLocalizationsTh extends DartPdfEditorLocalizations {
   @override
   String get pageResizeInvalid =>
       'ป้อนความกว้างและความสูงระหว่าง 0 ถึง 200 นิ้ว';
+
+  @override
+  String get thumbArrangePages => 'จัดเรียงหน้าใหม่…';
+
+  @override
+  String get pageArrangeTitle => 'จัดเรียงหน้าใหม่';
+
+  @override
+  String pageArrangeSelected(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count หน้าที่เลือก',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get pageArrangeAll => 'ทุกหน้า';
+
+  @override
+  String get pageArrangeReverse => 'กลับลำดับ';
+
+  @override
+  String get pageArrangeReverseHint => 'หน้าสุดท้ายขึ้นก่อน';
+
+  @override
+  String get pageArrangeInterleave => 'สลับครึ่งแรกกับครึ่งหลัง';
+
+  @override
+  String get pageArrangeInterleaveHint => 'สลับครึ่งแรกกับครึ่งหลังทีละหน้า';
+
+  @override
+  String get pageArrangeInterleaveReversed => 'สลับ โดยกลับลำดับครึ่งหลัง';
+
+  @override
+  String get pageArrangeInterleaveReversedHint =>
+      'รวมงานสแกนสองหน้าที่ด้านหลังออกมาจากหน้าสุดท้ายก่อน';
+
+  @override
+  String get pageArrangeSeparate => 'แยกหน้าคี่และหน้าคู่';
+
+  @override
+  String get pageArrangeSeparateHint =>
+      'ตำแหน่งคี่ก่อน แล้วตามด้วยคู่ ใช้ย้อนการสลับ';
+
+  @override
+  String pageArrangePreview(String pages) {
+    return 'ลำดับใหม่: $pages';
+  }
+
+  @override
+  String get pageArrangeUnchanged => 'ไม่มีอะไรเปลี่ยนสำหรับหน้าเหล่านี้';
+
+  @override
+  String get pageArrangeConfirm => 'จัดเรียงใหม่';
 }

@@ -781,5 +781,20 @@
   "pageResizeScaleToFit": "Co giãn nội dung cho vừa",
   "pageResizeKeepSize": "Giữ nguyên kích thước nội dung",
   "pageResizeConfirm": "Đổi kích thước",
-  "pageResizeInvalid": "Nhập chiều rộng và chiều cao từ 0 đến 200 inch."
+  "pageResizeInvalid": "Nhập chiều rộng và chiều cao từ 0 đến 200 inch.",
+  "thumbArrangePages": "Sắp xếp lại trang…",
+  "pageArrangeTitle": "Sắp xếp lại trang",
+  "pageArrangeSelected": "{count, plural, other{{count} trang đã chọn}}",
+  "pageArrangeAll": "Tất cả trang",
+  "pageArrangeReverse": "Đảo ngược thứ tự",
+  "pageArrangeReverseHint": "Trang cuối lên đầu.",
+  "pageArrangeInterleave": "Xen kẽ hai nửa",
+  "pageArrangeInterleaveHint": "Xen kẽ nửa đầu với nửa sau, mỗi lần một trang.",
+  "pageArrangeInterleaveReversed": "Xen kẽ, nửa sau đảo ngược",
+  "pageArrangeInterleaveReversedHint": "Ghép bản quét hai mặt có mặt sau ra theo thứ tự từ cuối lên đầu.",
+  "pageArrangeSeparate": "Tách trang lẻ và chẵn",
+  "pageArrangeSeparateHint": "Vị trí lẻ trước, rồi đến chẵn. Hoàn tác thao tác xen kẽ.",
+  "pageArrangePreview": "Thứ tự mới: {pages}",
+  "pageArrangeUnchanged": "Không có gì thay đổi cho các trang này.",
+  "pageArrangeConfirm": "Sắp xếp lại"
 }

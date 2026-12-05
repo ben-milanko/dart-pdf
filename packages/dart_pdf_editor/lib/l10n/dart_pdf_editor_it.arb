@@ -781,5 +781,20 @@
   "pageResizeScaleToFit": "Adatta il contenuto",
   "pageResizeKeepSize": "Mantieni le dimensioni del contenuto",
   "pageResizeConfirm": "Ridimensiona",
-  "pageResizeInvalid": "Inserisci larghezza e altezza tra 0 e 200 pollici."
+  "pageResizeInvalid": "Inserisci larghezza e altezza tra 0 e 200 pollici.",
+  "thumbArrangePages": "Riordina pagine…",
+  "pageArrangeTitle": "Riordina pagine",
+  "pageArrangeSelected": "{count, plural, one{{count} pagina selezionata} other{{count} pagine selezionate}}",
+  "pageArrangeAll": "Tutte le pagine",
+  "pageArrangeReverse": "Inverti ordine",
+  "pageArrangeReverseHint": "Prima l’ultima pagina.",
+  "pageArrangeInterleave": "Alterna le metà",
+  "pageArrangeInterleaveHint": "Alterna la prima metà con la seconda, una pagina alla volta.",
+  "pageArrangeInterleaveReversed": "Alterna, seconda metà invertita",
+  "pageArrangeInterleaveReversedHint": "Ricompone una scansione fronte-retro i cui retri sono usciti dall’ultimo al primo.",
+  "pageArrangeSeparate": "Separa dispari e pari",
+  "pageArrangeSeparateHint": "Prima le posizioni dispari, poi le pari. Annulla un’alternanza.",
+  "pageArrangePreview": "Nuovo ordine: {pages}",
+  "pageArrangeUnchanged": "Nessuna modifica per queste pagine.",
+  "pageArrangeConfirm": "Riordina"
 }

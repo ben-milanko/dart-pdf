@@ -2709,4 +2709,63 @@ class DartPdfEditorLocalizationsNl extends DartPdfEditorLocalizations {
   @override
   String get pageResizeInvalid =>
       'Voer een breedte en hoogte tussen 0 en 200 inch in.';
+
+  @override
+  String get thumbArrangePages => 'Pagina’s herschikken…';
+
+  @override
+  String get pageArrangeTitle => 'Pagina’s herschikken';
+
+  @override
+  String pageArrangeSelected(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count geselecteerde pagina’s',
+      one: '$count geselecteerde pagina',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get pageArrangeAll => 'Alle pagina’s';
+
+  @override
+  String get pageArrangeReverse => 'Volgorde omkeren';
+
+  @override
+  String get pageArrangeReverseHint => 'Laatste pagina eerst.';
+
+  @override
+  String get pageArrangeInterleave => 'Helften afwisselen';
+
+  @override
+  String get pageArrangeInterleaveHint =>
+      'Wissel de eerste helft af met de tweede, één pagina per keer.';
+
+  @override
+  String get pageArrangeInterleaveReversed =>
+      'Afwisselen, tweede helft omgekeerd';
+
+  @override
+  String get pageArrangeInterleaveReversedHint =>
+      'Voegt een dubbelzijdige scan samen waarvan de achterkanten van achter naar voren kwamen.';
+
+  @override
+  String get pageArrangeSeparate => 'Oneven en even scheiden';
+
+  @override
+  String get pageArrangeSeparateHint =>
+      'Eerst oneven posities, dan even. Maakt afwisselen ongedaan.';
+
+  @override
+  String pageArrangePreview(String pages) {
+    return 'Nieuwe volgorde: $pages';
+  }
+
+  @override
+  String get pageArrangeUnchanged => 'Niets te wijzigen voor deze pagina’s.';
+
+  @override
+  String get pageArrangeConfirm => 'Herschikken';
 }

@@ -2759,4 +2759,65 @@ class DartPdfEditorLocalizationsRu extends DartPdfEditorLocalizations {
 
   @override
   String get pageResizeInvalid => 'Введите ширину и высоту от 0 до 200 дюймов.';
+
+  @override
+  String get thumbArrangePages => 'Изменить порядок страниц…';
+
+  @override
+  String get pageArrangeTitle => 'Изменить порядок страниц';
+
+  @override
+  String pageArrangeSelected(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count выбранной страницы',
+      many: '$count выбранных страниц',
+      few: '$count выбранные страницы',
+      one: '$count выбранная страница',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get pageArrangeAll => 'Все страницы';
+
+  @override
+  String get pageArrangeReverse => 'Обратный порядок';
+
+  @override
+  String get pageArrangeReverseHint => 'Последняя страница первой.';
+
+  @override
+  String get pageArrangeInterleave => 'Чередовать половины';
+
+  @override
+  String get pageArrangeInterleaveHint =>
+      'Чередует первую половину со второй, по одной странице.';
+
+  @override
+  String get pageArrangeInterleaveReversed =>
+      'Чередовать, вторая половина в обратном порядке';
+
+  @override
+  String get pageArrangeInterleaveReversedHint =>
+      'Собирает двусторонний скан, оборотные стороны которого шли от последней к первой.';
+
+  @override
+  String get pageArrangeSeparate => 'Разделить нечётные и чётные';
+
+  @override
+  String get pageArrangeSeparateHint =>
+      'Сначала нечётные позиции, затем чётные. Отменяет чередование.';
+
+  @override
+  String pageArrangePreview(String pages) {
+    return 'Новый порядок: $pages';
+  }
+
+  @override
+  String get pageArrangeUnchanged => 'Для этих страниц ничего не изменится.';
+
+  @override
+  String get pageArrangeConfirm => 'Изменить порядок';
 }

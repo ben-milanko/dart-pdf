@@ -3381,5 +3381,76 @@
   "pageResizeInvalid": "Enter a width and height between 0 and 200 inches.",
   "@pageResizeInvalid": {
     "description": "Resize-page dialog: error when the width or height is missing, zero, or too large."
+  },
+  "thumbArrangePages": "Reorder pages…",
+  "@thumbArrangePages": {
+    "description": "Page context-menu, selection-bar and page-actions entry: open the reorder-pages dialog (reverse/interleave/separate)."
+  },
+  "pageArrangeTitle": "Reorder pages",
+  "@pageArrangeTitle": {
+    "description": "Reorder-pages dialog: title."
+  },
+  "pageArrangeSelected": "{count, plural, one{{count} selected page} other{{count} selected pages}}",
+  "@pageArrangeSelected": {
+    "description": "Reorder-pages dialog: scope option arranging only the selected pages, counted.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "pageArrangeAll": "All pages",
+  "@pageArrangeAll": {
+    "description": "Reorder-pages dialog: scope option arranging every page of the document."
+  },
+  "pageArrangeReverse": "Reverse order",
+  "@pageArrangeReverse": {
+    "description": "Reorder-pages dialog: arrangement that puts the last page first."
+  },
+  "pageArrangeReverseHint": "Last page first.",
+  "@pageArrangeReverseHint": {
+    "description": "Reorder-pages dialog: explanation under 'Reverse order'."
+  },
+  "pageArrangeInterleave": "Interleave halves",
+  "@pageArrangeInterleave": {
+    "description": "Reorder-pages dialog: arrangement weaving the first half of the pages with the second half."
+  },
+  "pageArrangeInterleaveHint": "Weave the first half with the second, one page each.",
+  "@pageArrangeInterleaveHint": {
+    "description": "Reorder-pages dialog: explanation under 'Interleave halves'."
+  },
+  "pageArrangeInterleaveReversed": "Interleave, second half reversed",
+  "@pageArrangeInterleaveReversed": {
+    "description": "Reorder-pages dialog: arrangement weaving the first half with the second half taken last-to-first."
+  },
+  "pageArrangeInterleaveReversedHint": "Joins a double-sided scan whose backs came out last page first.",
+  "@pageArrangeInterleaveReversedHint": {
+    "description": "Reorder-pages dialog: explanation under 'Interleave, second half reversed' (single-sided scanner, stack flipped for the back sides)."
+  },
+  "pageArrangeSeparate": "Separate odd and even",
+  "@pageArrangeSeparate": {
+    "description": "Reorder-pages dialog: arrangement putting odd positions first, then even (de-interleave)."
+  },
+  "pageArrangeSeparateHint": "Odd positions first, then even. Undoes an interleave.",
+  "@pageArrangeSeparateHint": {
+    "description": "Reorder-pages dialog: explanation under 'Separate odd and even'."
+  },
+  "pageArrangePreview": "New order: {pages}",
+  "@pageArrangePreview": {
+    "description": "Reorder-pages dialog: live preview of the resulting page numbers, e.g. 'New order: 1, 4, 2, 5, 3, 6'.",
+    "placeholders": {
+      "pages": {
+        "type": "String",
+        "example": "1, 4, 2, 5, 3, 6"
+      }
+    }
+  },
+  "pageArrangeUnchanged": "Nothing to change for these pages.",
+  "@pageArrangeUnchanged": {
+    "description": "Reorder-pages dialog: shown instead of the preview when the arrangement would leave the order unchanged."
+  },
+  "pageArrangeConfirm": "Reorder",
+  "@pageArrangeConfirm": {
+    "description": "Reorder-pages dialog: confirm button."
   }
 }

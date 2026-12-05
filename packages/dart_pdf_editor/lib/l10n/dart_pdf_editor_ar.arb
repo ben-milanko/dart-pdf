@@ -781,5 +781,20 @@
   "pageResizeScaleToFit": "تحجيم المحتوى ليلائم الصفحة",
   "pageResizeKeepSize": "الإبقاء على حجم المحتوى",
   "pageResizeConfirm": "تغيير الحجم",
-  "pageResizeInvalid": "أدخل عرضًا وارتفاعًا بين 0 و200 بوصة."
+  "pageResizeInvalid": "أدخل عرضًا وارتفاعًا بين 0 و200 بوصة.",
+  "thumbArrangePages": "إعادة ترتيب الصفحات…",
+  "pageArrangeTitle": "إعادة ترتيب الصفحات",
+  "pageArrangeSelected": "{count, plural, zero{لا صفحات محددة} one{صفحة محددة واحدة} two{صفحتان محددتان} few{{count} صفحات محددة} many{{count} صفحة محددة} other{{count} صفحة محددة}}",
+  "pageArrangeAll": "كل الصفحات",
+  "pageArrangeReverse": "عكس الترتيب",
+  "pageArrangeReverseHint": "الصفحة الأخيرة أولًا.",
+  "pageArrangeInterleave": "تبديل النصفين",
+  "pageArrangeInterleaveHint": "يناوب بين النصف الأول والنصف الثاني، صفحة بصفحة.",
+  "pageArrangeInterleaveReversed": "تبديل، مع عكس النصف الثاني",
+  "pageArrangeInterleaveReversedHint": "يدمج مسحًا ضوئيًا على الوجهين خرجت ظهوره من الأخيرة إلى الأولى.",
+  "pageArrangeSeparate": "فصل الفردية والزوجية",
+  "pageArrangeSeparateHint": "المواضع الفردية أولًا، ثم الزوجية. يتراجع عن التبديل.",
+  "pageArrangePreview": "الترتيب الجديد: {pages}",
+  "pageArrangeUnchanged": "لا شيء سيتغير في هذه الصفحات.",
+  "pageArrangeConfirm": "إعادة الترتيب"
 }

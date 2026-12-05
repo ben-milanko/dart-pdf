@@ -2648,6 +2648,60 @@ class DartPdfEditorLocalizationsZh extends DartPdfEditorLocalizations {
 
   @override
   String get pageResizeInvalid => '请输入 0 到 200 英寸之间的宽度和高度。';
+
+  @override
+  String get thumbArrangePages => '重新排列页面…';
+
+  @override
+  String get pageArrangeTitle => '重新排列页面';
+
+  @override
+  String pageArrangeSelected(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '已选 $count 页',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get pageArrangeAll => '所有页面';
+
+  @override
+  String get pageArrangeReverse => '倒序';
+
+  @override
+  String get pageArrangeReverseHint => '最后一页在前。';
+
+  @override
+  String get pageArrangeInterleave => '交错前后两半';
+
+  @override
+  String get pageArrangeInterleaveHint => '将前半部分与后半部分逐页交替排列。';
+
+  @override
+  String get pageArrangeInterleaveReversed => '交错，后半部分倒序';
+
+  @override
+  String get pageArrangeInterleaveReversedHint => '合并背面从最后一页开始输出的双面扫描。';
+
+  @override
+  String get pageArrangeSeparate => '分开奇数页和偶数页';
+
+  @override
+  String get pageArrangeSeparateHint => '先奇数位置，再偶数位置。可撤销交错排列。';
+
+  @override
+  String pageArrangePreview(String pages) {
+    return '新顺序：$pages';
+  }
+
+  @override
+  String get pageArrangeUnchanged => '这些页面不会有变化。';
+
+  @override
+  String get pageArrangeConfirm => '重新排列';
 }
 
 /// The translations for Chinese, using the Han script (`zh_Hant`).
@@ -5292,4 +5346,58 @@ class DartPdfEditorLocalizationsZhHant extends DartPdfEditorLocalizationsZh {
 
   @override
   String get pageResizeInvalid => '請輸入 0 到 200 英吋之間的寬度和高度。';
+
+  @override
+  String get thumbArrangePages => '重新排列頁面…';
+
+  @override
+  String get pageArrangeTitle => '重新排列頁面';
+
+  @override
+  String pageArrangeSelected(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '已選 $count 頁',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get pageArrangeAll => '所有頁面';
+
+  @override
+  String get pageArrangeReverse => '反向排序';
+
+  @override
+  String get pageArrangeReverseHint => '最後一頁在前。';
+
+  @override
+  String get pageArrangeInterleave => '交錯前後兩半';
+
+  @override
+  String get pageArrangeInterleaveHint => '將前半部分與後半部分逐頁交替排列。';
+
+  @override
+  String get pageArrangeInterleaveReversed => '交錯，後半部分反向';
+
+  @override
+  String get pageArrangeInterleaveReversedHint => '合併背面從最後一頁開始輸出的雙面掃描。';
+
+  @override
+  String get pageArrangeSeparate => '分開奇數頁和偶數頁';
+
+  @override
+  String get pageArrangeSeparateHint => '先奇數位置，再偶數位置。可還原交錯排列。';
+
+  @override
+  String pageArrangePreview(String pages) {
+    return '新順序：$pages';
+  }
+
+  @override
+  String get pageArrangeUnchanged => '這些頁面不會有變化。';
+
+  @override
+  String get pageArrangeConfirm => '重新排列';
 }

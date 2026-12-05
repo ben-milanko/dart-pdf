@@ -781,5 +781,20 @@
   "pageResizeScaleToFit": "縮放內容以符合頁面",
   "pageResizeKeepSize": "保留內容大小",
   "pageResizeConfirm": "調整大小",
-  "pageResizeInvalid": "請輸入 0 到 200 英吋之間的寬度和高度。"
+  "pageResizeInvalid": "請輸入 0 到 200 英吋之間的寬度和高度。",
+  "thumbArrangePages": "重新排列頁面…",
+  "pageArrangeTitle": "重新排列頁面",
+  "pageArrangeSelected": "{count, plural, other{已選 {count} 頁}}",
+  "pageArrangeAll": "所有頁面",
+  "pageArrangeReverse": "反向排序",
+  "pageArrangeReverseHint": "最後一頁在前。",
+  "pageArrangeInterleave": "交錯前後兩半",
+  "pageArrangeInterleaveHint": "將前半部分與後半部分逐頁交替排列。",
+  "pageArrangeInterleaveReversed": "交錯，後半部分反向",
+  "pageArrangeInterleaveReversedHint": "合併背面從最後一頁開始輸出的雙面掃描。",
+  "pageArrangeSeparate": "分開奇數頁和偶數頁",
+  "pageArrangeSeparateHint": "先奇數位置，再偶數位置。可還原交錯排列。",
+  "pageArrangePreview": "新順序：{pages}",
+  "pageArrangeUnchanged": "這些頁面不會有變化。",
+  "pageArrangeConfirm": "重新排列"
 }
