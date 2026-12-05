@@ -1,0 +1,3 @@
+DartPDF 16.4.0
+
+Odwracaj kolejność wybranych stron, przeplataj je lub rozdzielaj. Duże pliki PDF zużywają mniej pamięci. Zmniejszaj rozmiar skanów rysunków liniowych, natychmiast anuluj OCR.

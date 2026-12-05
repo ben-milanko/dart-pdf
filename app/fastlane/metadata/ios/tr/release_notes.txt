@@ -1,3 +1,3 @@
-DartPDF 16.3.0
+DartPDF 16.4.0
 
-Küçük resim menüsünden sayfaları yeniden boyutlandırın. Büyük PDF’ler daha verimli işlenir ve döndürülmüş sayfalar sekme önizlemelerinde doğru görünür. Form kaydetme ve açıklamaları kısa mesafelerde sürükleme iyileştirildi.
+Seçili sayfaları ters sıralayın, dönüşümlü dizin veya ayırın. Büyük PDF’ler daha az bellek kullanır. Taranmış çizimlerin boyutunu küçültün, OCR’yi hemen iptal edin.

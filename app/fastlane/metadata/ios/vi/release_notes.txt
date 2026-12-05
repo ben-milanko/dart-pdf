@@ -1,3 +1,3 @@
-DartPDF 16.3.0
+DartPDF 16.4.0
 
-Đổi kích thước trang từ menu hình thu nhỏ. Tệp PDF lớn được hiển thị hiệu quả hơn và các trang đã xoay xuất hiện đúng trong bản xem trước thẻ. Cải thiện việc lưu biểu mẫu và kéo chú thích trên quãng ngắn.
+Đảo thứ tự, xen kẽ hoặc tách các trang đã chọn. Tệp PDF lớn dùng ít bộ nhớ hơn. Giảm kích thước bản vẽ nét quét, hủy OCR ngay.
