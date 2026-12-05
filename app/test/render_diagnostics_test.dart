@@ -100,15 +100,22 @@ void main() {
   group('RenderDiagnostics', () {
     const channel = MethodChannel('test/render_diagnostics');
     late DateTime now;
-    late List<MethodCall> reports;
+    late List<MethodCall> calls;
+    List<MethodCall> reports() =>
+        calls.where((call) => call.method == 'report').toList();
+    List<String> rebinds() => [
+          for (final call in calls)
+            if (call.method == 'rebindDisplayLinks')
+              (call.arguments as Map)['reason'] as String,
+        ];
 
     setUp(() {
       now = DateTime(2026, 12, 2, 9);
-      reports = [];
+      calls = [];
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
           .setMockMethodCallHandler(channel, (call) async {
-        reports.add(call);
-        return null;
+        calls.add(call);
+        return call.method == 'rebindDisplayLinks' ? 1 : null;
       });
     });
 
@@ -171,8 +178,8 @@ void main() {
     });
 
     testWidgets(
-        'a frame that never arrives is reported, re-requested, and '
-        'its recovery logged', (tester) async {
+        'a frame that never arrives is reported, re-requested, its display '
+        'links rebound, and its recovery logged', (tester) async {
       final diagnostics = install();
       await tester.pumpWidget(const SizedBox());
 
@@ -185,23 +192,74 @@ void main() {
         now = now.add(const Duration(seconds: 1));
       }
       await tester.idle();
-      expect(reports, hasLength(1));
-      expect(reports.single.method, 'report');
-      final args = reports.single.arguments as Map;
+      expect(reports(), hasLength(1));
+      final args = reports().single.arguments as Map;
       expect(args['reason'], 'frame-stall');
       final dart = args['dart'] as Map;
       expect(dart['hasScheduledFrame'], isTrue);
       expect(dart['stalled'], isTrue);
       expect(dart['framePendingForMs'], 5000);
+      // The report goes out before the rebind, so it records the stuck state.
+      expect(rebinds(), ['frame-stall']);
+      expect(calls.indexWhere((c) => c.method == 'report'),
+          lessThan(calls.indexWhere((c) => c.method == 'rebindDisplayLinks')));
 
       await tester.pump();
       diagnostics.checkNow();
       await tester.idle();
-      expect(reports, hasLength(2));
-      final recovered = reports.last.arguments as Map;
+      expect(reports(), hasLength(2));
+      final recovered = reports().last.arguments as Map;
       expect(recovered['reason'], 'frame-stall-recovered');
       expect((recovered['dart'] as Map)['afterRerequest'], isTrue);
+      expect((recovered['dart'] as Map)['displayLinkRebinds'], 1);
       expect((recovered['dart'] as Map)['stalledForMs'], 6000);
+      expect(rebinds(), hasLength(1));
+    });
+
+    testWidgets('a stall that lasts keeps asking for rebinds', (tester) async {
+      final diagnostics = RenderDiagnostics.install(
+        channel: channel,
+        clock: () => now,
+        startTimer: false,
+        rebindInterval: const Duration(seconds: 10),
+      );
+      await tester.pumpWidget(const SizedBox());
+
+      tester.binding.scheduleFrame();
+      // Reported at 6 s, then once every 10 s while it stays stuck.
+      for (var s = 0; s <= 36; s++) {
+        diagnostics.checkNow();
+        now = now.add(const Duration(seconds: 1));
+      }
+      await tester.idle();
+      expect(rebinds(), [
+        'frame-stall',
+        'frame-stall-retry',
+        'frame-stall-retry',
+        'frame-stall-retry',
+      ]);
+      expect(diagnostics.snapshot()['displayLinkRebindsThisStall'], 4);
+      expect(reports(), hasLength(1));
+
+      await tester.pump();
+      diagnostics.checkNow();
+      await tester.idle();
+      final recovered = reports().last.arguments as Map;
+      expect(recovered['reason'], 'frame-stall-recovered');
+      expect((recovered['dart'] as Map)['displayLinkRebinds'], 4);
+      expect(diagnostics.snapshot()['displayLinkRebindsThisStall'], 0);
+    });
+
+    testWidgets(
+        'rebindDisplayLinks returns the runner\'s count, or null '
+        'when the runner fails', (tester) async {
+      final diagnostics = install();
+      expect(await diagnostics.rebindDisplayLinks('test'), 1);
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(channel, (call) async {
+        throw PlatformException(code: 'unavailable');
+      });
+      expect(await diagnostics.rebindDisplayLinks('test'), isNull);
     });
 
     testWidgets('lifecycle changes land in the event ring', (tester) async {

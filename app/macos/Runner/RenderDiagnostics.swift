@@ -28,6 +28,13 @@ import os
 /// frame, per-view display ids). Every snapshot is also appended to
 /// `~/Library/Logs/DartPDF/render-diagnostics.log` inside the app container,
 /// which survives a force quit and can be attached to a report.
+///
+/// It also drives the runtime repair in `DisplayLinkRepair.swift`. Once a
+/// display change settles, after the snapshot that records the state it left
+/// behind, every Flutter window's display link is rebound to its current
+/// screen. The Dart watchdog asks for the same rebind (`rebindDisplayLinks`)
+/// while a frame is stalled. Snapshots include the repair's counters under
+/// `native.displayLinkRepair`.
 final class RenderDiagnostics: NSObject {
   static let shared = RenderDiagnostics()
 
@@ -53,16 +60,24 @@ final class RenderDiagnostics: NSObject {
     let channel = FlutterMethodChannel(
       name: Self.channelName, binaryMessenger: binaryMessenger)
     channel.setMethodCallHandler { [weak self] call, result in
-      guard let self, call.method == "report" else {
+      guard let self else {
         result(FlutterMethodNotImplemented)
         return
       }
       let args = call.arguments as? [String: Any]
-      let reason = args?["reason"] as? String ?? "dart"
-      let dart = args?["dart"] ?? NSNull()
-      self.record("dart:\(reason)")
-      self.emit(reason: reason, dart: dart, level: .error)
-      result(nil)
+      switch call.method {
+      case "report":
+        let reason = args?["reason"] as? String ?? "dart"
+        let dart = args?["dart"] ?? NSNull()
+        self.record("dart:\(reason)")
+        self.emit(reason: reason, dart: dart, level: .error)
+        result(nil)
+      case "rebindDisplayLinks":
+        let reason = args?["reason"] as? String ?? "dart"
+        result(self.rebindDisplayLinks(reason: "dart:\(reason)"))
+      default:
+        result(FlutterMethodNotImplemented)
+      }
     }
     self.channel = channel
   }
@@ -168,8 +183,15 @@ final class RenderDiagnostics: NSObject {
     // which is when a dead display link would already have been chosen.
     settleWork?.cancel()
     let work = DispatchWorkItem { [weak self] in
-      self?.settleWork = nil
-      self?.captureSnapshot(reason: "display-settled", level: .default)
+      guard let self else { return }
+      self.settleWork = nil
+      // Snapshot first, so the log shows what the change left behind, then
+      // rebuild every link for the settled topology. Both halves of the
+      // snapshot are taken when Dart answers (within 2 s), so the rebind
+      // waits for that.
+      self.captureSnapshot(reason: "display-settled", level: .default) { [weak self] _, _ in
+        self?.rebindDisplayLinks(reason: "display-settled")
+      }
     }
     settleWork = work
     DispatchQueue.main.asyncAfter(deadline: .now() + 3, execute: work)
@@ -196,11 +218,23 @@ final class RenderDiagnostics: NSObject {
         let pendingMs = dart["framePendingForMs"] as? Int ?? 0
         if !framesEnabled || lifecycle != "resumed" || stalled || pendingMs > 2000 {
           self.emit(reason: "activation-check-suspicious", dart: dart, level: .error)
+          if stalled || pendingMs > 2000 {
+            self.rebindDisplayLinks(reason: "activation-check")
+          }
         }
       }
     }
     activationWork = work
     DispatchQueue.main.asyncAfter(deadline: .now() + 1, execute: work)
+  }
+
+  /// Rebinds the display link of every Flutter window, visible or not. See
+  /// `DisplayLinkRepair.rebindDisplayLinks`.
+  @discardableResult
+  private func rebindDisplayLinks(reason: String) -> Int {
+    let count = DisplayLinkRepair.rebindDisplayLinks(in: flutterWindows(), reason: reason)
+    record("rebind:\(reason):\(count)")
+    return count
   }
 
   private func record(_ what: String) {
@@ -338,6 +372,7 @@ final class RenderDiagnostics: NSObject {
       "onlineDisplays": online.prefix(Int(onlineCount)).map { Int($0) },
       "screens": NSScreen.screens.map { self.screenSnapshot($0) },
       "windows": app.windows.filter { self.isFlutterWindow($0) }.map { self.windowSnapshot($0) },
+      "displayLinkRepair": DisplayLinkRepair.status,
       "events": events.map { event -> [String: Any] in
         ["what": event.1, "agoMs": Int(now.timeIntervalSince(event.0) * 1000)]
       },

@@ -12,6 +12,9 @@ import 'package:flutter/widgets.dart';
 /// Native → Dart: `snapshot` (returns [RenderDiagnostics.snapshot]).
 /// Dart → native: `report` with `{reason, dart}`; the runner adds its own
 /// window/screen/display-link state and writes one line to the unified log.
+/// Dart → native: `rebindDisplayLinks` with `{reason}`; the runner rebuilds
+/// every Flutter window's CVDisplayLink for its current screen
+/// (`DisplayLinkRepair.swift`) and returns how many it rebound.
 const renderDiagnosticsChannel =
     MethodChannel('dev.milanko.dartpdf/render_diagnostics');
 
@@ -142,24 +145,35 @@ class RenderStallWatchdog {
 /// - after a display reconfiguration or wake, from the runner;
 /// - from [RenderStallWatchdog], when a frame stays scheduled for 5 s.
 ///
-/// After reporting a stall the watchdog re-asks the engine for a frame once
-/// (`PlatformDispatcher.scheduleFrame`, harmless if one is already pending)
-/// and logs whether frames came back, so the next occurrence also says
-/// whether a plain re-request is enough to recover.
+/// After reporting a stall the watchdog re-asks the engine for a frame
+/// (`PlatformDispatcher.scheduleFrame`, harmless if one is already pending).
+/// It also asks the runner to rebind every display link
+/// ([rebindDisplayLinks]), which delivers a frame request parked on a link
+/// whose display has gone away. While the stall lasts it asks again every
+/// [rebindInterval], because a rebind made while CoreVideo still rejects the
+/// display binds to a link that never ticks either. The recovery report says
+/// how many rebinds it took, so the next occurrence shows what brought it
+/// back.
 class RenderDiagnostics with WidgetsBindingObserver {
   RenderDiagnostics._({
     required this.channel,
     required this.watchdog,
+    required this.rebindInterval,
     DateTime Function()? clock,
   }) : _clock = clock ?? DateTime.now;
 
   final MethodChannel channel;
   final RenderStallWatchdog watchdog;
+
+  /// How often a stall that has not recovered asks for another rebind.
+  final Duration rebindInterval;
   final DateTime Function() _clock;
 
   late final DateTime _installedAt;
   Timer? _timer;
   bool _rerequestedThisStall = false;
+  int _rebindsThisStall = 0;
+  DateTime? _lastRebindAt;
   final List<_RenderEvent> _events = [];
   static const _maxEvents = 16;
 
@@ -181,6 +195,7 @@ class RenderDiagnostics with WidgetsBindingObserver {
   static RenderDiagnostics install({
     MethodChannel channel = renderDiagnosticsChannel,
     RenderStallWatchdog? watchdog,
+    Duration rebindInterval = const Duration(seconds: 30),
     DateTime Function()? clock,
     bool startTimer = true,
   }) {
@@ -189,6 +204,7 @@ class RenderDiagnostics with WidgetsBindingObserver {
     final diagnostics = RenderDiagnostics._(
       channel: channel,
       watchdog: watchdog ?? RenderStallWatchdog(),
+      rebindInterval: rebindInterval,
       clock: clock,
     );
     _instance = diagnostics;
@@ -237,7 +253,8 @@ class RenderDiagnostics with WidgetsBindingObserver {
     }
   }
 
-  /// One watchdog step: reports a stall or a recovery to the runner.
+  /// One watchdog step: reports a stall or a recovery to the runner, and
+  /// keeps asking for display-link rebinds while a reported stall lasts.
   @visibleForTesting
   void checkNow() {
     final now = _clock();
@@ -245,23 +262,59 @@ class RenderDiagnostics with WidgetsBindingObserver {
       now: now,
       frameScheduled: SchedulerBinding.instance.hasScheduledFrame,
     );
-    if (event == null) return;
+    if (event == null) {
+      final last = _lastRebindAt;
+      if (watchdog.stalled &&
+          last != null &&
+          (now.difference(last) >= rebindInterval || now.isBefore(last))) {
+        _rebind(now, 'frame-stall-retry');
+      }
+      return;
+    }
     switch (event.kind) {
       case RenderWatchdogEventKind.stalled:
         _record('stall');
         unawaited(report('frame-stall'));
         // Re-ask the engine directly: the binding's own scheduleFrame is a
         // no-op while hasScheduledFrame is already true, which is exactly the
-        // state a dropped vsync request leaves behind.
+        // state a dropped vsync request leaves behind. The engine drops it
+        // too while its own request is still waiting on a vsync, so also
+        // rebuild the display links that request may be waiting on.
         _rerequestedThisStall = true;
         SchedulerBinding.instance.platformDispatcher.scheduleFrame();
+        _rebind(now, 'frame-stall');
       case RenderWatchdogEventKind.recovered:
         _record('recovered');
         unawaited(report('frame-stall-recovered', extra: {
           'stalledForMs': event.duration.inMilliseconds,
           'afterRerequest': _rerequestedThisStall,
+          'displayLinkRebinds': _rebindsThisStall,
         }));
         _rerequestedThisStall = false;
+        _rebindsThisStall = 0;
+        _lastRebindAt = null;
+    }
+  }
+
+  void _rebind(DateTime now, String reason) {
+    _lastRebindAt = now;
+    _rebindsThisStall++;
+    _record('rebind:$reason');
+    unawaited(rebindDisplayLinks(reason));
+  }
+
+  /// Asks the runner to rebind every Flutter window's display link. Returns
+  /// how many it rebound, or null without the native half. Never throws.
+  Future<int?> rebindDisplayLinks(String reason) async {
+    try {
+      return await channel.invokeMethod<int>(
+        'rebindDisplayLinks',
+        <String, Object?>{'reason': reason},
+      );
+    } on MissingPluginException {
+      return null;
+    } on PlatformException {
+      return null;
     }
   }
 
@@ -304,6 +357,7 @@ class RenderDiagnostics with WidgetsBindingObserver {
           pending == null ? null : now.difference(pending).inMilliseconds,
       'stalled': watchdog.stalled,
       'stallsReported': watchdog.stallsReported,
+      'displayLinkRebindsThisStall': _rebindsThisStall,
       'views': [
         for (final view in dispatcher.views)
           _viewSnapshot(view,
