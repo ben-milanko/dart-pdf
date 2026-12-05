@@ -6,6 +6,10 @@ on:
         description: RSA3072+ PEM public key; private key must remain with requester
         required: true
         type: string
+      expected_pending_submission:
+        description: 'Optional exact current draft ID; return encrypted settings fingerprints in the receipt'
+        required: false
+        type: string
 permissions:
   contents: read
 concurrency:
@@ -28,6 +32,7 @@ jobs:
         run: python -m unittest discover -s app/packaging/msstore -p 'test_read_evidence.py'
       - name: Read and encrypt native evidence
         env:
+          EXPECTED_PENDING_SUBMISSION: ${{ inputs.expected_pending_submission }}
           EVIDENCE_PUBLIC_KEY: ${{ inputs.evidence_public_key }}
           MSSTORE_TENANT_ID: ${{ secrets.MSSTORE_TENANT_ID }}
           MSSTORE_CLIENT_ID: ${{ secrets.MSSTORE_CLIENT_ID }}
