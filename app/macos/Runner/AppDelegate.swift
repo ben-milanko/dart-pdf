@@ -26,6 +26,10 @@ class AppDelegate: FlutterAppDelegate {
     // Finder's "Combine with DartPDF" service (NSServices in Info.plist) calls
     // combinePDFs(_:userData:error:) on this object.
     NSApp.servicesProvider = self
+    // Keeps a display reconfiguration from losing a vsync request for good
+    // (#1346). The swap is class-wide, so links that already exist are
+    // covered, including the single-window NIB view's.
+    DisplayLinkRepair.install()
     guard DartPdfWindowingBootstrap.isEnabled else {
       RenderDiagnostics.shared.start(servicesWindow: nil)
       super.applicationDidFinishLaunching(notification)
