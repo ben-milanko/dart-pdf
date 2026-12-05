@@ -32,11 +32,12 @@ jobs:
           diff_paths="$(git diff --name-only "$frozen" HEAD)"
           while IFS= read -r path; do
             case "$path" in
-              .github/workflows/ios-164-recovery.yml|tool/storeflight/ios_164_cache.py|tool/storeflight/ios_164_cache.sha256|storeflight.yaml) ;;
+              .github/workflows/ios-164-recovery.yml|tool/storeflight/ios_164_cache.py|tool/storeflight/ios_164_cache.sha256|storeflight.yaml|app/fastlane/metadata/ios/pl/release_notes.txt) ;;
               *) printf '%s\n' 'Unexpected release source change; not uploading' >&2; exit 1 ;;
             esac
           done <<< "$diff_paths"
           test "$(git hash-object storeflight.yaml)" = f969fd26e16557fc3e0f6ec583621fec7e98b6bd
+          test "$(git hash-object app/fastlane/metadata/ios/pl/release_notes.txt)" = 42bfb0885c6b666f2901c2c10da506de80993bec
           grep -Fx 'version: 16.4.0+59' app/pubspec.yaml
           xcodebuild -version | grep -Fx 'Xcode 26.3'
           xcodebuild -version | grep -Fx 'Build version 17C529'
