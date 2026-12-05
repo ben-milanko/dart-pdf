@@ -2,6 +2,7 @@ from copy import deepcopy
 from pathlib import Path
 import unittest
 import notes164_plan as g
+import stage_notes164 as service
 P=Path(__file__).resolve().parents[2] / "release-notes"
 
 class DraftTests(unittest.TestCase):
@@ -31,6 +32,45 @@ class DraftTests(unittest.TestCase):
  def test_idempotence(self):
     g.listing(self.draft)['releaseNotes']=self.new
     self.assertIsNone(self.prepare()[0])
+ def test_read_only_cannot_send_any_write(self):
+    def forbidden(*args):
+        self.fail('read-only mode must not access writer or history')
+    self.assertEqual(service.once(lambda:(self.app,self.live,self.draft),self.new,'inspect',
+                                  forbidden,forbidden,forbidden,g.PACKAGE_SHA),
+                     'exact_draft_eligible_for_notes_only_save')
+
+ def test_guarded_save_uses_one_put_and_reopens_exact_draft(self):
+    actions=[]
+    def put(wire):
+        actions.append('put')
+        g.listing(self.draft)['releaseNotes']=g.listing(wire)['releaseNotes']
+    r=service.once(lambda:(self.app,self.live,self.draft),self.new,'save',
+                   lambda:True,put,lambda:actions.append('intent'),g.PACKAGE_SHA)
+    self.assertEqual(actions,['intent','put'])
+    self.assertEqual(r,'notes_saved_and_reopened_without_other_changes')
+
+ def test_competing_state_and_prior_uncertain_write_refuse_before_put(self):
+    def forbidden(*args):
+        self.fail('write must not start on mismatched or uncertain state')
+    with self.assertRaises(g.Refused):
+        service.once(lambda:(self.app,self.live,self.draft),self.new,'save',
+                     lambda:False,forbidden,forbidden,g.PACKAGE_SHA)
+    calls=[]
+    def before():
+        calls.append('read')
+        if len(calls)==2:
+            self.draft['targetPublishMode']='Manual'
+        return self.app,self.live,self.draft
+    with self.assertRaises(g.Refused):
+        service.once(before,self.new,'save',lambda:True,forbidden,forbidden,g.PACKAGE_SHA)
+    self.assertEqual(calls,['read','read'])
+
+ def test_wire_path_forbids_publish_and_other_products(self):
+    for weird in (service.TARGET+'/commit', service.TARGET.replace(g.DRAFT,g.PUBLISHED),
+                  'https://elsewhere.invalid/'):
+        with self.assertRaises(g.Refused):
+            service.request_put(weird,'not-a-token',{})
+
  def test_no_unknown_or_competing_submissions(self):
     self.app['pendingApplicationSubmission']['id']='000'
     with self.assertRaises(g.Refused): self.prepare()
