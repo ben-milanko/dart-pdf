@@ -32,6 +32,30 @@ class EvidenceTests(unittest.TestCase):
             return {'pendingApplicationSubmission': {'id': '../unsafe'}}
         with self.assertRaises(ValueError): reader.collect(get)
 
+    def test_exact_draft_safety_redacts_secrets_and_verifies_price_shape(self):
+        draft = '1152921505702603199'
+        public = '1152921505702600836'
+        def get(url):
+            if url.endswith(reader.PRODUCT):
+                return {'id': reader.PRODUCT, 'pendingApplicationSubmission': {'id': draft},
+                        'lastPublishedApplicationSubmission': {'id': public}}
+            return {'id': url.split('/')[-1], 'status': 'PendingCommit',
+                    'fileUploadUrl': 'sensitive-sas-sentinel', 'listings': {'en-us': {}},
+                    'pricing': {'priceId': 'Free', 'marketSpecificPricings': {}},
+                    'allowMicrosoftDecideAppAvailabilityToFutureDeviceFamilies': True,
+                    'allowTargetFutureDeviceFamilies': {'Desktop': True}}
+        result = reader.collect(get, draft)
+        p, d = result['submissions'].values()
+        self.assertTrue(d['draftSafety']['basePriceIsFree'])
+        self.assertTrue(d['draftSafety']['devicePolicyAvailable'])
+        self.assertTrue(d['draftSafety']['salesNotRepresentedByApi'])
+        self.assertEqual(p['draftSafety']['settingsFingerprints'], d['draftSafety']['settingsFingerprints'])
+        self.assertNotIn('sensitive-sas-sentinel', str(result))
+        with self.assertRaises(ValueError):
+            reader.collect(get, public)
+        with self.assertRaises(ValueError):
+            reader.collect(get, '../unsafe')
+
     def test_encryption_roundtrip(self):
         key = rsa.generate_private_key(public_exponent=65537, key_size=3072)
         data = {'listings': {'private': 'evidence'}}
