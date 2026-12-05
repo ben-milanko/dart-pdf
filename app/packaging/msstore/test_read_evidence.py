@@ -50,6 +50,10 @@ class EvidenceTests(unittest.TestCase):
         self.assertTrue(d['draftSafety']['devicePolicyAvailable'])
         self.assertTrue(d['draftSafety']['salesNotRepresentedByApi'])
         self.assertEqual(p['draftSafety']['settingsFingerprints'], d['draftSafety']['settingsFingerprints'])
+        pricing = d['draftSafety']['pricingFieldFingerprints']
+        self.assertEqual(set(pricing), {'priceId', 'marketSpecificPricings'})
+        self.assertEqual(len(pricing['priceId']), 64)
+        self.assertEqual(pricing, p['draftSafety']['pricingFieldFingerprints'])
         self.assertNotIn('sensitive-sas-sentinel', str(result))
         with self.assertRaises(ValueError):
             reader.collect(get, public)
