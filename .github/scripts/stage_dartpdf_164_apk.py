@@ -56,10 +56,10 @@ def recipient():
     return raw
 
 
-def sign(archive, out):
+def sign(archive, out, *, test_copy=False):
     sdk = Path(os.environ['ANDROID_HOME']) / 'build-tools/36.1.0'
     aapt, align, signer = (str(sdk / n) for n in ('aapt2', 'zipalign', 'apksigner'))
-    cert_text = recipient()
+    cert_text = None if test_copy else recipient()
     with tempfile.TemporaryDirectory(prefix='dartpdf-direct-sign-') as tmp:
         root = Path(tmp)
         original, signed, ks, cert = (root / n for n in ('ci.apk','app-release.apk','upload.jks','recipient.pem'))
@@ -67,12 +67,13 @@ def sign(archive, out):
         badging = command([aapt, 'dump', 'badging', str(original)])
         check(badging.startswith(IDENTITY + b' '), 'Unexpected app or version')
         command([align, '-c', '-P', '16', '4', str(original)])
-        cert.write_text(cert_text)
-        check(sha(command(['openssl', 'x509', '-in', str(cert), '-outform', 'DER']))
-              == RECIPIENT_SHA256, 'Wrong exact custodian certificate')
-        details = command(['openssl', 'x509', '-in', str(cert), '-noout', '-text'])
-        check(b'Public Key Algorithm: rsaEncryption' in details
-              and re.search(rb'Public-Key: \((3072|4096) bit\)', details), 'Use a 3072- or 4096-bit RSA recipient')
+        if not test_copy:
+            cert.write_text(cert_text)
+            check(sha(command(['openssl', 'x509', '-in', str(cert), '-outform', 'DER']))
+                  == RECIPIENT_SHA256, 'Wrong exact custodian certificate')
+            details = command(['openssl', 'x509', '-in', str(cert), '-noout', '-text'])
+            check(b'Public Key Algorithm: rsaEncryption' in details
+                  and re.search(rb'Public-Key: \((3072|4096) bit\)', details), 'Use a 3072- or 4096-bit RSA recipient')
         check(all(os.environ.get(k) for k in KEY_NAMES), 'Missing existing signing configuration')
         ks.write_bytes(base64.b64decode(os.environ.pop(KEY_NAMES[0]), validate=True))
         try:
@@ -89,6 +90,15 @@ def sign(archive, out):
         command([align, '-c', '-P', '16', '4', str(signed)])
         check(command([aapt, 'dump', 'badging', str(signed)]) == badging
               and apk_payload(signed) == apk_payload(original), 'APK payload changed')
+        if test_copy:
+            # Fail closed rather than test a merely equivalent signature.
+            exact = signed.read_bytes()
+            check(sha(exact) == 'f7b6147c44042b86c498259ae0f8706123cdae0cc793afa07ed41113cf92e8f6',
+                  'Test copy is not byte-identical to the retained release APK')
+            with out.open('xb') as f:
+                f.write(exact)
+            print('Exact same retained release APK reproduced for the local upgrade test only.')
+            return
         out.mkdir(exist_ok=False)
         cipher = out / 'app-release.apk.cms'
         command(['openssl','cms','-encrypt','-aes256','-binary','-in',str(signed),'-outform','DER',
@@ -110,8 +120,13 @@ def main():
         read_apk(archive)
     elif sys.argv[1:] == ['sign']:
         sign(archive, Path(os.environ['RUNNER_TEMP']) / 'dartpdf-164-encrypted')
+    elif sys.argv[1:] == ['sign-test-copy']:
+        check(os.environ.get('GITHUB_WORKFLOW_REF', '').startswith(
+            REPO + '/.github/workflows/test-dartpdf-164-direct-upgrade.yml@refs/heads/main'),
+              'Plaintext output allowed only for the protected test workflow scratch')
+        sign(archive, Path(os.environ['RUNNER_TEMP']) / 'dartpdf-164-upgrade.apk', test_copy=True)
     else:
-        raise ValueError('Expected fetch or sign')
+        raise ValueError('Expected fetch, sign or exact test-copy operation')
 
 
 if __name__ == '__main__':
