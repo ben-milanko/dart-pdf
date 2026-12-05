@@ -74,12 +74,15 @@ def ids(app):
     require((app.get('lastPublishedApplicationSubmission') or {}).get('id')==PUBLISHED,'public submission changed')
     require((app.get('pendingApplicationSubmission') or {}).get('id')==DRAFT,'pending submission changed')
 
-def prepare(app,live,draft,new_notes,*,package_sha):
+def prepare(app,live,draft,new_notes,*,package_sha,phase=lambda _name: None):
+    phase("submission-identity")
     ids(app)
     require(package_sha==PACKAGE_SHA,'artifact does not match verified Windows release package')
     require(live.get('id')==PUBLISHED and live.get('status')=='Published','live receipt differs')
     require(draft.get('id')==DRAFT and draft.get('status')=='PendingCommit','draft cannot be changed')
+    phase("provider-schema")
     x,y=state(live),state(draft)
+    phase("package-replacement")
     xp,yp=x['applicationPackages'],y['applicationPackages']
     require(len(xp)==1 and len(yp)==2,'same known Windows package replacement required')
     old=xp[0]
@@ -90,16 +93,20 @@ def prepare(app,live,draft,new_notes,*,package_sha):
     require({**deleting[0],'fileStatus':'Uploaded'}==old,'draft does not preserve the intended old-package removal')
     fresh=uploading[0]
     require(fresh.get('fileName')==FILE and fresh.get('version') in (None,'16.4.0.0') and fresh.get('architecture') in (None,'x64'),'unexpected draft package')
+    phase("note-provenance")
     require(note_hash(listing(x).get('releaseNotes'))==BEFORE_SHA,'previous public notes do not match expected 16.3')
     require(note_hash(new_notes)==AFTER_SHA,'new notes do not match frozen 16.4')
     prior=note_hash(listing(y).get('releaseNotes'))
     require(prior in (BEFORE_SHA,AFTER_SHA),'draft notes changed independently')
+    phase("settings-parity")
     carry=['pricing','visibility','targetPublishMode','targetPublishDate','packageDeliveryOptions','enterpriseLicensing','allowTargetFutureDeviceFamilies','allowMicrosoftDecideAppAvailabilityToFutureDeviceFamilies','trailers']
     require(all(x.get(k)==y.get(k) for k in carry),'draft pricing, release or settings differ from the known public baseline')
+    phase("listing-parity")
     old_listings=deepcopy(x['listings']); draft_listings=deepcopy(y['listings'])
     old_listings['en-us']['baseListing'].pop('releaseNotes')
     draft_listings['en-us']['baseListing'].pop('releaseNotes')
     require(old_listings==draft_listings,'draft had other listing changes')
+    phase("notes-projection")
     expected=deepcopy(y)
     if prior==AFTER_SHA: return None,expected
     listing(expected)['releaseNotes']=normal(new_notes)

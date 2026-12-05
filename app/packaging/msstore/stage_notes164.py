@@ -18,18 +18,21 @@ TARGET=read.BASE+plan.PRODUCT+'/submissions/'+plan.DRAFT
 SCOPE='DARTPDF:16.4.0.0:1152921505702603199:EN-US-NOTES-ONLY'
 STEP='Save only exact English release notes'
 
-def once(before, first, mode, no_prior, put, journal, package_sha):
+def once(before, first, mode, no_prior, put, journal, package_sha, phase=lambda _name: None):
+    phase("provider-read")
     app,live,draft=before()
-    wire,expected=plan.prepare(app,live,draft,first,package_sha=package_sha)
+    wire,expected=plan.prepare(app,live,draft,first,package_sha=package_sha,phase=phase)
     if wire is None:
         plan.verify(app,draft,expected)
         return 'notes_already_exact'
     if mode=='inspect':
         return 'exact_draft_eligible_for_notes_only_save'
+    phase("prior-save-check")
     plan.require(mode=='save' and no_prior(), 'prior save not independently excluded')
     app2,live2,draft2=before()
     plan.require(plan.prepare(app2,live2,draft2,first,package_sha=package_sha)==(wire,expected),
                  'draft or public settings changed before the save')
+    phase("save-and-readback")
     journal()
     put(wire)
     final_app,final_live,final_draft=before()
@@ -96,7 +99,8 @@ def no_prior():
         plan.require(len(marks)==1 and marks[0]['conclusion']=='skipped','possible prior save')
     return True
 
-def main():
+def main(phase):
+    phase("protected-context")
     mode=sys.argv[1:]
     plan.require(mode in (['inspect'],['save']), 'wrong action')
     env=os.environ
@@ -108,10 +112,13 @@ def main():
                  and env.get('GITHUB_SHA')==env.get('GITHUB_WORKFLOW_SHA'),'wrong protected workflow')
     if mode==['save']:
         plan.require(env.get('CONFIRM_NOTES_ONLY')==SCOPE,'missing exact notes confirmation')
+    phase("notes-source")
     notes=(Path(__file__).resolve().parents[2]/'release-notes/16.4.0-stores.txt').read_text()
     plan.require(plan.note_hash(notes)==plan.AFTER_SHA,'frozen notes differ')
+    phase("github-native-artifact")
     package_sha=retained_package()
     plan.require(package_sha==plan.PACKAGE_SHA,"wrong exact MSIX payload")
+    phase("store-authentication")
     token=read.token_for_store()
     def before():
         base=read.BASE+plan.PRODUCT
@@ -119,12 +126,14 @@ def main():
         return tuple(read.request(base+suffix,headers=auth)
                      for suffix in ('','/submissions/'+plan.PUBLISHED,'/submissions/'+plan.DRAFT))
     result=once(before,notes,mode[0],no_prior,lambda wire:request_put(TARGET,token,wire),
-                lambda:print('DARTPDF_NOTES_SAVE_INTENT exact draft 1152921505702603199',flush=True), package_sha)
+                lambda:print('DARTPDF_NOTES_SAVE_INTENT exact draft 1152921505702603199',flush=True), package_sha, phase)
     print(f'DARTPDF_NOTES_RECEIPT={result}',flush=True)
 
 if __name__=='__main__':
+    last = ['entry']
     try:
-        main()
+        main(lambda name: last.__setitem__(0, name))
     except Exception:
-        print('Exact draft notes operation stopped. No raw provider data logged. Reconcile before retry.',file=sys.stderr)
+        # The phase is a fixed literal, never exception text or provider data.
+        print(f'Exact draft notes operation stopped at phase {last[0]}. Reconcile before retry.',file=sys.stderr)
         sys.exit(1)
