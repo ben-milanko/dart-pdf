@@ -62,6 +62,14 @@ DartPDF 16.2.0 build 57, Flutter 3.50.0), none with a stack:
   Page-raster readbacks (OCR's `OcrImage.fromUiImage`, exports, caches) are
   already raster-owned and unchanged. `debugReadbackThroughRasterCopy`
   forces either path in tests.
+- **`tool/check_design_imports.dart`**: 3.50.2 cherry-picks flutter#197319,
+  so gen-l10n in a package that depends on `material_ui` now writes
+  `import 'package:material_ui/material_ui.dart' show
+  GlobalMaterialLocalizations;` instead of importing `flutter_localizations`
+  (no opt-out). The checker treats that exact delegate import in `lib/l10n/`
+  as the same allowed edge as the old one; any other name from those
+  libraries is still a design import. Both forms pass, so the checked-in
+  3.50.0-generated files and CI's regenerated ones agree.
 
 Cost: one extra raster-thread blit per *decode-time* readback (results are
 cached) and per print image. Neither perf harness can see it - the web sets

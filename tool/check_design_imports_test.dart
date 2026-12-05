@@ -73,9 +73,21 @@ import 'package:material_ui/material_ui.dart' show ThemeMode;
 ''');
     write('$lib/src/l10n/pdf_l10n.dart', '''
 import '../../l10n/generated.dart';
+import '../../l10n/generated_standalone.dart';
 ''');
     write('$lib/l10n/generated.dart', '''
 import 'package:flutter_localizations/flutter_localizations.dart';
+''');
+    // what gen-l10n emits from Flutter 3.50.2 in a material_ui package
+    write('$lib/l10n/generated_standalone.dart', '''
+import 'package:material_ui/material_ui.dart' show GlobalMaterialLocalizations;
+import 'package:cupertino_ui/cupertino_ui.dart'
+    show GlobalCupertinoLocalizations;
+''');
+    // anything beyond the delegates is still a design-library import
+    write('$lib/l10n/widened.dart', '''
+import 'package:material_ui/material_ui.dart'
+    show GlobalMaterialLocalizations, ThemeMode;
 ''');
     write('$lib/src/editing/model.dart', '''
 import 'package:flutter/widgets.dart';
@@ -123,12 +135,14 @@ import 'package:flutter_localizations/flutter_localizations.dart';
     _expect(
         result.baseline.materialImporters,
         {
+          '$lib/l10n/widened.dart',
           '$lib/src/design/menu.dart',
           '$lib/src/editing/editing_preferences.dart',
           '$lib/src/editing/leaky.dart',
           '$lib/src/legacy/bridge.dart',
         },
-        'design-library importers (legacy and material_ui)');
+        'design-library importers (legacy and material_ui; not the '
+        "generated l10n's delegate import)");
     final problems = result.problems;
     bool has(String text) => problems.any((p) => p.contains(text));
     _expect(problems.length, 6, 'problem count: $problems');
@@ -163,6 +177,8 @@ import 'package:flutter_localizations/flutter_localizations.dart';
             'package:flutter_localizations/flutter_localizations.dart: its'),
         true,
         'flutter_localizations outside lib/l10n/ fails: $problems');
+    _expect(has('generated_standalone.dart'), false,
+        "the generated l10n's delegate import keeps closures clean: $problems");
     _expect(has('legacy/bridge.dart'), false,
         'the bridge may import the legacy libraries: $problems');
     _expect(
