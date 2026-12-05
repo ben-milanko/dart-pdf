@@ -22,6 +22,21 @@ class DartPdfPrintingLocalizationsUk extends DartPdfPrintingLocalizations {
   }
 
   @override
+  String printDlgSending(int sent, int total) {
+    return 'Надсилання сторінки $sent з $total на принтер…';
+  }
+
+  @override
+  String get printDlgSendingUnknown => 'Надсилання на принтер…';
+
+  @override
+  String get printDlgCancelling => 'Скасування…';
+
+  @override
+  String get printDlgNotResponding =>
+      'Принтер не відповідає. «Скасувати» припиняє очікування; уже надіслане може залишитися в черзі друку.';
+
+  @override
   String get printDlgTitle => 'Друк';
 
   @override

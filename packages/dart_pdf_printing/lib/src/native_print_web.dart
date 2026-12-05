@@ -4,6 +4,7 @@ import 'dart:typed_data';
 
 import 'package:web/web.dart' as web;
 
+import 'print_job.dart';
 import 'print_printer.dart';
 import 'print_result.dart';
 
@@ -14,8 +15,9 @@ import 'print_result.dart';
 /// document's vector content directly - crisp and selectable. This replaces the
 /// `printing` plugin's web path so the whole app drops the dependency.
 ///
-/// [name] titles the print job. [onProgress] is unused on the web (there is
-/// nothing to render here); it exists to match the native signature.
+/// [name] titles the print job. [onProgress], [onSending] and [cancellation]
+/// are unused on the web (there is nothing to render or spool here); they
+/// exist to match the native signature.
 /// [useDocumentPageSize] marks an already composed PDF. Its page dimensions
 /// remain intact, but browsers own the final paper size and scaling controls;
 /// browser scripts cannot force those print-dialog preferences.
@@ -26,6 +28,8 @@ Future<PrintDialogResult> printDocumentPages(
   Uint8List pdfBytes, {
   required String name,
   void Function(int rendered, int total)? onProgress,
+  void Function(PrintSpoolProgress progress)? onSending,
+  PrintJobCancellation? cancellation,
   bool useDocumentPageSize = false,
   PrintDestination? destination,
 }) async {

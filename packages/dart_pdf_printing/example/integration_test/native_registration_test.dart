@@ -47,6 +47,27 @@ void main() {
       expect(last, startsWith('v1;state=cancelled;stage=receiving;'));
       expect(last, contains(';route=systemDialog;'));
       expect(last, isNot(contains('Registration test')));
+
+      // #1377: endJob answers through a callback (from the spool worker once
+      // a job has sheets), and jobProgress reports between jobs. An empty
+      // job fails before any dialog or printer DC, so this prints nothing.
+      final idle =
+          await channel.invokeMapMethod<String, dynamic>('jobProgress');
+      expect(idle?['running'], isFalse);
+      final begun = await channel.invokeMapMethod<String, dynamic>(
+          'beginJob', {'name': 'Registration test'});
+      expect(begun?['spoolProgress'], isTrue);
+      await expectLater(
+        channel.invokeMethod<bool>('endJob'),
+        throwsA(isA<PlatformException>()
+            .having((e) => e.code, 'code', 'print_failed')),
+      );
+      final failed =
+          await channel.invokeMapMethod<String, dynamic>('printJobDiagnostics');
+      expect(failed?['active'], isFalse);
+      final record = failed?['last'] as String?;
+      expect(record, startsWith('v1;state=failed;stage=submitted;'));
+      expect(record, contains(';submitted='));
     }
   });
 }

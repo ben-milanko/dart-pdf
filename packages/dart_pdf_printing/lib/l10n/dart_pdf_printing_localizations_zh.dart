@@ -22,6 +22,20 @@ class DartPdfPrintingLocalizationsZh extends DartPdfPrintingLocalizations {
   }
 
   @override
+  String printDlgSending(int sent, int total) {
+    return '正在将第 $sent 页（共 $total 页）发送到打印机…';
+  }
+
+  @override
+  String get printDlgSendingUnknown => '正在发送到打印机…';
+
+  @override
+  String get printDlgCancelling => '正在取消…';
+
+  @override
+  String get printDlgNotResponding => '打印机没有响应。取消将停止等待；已发送的内容可能仍留在打印队列中。';
+
+  @override
   String get printDlgTitle => '正在打印';
 
   @override
@@ -365,6 +379,20 @@ class DartPdfPrintingLocalizationsZhHant
   String printDlgRendering(int rendered, int total) {
     return '正在算繪第 $rendered 頁，共 $total 頁…';
   }
+
+  @override
+  String printDlgSending(int sent, int total) {
+    return '正在將第 $sent 頁（共 $total 頁）傳送到印表機…';
+  }
+
+  @override
+  String get printDlgSendingUnknown => '正在傳送到印表機…';
+
+  @override
+  String get printDlgCancelling => '正在取消…';
+
+  @override
+  String get printDlgNotResponding => '印表機沒有回應。取消將停止等待；已傳送的內容可能仍留在列印佇列中。';
 
   @override
   String get printDlgTitle => '列印中';

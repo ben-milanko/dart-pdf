@@ -22,6 +22,21 @@ class DartPdfPrintingLocalizationsAr extends DartPdfPrintingLocalizations {
   }
 
   @override
+  String printDlgSending(int sent, int total) {
+    return 'جارٍ إرسال الصفحة $sent من $total إلى الطابعة…';
+  }
+
+  @override
+  String get printDlgSendingUnknown => 'جارٍ الإرسال إلى الطابعة…';
+
+  @override
+  String get printDlgCancelling => 'جارٍ الإلغاء…';
+
+  @override
+  String get printDlgNotResponding =>
+      'الطابعة لا تستجيب. يؤدي الإلغاء إلى إيقاف الانتظار؛ وقد يبقى ما أُرسل بالفعل في قائمة انتظار الطباعة.';
+
+  @override
   String get printDlgTitle => 'جارٍ الطباعة';
 
   @override

@@ -29,6 +29,7 @@ class PrintJobTrace {
     this.route = '',
     this.format = '',
     this.started,
+    this.submitted,
     this.updated,
   });
 
@@ -52,6 +53,13 @@ class PrintJobTrace {
   final String format;
 
   final DateTime? started;
+
+  /// When every sheet had reached the backend and native spooling began
+  /// (#1377): [started] to here is the app preparing sheets, here to
+  /// [updated] is the Windows print APIs. Null before `submitted`, and in
+  /// records from older builds.
+  final DateTime? submitted;
+
   final DateTime? updated;
 
   bool get finished => state != PrintJobState.active;
@@ -95,6 +103,7 @@ class PrintJobTrace {
       route: values['route'] ?? '',
       format: values['format'] ?? '',
       started: time('started'),
+      submitted: time('submitted'),
       updated: time('updated'),
     );
   }
@@ -112,8 +121,13 @@ class PrintJobTrace {
     final elapsed = started != null && updated != null
         ? ' after ${updated!.difference(started!).inMilliseconds} ms'
         : '';
+    final split = started != null && submitted != null && updated != null
+        ? ' (${submitted!.difference(started!).inMilliseconds} ms preparing, '
+            '${updated!.difference(submitted!).inMilliseconds} ms spooling)'
+        : '';
     final kind = [route, format].where((part) => part.isNotEmpty).join(', ');
-    return '${state.name} at $where$elapsed${kind.isEmpty ? '' : ' ($kind)'}';
+    return '${state.name} at $where$elapsed$split'
+        '${kind.isEmpty ? '' : ' ($kind)'}';
   }
 
   Map<String, Object?> toJson() => {
@@ -124,6 +138,7 @@ class PrintJobTrace {
         'route': route,
         'format': format,
         'started': started?.toIso8601String(),
+        'submitted': submitted?.toIso8601String(),
         'updated': updated?.toIso8601String(),
       };
 }

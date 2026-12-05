@@ -155,6 +155,30 @@ abstract class DartPdfPrintingLocalizations {
   /// **'Rendering page {rendered} of {total}…'**
   String printDlgRendering(int rendered, int total);
 
+  /// Progress line while prepared print pages are sent to the printer; {sent} is the page being sent.
+  ///
+  /// In en, this message translates to:
+  /// **'Sending page {sent} of {total} to the printer…'**
+  String printDlgSending(int sent, int total);
+
+  /// Progress line while prepared print pages are sent to the printer, when the platform cannot report which page.
+  ///
+  /// In en, this message translates to:
+  /// **'Sending to the printer…'**
+  String get printDlgSendingUnknown;
+
+  /// Progress line after the user cancelled a print job, until it stops.
+  ///
+  /// In en, this message translates to:
+  /// **'Canceling…'**
+  String get printDlgCancelling;
+
+  /// Notice in the print progress dialog when the printer driver has made no progress for a while.
+  ///
+  /// In en, this message translates to:
+  /// **'The printer isn\'t responding. Cancel stops waiting; anything already sent may stay in the print queue.'**
+  String get printDlgNotResponding;
+
   /// Title of the modal dialog shown while a print job renders pages.
   ///
   /// In en, this message translates to:
