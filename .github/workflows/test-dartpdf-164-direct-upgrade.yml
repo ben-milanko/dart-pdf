@@ -1,0 +1,66 @@
+name: Verify exact DartPDF 16.4 direct Android upgrade
+on: workflow_dispatch
+
+permissions:
+  actions: read
+  contents: read
+
+concurrency:
+  group: storeflight-${{ github.repository }}-production
+  cancel-in-progress: false
+
+jobs:
+  upgrade:
+    if: github.repository_id == '1264447327' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment: storeflight-production
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Install pinned signing tools
+        run: '"$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "build-tools;36.1.0"'
+      - name: Verify exact published baseline and retained source
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          umask 077
+          python3 .github/scripts/stage_dartpdf_164_apk.py fetch
+          sha=30211dc7815dc28579e9ed2314092a4c1f5a3f62d2b9997309ac1c911a371c0b
+          gh api repos/ben-milanko/dart-pdf/releases/tags/app-v16.1.1 |
+            jq -e --arg sha "$sha" '.draft==false and .tag_name=="app-v16.1.1" and
+                ([.assets[] | select(.name=="app-release.apk") | [.id,.digest,.state]]==
+                 [[754349680,"sha256:"+$sha,"uploaded"]])'
+          gh api repos/ben-milanko/dart-pdf/releases/assets/754349680 -H 'Accept: application/octet-stream' > "$RUNNER_TEMP/dartpdf-1611-published.apk"
+          printf '%s  %s\n' "$sha" "$RUNNER_TEMP/dartpdf-1611-published.apk" | sha256sum -c
+      - name: Reproduce only the exact retained signature in private scratch
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: python3 .github/scripts/stage_dartpdf_164_apk.py sign-test-copy
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' |
+            sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Install, upgrade, and launch on the same clean emulator
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d
+        with:
+          api-level: 35
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          script: bash .github/scripts/test-dartpdf-164-direct-upgrade.sh
+      - name: Remove only run-owned APK scratch
+        if: always()
+        run: |
+          rm -f -- "$RUNNER_TEMP/dartpdf-164-ci.zip" "$RUNNER_TEMP/dartpdf-164-upgrade.apk" "$RUNNER_TEMP/dartpdf-1611-published.apk"
