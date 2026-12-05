@@ -2,7 +2,7 @@
 
 Monorepo using **pub workspaces** (root `pubspec.yaml` lists members under
 `packages/`). Flutter is managed with **fvm** (see `.fvmrc`); use
-`fvm flutter` / `fvm dart`, or the binaries in `~/fvm/versions/3.50.0/bin/`.
+`fvm flutter` / `fvm dart`, or the binaries in `~/fvm/versions/3.50.2/bin/`.
 
 ## Commands
 
@@ -35,6 +35,11 @@ Monorepo using **pub workspaces** (root `pubspec.yaml` lists members under
 - `CosDictionary` is keyed by `String` (name without the slash).
 - Test fixtures are built programmatically in `test/fixtures.dart` so byte
   offsets are always correct - don't hand-edit offsets.
+- Read pixels back from an engine-decoded `ui.Image` (codec,
+  `decodeImageFromPixels`) with `readImagePixels` (`image_readback.dart`),
+  never `toByteData` directly: Impeller GLES reads IO-owned images back on
+  the IO thread, which crashed Windows GPU drivers (#1353). Page rasters
+  from `Picture.toImage` are raster-owned and need no copy.
 
 ## Test corpus
 
