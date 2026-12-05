@@ -1,3 +1,3 @@
-DartPDF 16.3.0
+DartPDF 16.4.0
 
-Zmieniaj rozmiar stron z menu miniatur. Duże pliki PDF są renderowane wydajniej, a obrócone strony wyświetlają się prawidłowo w podglądach kart. Usprawniono zapisywanie formularzy i przesuwanie adnotacji na krótkie odległości.
+Odwracaj kolejność wybranych stron, przeplataj je lub rozdzielaj. Duże pliki PDF zużywają mniej pamięci. Zmniejszaj rozmiar skanów rysunków liniowych, natychmiast anuluj OCR.
