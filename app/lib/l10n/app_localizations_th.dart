@@ -1211,6 +1211,13 @@ class AppLocalizationsTh extends AppLocalizations {
   String get reduceSizeIncomplete => 'รอให้โหลดเอกสารเสร็จก่อนลดขนาด';
 
   @override
+  String get lineArtSuggestion =>
+      'PDF นี้เก็บภาพวาดที่สแกนไว้เป็นเส้นเวกเตอร์ การแปลงเป็นรูปภาพจะทำให้ไฟล์เล็กลงและเปิดได้เร็วขึ้น';
+
+  @override
+  String get lineArtSuggestionAction => 'ลดขนาด';
+
+  @override
   String get whatsNew => 'มีอะไรใหม่';
 
   @override

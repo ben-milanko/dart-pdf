@@ -346,6 +346,10 @@ class DocumentTab implements DocumentTabEntry {
   /// `EditorScreen._maybeAutoOcr`), so it runs at most once per tab.
   bool autoOcrChecked = false;
 
+  /// Whether the scanned line-art survey has looked at (or is about to look
+  /// at) this tab's document (see `EditorScreen._maybeSuggestLineArt`).
+  bool lineArtChecked = false;
+
   /// The writable on-disk origin (desktop), when the document was opened from
   /// a real path. Save writes back here; updated when a Save As lands on a new
   /// path. Null means save-as only.

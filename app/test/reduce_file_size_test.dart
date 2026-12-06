@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:dart_pdf_editor/dart_pdf_editor.dart';
@@ -5,6 +6,7 @@ import 'package:dart_pdf_editor_app/editor_screen.dart';
 import 'package:dart_pdf_editor_app/file_io.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:pdf_cos/pdf_cos.dart';
 import 'package:pdf_document/pdf_document.dart';
 import 'package:pdf_test_fixtures/pdf_test_fixtures.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -28,6 +30,35 @@ PdfCompressionResult _result(Uint8List bytes,
         ),
       ],
     );
+
+/// A one-page PDF past the survey's size floor. The bulk is a content-stream
+/// comment, so the page draws nothing; the survey itself is injected.
+Uint8List _largePdf() {
+  final content = '%${'x' * (300 * 1024)}\n';
+  final builder = CosDocumentBuilder();
+  final stream = builder.add(CosStream(
+      CosDictionary({'Length': CosInteger(content.length)}),
+      Uint8List.fromList(latin1.encode(content))));
+  final pagesDict = CosDictionary({'Type': const CosName('Pages')});
+  final pages = builder.add(pagesDict);
+  final page = builder.add(CosDictionary({
+    'Type': const CosName('Page'),
+    'Parent': pages,
+    'MediaBox': CosArray([
+      const CosInteger(0),
+      const CosInteger(0),
+      const CosInteger(612),
+      const CosInteger(792),
+    ]),
+    'Contents': stream,
+  }));
+  pagesDict['Kids'] = CosArray([page]);
+  pagesDict['Count'] = const CosInteger(1);
+  final root = builder
+      .add(CosDictionary({'Type': const CosName('Catalog'), 'Pages': pages}));
+  return builder.build(root: root);
+}
+
 Future<void> _tap(WidgetTester tester, String key) async {
   final target = find.byKey(ValueKey(key));
   await tester.ensureVisible(target);
@@ -224,5 +255,75 @@ void main() {
     expect(tester.getSemantics(action), isSemantics(hasTapAction: false));
     expect(find.text('Needs an open document'), findsOneWidget);
     expect(find.byKey(const ValueKey('reduce-size-dialog')), findsNothing);
+  });
+
+  testWidgets(
+      'a scanned drawing suggests Reduce file size with line art switched on',
+      (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    final prefs = PdfEditingPreferences();
+    addTearDown(prefs.dispose);
+    final source = _largePdf();
+    final surveyed = <Uint8List>[];
+    final requests = <PdfCompressionOptions>[];
+    await tester.pumpWidget(MaterialApp(
+        home: EditorScreen(
+      prefs: prefs,
+      initialDocument: (bytes: source, title: 'Drawing.pdf'),
+      surveyLineArt: (bytes) async {
+        surveyed.add(bytes);
+        return 513804;
+      },
+      compressDocument: (bytes, options) async {
+        requests.add(options);
+        return _result(bytes);
+      },
+    )));
+    await tester.pumpAndSettle();
+    expect(surveyed, isEmpty, reason: 'waits for the first paint to settle');
+    expect(find.byKey(const ValueKey('line-art-suggestion')), findsNothing);
+
+    await tester.pump(const Duration(seconds: 3));
+    await tester.pumpAndSettle();
+    expect(surveyed, hasLength(1));
+    expect(surveyed.single, orderedEquals(source));
+    expect(find.byKey(const ValueKey('line-art-suggestion')), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('line-art-suggestion-action')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('reduce-size-dialog')), findsOneWidget);
+    await _tap(tester, 'reduce-size-run');
+    await tester.pumpAndSettle();
+    expect(requests.single.convertScannedLineArt, isTrue);
+    expect(requests.single.targetDpi, isNull,
+        reason: 'images stay lossless; only the line art converts');
+  });
+
+  testWidgets('small documents and few strokes are not suggested',
+      (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    final prefs = PdfEditingPreferences();
+    addTearDown(prefs.dispose);
+    for (final (bytes, strokes, surveys) in [
+      (buildClassicPdf(), 900000, 0),
+      (_largePdf(), 4000, 1),
+    ]) {
+      var calls = 0;
+      await tester.pumpWidget(MaterialApp(
+          key: UniqueKey(),
+          home: EditorScreen(
+            prefs: prefs,
+            initialDocument: (bytes: bytes, title: 'Doc.pdf'),
+            surveyLineArt: (_) async {
+              calls++;
+              return strokes;
+            },
+          )));
+      await tester.pumpAndSettle();
+      await tester.pump(const Duration(seconds: 3));
+      await tester.pumpAndSettle();
+      expect(calls, surveys);
+      expect(find.byKey(const ValueKey('line-art-suggestion')), findsNothing);
+    }
   });
 }

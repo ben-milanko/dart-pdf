@@ -309,6 +309,8 @@
   "editorMenuReduceFileSize": "ファイルサイズを縮小…",
   "reduceSizeEncrypted": "暗号化されたPDFは最適化できません。",
   "reduceSizeIncomplete": "文書の読み込みが完了してからサイズを縮小してください。",
+  "lineArtSuggestion": "このPDFはスキャンした図面をベクター線として保存しています。画像に変換すると、ファイルが小さくなり、すばやく開けるようになります。",
+  "lineArtSuggestionAction": "サイズを縮小",
   "whatsNew": "新機能",
   "whatsNewInstalled": "インストール済み",
   "whatsNewUnavailable": "このビルドにはリリースノートがありません。",

@@ -309,6 +309,8 @@
   "editorMenuReduceFileSize": "Kurangi ukuran file…",
   "reduceSizeEncrypted": "PDF terenkripsi tidak dapat dioptimalkan.",
   "reduceSizeIncomplete": "Tunggu hingga dokumen selesai dimuat sebelum mengurangi ukurannya.",
+  "lineArtSuggestion": "PDF ini menyimpan gambar hasil pindaian sebagai garis vektor. Mengonversinya menjadi gambar membuat file lebih kecil dan lebih cepat dibuka.",
+  "lineArtSuggestionAction": "Kurangi ukuran",
   "whatsNew": "Yang baru",
   "whatsNewInstalled": "Terpasang",
   "whatsNewUnavailable": "Catatan rilis tidak tersedia di build ini.",

@@ -309,6 +309,8 @@
   "editorMenuReduceFileSize": "Zmniejsz rozmiar pliku…",
   "reduceSizeEncrypted": "Zaszyfrowanych plików PDF nie można optymalizować.",
   "reduceSizeIncomplete": "Poczekaj na zakończenie wczytywania dokumentu przed zmniejszeniem jego rozmiaru.",
+  "lineArtSuggestion": "Ten plik PDF przechowuje zeskanowane rysunki jako linie wektorowe. Przekształcenie ich w obrazy zmniejszy plik i przyspieszy jego otwieranie.",
+  "lineArtSuggestionAction": "Zmniejsz rozmiar",
   "whatsNew": "Co nowego",
   "whatsNewInstalled": "Zainstalowana",
   "whatsNewUnavailable": "Informacje o wydaniu są niedostępne w tej kompilacji.",

@@ -5,7 +5,7 @@ import 'package:pdf_document/pdf_document.dart';
 
 /// Metadata travels as JSON while the PDF storage is transferred separately.
 /// Keep a version on each envelope so mismatched cached workers fail clearly.
-const compressionWorkerProtocolVersion = 2;
+const compressionWorkerProtocolVersion = 3;
 
 String compressionOptionsToJson(PdfCompressionOptions options) => jsonEncode({
       'version': compressionWorkerProtocolVersion,
@@ -109,6 +109,18 @@ PdfCompressionResult compressionResultFromJson(Uint8List bytes, String json) {
     steps: steps,
     warnings: warnings.cast<String>(),
   );
+}
+
+/// A line-art survey's answer ([PdfCompressor.countScannedLineArtStrokes]).
+String lineArtSurveyToJson(int strokes) => jsonEncode({
+      'version': compressionWorkerProtocolVersion,
+      'strokes': strokes,
+    });
+
+int lineArtSurveyFromJson(String json) {
+  final strokes = _field<int>(_envelope(json), 'strokes');
+  if (strokes < 0) throw const FormatException('Invalid line-art survey.');
+  return strokes;
 }
 
 Map<String, dynamic> _envelope(String json) {

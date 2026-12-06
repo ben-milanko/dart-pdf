@@ -1239,6 +1239,13 @@ class AppLocalizationsDe extends AppLocalizations {
       'Warten Sie, bis das Dokument vollständig geladen ist, bevor Sie seine Größe reduzieren.';
 
   @override
+  String get lineArtSuggestion =>
+      'Diese PDF speichert gescannte Zeichnungen als Vektorlinien. Werden sie in Bilder umgewandelt, wird die Datei kleiner und öffnet schneller.';
+
+  @override
+  String get lineArtSuggestionAction => 'Verkleinern';
+
+  @override
   String get whatsNew => 'Neuerungen';
 
   @override

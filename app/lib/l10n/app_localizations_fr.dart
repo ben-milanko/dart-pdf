@@ -1237,6 +1237,13 @@ class AppLocalizationsFr extends AppLocalizations {
       'Attendez la fin du chargement du document avant de réduire sa taille.';
 
   @override
+  String get lineArtSuggestion =>
+      'Ce PDF enregistre des dessins numérisés sous forme de lignes vectorielles. Les convertir en images le rend plus léger et plus rapide à ouvrir.';
+
+  @override
+  String get lineArtSuggestionAction => 'Réduire la taille';
+
+  @override
   String get whatsNew => 'Nouveautés';
 
   @override

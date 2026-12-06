@@ -309,6 +309,8 @@
   "editorMenuReduceFileSize": "Giảm kích thước tệp…",
   "reduceSizeEncrypted": "Không thể tối ưu hóa PDF đã mã hóa.",
   "reduceSizeIncomplete": "Hãy đợi tài liệu tải xong trước khi giảm kích thước.",
+  "lineArtSuggestion": "PDF này lưu bản vẽ được quét dưới dạng đường vector. Chuyển chúng thành hình ảnh sẽ giúp tệp nhỏ hơn và mở nhanh hơn.",
+  "lineArtSuggestionAction": "Giảm kích thước",
   "whatsNew": "Có gì mới",
   "whatsNewInstalled": "Đã cài đặt",
   "whatsNewUnavailable": "Ghi chú phát hành không có sẵn trong bản dựng này.",

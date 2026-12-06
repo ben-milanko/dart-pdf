@@ -309,6 +309,8 @@
   "editorMenuReduceFileSize": "Dosya boyutunu küçült…",
   "reduceSizeEncrypted": "Şifrelenmiş PDF’ler optimize edilemez.",
   "reduceSizeIncomplete": "Boyutunu küçültmeden önce belgenin yüklenmesinin bitmesini bekleyin.",
+  "lineArtSuggestion": "Bu PDF, taranmış çizimleri vektör çizgiler olarak saklıyor. Bunları görüntüye dönüştürmek dosyayı küçültür ve daha hızlı açılmasını sağlar.",
+  "lineArtSuggestionAction": "Boyutu küçült",
   "whatsNew": "Yenilikler",
   "whatsNewInstalled": "Yüklü",
   "whatsNewUnavailable": "Bu sürümde sürüm notları kullanılamıyor.",

@@ -2,6 +2,8 @@ import 'dart:async';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
+import 'package:dart_pdf_editor/compression_worker.dart'
+    show PdfLineArtSurveyTask;
 import 'package:dart_pdf_editor/dart_pdf_editor.dart';
 import 'package:dart_pdf_optimizer/dart_pdf_optimizer.dart'
     show PdfOptimizerRunner, PdfOptimizerSaveOutcome, showPdfOptimizerDialog;
@@ -136,6 +138,7 @@ class EditorScreen extends StatefulWidget {
     this.readDocumentUri,
     this.shareDocuments,
     this.compressDocument,
+    this.surveyLineArt,
     this.snapshotClipboardWriter,
     this.pdfClipboardReader,
     this.imageClipboardWriter,
@@ -243,6 +246,11 @@ class EditorScreen extends StatefulWidget {
   /// Overrides the optimizer worker for tests or a host-provided executor.
   /// Results are offered as a copy through [saveDocumentAs].
   final PdfOptimizerRunner? compressDocument;
+
+  /// Overrides the background scanned line-art survey (default
+  /// [PdfLineArtSurveyTask]) that decides whether to suggest **Reduce file
+  /// size** for a newly opened document. Returns the stroke count.
+  final Future<int> Function(Uint8List bytes)? surveyLineArt;
 
   /// Override for writing a captured snapshot to the system clipboard. Tests
   /// inject a fake to assert the Snapshot tool's clipboard wiring without the
@@ -456,6 +464,7 @@ class _EditorScreenState extends State<EditorScreen>
           : _materializeDeferred(tab);
     } else if (tab.session != null) {
       _maybeAutoOcr(tab);
+      _maybeSuggestLineArt(tab);
     }
   }
 
@@ -817,6 +826,8 @@ class _EditorScreenState extends State<EditorScreen>
 
   @override
   void dispose() {
+    _lineArtSurveyTimer?.cancel();
+    _lineArtSurveyTask?.cancel();
     _library.dispose();
     _devToolsOpen.dispose();
     PdfAnnotationSnapshotClipboard.instance
@@ -2922,6 +2933,95 @@ class _EditorScreenState extends State<EditorScreen>
     );
   }
 
+  /// How long a newly shown tab waits before the line-art survey starts, so
+  /// the worker never competes with the document's first paint.
+  static const _lineArtSurveyDelay = Duration(seconds: 3);
+
+  /// Documents smaller than this are not surveyed: a scan worth suggesting
+  /// ([_lineArtSuggestionMinStrokes]) needs several hundred KB of content.
+  static const _lineArtSurveyMinBytes = 256 * 1024;
+
+  /// The fewest scanned strokes worth an unprompted suggestion. The reported
+  /// drawings carried 299k and 514k; a few thousand save too little to
+  /// interrupt for (the Reduce file size dialog still offers to convert any).
+  static const _lineArtSuggestionMinStrokes = 50000;
+
+  Timer? _lineArtSurveyTimer;
+  PdfLineArtSurveyTask? _lineArtSurveyTask;
+
+  /// Suggests **Reduce file size** once per tab when its document stores
+  /// scanned drawings as vector strokes (raster-to-vector scan output: slow
+  /// to draw and much larger than the image it spells out). The survey
+  /// parses every large content stream, so it runs on the optimiser's worker
+  /// a few seconds after the tab is first shown, never on the UI thread.
+  void _maybeSuggestLineArt(DocumentTab tab) {
+    final controller = tab.session;
+    if (tab.lineArtChecked || controller == null) return;
+    tab.lineArtChecked = true;
+    final cos = controller.document.cos;
+    if (controller.bytes.length < _lineArtSurveyMinBytes ||
+        cos.isEncrypted ||
+        cos.populatedRanges != null) {
+      return;
+    }
+    _lineArtSurveyTimer?.cancel();
+    _lineArtSurveyTimer = Timer(_lineArtSurveyDelay, () async {
+      _lineArtSurveyTimer = null;
+      if (!mounted || !_tabs.contains(tab) || tab.session != controller) {
+        return;
+      }
+      if (!identical(_active, tab)) {
+        // Shown again later: survey it then.
+        tab.lineArtChecked = false;
+        return;
+      }
+      final bytes = Uint8List.fromList(controller.bytes);
+      final int strokes;
+      try {
+        final survey = widget.surveyLineArt;
+        if (survey != null) {
+          strokes = await survey(bytes);
+        } else {
+          _lineArtSurveyTask?.cancel();
+          final task = _lineArtSurveyTask = PdfLineArtSurveyTask.start(bytes);
+          try {
+            strokes = await task.result;
+          } finally {
+            if (identical(_lineArtSurveyTask, task)) _lineArtSurveyTask = null;
+          }
+        }
+      } catch (error) {
+        AppDevTools.instance.addLog('line-art survey failed: $error');
+        return;
+      }
+      AppDevTools.instance
+          .addLog('line-art survey: "${tab.title}" $strokes strokes');
+      if (strokes < _lineArtSuggestionMinStrokes) return;
+      if (!mounted || !identical(_active, tab) || tab.session != controller) {
+        return;
+      }
+      final l10n = appL10n(context);
+      ScaffoldMessenger.of(context)
+        ..clearSnackBars()
+        ..showSnackBar(SnackBar(
+          key: const ValueKey('line-art-suggestion'),
+          content: Text(l10n.lineArtSuggestion),
+          behavior: SnackBarBehavior.floating,
+          margin: pdfFloatingToastMargin(context),
+          duration: const Duration(seconds: 10),
+          action: SnackBarAction(
+            key: const ValueKey('line-art-suggestion-action'),
+            label: l10n.lineArtSuggestionAction,
+            onPressed: () {
+              if (_tabs.contains(tab)) {
+                unawaited(_reduceFileSize(tab, convertLineArt: true));
+              }
+            },
+          ),
+        ));
+    });
+  }
+
   /// Automatic OCR: the first time an editable tab is shown, a scanned
   /// document ([pdfDocumentLooksScanned]) gets the same on-device OCR as the
   /// menu item, in the background - unless the user turned it off in Settings
@@ -3470,7 +3570,10 @@ class _EditorScreenState extends State<EditorScreen>
 
   // --- printing ------------------------------------------------------------
 
-  Future<void> _reduceFileSize(DocumentTab tab) async {
+  /// [convertLineArt] opens the dialog with scanned line-art conversion on
+  /// (from [_maybeSuggestLineArt]'s suggestion).
+  Future<void> _reduceFileSize(DocumentTab tab,
+      {bool convertLineArt = false}) async {
     final session = tab.session;
     if (session == null) return;
     final l10n = appL10n(context);
@@ -3494,6 +3597,7 @@ class _EditorScreenState extends State<EditorScreen>
       bytes: bytes,
       title: tab.title,
       hasSignatures: PdfSignature.of(session.document).isNotEmpty,
+      convertScannedLineArt: convertLineArt,
       runner: widget.compressDocument,
       saveCopy: (context, bytes, name) async {
         final saved = await _saveAsDocument(context, bytes, name);

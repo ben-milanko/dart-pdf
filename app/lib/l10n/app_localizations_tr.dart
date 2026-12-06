@@ -1218,6 +1218,13 @@ class AppLocalizationsTr extends AppLocalizations {
       'Boyutunu küçültmeden önce belgenin yüklenmesinin bitmesini bekleyin.';
 
   @override
+  String get lineArtSuggestion =>
+      'Bu PDF, taranmış çizimleri vektör çizgiler olarak saklıyor. Bunları görüntüye dönüştürmek dosyayı küçültür ve daha hızlı açılmasını sağlar.';
+
+  @override
+  String get lineArtSuggestionAction => 'Boyutu küçült';
+
+  @override
   String get whatsNew => 'Yenilikler';
 
   @override

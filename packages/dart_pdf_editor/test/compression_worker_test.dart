@@ -13,6 +13,8 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pdf_cos/pdf_cos.dart';
 import 'package:pdf_document/pdf_document.dart';
+import 'package:pdf_test_fixtures/pdf_test_fixtures.dart'
+    show buildSyntheticLineArtScan;
 
 void main() {
   late String? previousWorkerUrl;
@@ -154,6 +156,27 @@ void main() {
     });
   }
 
+  test('the line-art survey counts a scanned drawing off the UI thread',
+      () async {
+    final scan = buildSyntheticLineArtScan(lines: 120);
+    final original = Uint8List.fromList(scan);
+    final found = PdfLineArtSurveyTask.start(scan);
+    addTearDown(found.cancel);
+    expect(await found.result, greaterThan(1000));
+    expect(scan, orderedEquals(original), reason: 'the caller keeps its bytes');
+
+    final none = PdfLineArtSurveyTask.start(_compressionPdf());
+    addTearDown(none.cancel);
+    expect(await none.result, 0);
+  });
+
+  test('a cancelled line-art survey completes its result', () async {
+    final task = PdfLineArtSurveyTask.start(buildSyntheticLineArtScan());
+    task.cancel();
+    await expectLater(
+        task.result, throwsA(isA<PdfCompressionCancelledException>()));
+  });
+
   test('worker errors complete the result instead of leaving it pending',
       () async {
     final task = PdfCompressionTask.start(_compressionPdf(),
@@ -237,7 +260,8 @@ Uint8List _compressionPdf({int payloadLength = 32 * 1024}) {
     'Contents': builder.add(CosStream(
         CosDictionary(),
         Uint8List.fromList(
-            'q 64 0 0 64 0 0 cm /First Do /Second Do /Bitonal Do Q'.codeUnits))),
+            'q 64 0 0 64 0 0 cm /First Do /Second Do /Bitonal Do Q'
+                .codeUnits))),
   }));
   pages['Kids'] = CosArray([page]);
   pages['Count'] = const CosInteger(1);

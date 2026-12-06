@@ -309,6 +309,8 @@
   "editorMenuReduceFileSize": "Bestandsgrootte verkleinen…",
   "reduceSizeEncrypted": "Versleutelde PDF’s kunnen niet worden geoptimaliseerd.",
   "reduceSizeIncomplete": "Wacht tot het document volledig is geladen voordat u het verkleint.",
+  "lineArtSuggestion": "Deze pdf slaat gescande tekeningen op als vectorlijnen. Door ze naar afbeeldingen om te zetten, wordt het bestand kleiner en opent het sneller.",
+  "lineArtSuggestionAction": "Verkleinen",
   "whatsNew": "Wat is er nieuw",
   "whatsNewInstalled": "Geïnstalleerd",
   "whatsNewUnavailable": "Release-opmerkingen zijn niet beschikbaar in deze build.",

@@ -1987,6 +1987,18 @@ abstract class AppLocalizations {
   /// **'Wait for the document to finish loading before reducing its size.'**
   String get reduceSizeIncomplete;
 
+  /// Toast shown a few seconds after opening a PDF whose scanned drawings are stored as huge numbers of vector strokes (raster-to-vector scan output). Its action opens the Reduce file size tool with line-art conversion switched on.
+  ///
+  /// In en, this message translates to:
+  /// **'This PDF stores scanned drawings as vector lines. Converting them to images makes it smaller and faster to open.'**
+  String get lineArtSuggestion;
+
+  /// Short action label on the scanned line-art toast; opens the Reduce file size tool.
+  ///
+  /// In en, this message translates to:
+  /// **'Reduce size'**
+  String get lineArtSuggestionAction;
+
   /// Title of the release-notes dialog, and the label of every entry point that opens it.
   ///
   /// In en, this message translates to:

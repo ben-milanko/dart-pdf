@@ -1216,6 +1216,13 @@ class AppLocalizationsEn extends AppLocalizations {
       'Wait for the document to finish loading before reducing its size.';
 
   @override
+  String get lineArtSuggestion =>
+      'This PDF stores scanned drawings as vector lines. Converting them to images makes it smaller and faster to open.';
+
+  @override
+  String get lineArtSuggestionAction => 'Reduce size';
+
+  @override
   String get whatsNew => 'What\'s new';
 
   @override
@@ -2611,6 +2618,13 @@ class AppLocalizationsEnAu extends AppLocalizationsEn {
       'Wait for the document to finish loading before reducing its size.';
 
   @override
+  String get lineArtSuggestion =>
+      'This PDF stores scanned drawings as vector lines. Converting them to images makes it smaller and faster to open.';
+
+  @override
+  String get lineArtSuggestionAction => 'Reduce size';
+
+  @override
   String get whatsNew => 'What\'s new';
 
   @override
@@ -4004,6 +4018,13 @@ class AppLocalizationsEnGb extends AppLocalizationsEn {
   @override
   String get reduceSizeIncomplete =>
       'Wait for the document to finish loading before reducing its size.';
+
+  @override
+  String get lineArtSuggestion =>
+      'This PDF stores scanned drawings as vector lines. Converting them to images makes it smaller and faster to open.';
+
+  @override
+  String get lineArtSuggestionAction => 'Reduce size';
 
   @override
   String get whatsNew => 'What\'s new';

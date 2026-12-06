@@ -461,6 +461,25 @@ void runPdfRenderWorker() {
       return;
     }
 
+    if (kind == 'lineArtSurvey') {
+      try {
+        final buffer = data.getProperty('bytes'.toJS) as JSArrayBuffer?;
+        if (buffer == null) {
+          throw const FormatException('Missing line-art survey bytes.');
+        }
+        final strokes = PdfCompressor.countScannedLineArtStrokes(
+            PdfDocument.open(buffer.toDart.asUint8List()));
+        scope.postMessage(JSObject()
+          ..setProperty('kind'.toJS, 'lineArtSurveyResult'.toJS)
+          ..setProperty('report'.toJS, lineArtSurveyToJson(strokes).toJS));
+      } catch (error) {
+        scope.postMessage(JSObject()
+          ..setProperty('kind'.toJS, 'compressionError'.toJS)
+          ..setProperty('error'.toJS, error.toString().toJS));
+      }
+      return;
+    }
+
     if (kind == 'init') {
       // Extract AND open inside the try: a malformed transfer (the cast or the
       // ArrayBuffer view can throw on some hosts) must NOT skip the 'ready'

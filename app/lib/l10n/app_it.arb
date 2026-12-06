@@ -309,6 +309,8 @@
   "editorMenuReduceFileSize": "Riduci dimensioni file…",
   "reduceSizeEncrypted": "I PDF crittografati non possono essere ottimizzati.",
   "reduceSizeIncomplete": "Attendi il caricamento completo del documento prima di ridurne le dimensioni.",
+  "lineArtSuggestion": "Questo PDF memorizza i disegni scansionati come linee vettoriali. Convertirli in immagini rende il file più piccolo e più veloce da aprire.",
+  "lineArtSuggestionAction": "Riduci dimensioni",
   "whatsNew": "Novità",
   "whatsNewInstalled": "Installata",
   "whatsNewUnavailable": "Le note di rilascio non sono disponibili in questa build.",

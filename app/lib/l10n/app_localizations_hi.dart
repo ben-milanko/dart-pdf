@@ -1220,6 +1220,13 @@ class AppLocalizationsHi extends AppLocalizations {
       'आकार घटाने से पहले दस्तावेज़ के पूरी तरह लोड होने की प्रतीक्षा करें।';
 
   @override
+  String get lineArtSuggestion =>
+      'यह PDF स्कैन किए गए चित्रों को वेक्टर रेखाओं के रूप में संग्रहीत करता है। उन्हें छवियों में बदलने से फ़ाइल छोटी होती है और जल्दी खुलती है।';
+
+  @override
+  String get lineArtSuggestionAction => 'आकार घटाएँ';
+
+  @override
   String get whatsNew => 'नया क्या है';
 
   @override

@@ -1233,6 +1233,13 @@ class AppLocalizationsNl extends AppLocalizations {
       'Wacht tot het document volledig is geladen voordat u het verkleint.';
 
   @override
+  String get lineArtSuggestion =>
+      'Deze pdf slaat gescande tekeningen op als vectorlijnen. Door ze naar afbeeldingen om te zetten, wordt het bestand kleiner en opent het sneller.';
+
+  @override
+  String get lineArtSuggestionAction => 'Verkleinen';
+
+  @override
   String get whatsNew => 'Wat is er nieuw';
 
   @override

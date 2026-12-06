@@ -1192,6 +1192,13 @@ class AppLocalizationsKo extends AppLocalizations {
   String get reduceSizeIncomplete => '크기를 줄이기 전에 문서 로딩이 완료될 때까지 기다리세요.';
 
   @override
+  String get lineArtSuggestion =>
+      '이 PDF는 스캔한 도면을 벡터 선으로 저장합니다. 이미지로 변환하면 파일이 작아지고 더 빨리 열립니다.';
+
+  @override
+  String get lineArtSuggestionAction => '크기 줄이기';
+
+  @override
   String get whatsNew => '새로운 기능';
 
   @override

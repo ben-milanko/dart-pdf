@@ -1185,6 +1185,12 @@ class AppLocalizationsZh extends AppLocalizations {
   String get reduceSizeIncomplete => '请等待文档加载完成后再减小其大小。';
 
   @override
+  String get lineArtSuggestion => '此 PDF 将扫描的图纸存储为矢量线条。将其转换为图像可减小文件并加快打开速度。';
+
+  @override
+  String get lineArtSuggestionAction => '减小大小';
+
+  @override
   String get whatsNew => '新增功能';
 
   @override
@@ -2540,6 +2546,12 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get reduceSizeIncomplete => '請等待文件載入完成後再縮小其大小。';
+
+  @override
+  String get lineArtSuggestion => '此 PDF 將掃描的圖紙儲存為向量線條。將其轉換為影像可縮小檔案並加快開啟速度。';
+
+  @override
+  String get lineArtSuggestionAction => '縮小大小';
 
   @override
   String get whatsNew => '新功能';

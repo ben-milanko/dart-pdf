@@ -309,6 +309,8 @@
   "editorMenuReduceFileSize": "Reduce file size…",
   "reduceSizeEncrypted": "Encrypted PDFs cannot be optimised.",
   "reduceSizeIncomplete": "Wait for the document to finish loading before reducing its size.",
+  "lineArtSuggestion": "This PDF stores scanned drawings as vector lines. Converting them to images makes it smaller and faster to open.",
+  "lineArtSuggestionAction": "Reduce size",
   "whatsNew": "What's new",
   "whatsNewInstalled": "Installed",
   "whatsNewUnavailable": "Release notes aren't available in this build.",
