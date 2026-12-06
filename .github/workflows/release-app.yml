@@ -524,14 +524,24 @@ jobs:
             "lane did not run, publish the Linux assets with a manual" \
             "dispatch once it has."
           exit 1
-      - name: Attach the Linux artifacts
+      - name: Attach only missing Linux artifacts
         run: |
           set -euo pipefail
-          # --clobber so a re-run replaces its own uploads instead of failing.
-          gh release upload "$RELEASE_TAG" \
-            --repo "$GITHUB_REPOSITORY" --clobber \
-            artifacts/linux/dartpdf-linux-x64.tar.gz \
-            artifacts/linux/dartpdf-linux-x86_64.AppImage
+          for file in artifacts/linux/dartpdf-linux-x64.tar.gz artifacts/linux/dartpdf-linux-x86_64.AppImage; do
+            name="${file##*/}"
+            assets="$(gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --json assets)"
+            matches="$(jq -r --arg name "$name" '[.assets[] | select(.name == $name)] | length' <<< "$assets")"
+            if [[ "$matches" == 0 ]]; then
+              gh release upload "$RELEASE_TAG" "$file" --repo "$GITHUB_REPOSITORY"
+            elif [[ "$matches" == 1 ]] && jq -e --arg name "$name" \
+                'any(.assets[]; .name == $name and .state == "uploaded" and .size > 0)' \
+                <<< "$assets" >/dev/null; then
+              echo "Preserving the existing $name release asset."
+            else
+              echo "::error::Unexpected existing asset state for $name; refusing to replace it."
+              exit 1
+            fi
+          done
       - name: Verify the Flatpak publisher can find its input
         # publish-flatpak.yml downloads exactly this asset by name and checks
         # its digest, so a rename here breaks Flatpak a step later.
