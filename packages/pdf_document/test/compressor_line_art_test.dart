@@ -132,6 +132,23 @@ void main() {
     }
   });
 
+  test('countScannedLineArtStrokes surveys without changing the document', () {
+    final input = _pdf('0 w\n${_Scan.drawing().verticalRuns()}');
+    final document = PdfDocument.open(input);
+    final survey = PdfCompressor.countScannedLineArtStrokes(document);
+    expect(survey, greaterThan(2000));
+    expect(
+        survey,
+        PdfCompressor.optimize(PdfDocument.open(input))
+            .unconvertedLineArtStrokes);
+    expect(
+        latin1.decode(document.page(0).contentBytes()), isNot(contains('Do')),
+        reason: 'a survey leaves the strokes where they are');
+
+    final plain = PdfDocument.open(_pdf('0 0 m 10 10 l S\n'));
+    expect(PdfCompressor.countScannedLineArtStrokes(plain), 0);
+  });
+
   test('regular vector hatching is not mistaken for a scan', () {
     final hatch = StringBuffer('0 w\n');
     for (var i = 0; i < 1500; i++) {
