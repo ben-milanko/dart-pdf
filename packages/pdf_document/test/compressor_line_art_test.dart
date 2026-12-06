@@ -3,6 +3,7 @@ import 'dart:typed_data';
 
 import 'package:pdf_cos/pdf_cos.dart';
 import 'package:pdf_document/pdf_document.dart';
+import 'package:pdf_document/src/compressor_line_art.dart';
 import 'package:pdf_test_fixtures/pdf_test_fixtures.dart';
 import 'package:test/test.dart';
 
@@ -60,6 +61,61 @@ void main() {
     final output = PdfDocument.open(result.bytes);
     expect(output.cos.decodeStreamData(_image(output, 'DartPdfLineArt0')),
         scan.transposed().expectedMask());
+  });
+
+  test('a drawing past the tile limits is written as abutting tiles', () {
+    // Page 61 of a real Rasterex pack is a 6443 x 22546 px (145 MP) scan:
+    // one image would exceed what readers will draw, so it must tile.
+    final scan = _Scan.drawing();
+    final document = PdfDocument.open(
+        _pdf('q 0.12 0 0 0.12 0 0 cm\n0 w\n${scan.verticalRuns()}Q\n'));
+    const maxEdge = 64, maxPixels = 64 * 40;
+    final stats = convertPdfScannedLineArt(document,
+        maxTilePixels: maxPixels, maxTileEdge: maxEdge);
+    expect(stats.drawingsConverted, 1);
+
+    final content = latin1.decode(document.page(0).contentBytes());
+    final placements =
+        RegExp(r'q ([-\d.]+) 0 0 ([-\d.]+) ([-\d.]+) ([-\d.]+) cm /(\w+) Do Q')
+            .allMatches(content)
+            .toList();
+    expect(placements.length, greaterThan(4));
+    expect(RegExp(r'\bS\b').hasMatch(content), isFalse);
+
+    // Reassemble the tiles by their placement; the result is the mask a
+    // single image would have carried.
+    final bounds = scan.bounds;
+    final rowBytes = (bounds.columns + 7) >> 3;
+    final mask = Uint8List(rowBytes * bounds.rows)
+      ..fillRange(0, rowBytes * bounds.rows, 0xFF);
+    final left = _Scan.x0 + 1.5 * bounds.minColumn - 0.75;
+    final top = _Scan.y0 + 1.5 * (bounds.minRow + bounds.rows);
+    for (final m in placements) {
+      final image = _image(document, m[5]!);
+      final w = (image.dictionary['Width'] as CosInteger).value;
+      final h = (image.dictionary['Height'] as CosInteger).value;
+      expect(w, lessThanOrEqualTo(maxEdge));
+      expect(w * h, lessThanOrEqualTo(maxPixels));
+      expect(double.parse(m[1]!), closeTo(w * 1.5, 1e-3));
+      expect(double.parse(m[2]!), closeTo(h * 1.5, 1e-3));
+      final col = ((double.parse(m[3]!) - left) / 1.5).round();
+      final row =
+          ((top - double.parse(m[4]!) - double.parse(m[2]!)) / 1.5).round();
+      expect(col % 8, 0, reason: 'columns split on byte boundaries');
+      final samples = document.cos.decodeStreamData(image);
+      final tileBytes = (w + 7) >> 3;
+      expect(samples.every((b) => b == 0xFF), isFalse,
+          reason: 'empty tiles are dropped');
+      for (var y = 0; y < h; y++) {
+        for (var x = 0; x < w; x++) {
+          if (samples[y * tileBytes + (x >> 3)] & (0x80 >> (x & 7)) == 0) {
+            final c = col + x;
+            mask[(row + y) * rowBytes + (c >> 3)] &= ~(0x80 >> (c & 7));
+          }
+        }
+      }
+    }
+    expect(mask, scan.expectedMask());
   });
 
   test('lossless defaults leave scans as vectors but say so', () {

@@ -32,8 +32,20 @@ class PdfLineArtStats {
 /// pixel-quantized, mostly-touching segments.
 const int pdfLineArtMinStrokes = 1000;
 
-/// Largest bitmap the pass will build (pixels): 16 MB of 1-bit samples.
-const int _maxBitmapPixels = 128 * 1024 * 1024;
+/// Largest bitmap the pass will build (pixels): 64 MB of 1-bit samples, which
+/// covers an A0 sheet scanned at 570 dpi. A drawing this large is written as
+/// several abutting images (see [pdfLineArtMaxTilePixels]), so the total only
+/// bounds the pass's own working memory.
+const int _maxBitmapPixels = 512 * 1024 * 1024;
+
+/// Largest single image the pass writes (pixels). A bigger drawing is split
+/// into a grid of abutting tiles, the way scanners write large pages as
+/// strips: some readers cap one image's canvas (Safari at 16.7 MP), and a
+/// tile only decodes when it is on screen.
+const int pdfLineArtMaxTilePixels = 1 << 24;
+
+/// Longest edge of a single image the pass writes (pixels).
+const int pdfLineArtMaxTileEdge = 8192;
 
 /// Rebuilds **scanned line art stored as vector strokes** as 1-bit image
 /// masks.
@@ -68,10 +80,15 @@ const int _maxBitmapPixels = 128 * 1024 * 1024;
 /// is one scan pixel wide), so callers opt in. With [apply] false the
 /// document is only surveyed. Mutates [document]'s loaded graph; a full
 /// rewrite is required to persist it.
+///
+/// A drawing larger than [maxTilePixels] or [maxTileEdge] is written as a grid
+/// of abutting tiles; empty tiles are left out.
 PdfLineArtStats convertPdfScannedLineArt(
   PdfDocument document, {
   bool apply = true,
   int deflateLevel = 9,
+  int maxTilePixels = pdfLineArtMaxTilePixels,
+  int maxTileEdge = pdfLineArtMaxTileEdge,
 }) {
   final cos = document.cos;
   // Content streams referenced by more than one page are left alone: the
@@ -132,10 +149,20 @@ PdfLineArtStats convertPdfScannedLineArt(
       final out = BytesBuilder(copy: false);
       var cursor = 0;
       for (final block in blocks) {
-        final name = freshName();
-        xobjects[name] = block.image(deflateLevel);
+        final tiles = [
+          for (final (matrix, image) in block.tiles(
+              deflateLevel: deflateLevel,
+              maxPixels: maxTilePixels,
+              maxEdge: maxTileEdge))
+            (freshName(), matrix, image),
+        ];
+        for (final (name, _, image) in tiles) {
+          xobjects[name] = image;
+        }
         out.add(Uint8List.sublistView(bytes, cursor, block.start));
-        out.add(block.invocation(name));
+        out.add(block.invocation([
+          for (final (name, matrix, _) in tiles) (name, matrix),
+        ]));
         for (final (start, end) in block.leftovers) {
           out.add(Uint8List.sublistView(bytes, start, end));
         }
@@ -638,21 +665,19 @@ class _BlockBuilder {
     });
     if (cells == 0 || touching * 2 < cells) return null;
 
-    // Placement: the image's unit square onto the pixel cells' bounds.
+    // Placement: the pixel cells' bounds in user space.
     final crossLow = posLattice.at(kMin) - posLattice.pitch / 2;
-    final crossSpan = crossCount * posLattice.pitch;
     final alongLow = edgeLattice.at(jMin);
-    final alongSpan = alongCount * edgeLattice.pitch;
-    final matrix = isVertical
-        ? [crossSpan, 0.0, 0.0, alongSpan, crossLow, alongLow]
-        : [alongSpan, 0.0, 0.0, crossSpan, alongLow, crossLow];
 
     return _Block(
       start: start,
       end: end,
       strokes: liftedSegments,
       fill: '${state.fillSpace ?? ''}\n${state.fillColour}',
-      matrix: matrix,
+      left: isVertical ? crossLow : alongLow,
+      bottom: isVertical ? alongLow : crossLow,
+      pitchX: isVertical ? posLattice.pitch : edgeLattice.pitch,
+      pitchY: isVertical ? edgeLattice.pitch : posLattice.pitch,
       width: width_,
       height: height,
       bitmap: bitmap,
@@ -671,7 +696,10 @@ class _Block {
     required this.end,
     required this.strokes,
     required this.fill,
-    required this.matrix,
+    required this.left,
+    required this.bottom,
+    required this.pitchX,
+    required this.pitchY,
     required this.width,
     required this.height,
     required this.bitmap,
@@ -682,7 +710,14 @@ class _Block {
   final int end;
   final int strokes;
   final String fill;
-  final List<double> matrix;
+
+  /// User-space corner of the bitmap's bottom-left pixel, and pixel size.
+  final double left;
+  final double bottom;
+  final double pitchX;
+  final double pitchY;
+
+  /// Bitmap size in pixels; rows top first, 0 = paint, rows byte-padded.
   final int width;
   final int height;
   final Uint8List bitmap;
@@ -691,17 +726,77 @@ class _Block {
   /// path in the block paints the same opaque colour, so order is moot.
   final List<(int, int)> leftovers;
 
-  Uint8List invocation(String name) {
-    final numbers = matrix.map(_number).join(' ');
+  /// Paints every tile with the stroke colour.
+  Uint8List invocation(List<(String, List<double>)> tiles) {
     // `fill` is the stroke colour's own source text, re-spelled as fill
     // operators; it can span lines, so it is kept on its own.
-    return Uint8List.fromList(
-        latin1.encode('\nq\n${fill.trim()}\n$numbers cm\n/$name Do\nQ'));
+    final out = StringBuffer('\nq\n${fill.trim()}\n');
+    if (tiles.length == 1) {
+      final (name, matrix) = tiles.single;
+      out.write('${matrix.map(_number).join(' ')} cm\n/$name Do\n');
+    } else {
+      for (final (name, matrix) in tiles) {
+        out.write('q ${matrix.map(_number).join(' ')} cm /$name Do Q\n');
+      }
+    }
+    out.write('Q');
+    return Uint8List.fromList(latin1.encode('$out'));
   }
 
-  CosStream image(int deflateLevel) {
+  /// The bitmap as image masks no larger than [maxPixels] / [maxEdge], each
+  /// with the matrix that places it. Tiles abut on pixel edges (the renderer
+  /// draws images without edge antialiasing, so strips leave no seam); tiles
+  /// with nothing painted are dropped.
+  List<(List<double>, CosStream)> tiles({
+    required int deflateLevel,
+    required int maxPixels,
+    required int maxEdge,
+  }) {
+    final rowBytes = (width + 7) >> 3;
+    // Column splits on byte boundaries, so a tile's rows are byte slices.
+    final columns = (width + maxEdge - 1) ~/ maxEdge;
+    final tileWidth =
+        math.min(width, ((width + columns - 1) ~/ columns + 7) & ~7);
+    final tileRows =
+        math.max(1, math.min(maxEdge, maxPixels ~/ math.max(1, tileWidth)));
+    final out = <(List<double>, CosStream)>[];
+    for (var r0 = 0; r0 < height; r0 += tileRows) {
+      final r1 = math.min(height, r0 + tileRows);
+      for (var c0 = 0; c0 < width; c0 += tileWidth) {
+        final c1 = math.min(width, c0 + tileWidth);
+        final Uint8List samples;
+        if (c0 == 0 && c1 == width) {
+          samples = Uint8List.sublistView(bitmap, r0 * rowBytes, r1 * rowBytes);
+        } else {
+          final tileBytes = (c1 - c0 + 7) >> 3;
+          samples = Uint8List(tileBytes * (r1 - r0));
+          for (var r = r0; r < r1; r++) {
+            final from = r * rowBytes + (c0 >> 3);
+            samples.setRange(
+                (r - r0) * tileBytes, (r - r0 + 1) * tileBytes, bitmap, from);
+          }
+        }
+        if (samples.every((b) => b == 0xFF)) continue;
+        out.add((
+          [
+            (c1 - c0) * pitchX,
+            0.0,
+            0.0,
+            (r1 - r0) * pitchY,
+            left + c0 * pitchX,
+            bottom + (height - r1) * pitchY,
+          ],
+          _image(samples, c1 - c0, r1 - r0, deflateLevel),
+        ));
+      }
+    }
+    return out;
+  }
+
+  static CosStream _image(
+      Uint8List samples, int width, int height, int deflateLevel) {
     final payload =
-        const ZLibEncoder().encodeBytes(bitmap, level: deflateLevel);
+        const ZLibEncoder().encodeBytes(samples, level: deflateLevel);
     return CosStream(
       CosDictionary({
         'Type': const CosName('XObject'),
