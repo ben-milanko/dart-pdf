@@ -61,6 +61,7 @@ class AppDelegate: FlutterAppDelegate {
       windowActivationObserver = nil
     }
     RenderDiagnostics.shared.stop()
+    (windowingServicesWindow ?? mainFlutterWindow as? MainFlutterWindow)?.stopMemoryMonitor()
     windowingEngine?.shutDownEngine()
     windowingEngine = nil
     super.applicationWillTerminate(notification)
