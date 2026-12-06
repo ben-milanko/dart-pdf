@@ -1,9 +1,11 @@
 import 'package:dart_pdf_editor/dart_pdf_editor.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:dart_pdf_editor_app/adaptive_memory.dart';
 import 'package:dart_pdf_editor_app/devtools.dart';
+import 'package:dart_pdf_editor_app/memory_probe.dart';
 import 'package:dart_pdf_editor_app/memory_snapshot.dart';
 
 void main() {
@@ -553,4 +555,115 @@ void main() {
     expect(pageCache.length, 0);
     expect(otherCache.length, 1);
   });
+
+  test('desktop backgrounding keeps caches briefly then trims after idle delay',
+      () async {
+    var now = DateTime(2026, 12, 6, 9, 45);
+    final pageCache = PdfBudgetedCache<int, int>(
+      weigher: (value) => value,
+      maxWeight: 500 * mb,
+      clearsUnderMemoryPressure: true,
+      debugLabel: 'page-full-raster',
+    );
+    final otherCache = PdfBudgetedCache<int, int>(
+      weigher: (value) => value,
+      maxWeight: 500 * mb,
+      clearsUnderMemoryPressure: true,
+      debugLabel: 'other-test-cache',
+    );
+    final listener = _CountingPressureListener();
+    PdfCacheRegistry.instance.addPressureListener(listener);
+    addTearDown(() {
+      PdfCacheRegistry.instance.removePressureListener(listener);
+      pageCache.dispose();
+      otherCache.dispose();
+    });
+    pageCache.put(0, 120 * mb);
+    otherCache.put(0, 10 * mb);
+
+    final controller = AdaptiveMemoryBudgetController(
+      platform: PdfPerformancePlatform.desktop,
+      clock: () => now,
+      desktopBackgroundTrimDelay: const Duration(minutes: 5),
+      probe: () async => const AppMemorySnapshot(
+        physicalBytes: 16 * gb,
+        availableBytes: 8 * gb,
+        processRssBytes: 400 * mb,
+      ),
+    );
+    await controller.start(periodic: false);
+    addTearDown(controller.dispose);
+    final budgetBefore = tools.pageRasterCachePolicy.value.maxBytes;
+    final ceilingBefore = PdfCacheRegistry.instance.maxTotalWeight;
+
+    controller.didChangeAppLifecycleState(AppLifecycleState.hidden);
+
+    // Quick app switches keep the visited-page cache intact.
+    now = now.add(const Duration(minutes: 2));
+    await controller.sample();
+    expect(pageCache.length, 1);
+    expect(listener.trims, 0);
+
+    // Once idle in the background past the delay, reconstructible rasters and
+    // render workers trim without lowering the budget ceilings.
+    now = now.add(const Duration(minutes: 3));
+    await controller.sample();
+    expect(pageCache.length, 0);
+    expect(otherCache.length, 1);
+    expect(listener.trims, 1);
+    expect(tools.pageRasterCachePolicy.value.maxBytes, budgetBefore);
+    expect(PdfCacheRegistry.instance.maxTotalWeight, ceilingBefore);
+
+    // Subsequent background samples do not trim repeatedly.
+    pageCache.put(1, 50 * mb);
+    now = now.add(const Duration(minutes: 1));
+    await controller.sample();
+    expect(pageCache.length, 1);
+    expect(listener.trims, 1);
+
+    // Resuming resets the guard so a later idle background session trims again.
+    controller.didChangeAppLifecycleState(AppLifecycleState.resumed);
+    for (var i = 0; i < 5; i++) {
+      await Future<void>.delayed(Duration.zero);
+    }
+    controller.didChangeAppLifecycleState(AppLifecycleState.hidden);
+    now = now.add(const Duration(minutes: 5));
+    await controller.sample();
+    expect(pageCache.length, 0);
+    expect(listener.trims, 2);
+  });
+
+  test('memory probe prefers platform-reported process footprint over RSS',
+      () async {
+    const channel = MethodChannel('dev.milanko.dartpdf/memory');
+    const footprint = 512 * mb;
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(channel, (call) async {
+      if (call.method != 'snapshot') return null;
+      return <String, Object?>{
+        'physicalBytes': 16 * gb,
+        'availableBytes': 4 * gb,
+        'processRssBytes': footprint,
+        'lowMemory': true,
+      };
+    });
+    addTearDown(() {
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(channel, null);
+    });
+
+    final snapshot = await readAppMemorySnapshot();
+    expect(snapshot, isNotNull);
+    expect(snapshot!.physicalBytes, 16 * gb);
+    expect(snapshot.availableBytes, 4 * gb);
+    expect(snapshot.processRssBytes, footprint);
+    expect(snapshot.lowMemory, isTrue);
+  });
+}
+
+class _CountingPressureListener implements PdfMemoryPressureListener {
+  int trims = 0;
+
+  @override
+  void trimMemory() => trims++;
 }

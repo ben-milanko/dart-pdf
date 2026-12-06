@@ -24,6 +24,8 @@
 		A16800000000000000000001 /* SnapshotClipboard.swift in Sources */ = {isa = PBXBuildFile; fileRef = A16800000000000000000002 /* SnapshotClipboard.swift */; };
 		A13460000000000000000001 /* RenderDiagnostics.swift in Sources */ = {isa = PBXBuildFile; fileRef = A13460000000000000000002 /* RenderDiagnostics.swift */; };
 		A13470000000000000000001 /* DisplayLinkRepair.swift in Sources */ = {isa = PBXBuildFile; fileRef = A13470000000000000000002 /* DisplayLinkRepair.swift */; };
+		A13480000000000000000001 /* MacMemoryMonitor.swift in Sources */ = {isa = PBXBuildFile; fileRef = A13480000000000000000002 /* MacMemoryMonitor.swift */; };
+		A13480000000000000000003 /* MacMemoryMonitor.swift in Sources */ = {isa = PBXBuildFile; fileRef = A13480000000000000000002 /* MacMemoryMonitor.swift */; };
 		A17000000000000000000001 /* WindowDropService.swift in Sources */ = {isa = PBXBuildFile; fileRef = A17000000000000000000002 /* WindowDropService.swift */; };
 		A16900000000000000000001 /* TrackpadSignatureCapture.swift in Sources */ = {isa = PBXBuildFile; fileRef = A16900000000000000000002 /* TrackpadSignatureCapture.swift */; };
 		331C80D8294CF71000263BE5 /* RunnerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 331C80D7294CF71000263BE5 /* RunnerTests.swift */; };
@@ -74,6 +76,7 @@
 		A16800000000000000000002 /* SnapshotClipboard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SnapshotClipboard.swift; sourceTree = "<group>"; };
 		A13460000000000000000002 /* RenderDiagnostics.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RenderDiagnostics.swift; sourceTree = "<group>"; };
 		A13470000000000000000002 /* DisplayLinkRepair.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DisplayLinkRepair.swift; sourceTree = "<group>"; };
+		A13480000000000000000002 /* MacMemoryMonitor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacMemoryMonitor.swift; sourceTree = "<group>"; };
 		A17000000000000000000002 /* WindowDropService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WindowDropService.swift; sourceTree = "<group>"; };
 		A16900000000000000000002 /* TrackpadSignatureCapture.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TrackpadSignatureCapture.swift; sourceTree = "<group>"; };
 		005843820DF5A23D175BEA5A /* Pods-Runner.debug.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-Runner.debug.xcconfig"; path = "Target Support Files/Pods-Runner/Pods-Runner.debug.xcconfig"; sourceTree = "<group>"; };
@@ -201,6 +204,7 @@
 				A16800000000000000000002 /* SnapshotClipboard.swift */,
 				A13460000000000000000002 /* RenderDiagnostics.swift */,
 				A13470000000000000000002 /* DisplayLinkRepair.swift */,
+				A13480000000000000000002 /* MacMemoryMonitor.swift */,
 				A17000000000000000000002 /* WindowDropService.swift */,
 				A16900000000000000000002 /* TrackpadSignatureCapture.swift */,
 				33E51913231747F40026EE4D /* DebugProfile.entitlements */,
@@ -510,6 +514,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				DA0CDD0E000000000000FB02 /* FileRangeReader.swift in Sources */,
+				A13480000000000000000003 /* MacMemoryMonitor.swift in Sources */,
 				331C80D8294CF71000263BE5 /* RunnerTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -523,6 +528,7 @@
 				A16800000000000000000001 /* SnapshotClipboard.swift in Sources */,
 				A13460000000000000000001 /* RenderDiagnostics.swift in Sources */,
 				A13470000000000000000001 /* DisplayLinkRepair.swift in Sources */,
+				A13480000000000000000001 /* MacMemoryMonitor.swift in Sources */,
 				A17000000000000000000001 /* WindowDropService.swift in Sources */,
 				A16900000000000000000001 /* TrackpadSignatureCapture.swift in Sources */,
 				33CC10F12044A3C60003C045 /* AppDelegate.swift in Sources */,

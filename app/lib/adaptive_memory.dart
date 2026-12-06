@@ -263,6 +263,7 @@ class AdaptiveMemoryBudgetController with WidgetsBindingObserver {
     this.sampleInterval = const Duration(seconds: 15),
     this.growthInterval = const Duration(seconds: 45),
     this.pressureCooldown = const Duration(minutes: 5),
+    this.desktopBackgroundTrimDelay = const Duration(minutes: 5),
   })  : tools = tools ?? AppDevTools.instance,
         _probe = probe ?? readAppMemorySnapshot,
         platform = platform ?? detectedPdfPerformancePlatform,
@@ -275,6 +276,7 @@ class AdaptiveMemoryBudgetController with WidgetsBindingObserver {
   final Duration sampleInterval;
   final Duration growthInterval;
   final Duration pressureCooldown;
+  final Duration desktopBackgroundTrimDelay;
 
   Timer? _timer;
   bool _started = false;
@@ -286,6 +288,8 @@ class AdaptiveMemoryBudgetController with WidgetsBindingObserver {
   bool _lowMemoryActive = false;
   int _clearSamplesSinceLowMemory = 0;
   bool _backgrounded = false;
+  DateTime? _backgroundedAt;
+  bool _backgroundTrimmed = false;
   int? _lastRssBytes;
 
   /// Consecutive clear samples before a platform low-memory state is over.
@@ -386,10 +390,15 @@ class AdaptiveMemoryBudgetController with WidgetsBindingObserver {
       }
       _lowMemoryActive = false;
       // While the app is hidden, the apps the user switched to are what move
-      // available memory, and shrinking for them only throws away pages the
-      // user will come back to. The low-memory path above still guards the
-      // machine; the budgets are re-derived on the resume sample.
-      if (_backgrounded) return;
+      // available memory, and shrinking budgets for them only throws away pages
+      // the user will come back to. The low-memory path above still guards the
+      // machine; after an extended desktop idle period we also shed
+      // reconstructible caches without lowering the ceilings so the OS does not
+      // pick an idle viewer as a low-swap pause victim.
+      if (_backgrounded) {
+        _maybeTrimDesktopBackground();
+        return;
+      }
       applySnapshot(snapshot);
     } catch (error) {
       tools.addLog('memory-auto: sample failed: $error',
@@ -578,6 +587,8 @@ class AdaptiveMemoryBudgetController with WidgetsBindingObserver {
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
       _backgrounded = false;
+      _backgroundedAt = null;
+      _backgroundTrimmed = false;
       unawaited(sample());
       return;
     }
@@ -587,11 +598,18 @@ class AdaptiveMemoryBudgetController with WidgetsBindingObserver {
         state == AppLifecycleState.paused ||
         state == AppLifecycleState.detached) {
       _backgrounded = true;
+      _backgroundedAt ??= _clock();
     }
-    if (platform != PdfPerformancePlatform.mobile ||
-        (state != AppLifecycleState.hidden &&
-            state != AppLifecycleState.paused &&
-            state != AppLifecycleState.detached)) {
+    if (state != AppLifecycleState.hidden &&
+        state != AppLifecycleState.paused &&
+        state != AppLifecycleState.detached) {
+      return;
+    }
+    if (platform == PdfPerformancePlatform.desktop) {
+      _maybeTrimDesktopBackground();
+      return;
+    }
+    if (platform != PdfPerformancePlatform.mobile) {
       return;
     }
     final freed = PdfCacheRegistry.instance.clearLabel('page-full-raster');
@@ -603,6 +621,29 @@ class AdaptiveMemoryBudgetController with WidgetsBindingObserver {
       tools.addLog('memory-auto: backgrounded; cleared '
           '${freed >> 20}MB of visited-page rasters'
           '${workers > 0 ? ', trimmed $workers render worker(s)' : ''}');
+    }
+  }
+
+  void _maybeTrimDesktopBackground() {
+    if (platform != PdfPerformancePlatform.desktop || _backgroundTrimmed) {
+      return;
+    }
+    final since = _backgroundedAt;
+    if (since == null ||
+        _clock().difference(since) < desktopBackgroundTrimDelay) {
+      return;
+    }
+    _backgroundTrimmed = true;
+    final freed = PdfCacheRegistry.instance.clearLabel('page-full-raster');
+    final liveFreed = PdfLiveRasterBudget.instance.evictReclaimable();
+    final workers = PdfCacheRegistry.instance.trimPressureListeners();
+    if (freed > 0 || liveFreed > 0 || workers > 0) {
+      tools.addLog(
+        'memory-auto: backgrounded for '
+        '${desktopBackgroundTrimDelay.inMinutes} min; cleared '
+        '${(freed + liveFreed) >> 20}MB of reconstructible rasters'
+        '${workers > 0 ? ', trimmed $workers render worker(s)' : ''}',
+      );
     }
   }
 }
