@@ -1264,6 +1264,13 @@ class AppLocalizationsPl extends AppLocalizations {
       'Poczekaj na zakończenie wczytywania dokumentu przed zmniejszeniem jego rozmiaru.';
 
   @override
+  String get lineArtSuggestion =>
+      'Ten plik PDF przechowuje zeskanowane rysunki jako linie wektorowe. Przekształcenie ich w obrazy zmniejszy plik i przyspieszy jego otwieranie.';
+
+  @override
+  String get lineArtSuggestionAction => 'Zmniejsz rozmiar';
+
+  @override
   String get whatsNew => 'Co nowego';
 
   @override

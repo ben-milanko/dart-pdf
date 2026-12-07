@@ -1221,6 +1221,13 @@ class AppLocalizationsVi extends AppLocalizations {
       'Hãy đợi tài liệu tải xong trước khi giảm kích thước.';
 
   @override
+  String get lineArtSuggestion =>
+      'PDF này lưu bản vẽ được quét dưới dạng đường vector. Chuyển chúng thành hình ảnh sẽ giúp tệp nhỏ hơn và mở nhanh hơn.';
+
+  @override
+  String get lineArtSuggestionAction => 'Giảm kích thước';
+
+  @override
   String get whatsNew => 'Có gì mới';
 
   @override

@@ -309,6 +309,8 @@
   "editorMenuReduceFileSize": "تقليل حجم الملف…",
   "reduceSizeEncrypted": "لا يمكن تحسين ملفات PDF المشفرة.",
   "reduceSizeIncomplete": "انتظر حتى يكتمل تحميل المستند قبل تقليل حجمه.",
+  "lineArtSuggestion": "يخزّن ملف PDF هذا الرسومات الممسوحة ضوئيًا كخطوط متجهية. يؤدي تحويلها إلى صور إلى تصغير حجمه وتسريع فتحه.",
+  "lineArtSuggestionAction": "تقليل الحجم",
   "whatsNew": "ما الجديد",
   "whatsNewInstalled": "مثبَّتة",
   "whatsNewUnavailable": "ملاحظات الإصدار غير متوفرة في هذه النسخة.",

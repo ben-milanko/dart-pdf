@@ -309,6 +309,8 @@
   "editorMenuReduceFileSize": "파일 크기 줄이기…",
   "reduceSizeEncrypted": "암호화된 PDF는 최적화할 수 없습니다.",
   "reduceSizeIncomplete": "크기를 줄이기 전에 문서 로딩이 완료될 때까지 기다리세요.",
+  "lineArtSuggestion": "이 PDF는 스캔한 도면을 벡터 선으로 저장합니다. 이미지로 변환하면 파일이 작아지고 더 빨리 열립니다.",
+  "lineArtSuggestionAction": "크기 줄이기",
   "whatsNew": "새로운 기능",
   "whatsNewInstalled": "설치됨",
   "whatsNewUnavailable": "이 빌드에서는 릴리스 정보를 사용할 수 없습니다.",

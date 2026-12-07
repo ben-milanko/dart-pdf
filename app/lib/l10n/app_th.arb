@@ -309,6 +309,8 @@
   "editorMenuReduceFileSize": "ลดขนาดไฟล์…",
   "reduceSizeEncrypted": "ไม่สามารถปรับ PDF ที่เข้ารหัสให้เหมาะสมได้",
   "reduceSizeIncomplete": "รอให้โหลดเอกสารเสร็จก่อนลดขนาด",
+  "lineArtSuggestion": "PDF นี้เก็บภาพวาดที่สแกนไว้เป็นเส้นเวกเตอร์ การแปลงเป็นรูปภาพจะทำให้ไฟล์เล็กลงและเปิดได้เร็วขึ้น",
+  "lineArtSuggestionAction": "ลดขนาด",
   "whatsNew": "มีอะไรใหม่",
   "whatsNewInstalled": "ติดตั้งแล้ว",
   "whatsNewUnavailable": "ไม่มีบันทึกประจำรุ่นในบิลด์นี้",

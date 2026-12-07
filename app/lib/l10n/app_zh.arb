@@ -309,6 +309,8 @@
   "editorMenuReduceFileSize": "减小文件大小…",
   "reduceSizeEncrypted": "无法优化加密的 PDF。",
   "reduceSizeIncomplete": "请等待文档加载完成后再减小其大小。",
+  "lineArtSuggestion": "此 PDF 将扫描的图纸存储为矢量线条。将其转换为图像可减小文件并加快打开速度。",
+  "lineArtSuggestionAction": "减小大小",
   "whatsNew": "新增功能",
   "whatsNewInstalled": "已安装",
   "whatsNewUnavailable": "此版本不提供发行说明。",

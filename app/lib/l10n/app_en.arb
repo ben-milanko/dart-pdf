@@ -1598,6 +1598,14 @@
   "@reduceSizeIncomplete": {
     "description": "Message shown when a progressive source has not fully loaded."
   },
+  "lineArtSuggestion": "This PDF stores scanned drawings as vector lines. Converting them to images makes it smaller and faster to open.",
+  "@lineArtSuggestion": {
+    "description": "Toast shown a few seconds after opening a PDF whose scanned drawings are stored as huge numbers of vector strokes (raster-to-vector scan output). Its action opens the Reduce file size tool with line-art conversion switched on."
+  },
+  "lineArtSuggestionAction": "Reduce size",
+  "@lineArtSuggestionAction": {
+    "description": "Short action label on the scanned line-art toast; opens the Reduce file size tool."
+  },
   "whatsNew": "What's new",
   "@whatsNew": {
     "description": "Title of the release-notes dialog, and the label of every entry point that opens it."

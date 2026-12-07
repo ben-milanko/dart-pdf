@@ -1242,6 +1242,13 @@ class AppLocalizationsRu extends AppLocalizations {
       'Дождитесь окончания загрузки документа перед уменьшением его размера.';
 
   @override
+  String get lineArtSuggestion =>
+      'В этом PDF отсканированные чертежи хранятся в виде векторных линий. Если преобразовать их в изображения, файл станет меньше и будет открываться быстрее.';
+
+  @override
+  String get lineArtSuggestionAction => 'Уменьшить';
+
+  @override
   String get whatsNew => 'Что нового';
 
   @override

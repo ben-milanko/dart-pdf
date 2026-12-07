@@ -1246,6 +1246,13 @@ class AppLocalizationsAr extends AppLocalizations {
       'انتظر حتى يكتمل تحميل المستند قبل تقليل حجمه.';
 
   @override
+  String get lineArtSuggestion =>
+      'يخزّن ملف PDF هذا الرسومات الممسوحة ضوئيًا كخطوط متجهية. يؤدي تحويلها إلى صور إلى تصغير حجمه وتسريع فتحه.';
+
+  @override
+  String get lineArtSuggestionAction => 'تقليل الحجم';
+
+  @override
   String get whatsNew => 'ما الجديد';
 
   @override

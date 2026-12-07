@@ -112,6 +112,20 @@ void main() {
     }
   });
 
+  test('line-art survey counts cross the worker boundary', () {
+    for (final strokes in [0, 513804]) {
+      expect(lineArtSurveyFromJson(lineArtSurveyToJson(strokes)), strokes);
+    }
+    final encoded = lineArtSurveyToJson(3);
+    for (final json in [
+      _replace(encoded, 'version', 2),
+      _replace(encoded, 'strokes', -1),
+      _replace(encoded, 'strokes', '3'),
+    ]) {
+      expect(() => lineArtSurveyFromJson(json), throwsFormatException);
+    }
+  });
+
   test('report rejects damaged transfers and invalid metadata', () {
     final original = _result();
     final encoded = compressionReportToJson(original);

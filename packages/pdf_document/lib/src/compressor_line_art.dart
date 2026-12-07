@@ -32,6 +32,10 @@ class PdfLineArtStats {
 /// pixel-quantized, mostly-touching segments.
 const int pdfLineArtMinStrokes = 1000;
 
+/// The shortest a scan stroke can be written: `0 0 m 0 1 l S` plus a
+/// separator.
+const int _minStrokeBytes = 14;
+
 /// Largest bitmap the pass will build (pixels): 64 MB of 1-bit samples, which
 /// covers an A0 sheet scanned at 570 dpi. A drawing this large is written as
 /// several abutting images (see [pdfLineArtMaxTilePixels]), so the total only
@@ -119,6 +123,14 @@ PdfLineArtStats convertPdfScannedLineArt(
         final stream = cos.resolve(ref);
         if (stream is! CosStream) throw const FormatException('no stream');
         final bytes = cos.decodeStreamData(stream);
+        // A block never spans streams, and a stream this short cannot hold
+        // the minimum number of `x y m x y l S` strokes, so skip tokenizing
+        // it. It may still change graphics state, which a later stream of the
+        // same page inherits, so only pages of one stream are skipped.
+        if (refs.length == 1 &&
+            bytes.length < pdfLineArtMinStrokes * _minStrokeBytes) {
+          continue;
+        }
         final blocks = scanner.scan(bytes);
         if (blocks.isNotEmpty) edits.add((ref, stream, bytes, blocks));
       }

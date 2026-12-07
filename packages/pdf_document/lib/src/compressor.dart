@@ -167,6 +167,16 @@ class PdfCompressionResult {
 class PdfCompressor {
   PdfCompressor._();
 
+  /// Counts the vector strokes [PdfCompressionOptions.convertScannedLineArt]
+  /// would rebuild as images, without changing [document] - the same survey
+  /// [PdfCompressionResult.unconvertedLineArtStrokes] reports. Zero means the
+  /// document has no scanned line art.
+  ///
+  /// It parses every content stream large enough to hold a scan, so hosts
+  /// run it off the UI thread (`PdfLineArtSurveyTask` in dart_pdf_editor).
+  static int countScannedLineArtStrokes(PdfDocument document) =>
+      convertPdfScannedLineArt(document, apply: false).strokesReplaced;
+
   /// Optimises the committed bytes in [document]. Use `PdfEditor.compress`
   /// to include pending editor mutations.
   static PdfCompressionResult optimize(

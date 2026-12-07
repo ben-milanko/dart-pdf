@@ -309,6 +309,8 @@
   "editorMenuReduceFileSize": "Reduzir tamanho do ficheiro…",
   "reduceSizeEncrypted": "Os PDF encriptados não podem ser otimizados.",
   "reduceSizeIncomplete": "Aguarde que o documento termine de carregar antes de reduzir o seu tamanho.",
+  "lineArtSuggestion": "Este PDF guarda desenhos digitalizados como linhas vetoriais. Convertê-los em imagens torna-o mais pequeno e mais rápido de abrir.",
+  "lineArtSuggestionAction": "Reduzir tamanho",
   "whatsNew": "Novidades",
   "whatsNewInstalled": "Instalada",
   "whatsNewUnavailable": "As notas de versão não estão disponíveis nesta compilação.",

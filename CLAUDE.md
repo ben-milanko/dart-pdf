@@ -494,7 +494,13 @@ callback returning `PdfOptimizerSaveOutcome`); the engine stays
 Its opt-in `convertScannedLineArt` pass (`compressor_line_art.dart`) rebuilds
 scan-vectorizer output - one hairline `m l S` per pixel run - as 1-bit
 `/ImageMask`s, splicing the stream via `ContentOperationCursor.offset`; see
-doc/dev-log/2026-12-04-scanned-line-art-optimizer-package.md. Unconverted,
+doc/dev-log/2026-12-04-scanned-line-art-optimizer-package.md. A drawing too
+big for one image is written as abutting tiles (`pdfLineArtMaxTilePixels`).
+The app suggests the pass unprompted: `EditorScreen._maybeSuggestLineArt`
+surveys each newly shown tab on the worker (`PdfLineArtSurveyTask`,
+`PdfCompressor.countScannedLineArtStrokes`) and toasts above 50k strokes;
+converting at render time was measured and rejected (the scan costs 3-4x a
+vector render) - see doc/dev-log/2026-12-06-line-art-suggestion.md. Unconverted,
 such pages render through `PdfInterpreter.coalesceHairlineStrokes`: consecutive
 opaque same-paint `0 w` strokes reach the device as one path (≤4096 verbs,
 pixel-identical because hairline subpaths rasterize independently); a run is

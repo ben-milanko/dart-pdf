@@ -1194,6 +1194,13 @@ class AppLocalizationsJa extends AppLocalizations {
   String get reduceSizeIncomplete => '文書の読み込みが完了してからサイズを縮小してください。';
 
   @override
+  String get lineArtSuggestion =>
+      'このPDFはスキャンした図面をベクター線として保存しています。画像に変換すると、ファイルが小さくなり、すばやく開けるようになります。';
+
+  @override
+  String get lineArtSuggestionAction => 'サイズを縮小';
+
+  @override
   String get whatsNew => '新機能';
 
   @override

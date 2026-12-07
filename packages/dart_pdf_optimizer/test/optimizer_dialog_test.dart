@@ -395,6 +395,38 @@ void main() {
     expect(find.text('160.0 KiB'), findsWidgets);
   });
 
+  testWidgets('convertScannedLineArt opens lossless with line art on',
+      (tester) async {
+    PdfCompressionOptions? requested;
+    await tester.pumpWidget(MaterialApp(
+      home: Builder(builder: (context) {
+        return TextButton(
+          onPressed: () => showPdfOptimizerDialog(
+            context,
+            bytes: buildClassicPdf(),
+            title: 'Drawing.pdf',
+            convertScannedLineArt: true,
+            runner: (bytes, options) async {
+              requested = options;
+              return _result(bytes);
+            },
+            saveCopy: (_, __, ___) async =>
+                const PdfOptimizerSaveOutcome.cancelled(),
+          ),
+          child: const Text('Open'),
+        );
+      }),
+    ));
+    await tester.tap(find.text('Open'));
+    await tester.pumpAndSettle();
+    expect(find.text('Custom settings'), findsOneWidget);
+    await _tap(tester, 'reduce-size-run');
+    await tester.pumpAndSettle();
+    expect(requested!.convertScannedLineArt, isTrue);
+    expect(requested!.targetDpi, isNull,
+        reason: 'only line art changes; images stay lossless');
+  });
+
   testWidgets('initialPreset opens the dialog on that preset', (tester) async {
     PdfCompressionOptions? requested;
     await tester.pumpWidget(MaterialApp(

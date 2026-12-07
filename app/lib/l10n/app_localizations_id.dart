@@ -1223,6 +1223,13 @@ class AppLocalizationsId extends AppLocalizations {
       'Tunggu hingga dokumen selesai dimuat sebelum mengurangi ukurannya.';
 
   @override
+  String get lineArtSuggestion =>
+      'PDF ini menyimpan gambar hasil pindaian sebagai garis vektor. Mengonversinya menjadi gambar membuat file lebih kecil dan lebih cepat dibuka.';
+
+  @override
+  String get lineArtSuggestionAction => 'Kurangi ukuran';
+
+  @override
   String get whatsNew => 'Yang baru';
 
   @override

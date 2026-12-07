@@ -77,6 +77,10 @@ String optimizedPdfFileName(String title) {
 /// [hasSignatures] for a signed document (`PdfSignature.of(doc).isNotEmpty`):
 /// the user must then consent to invalidating its signatures.
 ///
+/// [convertScannedLineArt] starts from [initialPreset] with scanned line-art
+/// conversion switched on as well - for a host that has already found such
+/// drawings (`PdfLineArtSurveyTask`) and offered to convert them.
+///
 /// Strings come from [DartPdfOptimizerLocalizations]; add its `delegate` to
 /// your app to translate them (English is used otherwise).
 Future<void> showPdfOptimizerDialog(
@@ -86,6 +90,7 @@ Future<void> showPdfOptimizerDialog(
   required PdfOptimizerSaveCopy saveCopy,
   bool hasSignatures = false,
   PdfCompressionPreset initialPreset = PdfCompressionPreset.lossless,
+  bool convertScannedLineArt = false,
   PdfOptimizerRunner? runner,
 }) =>
     showPdfDialog<void>(
@@ -96,6 +101,7 @@ Future<void> showPdfOptimizerDialog(
         title: title,
         hasSignatures: hasSignatures,
         initialPreset: initialPreset,
+        convertScannedLineArt: convertScannedLineArt,
         runner: runner,
         saveCopy: saveCopy,
       ),
@@ -107,6 +113,7 @@ class _OptimizerDialog extends StatefulWidget {
     required this.title,
     required this.hasSignatures,
     required this.initialPreset,
+    required this.convertScannedLineArt,
     required this.runner,
     required this.saveCopy,
   });
@@ -115,6 +122,7 @@ class _OptimizerDialog extends StatefulWidget {
   final String title;
   final bool hasSignatures;
   final PdfCompressionPreset initialPreset;
+  final bool convertScannedLineArt;
   final PdfOptimizerRunner? runner;
   final PdfOptimizerSaveCopy saveCopy;
 
@@ -144,6 +152,10 @@ class _OptimizerDialogState extends State<_OptimizerDialog> {
   void initState() {
     super.initState();
     _applyPreset(widget.initialPreset);
+    if (widget.convertScannedLineArt && !_lineArt) {
+      _custom = true;
+      _lineArt = true;
+    }
   }
 
   void _cancelWork() {

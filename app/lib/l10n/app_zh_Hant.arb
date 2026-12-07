@@ -309,6 +309,8 @@
   "editorMenuReduceFileSize": "縮小檔案大小…",
   "reduceSizeEncrypted": "無法最佳化加密的 PDF。",
   "reduceSizeIncomplete": "請等待文件載入完成後再縮小其大小。",
+  "lineArtSuggestion": "此 PDF 將掃描的圖紙儲存為向量線條。將其轉換為影像可縮小檔案並加快開啟速度。",
+  "lineArtSuggestionAction": "縮小大小",
   "whatsNew": "新功能",
   "whatsNewInstalled": "已安裝",
   "whatsNewUnavailable": "此版本未提供版本資訊。",

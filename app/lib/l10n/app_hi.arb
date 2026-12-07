@@ -309,6 +309,8 @@
   "editorMenuReduceFileSize": "फ़ाइल का आकार घटाएँ…",
   "reduceSizeEncrypted": "एन्क्रिप्ट किए गए PDF अनुकूलित नहीं किए जा सकते।",
   "reduceSizeIncomplete": "आकार घटाने से पहले दस्तावेज़ के पूरी तरह लोड होने की प्रतीक्षा करें।",
+  "lineArtSuggestion": "यह PDF स्कैन किए गए चित्रों को वेक्टर रेखाओं के रूप में संग्रहीत करता है। उन्हें छवियों में बदलने से फ़ाइल छोटी होती है और जल्दी खुलती है।",
+  "lineArtSuggestionAction": "आकार घटाएँ",
   "whatsNew": "नया क्या है",
   "whatsNewInstalled": "इंस्टॉल किया गया",
   "whatsNewUnavailable": "इस बिल्ड में रिलीज़ नोट्स उपलब्ध नहीं हैं।",

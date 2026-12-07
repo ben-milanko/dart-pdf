@@ -309,6 +309,8 @@
   "editorMenuReduceFileSize": "Dateigröße reduzieren…",
   "reduceSizeEncrypted": "Verschlüsselte PDFs können nicht optimiert werden.",
   "reduceSizeIncomplete": "Warten Sie, bis das Dokument vollständig geladen ist, bevor Sie seine Größe reduzieren.",
+  "lineArtSuggestion": "Diese PDF speichert gescannte Zeichnungen als Vektorlinien. Werden sie in Bilder umgewandelt, wird die Datei kleiner und öffnet schneller.",
+  "lineArtSuggestionAction": "Verkleinern",
   "whatsNew": "Neuerungen",
   "whatsNewInstalled": "Installiert",
   "whatsNewUnavailable": "In diesem Build sind keine Versionshinweise verfügbar.",
