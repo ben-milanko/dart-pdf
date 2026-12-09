@@ -116,4 +116,60 @@ void main() {
     expect(find.byKey(const ValueKey('pdf-tune-stroke-width-slider')),
         findsOneWidget);
   });
+
+  testWidgets('the highlighter tune slider runs past the pen range',
+      (tester) async {
+    // The highlighter defaults to 12 pt - the pen slider's ceiling - so it
+    // needs a broader scale or it can only be made thinner.
+    final (editing, _) = await pumpMobileToolbar(tester);
+    editing.tool = PdfEditTool.ink;
+    await tester.pump();
+    await tester.tap(find.byIcon(Icons.tune));
+    await tester.pumpAndSettle();
+    final penSlider = tester.widget<Slider>(
+        find.byKey(const ValueKey('pdf-tune-stroke-width-slider')));
+    expect(penSlider.max, 12);
+
+    // close the popup, arm the highlighter, reopen
+    await tester.tapAt(Offset.zero);
+    await tester.pumpAndSettle();
+    editing.tool = PdfEditTool.highlight;
+    await tester.pump();
+    await tester.tap(find.byIcon(Icons.tune));
+    await tester.pumpAndSettle();
+    final slider = tester.widget<Slider>(
+        find.byKey(const ValueKey('pdf-tune-stroke-width-slider')));
+    expect(slider.max, greaterThanOrEqualTo(40));
+    expect(slider.value, 12);
+  });
+
+  testWidgets('the desktop strip offers broader presets for the highlighter',
+      (tester) async {
+    final editing = PdfEditingController(buildMultiPagePdf(1));
+    final viewer = PdfViewerController();
+    addTearDown(editing.dispose);
+    addTearDown(viewer.dispose);
+    tester.view.physicalSize = const Size(1600, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: PdfEditingToolbar(controller: editing, viewerController: viewer),
+      ),
+    ));
+    editing.tool = PdfEditTool.ink;
+    await tester.pump();
+    expect(find.byTooltip('Stroke 1.5'), findsOneWidget);
+    expect(find.byTooltip('Stroke 30'), findsNothing);
+
+    editing.tool = PdfEditTool.highlight;
+    await tester.pump();
+    expect(find.byTooltip('Stroke 1.5'), findsNothing);
+    for (final w in ['8', '12', '20', '30']) {
+      expect(find.byTooltip('Stroke $w'), findsOneWidget, reason: w);
+    }
+    await tester.tap(find.byTooltip('Stroke 30'));
+    await tester.pump();
+    expect(editing.preferences.strokeWidth, 30);
+  });
 }

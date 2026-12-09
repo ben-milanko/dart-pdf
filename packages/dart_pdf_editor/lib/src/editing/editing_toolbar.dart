@@ -2430,15 +2430,16 @@ class _PdfEditingToolbarState extends State<PdfEditingToolbar> {
   }
 
   /// Four quick stroke-width presets. The precise slider stays in the
-  /// tune popup; these set the common weights in one tap.
+  /// tune popup; these set the common weights in one tap. The freehand
+  /// highlighter offers its own broader weights - see [_StrokeScale].
   Widget _strokePresets(BuildContext context) {
-    const presets = [1.5, 3.0, 5.0, 8.0];
     final scheme = Theme.of(context).colorScheme;
     final restyling = controller.canRestyleSelected;
     final current = restyling
         ? (controller.selectedAnnotationStyle?.strokeWidth ??
             controller.preferences.strokeWidth)
         : controller.preferences.strokeWidth;
+    final scale = _StrokeScale.of(controller, current);
     void set(double w) {
       controller.preferences.strokeWidth = w;
       if (restyling) controller.restyleSelected(strokeWidth: w);
@@ -2448,7 +2449,7 @@ class _PdfEditingToolbarState extends State<PdfEditingToolbar> {
         direction: _stripAxis,
         mainAxisSize: MainAxisSize.min,
         children: [
-          for (final w in presets)
+          for (final w in scale.presets)
             Tooltip(
               message: pdfL10n(context).tbStrokeWidthPreset(
                   w.toStringAsFixed(w == w.roundToDouble() ? 0 : 1)),
@@ -2467,7 +2468,7 @@ class _PdfEditingToolbarState extends State<PdfEditingToolbar> {
                   ),
                   child: Container(
                     width: 20,
-                    height: (w + 1).clamp(2, 10),
+                    height: scale.barHeight(w),
                     decoration: BoxDecoration(
                       color: (current - w).abs() < 0.4
                           ? scheme.primary
@@ -4246,6 +4247,53 @@ double? _parsePercent(String s) {
   return n == null ? null : n / 100;
 }
 
+/// The stroke-width scale the strip presets and the tune popup's slider
+/// offer. The freehand highlighter draws a broad marker - its default
+/// (12 pt) is the pen slider's ceiling - so it gets its own, larger scale.
+class _StrokeScale {
+  const _StrokeScale({
+    required this.presets,
+    required this.min,
+    required this.max,
+    required this.barHeight,
+  });
+
+  /// The one-tap weights on the strip, thinnest first.
+  final List<double> presets;
+
+  /// The tune slider's range (a typed value may still run past it).
+  final double min;
+  final double max;
+
+  /// The preview bar's height for a preset weight, within the strip's cell.
+  final double Function(double width) barHeight;
+
+  static const pen = _StrokeScale(
+    presets: [1.5, 3.0, 5.0, 8.0],
+    min: 0.5,
+    max: 12,
+    barHeight: _penBar,
+  );
+
+  static const highlighter = _StrokeScale(
+    presets: [8.0, 12.0, 20.0, 30.0],
+    min: 2,
+    max: 48,
+    barHeight: _highlighterBar,
+  );
+
+  static double _penBar(double w) => (w + 1).clamp(2, 10).toDouble();
+  static double _highlighterBar(double w) => (w / 2.5).clamp(3, 13).toDouble();
+
+  /// The highlighter scale while the highlighter is armed, or for a stroke
+  /// [current]ly wider than the pen's range (a selected highlighter stroke -
+  /// it would otherwise pin the pen slider at its end); else the pen's.
+  static _StrokeScale of(PdfEditingController controller, double current) =>
+      controller.tool == PdfEditTool.highlight || current > pen.max
+          ? highlighter
+          : pen;
+}
+
 /// The tune popup's control set. The tool-armed case is owned by
 /// [PdfEditToolBehavior.styleFields]; the toolbar still builds one directly
 /// from a selected annotation's subtype (see [_selectionStyleFields]).
@@ -4502,9 +4550,12 @@ class _StyleMenuState extends State<_StyleMenu> {
             final isEraser = fields.eraser;
             final annotationStyle =
                 restylingAnnotation ? controller.selectedAnnotationStyle : null;
-            final strokeValue = _draggingStroke ??
-                annotationStyle?.strokeWidth ??
+            final committedStroke = annotationStyle?.strokeWidth ??
                 controller.preferences.strokeWidth;
+            final strokeValue = _draggingStroke ?? committedStroke;
+            // judged on the committed width, not the dragged one, so the
+            // range can't change under the thumb mid-drag
+            final strokeScale = _StrokeScale.of(controller, committedStroke);
             final opacityValue = _draggingOpacity ??
                 annotationStyle?.opacity ??
                 controller.preferences.opacity;
@@ -4578,8 +4629,8 @@ class _StyleMenuState extends State<_StyleMenu> {
                       key: const ValueKey('pdf-tune-stroke-width'),
                       label: pdfL10n(context).tbStrokeWidthLabel,
                       value: strokeValue,
-                      min: 0.5,
-                      max: 12,
+                      min: strokeScale.min,
+                      max: strokeScale.max,
                       fieldMin: 0,
                       fieldMax: kPdfTypedSizeMax,
                       display: (v) => '${v.toStringAsFixed(1)} pt',
