@@ -63,6 +63,119 @@ void main() {
         scan.transposed().expectedMask());
   });
 
+  test('a wide scan tolerates six-digit rounding of large endpoints', () {
+    final scan = _Scan.drawing();
+    final runs = scan.horizontalRuns(pitch: 0.4375, edgeOrigin: 9970.003);
+    final doc = PdfDocument.open(_pdf('0 w\n$runs'));
+    final result = PdfCompressor.optimize(doc, options: _lineArt);
+    expect(result.lineArtConverted, 1);
+    final out = PdfDocument.open(result.bytes);
+    expect(out.cos.decodeStreamData(_image(out, 'DartPdfLineArt0')),
+        scan.transposed().expectedMask());
+  });
+
+  test('wide scan retains runs quantized across a half-decimal boundary', () {
+    final scan = _Scan.drawing();
+    final runs = scan.horizontalRuns(
+      pitch: 0.4375,
+      edgeOrigin: 9970.002,
+      roundAcrossDecimalBoundary: true,
+    );
+    final result = PdfCompressor.optimize(PdfDocument.open(_pdf('0 w\n$runs')),
+        options: _lineArt);
+    expect(result.lineArtConverted, 1);
+    final out = PdfDocument.open(result.bytes);
+    expect(out.cos.decodeStreamData(_image(out, 'DartPdfLineArt0')),
+        scan.transposed().expectedMask());
+    final content = latin1.decode(out.page(0).contentBytes());
+    expect(RegExp(r'\bS\b').allMatches(content), isEmpty,
+        reason: 'no scan runs are left as individual hairlines');
+  });
+
+  test('near-grid offsets not on the print quantum stay vectors', () {
+    final scan = _Scan.drawing();
+    final runs =
+        scan.horizontalRuns(pitch: 0.4375, edgeOrigin: 9970.003, offGrid: true);
+    final result = PdfCompressor.optimize(PdfDocument.open(_pdf('0 w\n$runs')),
+        options: _lineArt);
+    expect(result.lineArtConverted, 0);
+  });
+
+  test('coalesces translated scan paths in balanced graphics scopes', () {
+    final scan = _Scan.drawing();
+    const post = 'q 0.8 0 0 RG 450 450 m 470 460 l S Q\n';
+    final ordinary = PdfCompressor.optimize(
+      PdfDocument.open(_pdf('0 w\n${scan.verticalRuns()}')),
+      options: _lineArt,
+    );
+    final source = _pdf(
+      '1 w 1 J\n${_translatedRuns(scan, residual: true)}$post',
+      annotation: true,
+    );
+    final converted = PdfCompressor.optimize(
+      PdfDocument.open(source),
+      options: _lineArt,
+    );
+    expect(converted.lineArtConverted, 1);
+    expect(converted.unconvertedLineArtStrokes, 0);
+    final direct = PdfDocument.open(ordinary.bytes);
+    final out = PdfDocument.open(converted.bytes);
+    final mask = _image(out, 'DartPdfLineArt0');
+    expect(out.cos.decodeStreamData(mask), scan.expectedMask());
+    expect(
+        _maskMatrix(out),
+        orderedEquals(_maskMatrix(direct).map(
+          (value) => closeTo(value, 1e-7),
+        )));
+    final content = latin1.decode(out.page(0).contentBytes());
+    final streamOps = ContentStreamParser.parse(
+      Uint8List.fromList(latin1.encode(content)),
+    );
+    expect(streamOps.where((op) => op.operator == 'S'), hasLength(2),
+        reason: 'only the translated residual curve and the later mark remain');
+    final residual = RegExp(
+      r'1 0 0 1 400.25 409.75 cm\s+0 0 m 4 9 8 0 12 7 c S',
+    );
+    expect(content, contains(residual));
+    expect(content, endsWith(post));
+    final annotation = out.cos.resolve(
+      (out.page(0).dict['Annots'] as CosArray).items.single,
+    ) as CosDictionary;
+    expect(annotation['Subtype'], const CosName('Text'));
+    expect(annotation['Contents'], isA<CosString>());
+    expect(out.page(0).annotations, hasLength(1));
+  });
+
+  for (final (label, setup, between) in [
+    ('rotation', '0 1 -1 0 300 0 cm\n', ''),
+    ('scale', '2 0 0 2 0 0 cm\n', ''),
+    ('clip', '0 0 120 120 re W n\n', ''),
+    ('dash', '[3 1] 0 d\n', ''),
+    ('transparency', '/Half gs\n', ''),
+    ('paint boundaries', '', '0.5 0 0 RG\n'),
+    ('excessively wide round caps', '1 J 1.4 w\n', ''),
+  ]) {
+    test('translated runs do not cross $label', () {
+      final scan = _Scan.drawing();
+      final content = '0 w\n$setup${_translatedRuns(scan, between: between)}';
+      final doc = PdfDocument.open(_pdf(content));
+      expect(convertPdfScannedLineArt(doc).drawingsConverted, 0);
+      expect(latin1.decode(doc.page(0).contentBytes()), content);
+    });
+  }
+
+  test('translated candidate leaves regular hatch patterns alone', () {
+    final hatch = _Scan(
+        260,
+        320,
+        List.generate(
+            320, (y) => List.generate(260, (x) => y % 8 < 3 && x % 5 == 0)));
+    final content = '0 w\n${_translatedRuns(hatch)}';
+    final doc = PdfDocument.open(_pdf(content));
+    expect(convertPdfScannedLineArt(doc).drawingsConverted, 0);
+    expect(latin1.decode(doc.page(0).contentBytes()), content);
+  });
+
   test('a drawing past the tile limits is written as abutting tiles', () {
     // Page 61 of a real Rasterex pack is a 6443 x 22546 px (145 MP) scan:
     // one image would exceed what readers will draw, so it must tile.
@@ -198,13 +311,53 @@ void main() {
   });
 }
 
+List<double> _maskMatrix(PdfDocument doc) {
+  final content = latin1.decode(doc.page(0).contentBytes());
+  final matrix = RegExp(
+    r'([-\d.]+) 0 0 ([-\d.]+) ([-\d.]+) ([-\d.]+) cm\n/DartPdfLineArt0 Do',
+  ).firstMatch(content)!;
+  return [for (var i = 1; i <= 4; i++) double.parse(matrix[i]!)];
+}
+
+/// Re-express the same synthetic ink with a cumulative translation per path,
+/// reset at a small balanced batch boundary.
+String _translatedRuns(_Scan scan,
+    {bool residual = false, String between = ''}) {
+  final strokes = RegExp(r'([-\d.]+) ([-\d.]+) m [-\d.]+ ([-\d.]+) l\s+S')
+      .allMatches(scan.verticalRuns())
+      .toList();
+  final out = StringBuffer();
+  if (residual) {
+    out.write('q 1 0 0 1 400.25 409.75 cm\n0 0 m 4 9 8 0 12 7 c S Q\n');
+  }
+  for (var i = 0; i < strokes.length; i += 79) {
+    if (i != 0) out.write(between);
+    out.write('q\n');
+    double x = 0, y = 0;
+    final end = i + 79 < strokes.length ? i + 79 : strokes.length;
+    for (var j = i; j < end; j++) {
+      final m = strokes[j];
+      final cx = double.parse(m[1]!);
+      final cy = double.parse(m[2]!);
+      final length = double.parse(m[3]!) - cy;
+      out.write('1 0 0 1 ${(cx - x).toStringAsFixed(8)} '
+          '${(cy - y).toStringAsFixed(8)} cm\n'
+          '0 0 m 0 ${length.toStringAsFixed(8)} l S\n');
+      x = cx;
+      y = cy;
+    }
+    out.write('Q\n');
+  }
+  return '$out';
+}
+
 CosStream _image(PdfDocument document, String name) {
   final xobjects = document.cos.resolve(document.page(0).resources['XObject'])
       as CosDictionary;
   return document.cos.resolve(xobjects[name]) as CosStream;
 }
 
-Uint8List _pdf(String content) {
+Uint8List _pdf(String content, {bool annotation = false}) {
   final builder = CosDocumentBuilder();
   final stream = builder.add(CosStream(
       CosDictionary({'Length': CosInteger(content.length)}),
@@ -221,6 +374,15 @@ Uint8List _pdf(String content) {
       const CosInteger(1191),
     ]),
     'Contents': stream,
+    if (annotation)
+      'Annots': CosArray([
+        builder.add(CosDictionary({
+          'Type': const CosName('Annot'),
+          'Subtype': const CosName('Text'),
+          'Rect': CosArray([2, 6, 20, 24].map(CosInteger.new).toList()),
+          'Contents': CosString(Uint8List.fromList(latin1.encode('Test note'))),
+        })),
+      ]),
     'Resources': CosDictionary({
       'ExtGState': CosDictionary({
         'Half': CosDictionary({'CA': const CosReal(0.5)}),
@@ -314,7 +476,12 @@ class _Scan {
   }
 
   /// The same drawing transposed, written as horizontal runs.
-  String horizontalRuns() {
+  String horizontalRuns({
+    double pitch = 1.5,
+    double edgeOrigin = y0,
+    bool offGrid = false,
+    bool roundAcrossDecimalBoundary = false,
+  }) {
     final out = StringBuffer();
     for (var x = 0; x < width; x++) {
       var y = 0;
@@ -327,9 +494,21 @@ class _Scan {
         while (y < height && pixels[y][x]) {
           y++;
         }
-        final cy = _g(x0 + 1.5 * x);
-        out.write('${_g(y0 + 1.5 * start)} $cy m '
-            '${_g(y0 + 1.5 * y)} $cy l S\n');
+        final cy = _g(x0 + pitch * x);
+        String edge(int i) {
+          final v = edgeOrigin + pitch * i;
+          if (offGrid && x % 7 == 0) return (v + 0.052).toStringAsFixed(6);
+          if (roundAcrossDecimalBoundary &&
+              v >= 10000 &&
+              ((v * 10) % 1 - 0.52).abs() < 1e-4) {
+            // Sub-pixel drift before exporting 6 significant digits can
+            // push a few endpoints to the other side of a decimal tie.
+            return _g(v - 0.003);
+          }
+          return _g(v);
+        }
+
+        out.write('${edge(start)} $cy m ${edge(y)} $cy l S\n');
       }
     }
     return '$out';

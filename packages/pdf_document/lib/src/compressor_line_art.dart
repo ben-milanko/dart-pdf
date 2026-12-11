@@ -36,6 +36,21 @@ const int pdfLineArtMinStrokes = 1000;
 /// separator.
 const int _minStrokeBytes = 14;
 
+// The translated-path fallback also keeps the placement of untouched paths.
+// Bound its bookkeeping, bitmap, and total pixel visits (including overlap).
+const int _maxTranslatedPaths = 250000;
+const int _maxTranslatedPixels = 64 * 1024 * 1024;
+const int _maxTranslatedInk = 2 * _maxTranslatedPixels;
+
+bool _translation(Float64List n, int count) =>
+    count == 6 &&
+    n[0] == 1 &&
+    n[1] == 0 &&
+    n[2] == 0 &&
+    n[3] == 1 &&
+    n[4].isFinite &&
+    n[5].isFinite;
+
 /// Largest bitmap the pass will build (pixels): 64 MB of 1-bit samples, which
 /// covers an A0 sheet scanned at 570 dpi. A drawing this large is written as
 /// several abutting images (see [pdfLineArtMaxTilePixels]), so the total only
@@ -67,11 +82,14 @@ const int pdfLineArtMaxTileEdge = 8192;
 /// order they paint in cannot matter. Within it, axis-aligned two-point
 /// segments are fitted to a pixel lattice: their cross-axis positions must be
 /// pixel centres and their endpoints pixel edges (95% of them, to within a
-/// tenth of a pixel), at least [pdfLineArtMinStrokes] must fit, the stroke
+/// tenth of a pixel, or within verified six-digit endpoint print rounding),
+/// at least [pdfLineArtMinStrokes] must fit, the stroke
 /// must be no wider than a pixel, and at least half of the painted pixels must
 /// touch a neighbour across the run direction - which is what separates a
 /// scan (solid strokes several pixels thick) from regular vector hatching.
 /// Segments off the lattice, curves and the other orientation stay vectors.
+/// The same fit also handles adjacent balanced groups that only translate
+/// before stroking each path; it never absorbs a change of paint or clip.
 ///
 /// Only page content streams are rewritten (a form XObject inherits its
 /// caller's colour and alpha, so the image could not reproduce them). Dashed
@@ -175,8 +193,15 @@ PdfLineArtStats convertPdfScannedLineArt(
         out.add(block.invocation([
           for (final (name, matrix, _) in tiles) (name, matrix),
         ]));
-        for (final (start, end) in block.leftovers) {
+        for (final (start, end, translation) in block.leftovers) {
+          if (translation case (final x, final y)) {
+            out.add(
+                latin1.encode('\nq 1 0 0 1 ${_number(x)} ${_number(y)} cm\n'));
+          }
           out.add(Uint8List.sublistView(bytes, start, end));
+          if (translation != null) {
+            out.add(const [10, 81, 10]); // newline, Q, newline
+          }
         }
         cursor = block.end;
       }
@@ -246,7 +271,8 @@ class _State {
         width = other.width,
         cap = other.cap,
         dashed = other.dashed,
-        unsafe = other.unsafe;
+        unsafe = other.unsafe,
+        translatedScopeSafe = other.translatedScopeSafe;
 
   /// The stroke colour, re-spelled with fill operators (`cs`, `scn`, `g`).
   String? fillSpace;
@@ -259,6 +285,10 @@ class _State {
   /// Transparency, blend, soft mask or overprint: painting order (or the
   /// fill-vs-stroke split) could become visible.
   bool unsafe = false;
+
+  // Do not use the translated-path fallback inside an explicit clip or a
+  // transform with a non-identity linear part. q/Q restores this flag.
+  bool translatedScopeSafe = true;
 
   bool get eligible => colourSupported && !dashed && !unsafe;
 }
@@ -279,6 +309,7 @@ class _LineArtScanner {
   List<_Block> scan(Uint8List bytes) {
     final found = <_Block>[];
     final cursor = ContentStreamParser.cursor(bytes);
+    final translated = _TranslatedRunScanner(bytes);
     var block = _BlockBuilder(_state);
     var lastEnd = 0;
 
@@ -322,6 +353,8 @@ class _LineArtScanner {
       final numbers = cursor.numbers;
       final count = cursor.pendingIsNumeric ? cursor.numberCount : -1;
       final end = cursor.offset;
+      translated.see(op!, numbers, count, lastEnd, end,
+          !_inText && !inPath ? _state : null);
       switch (op) {
         case 'm' when count == 2:
           beginPath();
@@ -356,14 +389,23 @@ class _LineArtScanner {
         default:
           flush();
           inPath = false;
-          _apply(op!, cursor, count, numbers, bytes, lastEnd, end);
+          _apply(op, cursor, count, numbers, bytes, lastEnd, end);
           block = _BlockBuilder(_state);
       }
       lastEnd = end;
     }
     flush();
     _pathCarried = inPath;
-    return found;
+    final extra = translated.finish();
+    if (extra.isEmpty) return found;
+    // The old scanner can already convert a long contiguous portion under
+    // a fixed translation. Keep that result only if it is not covered by
+    // a qualifying replacement of the entire balanced group.
+    return [
+      ...found.where((block) => !extra.any((replacement) =>
+          replacement.start <= block.start && block.end <= replacement.end)),
+      ...extra,
+    ]..sort((a, b) => a.start.compareTo(b.start));
   }
 
   void _apply(String op, ContentOperationCursor cursor, int count,
@@ -383,6 +425,9 @@ class _LineArtScanner {
         _state = _State.from(_state);
       case 'Q':
         if (_stack.isNotEmpty) _state = _stack.removeLast();
+      case 'cm' when !_translation(numbers, count):
+      case 'W' || 'W*':
+        _state = _State.from(_state)..translatedScopeSafe = false;
       case 'BT':
         _inText = true;
       case 'ET':
@@ -498,11 +543,149 @@ class _LineArtScanner {
   }
 }
 
-/// Collects the consecutive same-state stroked paths of one block.
-class _BlockBuilder {
-  _BlockBuilder(this.state);
+typedef _TranslatedPath = (
+  int start,
+  int end,
+  (double, double) shift,
+  List<double> line,
+);
+
+/// A flat q ... Q scope where each stroke is preceded by an ordinary
+/// translation. Replacing it is safe only after finding its matching Q.
+/// Curves and non-lattice straight paths keep their original bytes.
+class _TranslatedGroup {
+  _TranslatedGroup(this.state, this.start);
 
   final _State state;
+  final int start;
+  final paths = <_TranslatedPath>[];
+  double x = 0, y = 0;
+  double x0 = 0, y0 = 0, x1 = 0, y1 = 0;
+  int pathStart = 0;
+  // 0: require cm; 1: require m; 2: path under construction.
+  int phase = 0;
+  int parts = 0;
+  bool simple = false;
+
+  bool add(String op, Float64List n, int count, int start, int end) {
+    if (phase == 0) {
+      if (op != 'cm' || !_translation(n, count)) return false;
+      x += n[4];
+      y += n[5];
+      phase = 1;
+      return x.abs() <= 1e7 && y.abs() <= 1e7;
+    }
+    if (phase == 1) {
+      if (op != 'm' || count != 2) return false;
+      x0 = n[0] + x;
+      y0 = n[1] + y;
+      pathStart = start;
+      parts = 0;
+      simple = true;
+      phase = 2;
+      return x0.abs() <= 1e7 && y0.abs() <= 1e7;
+    }
+    if (op == 'S' && count == 0 && parts > 0) {
+      if (paths.length >= _maxTranslatedPaths) return false;
+      final axisAligned = (x0 == x1) != (y0 == y1);
+      paths.add((
+        pathStart,
+        end,
+        (x, y),
+        simple && parts == 1 && axisAligned ? [x0, y0, x1, y1] : const []
+      ));
+      phase = 0;
+      return true;
+    }
+    if (op == 'l' && count == 2) {
+      x1 = n[0] + x;
+      y1 = n[1] + y;
+      parts++;
+      return x1.abs() <= 1e7 && y1.abs() <= 1e7;
+    }
+    if ((op == 'c' && count == 6) ||
+        ((op == 'v' || op == 'y') && count == 4) ||
+        (op == 'h' && count == 0)) {
+      simple = false;
+      parts++;
+      return true;
+    }
+    return false;
+  }
+}
+
+/// Batches consecutive neutral groups into one lattice fit, without crossing
+/// unknown operators, text, mismatched graphics state, or stream boundaries.
+class _TranslatedRunScanner {
+  _TranslatedRunScanner(this.bytes);
+
+  final Uint8List bytes;
+  final blocks = <_Block>[];
+  _TranslatedGroup? group;
+  _BlockBuilder? batch;
+
+  void _flush() {
+    final done = batch?.finish(bytes);
+    if (done != null) blocks.add(done);
+    batch = null;
+  }
+
+  List<_Block> finish() {
+    _flush(); // An incomplete group was never added to the batch.
+    return blocks;
+  }
+
+  void see(
+      String op, Float64List n, int count, int start, int end, _State? parent) {
+    final active = group;
+    if (active != null) {
+      if (op == 'Q' &&
+          count == 0 &&
+          active.phase == 0 &&
+          active.paths.isNotEmpty) {
+        var run = batch;
+        if (run != null &&
+            run.pathStarts.length + active.paths.length > _maxTranslatedPaths) {
+          _flush();
+          run = null;
+        }
+        run ??= batch = _BlockBuilder(active.state, translated: true);
+        for (final (from, to, shift, line) in active.paths) {
+          run.add(from, to, line, translation: shift);
+        }
+        if (run.pathStarts.length == active.paths.length) {
+          run.start = active.start;
+        }
+        run.end = end;
+        group = null;
+      } else if (!active.add(op, n, count, start, end)) {
+        group = null;
+        _flush();
+      }
+      return;
+    }
+    if (op == 'q' &&
+        count == 0 &&
+        parent != null &&
+        parent.eligible &&
+        parent.translatedScopeSafe) {
+      if (batch != null && !identical(batch!.state, parent)) _flush();
+      group = _TranslatedGroup(parent, start);
+    } else {
+      _flush();
+    }
+  }
+}
+
+typedef _Leftover = (int, int, (double, double)?);
+
+/// Collects the consecutive same-state stroked paths of one block.
+class _BlockBuilder {
+  _BlockBuilder(this.state, {this.translated = false});
+
+  final _State state;
+  final bool translated;
+  final offsets = <(double, double)>[];
   int start = -1;
   int end = -1;
   final List<int> pathStarts = [];
@@ -511,7 +694,9 @@ class _BlockBuilder {
   final List<int> segmentStarts = [];
   final List<double> segments = [];
 
-  void add(int pathStart, int pathEnd, List<double> segs) {
+  void add(int pathStart, int pathEnd, List<double> segs,
+      {(double, double)? translation}) {
+    if (translated) offsets.add(translation!);
     if (start < 0) start = pathStart;
     end = pathEnd;
     pathStarts.add(pathStart);
@@ -561,19 +746,60 @@ class _BlockBuilder {
     // their gaps say little about the pitch. Scans have square pixels: try
     // the cross-axis pitch first, then the edges' own estimate.
     _Lattice? fittedEdges;
+    _Lattice? squareEdges;
     for (final hint in [posLattice.pitch, null]) {
       final fitted = _Lattice.fit(edges, pitchHint: hint);
+      if (hint != null) squareEdges = fitted;
       if (fitted != null && fitted.fraction(edges) >= 0.95) {
         fittedEdges = fitted;
         break;
       }
     }
+    // On wide drawings, an exporter printing six significant digits can
+    // round large endpoint coordinates farther than one tenth of a pixel.
+    // Try that rounding model only on an already well-supported square
+    // grid. Preserve the standard 95% gate and every later CAD safeguard.
+    if (fittedEdges == null) {
+      final pitch = posLattice.pitch;
+      // Use the finely printed coordinates first, so coarse samples cannot
+      // skew the estimated pitch. The rounded model must still explain the
+      // whole block, not just those used to estimate it.
+      final fineLimit =
+          math.pow(10, (math.log(pitch * 0.2) / math.ln10).floor() + 6);
+      final fine = edges.where((v) => v.abs() < fineLimit).toList();
+      final refined = fine.length >= pdfLineArtMinStrokes
+          ? _Lattice.fit(fine, pitchHint: pitch)
+          : null;
+      for (final grid in [refined, squareEdges]) {
+        if (grid == null ||
+            (grid.pitch / pitch - 1).abs() > 1e-4 ||
+            grid.fraction(edges) < 0.90) {
+          continue;
+        }
+        final rounded =
+            _Lattice(grid.origin, grid.pitch, roundedEndpoints: true);
+        if (rounded.fraction(edges) >= 0.95) {
+          fittedEdges = rounded;
+          break;
+        }
+      }
+    }
     if (fittedEdges == null) return null;
     final edgeLattice = fittedEdges;
+    if (translated && (edgeLattice.pitch / posLattice.pitch - 1).abs() > 1e-4) {
+      return null;
+    }
     // No wider than a pixel; a capped stroke wider than a hairline would
     // also extend past the run's end edges.
     final width = state.width;
-    if (width > posLattice.pitch * 1.05 || (width > 0 && state.cap != 0)) {
+    // Some scan exporters use a narrow round pen. For a translated scan
+    // only, allow it if the radius plus the fitting tolerance cannot reach
+    // the centre of another pixel at either end of a run.
+    final roundPixelCap = translated &&
+        state.cap == 1 &&
+        width <= math.min(posLattice.pitch, edgeLattice.pitch) * 0.74;
+    if (width > posLattice.pitch * 1.05 ||
+        (width > 0 && state.cap != 0 && !roundPixelCap)) {
       return null;
     }
 
@@ -581,6 +807,7 @@ class _BlockBuilder {
     final lifted = List<bool>.filled(paths, false);
     var kMin = 1 << 62, kMax = -(1 << 62), jMin = 1 << 62, jMax = -(1 << 62);
     var liftedSegments = 0;
+    var visits = 0;
     for (var p = 0; p < paths; p++) {
       final from = segmentStarts[p], to = segEnd(p);
       if (from == to) continue;
@@ -612,6 +839,10 @@ class _BlockBuilder {
         jMin = math.min(jMin, math.min(a, b));
         jMax = math.max(jMax, math.max(a, b));
         liftedSegments++;
+        if (translated) {
+          visits += (a - b).abs();
+          if (visits > _maxTranslatedInk) return null;
+        }
       }
     }
     if (liftedSegments < pdfLineArtMinStrokes) return null;
@@ -619,7 +850,8 @@ class _BlockBuilder {
     final alongCount = jMax - jMin; // pixel cells along the runs
     if (crossCount < 16 ||
         alongCount < 16 ||
-        crossCount * alongCount > _maxBitmapPixels) {
+        crossCount * alongCount >
+            (translated ? _maxTranslatedPixels : _maxBitmapPixels)) {
       return null;
     }
 
@@ -695,7 +927,8 @@ class _BlockBuilder {
       bitmap: bitmap,
       leftovers: [
         for (var p = 0; p < paths; p++)
-          if (!lifted[p]) (pathStarts[p], pathEnds[p]),
+          if (!lifted[p])
+            (pathStarts[p], pathEnds[p], translated ? offsets[p] : null),
       ],
     );
   }
@@ -736,7 +969,7 @@ class _Block {
 
   /// Byte spans of paths kept as vectors, re-emitted after the image. Every
   /// path in the block paints the same opaque colour, so order is moot.
-  final List<(int, int)> leftovers;
+  final List<_Leftover> leftovers;
 
   /// Paints every tile with the stroke colour.
   Uint8List invocation(List<(String, List<double>)> tiles) {
@@ -834,18 +1067,35 @@ String _number(double value) {
 
 /// A regular grid `origin + k * pitch` fitted to coordinates.
 class _Lattice {
-  _Lattice(this.origin, this.pitch);
+  _Lattice(this.origin, this.pitch, {this.roundedEndpoints = false});
 
   final double origin;
   final double pitch;
+  final bool roundedEndpoints;
 
   double at(int k) => origin + k * pitch;
 
-  /// The grid index of [value], or null when it is off the grid by more
-  /// than a tenth of a pitch.
+  /// The grid index of [value], or null when it does not fit the grid.
   int? index(double value) {
     final k = ((value - origin) / pitch).round();
-    return (value - at(k)).abs() <= pitch * 0.1 ? k : null;
+    final error = (value - at(k)).abs();
+    if (error <= pitch * 0.1) return k;
+    if (!roundedEndpoints || value == 0) return null;
+
+    // Six significant digits at 10,000 units mean 0.1-unit increments.
+    // Require the actual coordinate to lie on this decimal grid, and allow
+    // only half an increment of rounding. Reject coarse or ambiguous grids.
+    final magnitude = (math.log(value.abs()) / math.ln10).floor();
+    final quantum = math.pow(10, magnitude - 5).toDouble();
+    if (quantum <= pitch * 0.2 || quantum > pitch * 0.25) return null;
+    final decimal = value / quantum;
+    if ((decimal - decimal.roundToDouble()).abs() > 1e-8) return null;
+    // The inferred lattice is itself estimated from rounded coordinates.
+    // Allow at most 1/200 pixel for that fitting error at a half-decimal
+    // boundary. This applies only to the verified decimal-quantized ends;
+    // the normal tenth-pixel and whole-block gates are unchanged.
+    const gridFitUncertainty = 1 / 200;
+    return error <= quantum / 2 + pitch * gridFitUncertainty ? k : null;
   }
 
   double fraction(List<double> values) {
