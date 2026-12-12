@@ -726,6 +726,20 @@ final class _DctGrayBatchCache {
 
 int? _intOrNull(CosObject? o) => o is CosInteger ? o.value : null;
 
+/// The portable part of a cold vector-print decode. Apply the same edge
+/// and area limits as [decodeImages] even though these pixels skip upload.
+/// A null result still needs the viewer's platform codec and mask handling.
+Future<PdfDecodedPixels?> decodePortablePrintPixels(
+    CosDocument cos, PdfImageRequest request) async {
+  if (request.decoded != null) return request.decoded;
+  final source = _resolveReferencedImage(cos, request);
+  final target = _decodeTarget(cos, source, null, 1);
+  return _decodePortablePixels(cos, source.stream,
+      targetWidth: target?.$1,
+      targetHeight: target?.$2,
+      luminosityMask: source.isLuminosityMask);
+}
+
 Future<PdfDecodedPixels?> _decodePortablePixels(
   CosDocument cos,
   CosStream stream, {
