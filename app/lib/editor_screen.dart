@@ -64,6 +64,7 @@ import 'web_launch.dart';
 import 'welcome_screen.dart';
 import 'whats_new.dart';
 import 'window_support.dart';
+import 'windows_activity.dart';
 import 'native_window_drop_target.dart';
 
 /// Height of the AppBar's browser-style tab strip.
@@ -1195,7 +1196,11 @@ class _EditorScreenState extends State<EditorScreen>
   /// [background] tab, leaves the document on screen where it is (see
   /// [_addTab]) - recording a recent.
   DocumentTab _openBytes(Uint8List bytes, String title,
-      {String? originPath, String? originBookmark, bool background = false}) {
+      {String? originPath,
+      String? originBookmark,
+      bool background = false,
+      WindowsActivity activity = WindowsActivity.openDocument}) {
+    WindowsActivityJournal.record(activity);
     final tab = DocumentTab.document(
       title: title,
       bytes: bytes,
@@ -1378,6 +1383,7 @@ class _EditorScreenState extends State<EditorScreen>
       String? originUri,
       String? cachePath,
       bool restored = false}) {
+    WindowsActivityJournal.record(WindowsActivity.openDocument);
     final tab = DocumentTab.loading(
         title: title,
         originPath: originPath,
@@ -2899,7 +2905,7 @@ class _EditorScreenState extends State<EditorScreen>
   Future<void> _openOcrResult(Uint8List result, String title,
       {bool background = false}) async {
     final tab = _openBytes(result, ocrResultTitle(appL10n(context), title),
-        background: background);
+        background: background, activity: WindowsActivity.openOcrResult);
     await _library.snapshot(tab, result);
     await _library.persist();
     // Never discard a completed job just because its tab was displayed. The
@@ -2916,6 +2922,7 @@ class _EditorScreenState extends State<EditorScreen>
     }
     // Snapshot the title now - the source tab may be closed before OCR ends.
     final title = tab.title;
+    WindowsActivityJournal.record(WindowsActivity.manualOcr);
     await _ocr.start(
       context,
       // A session byte view may be overwritten by undo + a later edit while
@@ -3056,6 +3063,7 @@ class _EditorScreenState extends State<EditorScreen>
       DocumentTab tab, PdfEditingController controller) async {
     final snapshot = OcrSessionSnapshot.of(controller);
     AppDevTools.instance.addLog('auto OCR: "${tab.title}" looks scanned');
+    WindowsActivityJournal.record(WindowsActivity.automaticOcr);
     await _ocr.start(
       context,
       // A copy: after an undo, the next edit overwrites the session buffer
@@ -3306,6 +3314,7 @@ class _EditorScreenState extends State<EditorScreen>
   /// to save-as.
   Future<void> _save(DocumentTab tab, {bool saveAs = false}) async {
     if (!_savingTabs.add(tab)) return;
+    WindowsActivityJournal.record(WindowsActivity.saveDocument);
     try {
       FocusManager.instance.primaryFocus?.unfocus();
       FocusManager.instance.applyFocusChangesIfNeeded();
@@ -3585,6 +3594,7 @@ class _EditorScreenState extends State<EditorScreen>
       _toast(l10n.reduceSizeIncomplete);
       return;
     }
+    WindowsActivityJournal.record(WindowsActivity.reduceFileSize);
     // A copy must include what is on the page now, including ink that is
     // waiting for its auto-commit timer and the inline editor's current text.
     FocusManager.instance.primaryFocus?.unfocus();
@@ -3632,6 +3642,7 @@ class _EditorScreenState extends State<EditorScreen>
       {SignaturePlacement? placement}) async {
     final session = tab.session;
     if (session == null || _digitallySigning) return;
+    WindowsActivityJournal.record(WindowsActivity.signDocument);
     setState(() => _digitallySigning = true);
     try {
       final tokenProvider = widget.oidcTokenProvider;
@@ -3760,6 +3771,7 @@ class _EditorScreenState extends State<EditorScreen>
       FocusManager.instance.primaryFocus?.unfocus();
       FocusManager.instance.applyFocusChangesIfNeeded();
       session.finishInk();
+      WindowsActivityJournal.record(WindowsActivity.printPreview);
       final job = await showPrintPreviewDialog(
         context,
         document: session.document,
@@ -3769,6 +3781,7 @@ class _EditorScreenState extends State<EditorScreen>
         addFiles: _pickPrintFiles,
       );
       if (job == null || !mounted || !_tabs.contains(tab)) return;
+      WindowsActivityJournal.record(WindowsActivity.print);
       final bytes = preparePrintDocument(job.document, job.settings,
           twoSided: job.destination != null &&
               job.destination!.duplex != PrintDuplex.simplex);
@@ -3838,6 +3851,7 @@ class _EditorScreenState extends State<EditorScreen>
     final pageIndex =
         viewer.currentPage.clamp(0, session.document.pageCount - 1);
     try {
+      WindowsActivityJournal.record(WindowsActivity.exportImage);
       final bytes = await PdfPageExport.exportPage(
         session.document.page(pageIndex),
         format: options.format.rasterFormat,
@@ -5155,6 +5169,8 @@ class _EditorScreenState extends State<EditorScreen>
       pageRasterCachePolicy: pageRasterCachePolicy,
       pageRasterWarmPolicy: pageRasterWarmPolicy,
       tileRasterBackend: tileRasterBackend,
+      onDocumentChanged: (_) =>
+          WindowsActivityJournal.record(WindowsActivity.editDocument),
       onSave: (_) => unawaited(_save(tab)),
       onSaveAs: (_) => unawaited(_save(tab, saveAs: true)),
       headerBuilder: header,
