@@ -68,8 +68,11 @@ class _PrintProgressDialogState extends State<PrintProgressDialog> {
             final value = widget.progress.value;
             final rendered = value?.$1 ?? 0;
             final total = value?.$2 ?? 0;
+            // The callback counts completed sheets. Name the one in flight
+            // while the bar continues to measure completed work.
+            final current = rendered < total ? rendered + 1 : total;
             line = total > 0
-                ? l10n.printDlgRendering(rendered, total)
+                ? l10n.printDlgRendering(current, total)
                 : l10n.printDlgPreparing;
             fraction = total > 0 ? rendered / total : null;
           }

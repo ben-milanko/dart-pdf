@@ -56,7 +56,8 @@ Future<PrintDialogResult> printPdfWithPreview(
 }
 
 /// Prints a PDF with a progress dialog while desktop pages are prepared.
-/// Whole-PDF backends and jobs of at most two pages skip this extra dialog.
+/// Whole-PDF backends skip this extra dialog. Short direct jobs show it
+/// only if they take long enough that the user may want to cancel.
 /// Set [useDocumentPageSize] for sheets produced by [preparePrintDocument].
 /// Returns how the system print dialog ended; see [printPdfBytes].
 ///
@@ -112,6 +113,9 @@ Future<PrintDialogResult> printPdfWithProgress(
     route?.close(navigator);
   }
 
+  // A single slow sheet (even the first) must be cancellable too.
+  final slowJob =
+      destination == null ? null : Timer(const Duration(seconds: 2), show);
   try {
     return await printPdfBytes(
       bytes: bytes,
@@ -131,6 +135,7 @@ Future<PrintDialogResult> printPdfWithProgress(
       },
     );
   } finally {
+    slowJob?.cancel();
     dismiss();
     void release() {
       progress.dispose();

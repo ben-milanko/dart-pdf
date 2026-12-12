@@ -4,8 +4,8 @@ import 'package:flutter/foundation.dart';
 
 /// Lets the caller stop a desktop print job (Windows/Linux) early.
 ///
-/// While sheets are being prepared the job stops before the next sheet and
-/// nothing is submitted. Once the sheets are with the native backend, a
+/// While preparing sheets the caller stops waiting for the in-flight sheet
+/// and nothing is submitted. Once the sheets are with the native backend, a
 /// runner that spools off its UI thread (Windows) abandons the job at the next
 /// sheet boundary and deletes it from the print queue. A runner that is
 /// stuck inside a printer driver call can't be interrupted; the caller stops

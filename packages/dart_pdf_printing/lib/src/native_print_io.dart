@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:developer' show TimelineTask;
 
 import 'package:dart_pdf_editor/dart_pdf_editor.dart';
 import 'package:flutter/services.dart';
@@ -58,8 +59,9 @@ final _activeChannels = <String>{};
 /// sheets sent so far, flagged `stalled` once nothing has moved for
 /// [stallAfter].
 ///
-/// [cancellation] stops the job: before the next sheet while preparing, or by
-/// asking the runner to abandon the spool. When the runner has not settled
+/// [cancellation] stops waiting for a sheet to encode or transfer, or stops
+/// the job after submission by asking the runner to abandon the spool.
+/// When the runner has not settled
 /// [cancelGrace] after that request (a printer driver stuck in a call), this
 /// stops waiting and throws a [PlatformException] coded
 /// [printNotRespondingCode]: the job may still be in the print queue.
@@ -156,14 +158,54 @@ Future<PrintDialogResult> _printDocumentPages(
   //      reports whether it can replay our vector op stream; when it can we
   //      print vector, otherwise we rasterise. One job either way.
   final document = preparedDocument ?? PdfDocument.open(pdfBytes);
-  final info = await channel.invokeMapMethod<String, dynamic>(
-    'beginJob',
-    <String, dynamic>{
-      'name': name,
-      ...sheetOptions,
-      ...?destination?.toMap(),
-    },
-  );
+  // One cancellation per job. The reply itself may never arrive, so it
+  // cannot gate the spool grace period or an error leaving the dialog.
+  Future<void>? discard;
+  Future<void> cancelJob() => discard ??= channel
+      .invokeMethod<void>('cancelJob')
+      .timeout(cancelGrace)
+      .catchError((Object _) {});
+
+  // Use a single listener on the long-lived token. Racing every encode
+  // against whenCancelled directly would retain the winning Future (and
+  // its page bytes) for the life of the job, bypassing the cache limit.
+  Completer<Never>? pending;
+  unawaited(cancellation?.whenCancelled.then((_) {
+    pending?.completeError(const _Cancelled());
+  }));
+
+  // Only race the individual operation. Future.any consumes late results
+  // and errors, so no abandoned work can send a sheet or call endJob.
+  Future<T> prepare<T>(
+      String stage, int sheet, Future<T> Function() work) async {
+    if (cancellation?.isCancelled ?? false) throw const _Cancelled();
+    final trace = TimelineTask()..start(stage, arguments: {'sheet': sheet});
+    try {
+      if (cancellation == null) return await work();
+      final cancelled = pending = Completer<Never>();
+      return await Future.any([work(), cancelled.future]);
+    } finally {
+      pending = null;
+      trace.finish();
+    }
+  }
+
+  if (cancellation?.isCancelled ?? false) return PrintDialogResult.cancelled;
+  final Map<String, dynamic>? info;
+  try {
+    info = await prepare(
+        'Print.beginJob',
+        0,
+        () => channel
+                .invokeMapMethod<String, dynamic>('beginJob', <String, dynamic>{
+              'name': name,
+              ...sheetOptions,
+              ...?destination?.toMap(),
+            }));
+  } on _Cancelled {
+    await cancelJob();
+    return PrintDialogResult.cancelled;
+  }
   final vector = info?['vector'] == true;
   final reportsSpool = info?['spoolProgress'] == true;
   final dpi = _resolveDpi(info);
@@ -198,14 +240,17 @@ Future<PrintDialogResult> _printDocumentPages(
         // between pages - otherwise a large document's print holds the
         // isolate long enough to make the app unresponsive.
         await Future<void>.delayed(Duration.zero);
-        bytes = vector
-            ? await encodePageForVectorPrinting(document.page(i))
-            : await PdfPageExport.exportPage(
-                document.page(i),
-                format: PdfRasterFormat.jpeg,
-                dpi: dpi.toDouble(),
-                jpegQuality: 85,
-              );
+        bytes = await prepare<Uint8List>(
+            'Print.encodeSheet',
+            i + 1,
+            () => vector
+                ? encodePageForVectorPrinting(document.page(i))
+                : PdfPageExport.exportPage(
+                    document.page(i),
+                    format: PdfRasterFormat.jpeg,
+                    dpi: dpi.toDouble(),
+                    jpegQuality: 85,
+                  ));
         if (left > 0 && cachedBytes + bytes.length <= _maxCachedSheetBytes) {
           encoded[key] = bytes;
           cachedBytes += bytes.length;
@@ -213,10 +258,13 @@ Future<PrintDialogResult> _printDocumentPages(
         // A copy that did not fit the cache is re-encoded, but was counted.
         fresh = seen.add(key);
       }
-      final ok = await channel.invokeMethod<bool>(
-        vector ? 'printPageVector' : 'printPage',
-        <String, dynamic>{(vector ? 'page' : 'image'): bytes},
-      );
+      final ok = await prepare(
+          'Print.transferSheet',
+          i + 1,
+          () => channel.invokeMethod<bool>(
+                vector ? 'printPageVector' : 'printPage',
+                <String, dynamic>{(vector ? 'page' : 'image'): bytes},
+              ));
       if (ok == false) {
         throw StateError('the printer rejected page ${i + 1}');
       }
@@ -230,31 +278,29 @@ Future<PrintDialogResult> _printDocumentPages(
     if (cancellation?.isCancelled ?? false) throw const _Cancelled();
     // endJob returns false when the user cancels the print dialog; spool
     // failures arrive as PlatformExceptions.
-    return _resultOf(await _spool(
-      channel,
-      sheets: document.pageCount,
-      reportsProgress: reportsSpool,
-      onSending: onSending,
-      cancellation: cancellation,
-      pollInterval: spoolPollInterval,
-      stallAfter: stallAfter,
-      cancelGrace: cancelGrace,
-    ));
+    final trace = TimelineTask()..start('Print.endJob');
+    try {
+      return _resultOf(await _spool(
+        channel,
+        cancelJob: cancelJob,
+        sheets: document.pageCount,
+        reportsProgress: reportsSpool,
+        onSending: onSending,
+        cancellation: cancellation,
+        pollInterval: spoolPollInterval,
+        stallAfter: stallAfter,
+        cancelGrace: cancelGrace,
+      ));
+    } finally {
+      trace.finish();
+    }
   } on _Cancelled {
     // Stopped before submission: discard the sheets the runner holds.
-    try {
-      await channel.invokeMethod<void>('cancelJob');
-    } catch (_) {
-      // best effort - the job is being discarded anyway
-    }
+    await cancelJob();
     return PrintDialogResult.cancelled;
   } catch (error) {
     // Tear down the half-accumulated job so the next print starts clean.
-    try {
-      await channel.invokeMethod<void>('cancelJob');
-    } catch (_) {
-      // best effort - the job is being discarded anyway
-    }
+    await cancelJob();
     if (error is MissingPluginException || error is PlatformException) rethrow;
     throw PlatformException(
       code: 'native_print_failed',
@@ -276,6 +322,7 @@ class _Cancelled implements Exception {
 /// to abandon the job (`cancelJob`) and gives it [cancelGrace] to settle.
 Future<bool?> _spool(
   MethodChannel channel, {
+  required Future<void> Function() cancelJob,
   required int sheets,
   required bool reportsProgress,
   required void Function(PrintSpoolProgress progress)? onSending,
@@ -290,56 +337,56 @@ Future<bool?> _spool(
   var settled = false;
   final done = job.then<void>((_) => settled = true,
       onError: (Object _) => settled = true);
+  final stop = cancellation == null
+      ? done
+      : Future.any([done, cancellation.whenCancelled]);
   var polling = reportsProgress && onSending != null;
   var last = PrintSpoolProgress(total: sheets, sent: polling ? 0 : null);
-  var lastMoved = DateTime.now();
+  final idle = Stopwatch()..start();
   String? lastStage;
-  while (!settled) {
-    await _firstOf([
-      done,
-      if (cancellation != null) cancellation.whenCancelled,
-    ], polling ? pollInterval : null);
-    if (settled) break;
-    if (cancellation?.isCancelled ?? false) {
-      try {
-        await channel.invokeMethod<void>('cancelJob');
-      } catch (_) {
-        // the runner may be gone; the grace period below still applies
-      }
-      await _firstOf([done], cancelGrace);
-      if (!settled) {
-        throw PlatformException(
-          code: printNotRespondingCode,
-          message: 'the printer driver did not stop after the job was '
-              'cancelled; it may still be in the print queue',
-        );
-      }
-      break;
-    }
-    if (!polling) continue;
+  bool stopped() => settled || (cancellation?.isCancelled ?? false);
+  while (!stopped()) {
+    await _firstOf([stop], polling ? pollInterval : null);
+    if (stopped() || !polling) break;
+    // A status request is optional. Even a runner that never answers it
+    // must let both endJob and Cancel through. Keep at most one in flight.
     Object? reply;
-    try {
-      reply = await channel.invokeMethod<Object?>('jobProgress');
-    } on MissingPluginException {
+    final poll = channel
+        .invokeMethod<Object?>('jobProgress')
+        .then<void>((value) => reply = value, onError: (Object _) {});
+    await _firstOf([stop, poll], stallAfter);
+    if (stopped()) break;
+    if (reply is! Map) {
       polling = false;
-    } on PlatformException {
-      polling = false;
+      if (idle.elapsed >= stallAfter && !last.stalled) {
+        onSending?.call(PrintSpoolProgress(
+            total: last.total, sent: last.sent, stalled: true));
+      }
+      continue;
     }
-    if (reply is! Map) polling = false;
-    if (settled || reply is! Map) continue;
-    final status = reply.cast<String, dynamic>();
+    final status = (reply as Map).cast<String, dynamic>();
     final sent = (status['sent'] as num?)?.toInt() ?? last.sent ?? 0;
     final stage = status['stage'] as String?;
-    final now = DateTime.now();
-    if (sent != last.sent || stage != lastStage) lastMoved = now;
+    if (sent != last.sent || stage != lastStage) idle.reset();
     lastStage = stage;
     final next = PrintSpoolProgress(
       total: (status['sheets'] as num?)?.toInt() ?? sheets,
       sent: sent,
-      stalled: now.difference(lastMoved) >= stallAfter,
+      stalled: idle.elapsed >= stallAfter,
     );
     if (next != last) onSending?.call(next);
     last = next;
+  }
+  if (!settled && (cancellation?.isCancelled ?? false)) {
+    unawaited(cancelJob());
+    await _firstOf([done], cancelGrace);
+    if (!settled) {
+      throw PlatformException(
+        code: printNotRespondingCode,
+        message: 'the printer driver did not stop after the job was '
+            'cancelled; it may still be in the print queue',
+      );
+    }
   }
   return job;
 }
