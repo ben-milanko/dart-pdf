@@ -3,10 +3,12 @@
 // decode, so baseline-JPEG underlays (which the pure-Dart path declines) still
 // reach the stream. These tests drive that dart:ui path.
 import 'dart:typed_data';
+import 'dart:ui' as ui;
 
 import 'package:dart_pdf_editor/dart_pdf_editor.dart';
 import 'package:dart_pdf_editor/src/image_readback.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:image/image.dart' as img;
 import 'package:pdf_graphics/pdf_graphics.dart';
 
 /// Builds a one-page PDF whose content is [content], with optional image and
@@ -16,6 +18,7 @@ Uint8List buildPagePdf(
   List<int>? imageBytes,
   int imageWidth = 0,
   int imageHeight = 0,
+  String imageOptions = '',
 }) {
   final hasImage = imageBytes != null;
   final resources = hasImage
@@ -32,7 +35,7 @@ Uint8List buildPagePdf(
       <int>[
         ...'<< /Type /XObject /Subtype /Image /Width $imageWidth '
                 '/Height $imageHeight /ColorSpace /DeviceRGB /BitsPerComponent 8 '
-                '/Length ${imageBytes.length} >>\nstream\n'
+                '$imageOptions /Length ${imageBytes.length} >>\nstream\n'
             .codeUnits,
         ...imageBytes,
         ...'\nendstream'.codeUnits,
@@ -121,16 +124,50 @@ void main() {
     });
   });
 
+  testWidgets('portable print pixels avoid GPU images on GLES desktops (#1353)',
+      (tester) async {
+    await tester.runAsync(() async {
+      final doc = PdfDocument.open(buildPagePdf(
+        'q 200 0 0 100 20 30 cm /Im0 Do Q',
+        imageBytes: [255, 0, 0, 0, 255, 0],
+        imageWidth: 2,
+        imageHeight: 1,
+        imageOptions: '/Mask [255 255 0 0 0 0]',
+      ));
+      final previous = ui.Image.onCreate;
+      var created = 0;
+      try {
+        ui.Image.onCreate = (image) {
+          created++;
+          previous?.call(image);
+        };
+        debugReadbackThroughRasterCopy = false;
+        final reference = await encodePageForVectorPrinting(doc.page(0));
+        expect(created, greaterThan(0));
+        created = 0;
+        debugReadbackThroughRasterCopy = true;
+        final stream = await encodePageForVectorPrinting(doc.page(0));
+        expect(created, 0);
+        expect(stream, reference);
+        expect(decodeVectorPrint(stream).ops.whereType<VpImage>().single.rgba,
+            [0, 0, 0, 0, 0, 255, 0, 255]);
+      } finally {
+        ui.Image.onCreate = previous;
+        debugReadbackThroughRasterCopy = null;
+      }
+    });
+  });
+
   testWidgets(
-      'the raster-thread readback lowers images byte-identically (#1353)',
+      'codec JPEGs still use byte-identical raster-thread readback (#1353)',
       (tester) async {
     await tester.runAsync(() async {
       // Windows/Linux print through the copy; the stream must not change.
       final doc = PdfDocument.open(buildPagePdf(
         'q 200 0 0 100 20 30 cm /Im0 Do Q',
-        imageBytes: <int>[
-          for (var i = 0; i < 4 * 3 * 3; i++) (i * 37) & 0xFF,
-        ],
+        imageOptions: '/Filter /DCTDecode',
+        imageBytes: img.encodeJpg(
+            img.Image(width: 4, height: 3)..setPixelRgb(1, 1, 150, 80, 220)),
         imageWidth: 4,
         imageHeight: 3,
       ));
