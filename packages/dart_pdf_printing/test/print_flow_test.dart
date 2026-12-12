@@ -218,6 +218,39 @@ void main() {
     await tester.pumpAndSettle();
   });
 
+  testWidgets('a single sheet can be cancelled even before beginJob replies',
+      (tester) async {
+    final start = Completer<Map<String, bool>>();
+    final cancel = Completer<bool>();
+    binding.defaultBinaryMessenger.setMockMethodCallHandler(channel,
+        (call) async {
+      calls.add(call);
+      if (call.method == 'beginJob') return start.future;
+      if (call.method == 'cancelJob') return cancel.future;
+      fail('Unexpected print call: ${call.method}');
+    });
+    await tester.pumpWidget(const MaterialApp(home: Scaffold()));
+    final job = printPdfWithProgress(tester.element(find.byType(Scaffold)),
+        bytes: buildMultiPagePdf(1),
+        title: 'Report',
+        destination: const PrintDestination(printer: 'Office'));
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.byType(PrintProgressDialog), findsNothing);
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.tap(find.byKey(const ValueKey('print-progress-cancel')));
+    await tester.pump();
+    // Neither platform call replies. The grace period still bounds the wait.
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pumpAndSettle();
+    expect(find.byType(PrintProgressDialog), findsNothing);
+    expect(await job, PrintDialogResult.cancelled);
+    start.complete({'vector': true});
+    cancel.complete(true);
+    await tester.pumpAndSettle();
+    expect(calls.map((c) => c.method), ['beginJob', 'cancelJob']);
+  });
+
   testWidgets('cancel closes a stuck final transfer of 87 sheets (#1377)',
       (tester) async {
     late Completer<void> atLastSheet;
