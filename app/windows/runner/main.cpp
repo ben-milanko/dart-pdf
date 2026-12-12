@@ -5,6 +5,7 @@
 
 #include <string.h>
 
+#include <algorithm>
 #include <string>
 #include <memory>
 #include <utility>
@@ -261,6 +262,14 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
 
   std::vector<std::string> command_line_arguments =
       GetCommandLineArguments();
+
+  // A one-launch diagnostic for Windows GPU crashes (#1368). Set this on
+  // the project before either bootstrap constructs its engine. Release
+  // builds ignore environment-based Flutter engine switches.
+  if (std::find(command_line_arguments.begin(), command_line_arguments.end(),
+                "--disable-impeller") != command_line_arguments.end()) {
+    project.set_impeller_switch(flutter::ImpellerSwitch::Disabled);
+  }
 
   project.set_dart_entrypoint_arguments(std::move(command_line_arguments));
 

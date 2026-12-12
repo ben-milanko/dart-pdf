@@ -28,6 +28,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import 'devtools.dart';
 import 'file_io.dart';
+import 'windows_activity.dart';
 
 const _defaultGpuPreviewDownloads = <String, String>{
   'macOS': String.fromEnvironment('PDF_GPU_MACOS_PREVIEW_URL'),
@@ -97,6 +98,7 @@ class _DevToolsPanelState extends State<DevToolsPanel> {
   Timer? _refresh;
   String _logFilter = '';
   PrintJobDiagnostics? _printJournal;
+  WindowsActivityRecord? _previousActivity;
 
   @override
   void initState() {
@@ -105,6 +107,11 @@ class _DevToolsPanelState extends State<DevToolsPanel> {
     _refresh =
         Timer.periodic(const Duration(seconds: 1), (_) => setState(() {}));
     unawaited(_loadPrintJournal());
+    if (WindowsActivityJournal.supported) {
+      unawaited(WindowsActivityJournal.previous().then((value) {
+        if (mounted) setState(() => _previousActivity = value);
+      }));
+    }
   }
 
   /// Only the Windows print backend keeps a stage journal (#1353).
@@ -219,6 +226,17 @@ class _DevToolsPanelState extends State<DevToolsPanel> {
             _tileBackendSection(theme),
             _perfSection(theme),
             if (widget.session != null) _sessionSection(theme),
+            if (_previousActivity case final previous?)
+              _section(theme, 'Previous Windows session', [
+                _kv(theme, 'Last recorded action', previous.activity.name,
+                    help:
+                        'The last major action recorded before exit. This includes '
+                        'normal exits. Compare its time with the Windows event.'),
+                _kv(theme, 'Recorded at', previous.time.toIso8601String()),
+                _kv(theme, 'Renderer request', previous.rendererRequest,
+                    help: 'The startup request for that session. A running '
+                        'instance keeps its original renderer.'),
+              ]),
             if (_printJournal != null) _printingSection(theme, _printJournal!),
             _logSection(theme),
           ],
@@ -363,6 +381,8 @@ class _DevToolsPanelState extends State<DevToolsPanel> {
           'batches': store.debugBatchesDispatched,
         },
       'pdfPerf': PdfPerf.snapshot().toJson(),
+      if (_previousActivity case final previous?)
+        'previousWindowsSession': previous.toJson(),
       if (printJournal != null) 'printing': printJournal.toJson(),
       if (widget.viewerController != null)
         'activeView': {
