@@ -47,15 +47,9 @@ Future<Map<PdfImageRequest, PdfDecodedPixels>> _decodeVectorPrintImages(
 Future<PdfDecodedPixels?> _printPixels(
     CosDocument cos, PdfImageRequest request, Object key) async {
   if (pdfReadbackThroughRasterCopy) {
-    if (request.decoded != null) return request.decoded;
     try {
-      // Keep DCT soft masks on the same codec path as the viewer, even
-      // when the base image alone could be decoded portably.
-      if (pdfImageDctSoftMaskBytes(cos, request.stream.dictionary) == null) {
-        final pixels = decodePdfImagePixels(cos, request.stream,
-            luminosityMask: request.isLuminosityMask);
-        if (pixels != null) return pixels;
-      }
+      final pixels = await decodePortablePrintPixels(cos, request);
+      if (pixels != null) return pixels;
     } on Exception {
       // Match decodeImages: a broken image does not abort the print job.
       return null;

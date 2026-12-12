@@ -158,6 +158,27 @@ void main() {
     });
   });
 
+  testWidgets('portable print pixels retain the decoder edge limit',
+      (tester) async {
+    await tester.runAsync(() async {
+      const width = 9000;
+      final doc = PdfDocument.open(buildPagePdf(
+        'q 200 0 0 1 20 30 cm /Im0 Do Q',
+        imageBytes: Uint8List(width * 3),
+        imageWidth: width,
+        imageHeight: 1,
+      ));
+      try {
+        debugReadbackThroughRasterCopy = true;
+        final stream = await encodePageForVectorPrinting(doc.page(0));
+        expect(decodeVectorPrint(stream).ops.whereType<VpImage>().single.width,
+            8192);
+      } finally {
+        debugReadbackThroughRasterCopy = null;
+      }
+    });
+  });
+
   testWidgets(
       'codec JPEGs still use byte-identical raster-thread readback (#1353)',
       (tester) async {
