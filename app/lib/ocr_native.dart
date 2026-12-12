@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:pdf_document/pdf_document.dart';
 import 'package:pdf_ocr_ondevice/pdf_ocr_ondevice.dart';
 
+import 'devtools.dart';
 import 'l10n/app_l10n.dart';
 import 'l10n/app_localizations.dart';
 import 'ocr_jobs.dart';
@@ -16,6 +17,10 @@ import 'ocr_lifecycle.dart';
 import 'ocr_status.dart';
 
 export 'ocr_status.dart';
+
+// Only these fixed names can reach the diagnostic log. A marker is local
+// to the saved job and goes away with its other files on acknowledgement.
+enum _OcrStage { processing, openingResult, applyingText }
 
 /// Drives the app's on-device OCR flow: download the model (once, behind a
 /// quick confirm), then run it over every page of a document - in the
@@ -101,6 +106,36 @@ class OnDeviceOcr {
     }
   }
 
+  // Record the boundary between processing and showing results before
+  // entering either path (#1369). Read only under the relevant job or
+  // delivery lease, so a second window cannot mistake live work for a retry.
+  // No extra writes per page: the existing manifest carries phase and cursor.
+  Future<void> _markStage(OcrSavedJob job, _OcrStage? stage) async {
+    if (defaultTargetPlatform != TargetPlatform.windows) return;
+    final key = '${job.id}_stage';
+    try {
+      if (stage == null) {
+        await _jobs.storage.remove(key);
+        return;
+      }
+      final previous = await _jobs.storage.read(key);
+      if (previous != null) {
+        final name = String.fromCharCodes(previous);
+        final interrupted =
+            _OcrStage.values.where((value) => value.name == name).firstOrNull;
+        if (interrupted != null) {
+          AppDevTools.instance.addLog('Resuming interrupted Windows OCR at '
+              '${interrupted.name} (${job.workPhase.name}, '
+              '${job.nextPage}/${job.pageCount} pages saved)');
+        }
+      }
+      await _jobs.storage.write(key, Uint8List.fromList(stage.name.codeUnits));
+    } catch (_) {
+      // Diagnostics are best effort. Job and result storage errors still
+      // propagate through the normal recovery path.
+    }
+  }
+
   Future<void> _runSaved(
     OcrSavedJob job, {
     required OcrCancellation cancellation,
@@ -132,10 +167,16 @@ class OnDeviceOcr {
         job = current;
         if (job.state != OcrJobState.complete &&
             job.state != OcrJobState.cancelled) {
-          await _runJob(_jobs, job,
-              onProgress: progress,
-              shouldPause: () => _disposed || ocrShouldPause,
-              cancellation: cancellation);
+          await _markStage(job, _OcrStage.processing);
+          try {
+            await _runJob(_jobs, job,
+                onProgress: progress,
+                shouldPause: () => _disposed || ocrShouldPause,
+                cancellation: cancellation);
+          } finally {
+            // A normal pause, failure or cancellation is not an interruption.
+            await _markStage(job, null);
+          }
         }
       } finally {
         await lease.release();
@@ -144,16 +185,31 @@ class OnDeviceOcr {
     if (_disposed) return;
     if (job.state == OcrJobState.complete) {
       if (onRecognized != null) {
-        onRecognized(await _jobs.recognized(job));
-        // Keep the established live-session revision guard. A completed live
-        // callback consumes this job; an interrupted job recovers as a copy.
-        await _jobs.delete(job.id);
+        // Use the same delivery lease as a recovered copy. Opening the
+        // result in another window must not race a live apply.
+        final lease = await _jobs.storage.claim('${job.id}_delivery');
+        if (lease == null) return;
+        try {
+          if ((await _jobs.read(job.id))?.state != OcrJobState.complete) return;
+          final recognized = await _jobs.recognized(job);
+          await _markStage(job, _OcrStage.applyingText);
+          if (_disposed) return;
+          onRecognized(recognized);
+          // An interrupted live apply still recovers as a copy.
+          await _jobs.delete(job.id);
+        } finally {
+          await lease.release();
+        }
       } else {
         final result = await _delivery.take(job);
         if (result == null) return;
         final spans = (await _jobs.recognized(job))
             .values
             .fold<int>(0, (n, s) => n + s.length);
+        // Keep this marker until the host acknowledges the replacement
+        // snapshot. The callback starts opening the result asynchronously.
+        await _markStage(job, _OcrStage.openingResult);
+        if (_disposed) return;
         onComplete?.call(result);
         onToast(l10n.ocrResult(spans));
       }

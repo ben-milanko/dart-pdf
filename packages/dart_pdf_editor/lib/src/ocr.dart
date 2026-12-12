@@ -1,6 +1,8 @@
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
+import 'package:flutter/foundation.dart'
+    show TargetPlatform, defaultTargetPlatform, kIsWeb;
 import 'package:flutter/painting.dart';
 import 'package:pdf_document/pdf_document.dart';
 import 'package:pdf_graphics/pdf_graphics.dart';
@@ -136,7 +138,7 @@ abstract class PdfOcrRasterizer {
   });
 }
 
-/// OCR rasterizer backed by [PdfPageRenderer.renderImage].
+/// OCR rasterizer backed by [PdfPageRenderer.renderImageWithPlan].
 class PdfRendererOcrRasterizer extends PdfOcrRasterizer {
   const PdfRendererOcrRasterizer();
 
@@ -146,8 +148,15 @@ class PdfRendererOcrRasterizer extends PdfOcrRasterizer {
     required int pageIndex,
     required double pixelRatio,
   }) async {
-    final image =
-        await PdfPageRenderer.renderImage(page, pixelRatio: pixelRatio);
+    // Windows OCR walks a private snapshot page by page. The viewer cannot
+    // reuse those textures (different COS objects). Release them after each
+    // raster rather than carrying a cache of scans into result display (#1369).
+    final image = await PdfPageRenderer.renderImageWithPlan(
+      page,
+      plan: const PdfPageRenderPlan(),
+      pixelRatio: pixelRatio,
+      cacheImages: kIsWeb || defaultTargetPlatform != TargetPlatform.windows,
+    );
     return PdfOcrPageImage(
       image: image,
       page: page,

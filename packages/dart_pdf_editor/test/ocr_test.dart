@@ -6,6 +6,7 @@
 import 'dart:typed_data';
 
 import 'package:dart_pdf_editor/dart_pdf_editor.dart';
+import 'package:flutter/foundation.dart' show TargetPlatform;
 import 'package:flutter/painting.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pdf_document/pdf_document.dart';
@@ -78,6 +79,37 @@ void main() {
       image.dispose();
     }
   });
+
+  testWidgets('Windows OCR leaves viewer textures alone (#1369)',
+      (tester) async {
+    await tester.runAsync(() async {
+      final cache = PdfImageCache.instance..clear();
+      try {
+        final source = buildScannedPdf(pageCount: 3);
+        final viewer = PdfDocument.open(source);
+        final before = await _rasterBytes(viewer);
+        final retained = cache.bytes;
+        expect(retained, greaterThan(0));
+        final snapshot = PdfDocument.open(source);
+        for (var i = 0; i < snapshot.pageCount; i++) {
+          final page = await const PdfRendererOcrRasterizer()
+              .rasterize(snapshot.page(i), pageIndex: i, pixelRatio: 1);
+          try {
+            expect(
+                (await page.image.toByteData())!.buffer.asUint8List(), before);
+          } finally {
+            page.dispose();
+          }
+          expect(cache.bytes, retained);
+        }
+        final hits = cache.debugHits;
+        await _rasterBytes(viewer);
+        expect(cache.debugHits, greaterThan(hits));
+      } finally {
+        cache.clear();
+      }
+    });
+  }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
 
   testWidgets('applyOcr writes an invisible, selectable layer', (tester) async {
     await tester.runAsync(() async {

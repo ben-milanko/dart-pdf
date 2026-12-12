@@ -747,16 +747,22 @@ class PdfPageRenderer {
   static PdfRenderDeviceMode deviceMode = PdfRenderDeviceMode.canvas;
 
   /// Renders [page] to a bitmap using a pre-computed display [plan].
+  ///
+  /// Set [cacheImages] to false for a one-off pass over a separate document
+  /// snapshot. Its image textures then live only as long as the render and
+  /// do not displace images from the viewer's shared cache.
   static Future<ui.Image> renderImageWithPlan(PdfPage page,
       {required PdfPageRenderPlan plan,
       double pixelRatio = 1,
       bool recorded = true,
+      bool cacheImages = true,
       double imageDecodeHeadroom = 2}) async {
+    final cache = cacheImages ? PdfImageCache.instance : null;
     // Strips is its own device axis (opt-in via [deviceMode], only the
     // benchmark/parity harnesses set it) - independent of the recorded/two-walk
     // choice, so it engages whenever selected regardless of [recorded].
     if (deviceMode == PdfRenderDeviceMode.strips) {
-      return _renderImageStrips(page, plan, pixelRatio);
+      return _renderImageStrips(page, plan, pixelRatio, cache);
     }
     // Record a single flat picture with [pixelRatio] baked in rather than
     // nesting a 1:1 picture inside a second scaled PictureRecorder (nested
@@ -776,7 +782,7 @@ class PdfPageRenderer {
             skipSubtypes: plan.hiddenAnnotationSubtypes);
       }
       final images = await decodeImages(cos, recorder.imageRequests,
-          cache: PdfImageCache.instance,
+          cache: cache,
           maxImagePixelRatio: pixelRatio,
           imageDecodeHeadroom: imageDecodeHeadroom);
       final uiRecorder = ui.PictureRecorder();
@@ -808,7 +814,7 @@ class PdfPageRenderer {
           skipSubtypes: plan.hiddenAnnotationSubtypes);
     }
     final images = await decodeImages(cos, collector.streams,
-        cache: PdfImageCache.instance,
+        cache: cache,
         maxImagePixelRatio: pixelRatio,
         imageDecodeHeadroom: imageDecodeHeadroom);
     final uiRecorder = ui.PictureRecorder();
@@ -846,8 +852,8 @@ class PdfPageRenderer {
   /// rasterize. The picture is recorded with [pixelRatio] baked in so the
   /// strip quads are device-pixel-aligned - matching [rasterize]'s output
   /// geometry for the same ratio.
-  static Future<ui.Image> _renderImageStrips(
-      PdfPage page, PdfPageRenderPlan plan, double pixelRatio) async {
+  static Future<ui.Image> _renderImageStrips(PdfPage page,
+      PdfPageRenderPlan plan, double pixelRatio, PdfImageCache? cache) async {
     final cos = page.document.cos;
     final pageOps = ContentStreamParser.parse(page.contentBytes());
 
@@ -863,7 +869,7 @@ class PdfPageRenderer {
     // ([renderImageWithPlan]), so the two devices stay pixel-parity on scaled
     // images instead of one decoding sharper than the other.
     final images = await decodeImages(cos, collector.streams,
-        cache: PdfImageCache.instance, maxImagePixelRatio: pixelRatio);
+        cache: cache, maxImagePixelRatio: pixelRatio);
 
     final box = page.cropBox;
     final size = plan.pageSize(page);
