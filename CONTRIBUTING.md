@@ -49,8 +49,8 @@ constraint when you bump versions (or run `dart pub upgrade --tighten`).
 ## Setup
 
 Flutter is pinned with [fvm](https://fvm.app) (see `.fvmrc`, currently
-**3.50.2**). Use `fvm flutter` / `fvm dart`, or the binaries under
-`~/fvm/versions/3.50.2/bin/`.
+**3.50.3**). Use `fvm flutter` / `fvm dart`, or the binaries under
+`~/fvm/versions/3.50.3/bin/`.
 
 ```bash
 fvm install            # once, installs the pinned Flutter

@@ -92,7 +92,7 @@ jobs:
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
-          flutter-version: 3.50.2
+          flutter-version: 3.50.3
           cache: true
           pub-cache: true
       - name: Check out Storeflight
@@ -260,7 +260,7 @@ jobs:
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
-          flutter-version: 3.50.2
+          flutter-version: 3.50.3
           cache: true
           pub-cache: true
       - name: Check out Storeflight
@@ -424,7 +424,7 @@ jobs:
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
-          flutter-version: 3.50.2
+          flutter-version: 3.50.3
           cache: true
           pub-cache: true
       - name: Check out Storeflight
@@ -669,9 +669,11 @@ jobs:
           echo "::error::Reconcile the existing Windows draft in Partner Center; resuming a previous plan can bypass What's New verification."
           exit 1
       - uses: subosito/flutter-action@v2
+        env:
+          BASH_ENV: .github/scripts/flutter-unzip.sh
         with:
           channel: stable
-          flutter-version: 3.50.2
+          flutter-version: 3.50.3
           cache: true
           pub-cache: true
       - name: Check out Storeflight
@@ -793,7 +795,7 @@ jobs:
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
-          flutter-version: 3.50.2
+          flutter-version: 3.50.3
           cache: true
           pub-cache: true
       - name: Check out Storeflight
@@ -944,7 +946,7 @@ jobs:
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
-          flutter-version: 3.50.2
+          flutter-version: 3.50.3
           cache: true
           pub-cache: true
       - name: Check out Storeflight
@@ -1085,7 +1087,7 @@ jobs:
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
-          flutter-version: 3.50.2
+          flutter-version: 3.50.3
           cache: true
           pub-cache: true
       - name: Check out Storeflight
@@ -1304,7 +1306,7 @@ jobs:
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
-          flutter-version: 3.50.2
+          flutter-version: 3.50.3
           cache: true
           pub-cache: true
       - name: Check out Storeflight
@@ -1456,7 +1458,7 @@ jobs:
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
-          flutter-version: 3.50.2
+          flutter-version: 3.50.3
           cache: true
           pub-cache: true
       - name: Check out Storeflight
@@ -1607,9 +1609,11 @@ jobs:
         with:
           fetch-depth: 0
       - uses: subosito/flutter-action@v2
+        env:
+          BASH_ENV: .github/scripts/flutter-unzip.sh
         with:
           channel: stable
-          flutter-version: 3.50.2
+          flutter-version: 3.50.3
           cache: true
           pub-cache: true
       - name: Check out Storeflight
@@ -1743,7 +1747,7 @@ jobs:
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
-          flutter-version: 3.50.2
+          flutter-version: 3.50.3
           cache: true
           pub-cache: true
       - name: Check out Storeflight
@@ -1881,7 +1885,7 @@ jobs:
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
-          flutter-version: 3.50.2
+          flutter-version: 3.50.3
           cache: true
           pub-cache: true
       - name: Check out Storeflight
@@ -2019,7 +2023,7 @@ jobs:
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
-          flutter-version: 3.50.2
+          flutter-version: 3.50.3
           cache: true
           pub-cache: true
       - name: Check out Storeflight
@@ -2151,7 +2155,7 @@ jobs:
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
-          flutter-version: 3.50.2
+          flutter-version: 3.50.3
           cache: true
           pub-cache: true
       - name: Check out Storeflight
@@ -2284,7 +2288,7 @@ jobs:
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
-          flutter-version: 3.50.2
+          flutter-version: 3.50.3
           cache: true
           pub-cache: true
       - name: Check out Storeflight

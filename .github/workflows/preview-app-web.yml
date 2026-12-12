@@ -32,7 +32,7 @@ jobs:
 
       - uses: subosito/flutter-action@v2
         with:
-          flutter-version: 3.50.2
+          flutter-version: 3.50.3
           channel: stable
           cache: true
 
@@ -95,7 +95,7 @@ jobs:
 
       - uses: subosito/flutter-action@v2
         with:
-          flutter-version: 3.50.2
+          flutter-version: 3.50.3
           channel: stable
           cache: true
 
@@ -153,8 +153,10 @@ jobs:
           persist-credentials: false
 
       - uses: subosito/flutter-action@v2
+        env:
+          BASH_ENV: .github/scripts/flutter-unzip.sh
         with:
-          flutter-version: 3.50.2
+          flutter-version: 3.50.3
           channel: stable
           cache: true
 
@@ -240,7 +242,7 @@ jobs:
 
       - uses: subosito/flutter-action@v2
         with:
-          flutter-version: 3.50.2
+          flutter-version: 3.50.3
           channel: stable
           cache: true
 
