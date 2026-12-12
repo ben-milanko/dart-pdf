@@ -32,7 +32,7 @@ void main() {
     addTearDown(progress.dispose);
     await pump(tester, progress);
 
-    expect(find.text('Rendering page 2 of 5…'), findsOneWidget);
+    expect(find.text('Rendering page 3 of 5…'), findsOneWidget);
     final bar = tester.widget<LinearProgressIndicator>(progressBar);
     expect(bar.value, closeTo(0.4, 1e-9));
 

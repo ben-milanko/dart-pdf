@@ -531,6 +531,56 @@ void main() {
       });
     });
 
+    for (final cancel in [false, true]) {
+      testWidgets(
+          'a lost status reply cannot block ${cancel ? 'Cancel' : 'completion'}',
+          (tester) async {
+        await tester.runAsync(() async {
+          final cancellation = PrintJobCancellation();
+          final spooled = Completer<bool>();
+          final polling = Completer<void>();
+          var cancels = 0;
+          messenger.setMockMethodCallHandler(channel, (call) async {
+            switch (call.method) {
+              case 'beginJob':
+                return {'vector': true, 'spoolProgress': true};
+              case 'endJob':
+                return spooled.future;
+              case 'jobProgress':
+                polling.complete();
+                return Completer<Object>().future;
+              case 'cancelJob':
+                cancels++;
+                return Completer<Object?>().future;
+            }
+            return true;
+          });
+          final job = printDocumentPages(buildMultiPagePdf(1),
+              name: 'Direct',
+              destination: direct,
+              cancellation: cancellation,
+              spoolPollInterval: fast,
+              cancelGrace: const Duration(milliseconds: 40),
+              onSending: (_) {});
+          await polling.future.timeout(const Duration(seconds: 5));
+          final result = job.timeout(const Duration(seconds: 2));
+          if (cancel) {
+            cancellation.cancel();
+            await expectLater(
+                result,
+                throwsA(isA<PlatformException>()
+                    .having((e) => e.code, 'code', printNotRespondingCode)));
+            expect(cancels, 1);
+            spooled.complete(false);
+          } else {
+            spooled.complete(true);
+            expect(await result, PrintDialogResult.handedToSystem);
+            expect(cancels, 0);
+          }
+        });
+      });
+    }
+
     testWidgets('a runner stuck after a cancel is abandoned with an error',
         (tester) async {
       await tester.runAsync(() async {
