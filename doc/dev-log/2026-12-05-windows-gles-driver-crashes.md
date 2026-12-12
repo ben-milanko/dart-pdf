@@ -92,3 +92,28 @@ suites: 144 pass. Not validated on Windows hardware.
 - If a GLES crash survives 3.50.2, the remaining lever is
   `FlutterDesktopEngineProperties.impeller_switch = DisabledImpeller` (Skia on
   ANGLE; still compiled into 3.50) in `app/windows/runner/main.cpp`.
+
+## Windows OCR follow-up (#1369)
+
+The on-device job opens a private PDF snapshot. A pass over all pages used
+to fill the viewer's shared decoded-image cache with textures keyed to that
+snapshot. The open tab and the OCR result have separate COS objects, so neither
+can reuse those entries. Windows OCR now decodes without the shared cache,
+retaining the same resolution, masks and page geometry. A repeated image
+on different OCR pages may cost another decode.
+
+To check an interruption, let the app recover the saved job and look for
+`Resuming interrupted Windows OCR` in Developer tools → Log. The saved
+marker distinguishes processing (including the saved phase and completed
+page count), applying text to the current tab, and opening a separate
+result. Opening includes the wait for the replacement tab snapshot to be
+acknowledged. The marker contains only a fixed stage name and is removed
+with the job. An unacknowledged result can also follow an ordinary close.
+There is no evidence here of the precise frame or the native caller.
+
+Keep the dump private. For the original build, match the DLL and PDB as
+above and inspect the callers above the abort frame on the faulting thread.
+For later builds, use their own engine symbols and compare the event time
+with the user's account of the action. Share only the stage, build and
+symbol names. The full developer log and JSON export can include document
+names and other private information.

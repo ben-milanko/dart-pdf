@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:dart_pdf_editor_app/devtools.dart';
 import 'package:dart_pdf_editor_app/ocr_jobs.dart';
 import 'package:dart_pdf_editor_app/ocr_job_store_io.dart';
 import 'package:dart_pdf_editor_app/ocr_native.dart';
@@ -86,6 +87,80 @@ void main() {
     });
     expect(toasts, hasLength(1));
   });
+
+  testWidgets(
+      'Windows distinguishes processing from result delivery on restart (#1369)',
+      (tester) async {
+    await mount(tester);
+    final tools = AppDevTools.instance..clearLog();
+    addTearDown(tools.clearLog);
+    await tester.runAsync(() async {
+      final job = await jobs.create(buildMultiPagePdf(2), 'private.pdf',
+          automatic: false);
+      final marker = '${job.id}_stage';
+      // The process stopped after committing the first page.
+      job
+        ..state = OcrJobState.running
+        ..workPhase = OcrPhase.recognising
+        ..nextPage = 1;
+      await jobs.savePage(job.id, 0, []);
+      await jobs.save(job);
+      await jobs.storage
+          .write(marker, Uint8List.fromList('processing'.codeUnits));
+      final first = OnDeviceOcr(
+          jobs: jobs,
+          runJob: (owner, saved, {onProgress, shouldPause, cancellation}) =>
+              owner.run(saved,
+                  recognize: (page) async {
+                    expect(page, 1);
+                    expect(
+                        String.fromCharCodes(
+                            (await jobs.storage.read(marker))!),
+                        'processing');
+                    return [];
+                  },
+                  finish: (spans) => assemble(owner, saved, spans)));
+      try {
+        await first.recover(context, onToast: (_) {}, onComplete: (_, __) {});
+        expect(
+            tools.log.single.message, contains('processing (recognising, 1/2'));
+        expect(tools.log.single.message, isNot(contains('private')));
+        expect(String.fromCharCodes((await jobs.storage.read(marker))!),
+            'openingResult');
+      } finally {
+        // The host never acknowledged the result.
+        first.dispose();
+        // Disposal releases the file lease asynchronously. Wait for the
+        // release before simulating a new process.
+        final until = Stopwatch()..start();
+        while (true) {
+          final lease = await jobs.storage.claim('${job.id}_delivery');
+          if (lease != null) {
+            await lease.release();
+            break;
+          }
+          if (until.elapsed > const Duration(seconds: 5)) fail('lease held');
+          await Future<void>.delayed(const Duration(milliseconds: 5));
+        }
+      }
+      final second = OnDeviceOcr(
+          jobs: jobs,
+          runJob: (_, __, {onProgress, shouldPause, cancellation}) async =>
+              fail('completed results must not rerun recognition'));
+      try {
+        Uint8List? output;
+        await second.recover(context,
+            onToast: (_) {}, onComplete: (bytes, _) => output = bytes);
+        expect(
+            tools.log.last.message, contains('openingResult (finishing, 2/2'));
+        expect(tools.log.last.message, isNot(contains('private')));
+        await second.acknowledgeResult(output!);
+        expect(await jobs.storage.read(marker), isNull);
+      } finally {
+        second.dispose();
+      }
+    });
+  }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
 
   testWidgets('hiding the app checkpoints the page, then foreground resumes',
       (tester) async {
