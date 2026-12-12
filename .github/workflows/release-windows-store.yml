@@ -106,6 +106,8 @@ jobs:
           dotnet-version: ${{ env.DOTNET_VERSION }}
 
       - uses: subosito/flutter-action@v2
+        env:
+          BASH_ENV: .github/scripts/flutter-unzip.sh
         if: steps.gate.outputs.enabled == 'true'
         with:
           flutter-version: ${{ env.FLUTTER_VERSION }}

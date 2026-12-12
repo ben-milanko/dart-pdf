@@ -262,6 +262,8 @@ jobs:
         with:
           persist-credentials: false
       - uses: subosito/flutter-action@v2
+        env:
+          BASH_ENV: .github/scripts/flutter-unzip.sh
         with:
           flutter-version: ${{ env.FLUTTER_VERSION }}
           channel: stable
