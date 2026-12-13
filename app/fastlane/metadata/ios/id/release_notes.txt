@@ -1,3 +1,3 @@
-DartPDF 16.4.0
+DartPDF 16.5.0
 
-Balik urutan, selang-selingkan, atau pisahkan halaman terpilih. PDF besar menggunakan lebih sedikit memori. Kecilkan gambar garis hasil pindai, batalkan OCR segera.
+Gunakan goresan penyorot yang lebih lebar dan kompres halaman gambar garis hasil pindai yang lebih besar. OCR menggunakan lebih sedikit memori dan tugas cetak yang macet lebih mudah dibatalkan.

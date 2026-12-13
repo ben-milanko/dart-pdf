@@ -1,3 +1,3 @@
-DartPDF 16.4.0
+DartPDF 16.5.0
 
-Inverti, alterna o separa le pagine selezionate. I PDF di grandi dimensioni usano meno memoria. Riduci le dimensioni dei disegni al tratto scansionati, annulla subito l’OCR.
+Usa tratti di evidenziazione più larghi e comprimi pagine più grandi di disegni al tratto digitalizzati. L’OCR usa meno memoria e i lavori di stampa bloccati sono più facili da annullare.
