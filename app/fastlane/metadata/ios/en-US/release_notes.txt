@@ -1,3 +1,3 @@
-DartPDF 16.4.0
+DartPDF 16.5.0
 
-Reverse, interleave or separate selected pages. Large PDFs use less memory. Reduce the file size of scanned line art, and cancel OCR without waiting for the current page.
+Use wider highlighter strokes and compress larger pages of scanned line art. OCR uses less memory, and stalled print jobs are easier to cancel.

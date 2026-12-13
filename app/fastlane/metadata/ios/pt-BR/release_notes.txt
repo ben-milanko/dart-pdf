@@ -1,3 +1,3 @@
-DartPDF 16.4.0
+DartPDF 16.5.0
 
-Inverta, intercale ou separe as páginas selecionadas. PDFs grandes usam menos memória. Reduza o tamanho de desenhos de linha digitalizados, cancele o OCR imediatamente.
+Use traços de marca-texto mais largos e compacte páginas maiores de desenhos lineares digitalizados. O OCR usa menos memória e é mais fácil cancelar trabalhos de impressão travados.

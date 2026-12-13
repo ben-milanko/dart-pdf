@@ -85,6 +85,9 @@
   </screenshots>
 
   <releases>
+    <release version="16.5.0" date="2026-12-13">
+      <description><p>Use wider highlighter strokes and compress larger pages of scanned line art. OCR uses less memory, and stalled print jobs are easier to cancel.</p></description>
+    </release>
     <release version="16.4.0" date="2026-12-05">
       <description><p>Reverse, interleave or separate selected pages. Large PDFs use less memory. Reduce the file size of scanned line art, and cancel OCR without waiting for the current page.</p></description>
     </release>

@@ -1,3 +1,3 @@
-DartPDF 16.4.0
+DartPDF 16.5.0
 
-Ausgewählte Seiten umkehren, abwechselnd anordnen oder trennen. Große PDFs benötigen weniger Speicher. Verkleinern Sie gescannte Strichzeichnungen, brechen Sie die Texterkennung sofort ab.
+Verwenden Sie breitere Markierungen und komprimieren Sie größere Seiten mit gescannten Strichzeichnungen. Die Texterkennung benötigt weniger Speicher, und hängen gebliebene Druckaufträge lassen sich leichter abbrechen.

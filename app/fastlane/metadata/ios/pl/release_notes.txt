@@ -1,3 +1,3 @@
-DartPDF 16.4.0
+DartPDF 16.5.0
 
-Odwracaj kolejność wybranych stron, przeplataj je lub rozdzielaj. Duże pliki PDF zużywają mniej pamięci. Zmniejszaj rozmiar skanów rysunków liniowych, natychmiast anuluj OCR.
+Używaj szerszych pociągnięć zakreślacza i kompresuj większe strony zeskanowanych rysunków liniowych. OCR zużywa mniej pamięci, a zablokowane zadania drukowania można łatwiej anulować.
