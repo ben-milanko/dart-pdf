@@ -44,10 +44,9 @@ void main() {
           {PdfEditTool.ink, PdfEditTool.highlight});
     });
 
-    test('poly tools (was _polyTool - the cloud is deliberately excluded)', () {
+    test('pure vertex tools (excludes hybrid polygons)', () {
       expect(toolsWhere((b) => b.isPoly), {
         PdfEditTool.polyline,
-        PdfEditTool.polygon,
         PdfEditTool.measurePerimeter,
         PdfEditTool.measureArea,
         PdfEditTool.measureAngle,
@@ -216,6 +215,7 @@ void main() {
       for (final (tool, subtype) in [
         (PdfEditTool.rectangle, 'Square'),
         (PdfEditTool.ellipse, 'Circle'),
+        (PdfEditTool.polygon, 'Polygon'),
         (PdfEditTool.cloudPolygon, 'Polygon'),
       ]) {
         final editing = controller();
