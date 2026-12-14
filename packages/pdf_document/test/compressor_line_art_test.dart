@@ -92,6 +92,23 @@ void main() {
         reason: 'no scan runs are left as individual hairlines');
   });
 
+  test('extra-wide scan keeps exact ink across a coarse decimal grid', () {
+    final scan = _Scan.drawing();
+    final runs = scan.horizontalRuns(
+      pitch: 0.39470852,
+      edgeOrigin: 9960.003,
+    );
+    final result = PdfCompressor.optimize(PdfDocument.open(_pdf('0 w\n$runs')),
+        options: _lineArt);
+    expect(result.lineArtConverted, 1);
+    final out = PdfDocument.open(result.bytes);
+    expect(out.cos.decodeStreamData(_image(out, 'DartPdfLineArt0')),
+        scan.transposed().expectedMask());
+    expect(
+        RegExp(r'\bS\b').allMatches(latin1.decode(out.page(0).contentBytes())),
+        isEmpty);
+  });
+
   test('near-grid offsets not on the print quantum stay vectors', () {
     final scan = _Scan.drawing();
     final runs =

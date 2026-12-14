@@ -1087,7 +1087,13 @@ class _Lattice {
     // only half an increment of rounding. Reject coarse or ambiguous grids.
     final magnitude = (math.log(value.abs()) / math.ln10).floor();
     final quantum = math.pow(10, magnitude - 5).toDouble();
-    if (quantum <= pitch * 0.2 || quantum > pitch * 0.25) return null;
+    // A 0.1-unit print increment can be just over a quarter of a pixel
+    // on wide scans (e.g. 0.1 / 0.395). Keep the tolerance bounded to half
+    // an increment and require the same verified decimal grid.
+    const maxPrintQuantumInPixels = 0.26;
+    if (quantum <= pitch * 0.2 || quantum > pitch * maxPrintQuantumInPixels) {
+      return null;
+    }
     final decimal = value / quantum;
     if ((decimal - decimal.roundToDouble()).abs() > 1e-8) return null;
     // The inferred lattice is itself estimated from rounded coordinates.
