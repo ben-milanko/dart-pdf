@@ -1328,10 +1328,10 @@ class _EditingPageOverlayState extends State<EditingPageOverlay>
 
   /// The tools that are hybrids: a drag rubber-bands a rectangle, but a tap
   /// starts (and each further tap extends) a free-form vertex list, finished
-  /// by a double-tap. The cloud stamps a polygon annotation; content-delete
-  /// erases the page content the polygon encloses; the snapshot captures the
-  /// region the polygon traces.
+  /// by a double-tap. Both polygon tools stamp a polygon annotation;
+  /// content-delete erases the enclosed content; snapshot captures it.
   bool get _hybridPolyTool =>
+      _tool == PdfEditTool.polygon ||
       _tool == PdfEditTool.cloudPolygon ||
       _tool == PdfEditTool.contentDelete ||
       _tool == PdfEditTool.snapshot;

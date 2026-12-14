@@ -219,7 +219,9 @@ void main() {
     for (final tool in [
       PdfEditTool.ink,
       PdfEditTool.select,
-      PdfEditTool.rectangle
+      PdfEditTool.rectangle,
+      PdfEditTool.polygon,
+      PdfEditTool.cloudPolygon,
     ]) {
       testWidgets('${middle ? "middle" : "Space"} pans without changing $tool',
           (tester) async {

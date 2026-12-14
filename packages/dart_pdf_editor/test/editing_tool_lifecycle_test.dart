@@ -172,7 +172,6 @@ void main() {
     expect(byDrag[PdfToolDrag.content], {PdfEditTool.content});
     expect(byDrag[PdfToolDrag.none], {
       PdfEditTool.polyline,
-      PdfEditTool.polygon,
       PdfEditTool.measurePerimeter,
       PdfEditTool.measureArea,
       PdfEditTool.measureAngle,
@@ -181,7 +180,9 @@ void main() {
       PdfEditTool.note,
       PdfEditTool.count,
     });
-    // everything else drags out a region; every line-drag tool does
+    expect(byDrag[PdfToolDrag.region],
+        containsAll({PdfEditTool.polygon, PdfEditTool.cloudPolygon}));
+    // Every line-drag tool also drags out a region.
     for (final tool in PdfEditTool.values) {
       if (_of(tool).isLineDrag) {
         expect(_of(tool).drag, PdfToolDrag.region, reason: tool.name);

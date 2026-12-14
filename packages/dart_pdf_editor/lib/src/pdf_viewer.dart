@@ -9164,6 +9164,8 @@ class _PdfViewerState extends State<PdfViewer>
 
   Widget _buildViewer(BuildContext context) {
     final editing = widget.editing;
+    final polygonPlacementArmed = editing?.tool == PdfEditTool.polygon ||
+        editing?.tool == PdfEditTool.cloudPolygon;
     final viewerTheme = PdfViewerTheme.of(context);
     final canvasColor = widget.backgroundColor ??
         viewerTheme.canvas(Theme.of(context).brightness);
@@ -9667,10 +9669,12 @@ class _PdfViewerState extends State<PdfViewer>
                                     children: [
                                       // with ctrl/cmd held the list stops claiming
                                       // wheel events, so they reach the
-                                      // InteractiveViewer, which zooms around the
-                                      // pointer
+                                      // InteractiveViewer. Polygon tools already
+                                      // disable list scrolling, so keep them in
+                                      // the hit path to receive primary drags.
                                       IgnorePointer(
-                                        ignoring: _zoomModifierDown,
+                                        ignoring: _zoomModifierDown &&
+                                            !polygonPlacementArmed,
                                         child: PdfEditingCanvasReach(
                                           targets: () =>
                                               _editingReachKeys.values,

@@ -404,8 +404,8 @@ class _SimpleTool extends PdfEditToolBehavior {
   final bool isLineDrag;
 }
 
-/// Rectangle / ellipse / cloud: a drag rubber-bands a box that becomes a
-/// /Square, /Circle, or cloudy /Polygon.
+/// Rectangle, ellipse, and polygons: a drag rubber-bands a box that
+/// becomes a /Square, /Circle, or plain or cloudy /Polygon.
 class _ShapeTool extends PdfEditToolBehavior {
   const _ShapeTool(this.tool,
       {required this.styleScopeKey,
@@ -442,11 +442,26 @@ class _ShapeTool extends PdfEditToolBehavior {
         controller.addRectangle(page, rect);
       case PdfEditTool.ellipse:
         controller.addEllipse(page, rect);
+      case PdfEditTool.polygon:
+        controller.addPolygon(page, [
+          (rect.left, rect.bottom),
+          (rect.right, rect.bottom),
+          (rect.right, rect.top),
+          (rect.left, rect.top),
+        ]);
       case PdfEditTool.cloudPolygon:
         controller.addCloudPolygon(page, rect);
       default:
         return false;
     }
+    return true;
+  }
+
+  @override
+  bool commitPoly(PdfEditingController controller, int page,
+      List<(double, double)> points) {
+    if (tool != PdfEditTool.polygon) return false;
+    controller.addPolygon(page, points);
     return true;
   }
 }
@@ -490,8 +505,7 @@ class _LineTool extends PdfEditToolBehavior {
   }
 }
 
-/// Polyline / polygon: a running vertex list becomes an open /PolyLine or a
-/// closed /Polygon.
+/// Polyline: a running vertex list becomes an open /PolyLine.
 class _PolyTool extends PdfEditToolBehavior {
   const _PolyTool(this.tool,
       {required this.styleScopeKey,
@@ -512,11 +526,7 @@ class _PolyTool extends PdfEditToolBehavior {
   @override
   bool commitPoly(PdfEditingController controller, int page,
       List<(double, double)> points) {
-    if (tool == PdfEditTool.polygon) {
-      controller.addPolygon(page, points);
-    } else {
-      controller.addPolyLine(page, points);
-    }
+    controller.addPolyLine(page, points);
     return true;
   }
 }
@@ -961,7 +971,7 @@ final Map<PdfEditTool, PdfEditToolBehavior> _behaviors = {
           lineScale: true,
           lineEndings: true,
         )),
-    const _PolyTool(PdfEditTool.polygon,
+    const _ShapeTool(PdfEditTool.polygon,
         styleScopeKey: 'polygon',
         styleScopeFields: _shapeFields,
         styleFields: PdfToolStyleFields(
