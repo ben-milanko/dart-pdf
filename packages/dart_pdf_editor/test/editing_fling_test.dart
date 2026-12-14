@@ -14,7 +14,10 @@ void main() {
     SharedPreferences.setMockInitialValues({});
   });
 
-  Future<PdfEditingController> pumpViewer(WidgetTester tester) async {
+  Future<PdfEditingController> pumpViewer(
+    WidgetTester tester, {
+    PdfViewerController? controller,
+  }) async {
     final editing = PdfEditingController(buildMultiPagePdf(4));
     addTearDown(editing.dispose);
     await tester.pumpWidget(MaterialApp(
@@ -22,6 +25,7 @@ void main() {
         body: ListenableBuilder(
           listenable: editing,
           builder: (context, _) => PdfViewer(
+            controller: controller,
             initialFit: PdfViewerFit.width,
             document: editing.document,
             editing: editing,
@@ -80,6 +84,41 @@ void main() {
     await tester.pumpAndSettle();
     await tester.pump(const Duration(milliseconds: 400)); // double-tap timer
   });
+
+  for (final startsAtEnd in [false, true]) {
+    final scenario = startsAtEnd ? 'already pinned' : 'reaches the end';
+    testWidgets('an edge fling releases the render hold ($scenario)',
+        (tester) async {
+      final controller = PdfViewerController();
+      addTearDown(controller.dispose);
+      await pumpViewer(tester, controller: controller);
+      final position = scrollPosition(tester);
+      final end = position.maxScrollExtent;
+      expect(end, greaterThan(450));
+      position.jumpTo(startsAtEnd ? end : end - 450);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 600));
+      expect(controller.debugRenderHold, isFalse);
+
+      final (gesture, stamp) = await swipeUp(tester);
+      final atLift = position.pixels;
+      if (startsAtEnd) {
+        expect(atLift, end);
+      } else {
+        expect(atLift, lessThan(end));
+      }
+      expect(controller.debugRenderHold, isTrue);
+      await gesture.up(timeStamp: stamp + const Duration(milliseconds: 16));
+
+      // Run the fling and let its quiet period expire without any new input.
+      for (var i = 0; i < 48; i++) {
+        await tester.pump(const Duration(milliseconds: 16));
+      }
+      expect(position.pixels, end);
+      expect(controller.debugRenderHold, isFalse);
+      await tester.pumpWidget(const SizedBox.shrink());
+    });
+  }
 
   testWidgets('touching down stops the fling immediately', (tester) async {
     await pumpViewer(tester);
