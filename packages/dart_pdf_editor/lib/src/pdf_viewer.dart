@@ -8395,7 +8395,8 @@ class _PdfViewerState extends State<PdfViewer>
     _touchGrabPanBy(delta);
     // every absorber pinned at its edge: the rest of the simulation
     // would tick for nothing
-    if (delta != Offset.zero &&
+    if (_touchFlinger.isAnimating &&
+        delta != Offset.zero &&
         (!_scroll.hasClients || _scroll.position.pixels == scrollBefore) &&
         _transform.value.storage[12] == txBefore &&
         _transform.value.storage[13] == tyBefore) {
@@ -8406,6 +8407,9 @@ class _PdfViewerState extends State<PdfViewer>
           't=${t.toStringAsFixed(3)}s '
           'delta=${delta.dx.toStringAsFixed(2)},${delta.dy.toStringAsFixed(2)}');
       _touchFlinger.stop();
+      // Stopping early does not notify the status listener. Finish the pan
+      // through the usual settle path so the render hold can be released.
+      _springBackCross();
     }
   }
 
