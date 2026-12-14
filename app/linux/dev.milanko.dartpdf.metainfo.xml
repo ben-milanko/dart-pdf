@@ -85,6 +85,9 @@
   </screenshots>
 
   <releases>
+    <release version="16.5.1" date="2026-12-14">
+      <description><p>Draw plain polygons by dragging. Fixed page panning when Ctrl-dragging a cloud polygon, blank pages after a fast scroll hits the end, and scan-line compression on extra-wide drawings.</p></description>
+    </release>
     <release version="16.5.0" date="2026-12-13">
       <description><p>Use wider highlighter strokes and compress larger pages of scanned line art. OCR uses less memory, and stalled print jobs are easier to cancel.</p></description>
     </release>

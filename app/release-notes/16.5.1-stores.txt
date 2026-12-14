@@ -1,0 +1,3 @@
+DartPDF 16.5.1
+
+Draw plain polygons by dragging. Fixed page panning when Ctrl-dragging a cloud polygon, blank pages after a fast scroll hits the end, and scan-line compression on extra-wide drawings.

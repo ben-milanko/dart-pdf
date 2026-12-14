@@ -1,0 +1,3 @@
+DartPDF 16.5.1
+
+Disegna poligoni semplici trascinando. Risolti lo spostamento della pagina trascinando un poligono a nuvola con Ctrl, le pagine vuote dopo uno scorrimento rapido fino alla fine e la compressione delle linee di scansione nei disegni molto larghi.

@@ -1,3 +1,3 @@
-DartPDF 16.5.0
+DartPDF 16.5.1
 
-Używaj szerszych pociągnięć zakreślacza i kompresuj większe strony zeskanowanych rysunków liniowych. OCR zużywa mniej pamięci, a zablokowane zadania drukowania można łatwiej anulować.
+Rysuj zwykłe wielokąty przeciąganiem. Naprawiono przesuwanie strony przy przeciąganiu wielokąta chmurki z klawiszem Ctrl, puste strony po szybkim przewinięciu do końca i kompresję linii skanowania w bardzo szerokich rysunkach.

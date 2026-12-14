@@ -1,3 +1,3 @@
-DartPDF 16.5.0
+DartPDF 16.5.1
 
-Verwenden Sie breitere Markierungen und komprimieren Sie größere Seiten mit gescannten Strichzeichnungen. Die Texterkennung benötigt weniger Speicher, und hängen gebliebene Druckaufträge lassen sich leichter abbrechen.
+Einfache Polygone lassen sich jetzt durch Ziehen zeichnen. Behoben: Verschieben der Seite beim Ziehen eines Wolkenpolygons mit Strg, leere Seiten nach schnellem Scrollen bis zum Ende und Scanlinienkomprimierung bei sehr breiten Zeichnungen.

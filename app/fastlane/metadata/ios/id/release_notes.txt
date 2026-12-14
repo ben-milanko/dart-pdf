@@ -1,3 +1,3 @@
-DartPDF 16.5.0
+DartPDF 16.5.1
 
-Gunakan goresan penyorot yang lebih lebar dan kompres halaman gambar garis hasil pindai yang lebih besar. OCR menggunakan lebih sedikit memori dan tugas cetak yang macet lebih mudah dibatalkan.
+Gambar poligon biasa dengan menyeret. Kami memperbaiki halaman yang bergeser saat menyeret poligon awan dengan Ctrl, halaman kosong setelah menggulir cepat hingga akhir, dan kompresi garis pindaian pada gambar yang sangat lebar.
