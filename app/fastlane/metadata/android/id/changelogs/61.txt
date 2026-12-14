@@ -1,0 +1,3 @@
+DartPDF 16.5.1
+
+Gambar poligon biasa dengan menyeret. Kami memperbaiki halaman yang bergeser saat menyeret poligon awan dengan Ctrl, halaman kosong setelah menggulir cepat hingga akhir, dan kompresi garis pindaian pada gambar yang sangat lebar.

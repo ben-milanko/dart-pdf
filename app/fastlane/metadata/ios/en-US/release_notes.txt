@@ -1,3 +1,3 @@
-DartPDF 16.5.0
+DartPDF 16.5.1
 
-Use wider highlighter strokes and compress larger pages of scanned line art. OCR uses less memory, and stalled print jobs are easier to cancel.
+Draw plain polygons by dragging. Fixed page panning when Ctrl-dragging a cloud polygon, blank pages after a fast scroll hits the end, and scan-line compression on extra-wide drawings.

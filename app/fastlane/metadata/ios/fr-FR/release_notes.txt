@@ -1,3 +1,3 @@
-DartPDF 16.5.0
+DartPDF 16.5.1
 
-Utilisez des traits de surlignage plus larges et compressez de plus grandes pages de dessins au trait numérisés. La reconnaissance de texte consomme moins de mémoire et les impressions bloquées sont plus faciles à annuler.
+Tracez des polygones simples en les faisant glisser. Correction du déplacement de la page lors du tracé d’un polygone nuage avec Ctrl, des pages blanches après un défilement rapide jusqu’à la fin et de la compression des lignes de numérisation sur les dessins très larges.
