@@ -1,3 +1,3 @@
-DartPDF 16.5.1
+DartPDF 16.5.2
 
-Desenhe polígonos simples arrastando. Corrigimos o deslocamento da página ao arrastar um polígono em nuvem com Ctrl, páginas em branco após rolar rapidamente até o fim e a compressão de linhas digitalizadas em desenhos muito largos.
+Melhoramos a renderização de áreas recortadas e linhas retas em PDFs complexos. Corrigimos as páginas em branco após rolagem rápida.

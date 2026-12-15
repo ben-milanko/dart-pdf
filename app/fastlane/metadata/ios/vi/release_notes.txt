@@ -1,3 +1,3 @@
-DartPDF 16.5.1
+DartPDF 16.5.2
 
-Kéo để vẽ đa giác thường. Đã sửa lỗi trang bị dịch chuyển khi giữ Ctrl và kéo đa giác dạng đám mây, trang trắng sau khi cuộn nhanh đến cuối và lỗi nén đường quét trên bản vẽ rất rộng.
+Cải thiện cách hiển thị vùng cắt và đường thẳng trong các tệp PDF phức tạp. Đã sửa lỗi trang trắng sau khi cuộn nhanh.

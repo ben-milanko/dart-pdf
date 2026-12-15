@@ -1,5 +1,9 @@
 # Changelog
 
+## 16.5.2
+
+- Fix blank pages after fast scrolling reaches the end of a document. Fix mouse drags for plain and cloud polygons, and reduce redundant clipping during rendering.
+
 ## 16.4.0
 
 - On Windows and Linux, pixels read back from engine-decoded images (image post-processing, vector-print image lowering, sharing a reflow image) now come off a raster-thread copy. Impeller's OpenGLES backend otherwise reads those images back on the IO thread while frames are presenting, which on Windows overlaps ANGLE's Direct3D 11 immediate context (flutter/flutter#196618; see #1353, #1368, #1369). The bytes are unchanged. Build Windows apps with Flutter 3.50.2 or later, which adds the engine's own Direct3D multithread protection.

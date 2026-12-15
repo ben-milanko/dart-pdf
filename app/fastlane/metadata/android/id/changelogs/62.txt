@@ -1,0 +1,3 @@
+DartPDF 16.5.2
+
+Penyempurnaan rendering area potong dan garis lurus pada PDF kompleks. Memperbaiki halaman kosong setelah menggulir cepat.
