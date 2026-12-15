@@ -138,6 +138,15 @@ void strokeToContours(
     final outer1x = cross > 0 ? -n1x : n1x, outer1y = cross > 0 ? -n1y : n1y;
     switch (join) {
       case 1: // round
+        // On smooth flattened curves the turn angle is tiny; when the arc
+        // deviates from the bevel chord by <= 0.005 units (well under curve
+        // flattening tolerance), a single bevel wedge matches the arc and
+        // avoids emitting multi-segment circular fans at every curve vertex.
+        final dot = d0x * d1x + d0y * d1y;
+        if (dot > 0.8 && hw * (1.0 - dot) * 0.26 <= 0.005) {
+          wedge(x, y, x + outer0x, y + outer0y, x + outer1x, y + outer1y);
+          return;
+        }
         final a0 = math.atan2(outer0y, outer0x);
         var sweep = math.atan2(outer1y, outer1x) - a0;
         while (sweep > math.pi) {

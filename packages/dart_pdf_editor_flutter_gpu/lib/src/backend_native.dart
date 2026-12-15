@@ -627,21 +627,8 @@ class FlutterGpuTileRasterBackend extends PdfTileRasterBackend
       mode == PdfBlendMode.multiply ||
       mode == PdfBlendMode.screen;
 
-  static bool _isAxisAlignedRect(PdfPath path) {
-    final subs = flattenPath(path, PdfMatrix.identity);
-    if (subs.length != 1) return false;
-    final p = subs.single.points;
-    var n = p.length ~/ 2;
-    if (n == 5 && p[0] == p[8] && p[1] == p[9]) n--;
-    if (n != 4) return false;
-    for (var i = 0; i < 4; i++) {
-      final j = (i + 1) % 4;
-      if (p[2 * i] != p[2 * j] && p[2 * i + 1] != p[2 * j + 1]) {
-        return false;
-      }
-    }
-    return true;
-  }
+  static bool _isAxisAlignedRect(PdfPath path) =>
+      pdfPathAxisAlignedRect(path) != null;
 }
 
 class _GpuUnit {
@@ -7570,15 +7557,112 @@ _GpuDraw? _compileStroke(
   double alphaScale = 1,
 }) {
   final alpha = (command.alpha * alphaScale).clamp(0.0, 1.0);
+  if (alpha <= 0) return null;
+  final stroke = command.stroke;
+  if (alpha == 1 &&
+      stroke.width > 0 &&
+      !stroke.dashArray.any((value) => value > 0)) {
+    final direct = _tryCompileOpaqueSingleSegmentStroke(
+        geometry, command.path, command.color, stroke);
+    if (direct != null) return direct;
+  }
   final subpaths =
       flattenPath(command.path, PdfMatrix.identity, tolerance: 0.01);
   return _compileStrokeSubpaths(
     geometry,
     subpaths,
     command.color,
-    command.stroke,
+    stroke,
     alpha,
   );
+}
+
+/// Fast path for an opaque, undashed single straight-line stroke: emits a
+/// watertight convex triangle fan directly as a coalescable [_SolidDraw]
+/// instead of expanding overlapping stroke rings through the stencil pipeline.
+///
+/// Covers butt (`cap == 0`), square (`cap == 2`), and round (`cap == 1`) caps.
+/// Returns null for multi-segment, closed, curved, or degenerate paths so
+/// those keep the general contour-union path.
+_GpuDraw? _tryCompileOpaqueSingleSegmentStroke(
+  _GpuGeometryArena geometry,
+  PdfPath path,
+  PdfColor color,
+  PdfStroke stroke,
+) {
+  if (path.segmentCount != 2) return null;
+  final cursor = path.cursor();
+  if (!cursor.moveNext() || cursor.verb != PdfPathVerb.moveTo) return null;
+  final x0 = cursor.x1, y0 = cursor.y1;
+  if (!cursor.moveNext() || cursor.verb != PdfPathVerb.lineTo) return null;
+  final x1 = cursor.x1, y1 = cursor.y1;
+  if (cursor.moveNext()) return null;
+
+  final dx = x1 - x0, dy = y1 - y0;
+  final len = math.sqrt(dx * dx + dy * dy);
+  if (!len.isFinite || len < 1e-12) return null;
+  final hw = stroke.width * 0.5;
+  final ux = dx / len, uy = dy / len;
+  final nx = -uy * hw, ny = ux * hw;
+  final rgba = _premul(color, 1);
+
+  if (stroke.cap != 1) {
+    final ext = stroke.cap == 2 ? hw : 0.0;
+    final ax = x0 - ux * ext, ay = y0 - uy * ext;
+    final bx = x1 + ux * ext, by = y1 + uy * ext;
+    final p0x = ax + nx, p0y = ay + ny;
+    final p1x = ax - nx, p1y = ay - ny;
+    final p2x = bx - nx, p2y = by - ny;
+    final p3x = bx + nx, p3y = by + ny;
+    final vertices = FloatBuilder(36)
+      ..add6(p0x, p0y, rgba[0], rgba[1], rgba[2], rgba[3])
+      ..add6(p1x, p1y, rgba[0], rgba[1], rgba[2], rgba[3])
+      ..add6(p2x, p2y, rgba[0], rgba[1], rgba[2], rgba[3])
+      ..add6(p0x, p0y, rgba[0], rgba[1], rgba[2], rgba[3])
+      ..add6(p2x, p2y, rgba[0], rgba[1], rgba[2], rgba[3])
+      ..add6(p3x, p3y, rgba[0], rgba[1], rgba[2], rgba[3]);
+    return _SolidDraw(geometry.add(vertices.bytes, 6));
+  }
+
+  // Round-capped single segment: strictly convex stadium bounded by two
+  // semicircles connected by the two side tangents.
+  final int steps;
+  if (hw <= 0.005) {
+    steps = 4;
+  } else {
+    final cosHalf = 1.0 - 0.005 / hw;
+    steps = cosHalf <= -1.0
+        ? 4
+        : (math.pi / (2.0 * math.acos(cosHalf))).ceil().clamp(4, 9);
+  }
+  final a0 = math.atan2(ny, nx);
+  final perimCount = 2 * (steps + 1);
+  final px = Float64List(perimCount);
+  final py = Float64List(perimCount);
+  var k = 0;
+  for (var i = 0; i <= steps; i++) {
+    final a = a0 + math.pi * i / steps;
+    px[k] = x0 + hw * math.cos(a);
+    py[k] = y0 + hw * math.sin(a);
+    k++;
+  }
+  for (var i = 0; i <= steps; i++) {
+    final a = a0 + math.pi + math.pi * i / steps;
+    px[k] = x1 + hw * math.cos(a);
+    py[k] = y1 + hw * math.sin(a);
+    k++;
+  }
+  final triCount = perimCount - 2;
+  final vertices = FloatBuilder(triCount * 18);
+  final r = rgba[0], g = rgba[1], b = rgba[2], a = rgba[3];
+  final v0x = px[0], v0y = py[0];
+  for (var i = 1; i + 1 < perimCount; i++) {
+    vertices
+      ..add6(v0x, v0y, r, g, b, a)
+      ..add6(px[i], py[i], r, g, b, a)
+      ..add6(px[i + 1], py[i + 1], r, g, b, a);
+  }
+  return _SolidDraw(geometry.add(vertices.bytes, triCount * 3));
 }
 
 _GpuDraw? _compileStrokeSubpaths(
@@ -7615,8 +7699,10 @@ List<FlatSubpath> _prepareStrokeSubpaths(
         ? dashSubpaths(source, stroke.dashArray, stroke.dashPhase)
         : source;
 
+final StrokeContours _strokeContoursScratch = StrokeContours();
+
 List<FlatSubpath> _strokeRings(List<FlatSubpath> subpaths, PdfStroke stroke) {
-  final contours = StrokeContours();
+  final contours = _strokeContoursScratch..clear();
   strokeToContours(
     subpaths,
     width: stroke.width,

@@ -252,7 +252,10 @@ class PdfPageRenderer {
     _applyPageTransform(canvas, page, size, box, rotation: plan.rotation);
 
     final painting = PdfInterpreter(
-        cos: cos, device: CanvasPdfDevice(canvas, images: images))
+        cos: cos,
+        device: ClipCompactingPdfDevice.wrap(
+            CanvasPdfDevice(canvas, images: images),
+            cropBox: box))
       ..drawPageOperations(page, pageOps);
     if (plan.annotations) {
       painting.drawAnnotations(page,
@@ -316,7 +319,9 @@ class PdfPageRenderer {
     // discovers every image (the recording device's drawImage calls), so the
     // separate scan-only collect pass [renderPicture] runs is unnecessary here.
     final recorder = RecordingPdfDevice();
-    final recording = PdfInterpreter(cos: cos, device: recorder)
+    final recording = PdfInterpreter(
+        cos: cos,
+        device: ClipCompactingPdfDevice.wrap(recorder, cropBox: page.cropBox))
       ..drawPageContent(page, page.contentBytes());
     if (plan.annotations) {
       recording.drawAnnotations(page,
@@ -775,7 +780,9 @@ class PdfPageRenderer {
 
     if (recorded) {
       final recorder = RecordingPdfDevice();
-      final recording = PdfInterpreter(cos: cos, device: recorder)
+      final recording = PdfInterpreter(
+          cos: cos,
+          device: ClipCompactingPdfDevice.wrap(recorder, cropBox: box))
         ..drawPageContent(page, page.contentBytes());
       if (plan.annotations) {
         recording.drawAnnotations(page,
@@ -823,7 +830,9 @@ class PdfPageRenderer {
     _applyPageTransform(canvas, page, size, box, rotation: plan.rotation);
     final painting = PdfInterpreter(
       cos: cos,
-      device: CanvasPdfDevice(canvas, images: images),
+      device: ClipCompactingPdfDevice.wrap(
+          CanvasPdfDevice(canvas, images: images),
+          cropBox: box),
     )..drawPageOperations(page, pageOps);
     if (plan.annotations) {
       painting.drawAnnotations(page,
@@ -892,7 +901,8 @@ class PdfPageRenderer {
       images: images,
     );
     final sw = Stopwatch()..start();
-    final painting = PdfInterpreter(cos: cos, device: device)
+    final painting = PdfInterpreter(
+        cos: cos, device: ClipCompactingPdfDevice.wrap(device, cropBox: box))
       ..drawPageOperations(page, pageOps);
     if (plan.annotations) {
       painting.drawAnnotations(page,

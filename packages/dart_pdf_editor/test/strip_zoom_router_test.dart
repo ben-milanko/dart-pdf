@@ -62,8 +62,8 @@ Uint8List buildVectorPdf() => _buildContentPdf(
     );
 
 Uint8List buildFragmentedVectorPdf() => _buildContentPdf(
-      'q 0 0 306 792 re W n 1 0 0 rg 72 600 200 100 re f Q '
-      'q 306 0 306 792 re W n 0 0 1 rg 340 300 150 220 re f Q',
+      'q 72 600 150 100 re W n 1 0 0 rg 72 600 200 100 re f Q '
+      'q 340 300 100 220 re W n 0 0 1 rg 340 300 150 220 re f Q',
     );
 
 Future<Uint8List> _rgba(ui.Image image) async =>

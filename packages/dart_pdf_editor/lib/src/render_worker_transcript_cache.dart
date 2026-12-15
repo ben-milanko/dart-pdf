@@ -318,7 +318,7 @@ class PdfWorkerTranscriptCache {
       final recorder = RecordingPdfDevice();
       final interpreter = PdfInterpreter(
         cos: document.cos,
-        device: recorder,
+        device: ClipCompactingPdfDevice.wrap(recorder, cropBox: page.cropBox),
         collectCharOffsets: true,
       );
       final walk = interpreter.beginPageContent(page, page.contentBytes());
