@@ -1,0 +1,3 @@
+DartPDF 16.5.2
+
+Migliorata la resa di ritagli e linee rette nei PDF complessi. Risolto il problema delle pagine bianche dopo uno scorrimento veloce.

@@ -5,7 +5,7 @@ resolution: workspace
 
 # version is the single source of truth for every platform build; CI passes
 # --build-name / --build-number derived from it (see app/RELEASING.md).
-version: 16.5.1+61
+version: 16.5.2+62
 
 environment:
   sdk: ^3.5.0
