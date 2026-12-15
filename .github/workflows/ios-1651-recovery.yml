@@ -1,0 +1,126 @@
+name: DartPDF iOS 16.5.1 recovery
+
+on:
+  workflow_dispatch:
+    inputs:
+      upload:
+        description: Build and upload build 61 after App Store Connect custody is checked
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: storeflight-${{ github.repository }}-production
+  cancel-in-progress: false
+
+jobs:
+  recover:
+    if: github.repository_id == '1264447327' && github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && github.ref_protected && github.run_attempt == '1'
+    runs-on: macos-15
+    timeout-minutes: 120
+    environment: storeflight-production
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
+      FROZEN_IOS_SOURCE: 939fadca76989430424d7a4c5ab5d97ab540f6ea
+    steps:
+      - name: Check out reviewed release controller
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+          path: controller
+      - name: Check out immutable 16.5.1 source
+        uses: actions/checkout@v7
+        with:
+          ref: 939fadca76989430424d7a4c5ab5d97ab540f6ea
+          persist-credentials: false
+          path: release-source
+      - name: Verify controller, source and runner independently
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git -C controller rev-parse HEAD)" = "$GITHUB_SHA"
+          git -C controller merge-base --is-ancestor "$FROZEN_IOS_SOURCE" "$GITHUB_SHA"
+          test "$(git -C release-source rev-parse HEAD)" = "$FROZEN_IOS_SOURCE"
+          test -z "$(git -C release-source status --porcelain --untracked-files=all)"
+          test "$(git hash-object release-source/storeflight.yaml)" = f969fd26e16557fc3e0f6ec583621fec7e98b6bd
+          test "$(git hash-object release-source/app/ios/Podfile.lock)" = 0ba0654f8bace79b5c185d2eeaabe84b63ab84ab
+          grep -Fx 'version: 16.5.1+61' release-source/app/pubspec.yaml
+          xcodebuild -version | grep -Fx 'Xcode 26.3'
+          xcodebuild -version | grep -Fx 'Build version 17C529'
+          test "$(pod --version)" = 1.17.0
+          test -z "${COCOAPODS_SKIP_CACHE+x}"
+          printf 'Controller: %s\nFrozen iOS source: %s\n' "$GITHUB_SHA" "$FROZEN_IOS_SOURCE"
+      - name: Restore only the digest-pinned CocoaPods inputs
+        working-directory: release-source
+        env:
+          # The frozen verifier uses this legacy variable name. Its input
+          # is the newly scoped 16.5.1 secret, not an old release URL.
+          DARTPDF_IOS164_DEPENDENCY_URL: ${{ secrets.DARTPDF_IOS1651_DEPENDENCY_URL }}
+        run: python3 tool/storeflight/ios_164_cache.py
+      - uses: subosito/flutter-action@v2
+        if: inputs.upload
+        with:
+          channel: stable
+          flutter-version: 3.50.3
+          cache: true
+          pub-cache: true
+      - name: Check out pinned Storeflight
+        if: inputs.upload
+        uses: actions/checkout@v7
+        with:
+          repository: ben-milanko/storeflight
+          ref: 899b3641cf752e4cbc5a368bc59b30e6582d7413
+          ssh-key: ${{ secrets.STOREFLIGHT_DEPLOY_KEY }}
+          persist-credentials: false
+          path: storeflight-cli
+      - name: Install pinned Storeflight and Firebase CLI
+        if: inputs.upload
+        run: |
+          dart pub global activate --source path storeflight-cli
+          npm install --global firebase-tools
+      - uses: apple-actions/import-codesign-certs@v7
+        if: inputs.upload
+        with:
+          p12-file-base64: ${{ secrets.APPLE_CERTIFICATE_BASE64 }}
+          p12-password: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+      - name: Select the existing App Store signing profile
+        if: inputs.upload
+        working-directory: release-source
+        env:
+          APPLE_PROVISIONING_PROFILE_BASE64: ${{ secrets.APPLE_PROVISIONING_PROFILE_BASE64 }}
+        run: python3 .github/scripts/configure-apple-distribution.py ios
+      - name: Upload only the signed iOS build
+        id: native_upload
+        if: inputs.upload
+        working-directory: release-source
+        shell: bash
+        env:
+          ASC_API_KEY_ID: ${{ secrets.ASC_API_KEY_ID }}
+          ASC_API_ISSUER_ID: ${{ secrets.ASC_API_ISSUER_ID }}
+          ASC_API_KEY_P8: ${{ secrets.ASC_API_KEY_P8 }}
+          FIREBASE_TOKEN: ${{ secrets.FIREBASE_TOKEN }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$FROZEN_IOS_SOURCE"
+          test -z "$(git status --porcelain --untracked-files=all)"
+          dart pub global run storeflight:storeflight submit \
+            --ci github --config storeflight.yaml --profile production \
+            --destination apple --platform ios --until upload --no-wait --yes
+      - name: Sanitize diagnostics before retaining a receipt
+        if: always() && inputs.upload && steps.native_upload.outcome != 'skipped'
+        id: sanitize
+        working-directory: release-source
+        run: python3 tool/storeflight/sanitize_diagnostics.py
+      - name: Retain the sanitized iOS receipt only
+        if: always() && steps.sanitize.outcome == 'success'
+        uses: actions/upload-artifact@v7
+        with:
+          name: storeflight-receipt-ios-1651-recovery-${{ github.run_id }}
+          path: release-source/**/.storeflight/receipts/**
+          include-hidden-files: true
+          if-no-files-found: ignore
+          retention-days: 90
