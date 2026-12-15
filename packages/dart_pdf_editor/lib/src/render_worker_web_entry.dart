@@ -1333,7 +1333,9 @@ Future<Uint8List?> _recordPageAsync(
     final recorder = RecordingPdfDevice();
     final interpreter = PdfInterpreter(
       cos: document.cos,
-      device: recorder,
+      device: previewOperationLimit == null
+          ? ClipCompactingPdfDevice.wrap(recorder, cropBox: page.cropBox)
+          : recorder,
       cancellation: token,
       collectCharOffsets: previewOperationLimit == null,
     );
