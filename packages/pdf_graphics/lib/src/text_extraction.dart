@@ -232,7 +232,22 @@ class PdfPageText {
   /// rotate with rotated text.
   List<PdfTextQuad> quadsFor(int start, int end) {
     final quads = <PdfTextQuad>[];
-    for (final run in runs) {
+    if (start >= end || runs.isEmpty) return quads;
+    // `runs` are ordered by non-decreasing `startIndex` (and non-overlapping).
+    // Binary-search the first run whose end could exceed `start`.
+    var lo = 0, hi = runs.length;
+    while (lo < hi) {
+      final mid = (lo + hi) >> 1;
+      final r = runs[mid];
+      if (r.startIndex + r.text.length <= start) {
+        lo = mid + 1;
+      } else {
+        hi = mid;
+      }
+    }
+    for (var i = lo; i < runs.length; i++) {
+      final run = runs[i];
+      if (run.startIndex >= end) break;
       if (run.text.isEmpty) continue;
       final runEnd = run.startIndex + run.text.length;
       final overlapStart = math.max(start, run.startIndex);
@@ -540,6 +555,7 @@ class PdfTextExtractor {
     PdfInterpreter(
       cos: document.cos,
       device: device,
+      textOnly: !collectImages,
       resolveOverprint: false,
       // Selection and search highlights need the real per-character advances,
       // not a linear guess across the run (issue #647).

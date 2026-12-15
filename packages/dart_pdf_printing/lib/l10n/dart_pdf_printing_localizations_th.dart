@@ -22,6 +22,21 @@ class DartPdfPrintingLocalizationsTh extends DartPdfPrintingLocalizations {
   }
 
   @override
+  String printDlgSending(int sent, int total) {
+    return 'กำลังส่งหน้า $sent จาก $total ไปยังเครื่องพิมพ์…';
+  }
+
+  @override
+  String get printDlgSendingUnknown => 'กำลังส่งไปยังเครื่องพิมพ์…';
+
+  @override
+  String get printDlgCancelling => 'กำลังยกเลิก…';
+
+  @override
+  String get printDlgNotResponding =>
+      'เครื่องพิมพ์ไม่ตอบสนอง การยกเลิกจะหยุดรอ ส่วนที่ส่งไปแล้วอาจยังค้างอยู่ในคิวการพิมพ์';
+
+  @override
   String get printDlgTitle => 'กำลังพิมพ์';
 
   @override

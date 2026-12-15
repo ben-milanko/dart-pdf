@@ -25,7 +25,7 @@ jobs:
       - uses: actions/checkout@v7
       - uses: subosito/flutter-action@v2
         with:
-          flutter-version: 3.50.0
+          flutter-version: 3.50.3
           channel: stable
           cache: true
       # Run before pub get on purpose: the formatter wrapper must preserve the
@@ -190,12 +190,16 @@ jobs:
       # Every other render test here runs on Skia, but the shipped Android app
       # runs on Impeller - which honours a slightly different subset of the
       # canvas API (issue #675: a draw paint's blend mode is dropped when the
-      # same paint carries a colour filter). Run the compositing tests that
-      # encode those invariants on Impeller too, so the divergence is caught
-      # here rather than on a device.
+      # same paint carries a colour filter; a zero-width round-capped stroke
+      # paints nothing past ~5x scale). Run the tests that encode those
+      # invariants on Impeller too, so the divergence is caught here rather
+      # than on a device.
       - name: Test dart_pdf_editor compositing on Impeller
         working-directory: packages/dart_pdf_editor
-        run: flutter test --enable-impeller test/image_soft_mask_composite_test.dart
+        run: >-
+          flutter test --enable-impeller
+          test/image_soft_mask_composite_test.dart
+          test/round_cap_hairline_test.dart
 
       # The optional flutter_gpu tile backend is the default wherever the
       # platform supports it (Android ships with it enabled), and its corpus
@@ -225,6 +229,14 @@ jobs:
         working-directory: packages/dart_pdf_tabs
         run: flutter test
 
+      - name: Test dart_pdf_optimizer
+        working-directory: packages/dart_pdf_optimizer
+        run: flutter test
+
+      - name: Test dart_pdf_editor_secure_storage
+        working-directory: packages/dart_pdf_editor_secure_storage
+        run: flutter test
+
       - name: Test DartPDF app
         working-directory: app
         run: flutter test --coverage
@@ -239,7 +251,11 @@ jobs:
         run: >-
           flutter test --platform chrome
           test/english_regional_localization_test.dart
-          test/reduce_file_size_localization_test.dart
+      - name: Test browser optimizer regional localisation
+        working-directory: packages/dart_pdf_optimizer
+        run: >-
+          flutter test --platform chrome
+          test/optimizer_localization_test.dart
       - name: Upload app coverage
         uses: codecov/codecov-action@v7
         with:
@@ -288,7 +304,7 @@ jobs:
       - uses: actions/checkout@v7
       - uses: subosito/flutter-action@v2
         with:
-          flutter-version: 3.50.0
+          flutter-version: 3.50.3
           channel: stable
           cache: true
       - name: Legacy bridge DCE check
@@ -309,7 +325,7 @@ jobs:
       - uses: actions/checkout@v7
       - uses: subosito/flutter-action@v2
         with:
-          flutter-version: 3.50.0
+          flutter-version: 3.50.3
           channel: stable
           cache: true
       - run: flutter pub get
@@ -808,7 +824,7 @@ jobs:
       - uses: actions/checkout@v7
       - uses: subosito/flutter-action@v2
         with:
-          flutter-version: 3.50.0
+          flutter-version: 3.50.3
           channel: stable
           cache: true
       # Guard: the checked-in worker asset must stay the small placeholder, not
@@ -884,7 +900,7 @@ jobs:
           "$RUNNER_TEMP/long_paths_test"
       - uses: subosito/flutter-action@v2
         with:
-          flutter-version: 3.50.0
+          flutter-version: 3.50.3
           channel: stable
           cache: true
       - run: flutter pub get
@@ -1019,17 +1035,21 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: subosito/flutter-action@v2
+        env:
+          BASH_ENV: .github/scripts/flutter-unzip.sh
         with:
-          flutter-version: 3.50.0
+          flutter-version: 3.50.3
           channel: stable
           cache: true
       - name: Install desktop dependencies and virtual display
         if: runner.os == 'Linux'
-        # dart_pdf_editor includes secure storage; a fresh host needs its
-        # libsecret/jsoncpp dependencies as well as Flutter's GTK toolchain.
+        # Flutter's GTK toolchain only. libsecret is deliberately absent: a
+        # host that depends on dart_pdf_editor without
+        # dart_pdf_editor_secure_storage must build and run without it (#1340),
+        # so a dependency that brings it back fails this job at CMake.
         run: >-
           sudo apt-get update && sudo apt-get install -y
-          libgtk-3-dev libsecret-1-dev libjsoncpp-dev ninja-build xvfb
+          libgtk-3-dev ninja-build xvfb
       - name: Resolve workspace packages
         run: flutter pub get
       - name: Test a fresh desktop host

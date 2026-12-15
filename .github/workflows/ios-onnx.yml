@@ -1,0 +1,64 @@
+name: iOS ONNX cold build
+
+on:
+  pull_request:
+    paths:
+      - 'app/ios/**'
+      - 'app/integration_test/ios_onnx_runtime_smoke_test.dart'
+      - 'packages/pdf_ocr_ondevice/**'
+      - 'pubspec.lock'
+      - '.github/workflows/ios-onnx.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'app/ios/**'
+      - 'app/integration_test/ios_onnx_runtime_smoke_test.dart'
+      - 'packages/pdf_ocr_ondevice/**'
+      - 'pubspec.lock'
+      - '.github/workflows/ios-onnx.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  cold-build:
+    runs-on: macos-15
+    timeout-minutes: 45
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
+    defaults:
+      run:
+        shell: bash
+        working-directory: app
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: 3.50.3
+          cache: true
+          pub-cache: true
+      - name: Install iOS pods from an empty cache
+        run: |
+          set -euo pipefail
+          export CP_CACHE_DIR="$RUNNER_TEMP/dartpdf-onnx-cold-cocoapods"
+          test ! -e "$CP_CACHE_DIR"
+          printf 'CP_CACHE_DIR=%s\n' "$CP_CACHE_DIR" >> "$GITHUB_ENV"
+          flutter precache --ios
+          flutter pub get --enforce-lockfile
+          test "$(pod --version)" = 1.17.0
+          (cd ios && pod install --deployment)
+          git diff --exit-code -- ios/Podfile.lock ../pubspec.lock
+      - name: Link the unsigned iPhone and iPad build
+        run: flutter build ios --release --no-codesign --no-pub
+      - name: Verify the simulator can load the pinned ONNX runtime
+        run: |
+          set -euo pipefail
+          device_id="$(xcrun simctl list devices available -j \
+            | jq -r '[.devices[][] | select(.name | startswith("iPhone"))][0].udid // empty')"
+          test -n "$device_id"
+          xcrun simctl boot "$device_id" || true
+          xcrun simctl bootstatus "$device_id" -b
+          flutter test integration_test/ios_onnx_runtime_smoke_test.dart -d "$device_id" --no-pub

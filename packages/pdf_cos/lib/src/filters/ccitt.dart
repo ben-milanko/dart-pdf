@@ -58,10 +58,15 @@ class CcittDecoder {
   /// rows produced so far are returned (padded to [rows] when set).
   Uint8List decode() {
     final rowBytes = (columns + 7) >> 3;
-    final out = BytesBuilder();
+    final fillByte = blackIs1 ? 0x00 : 0xFF;
+    var capacityRows = rows > 0 ? rows : 64;
+    var out = Uint8List(capacityRows * rowBytes);
+    if (fillByte != 0) out.fillRange(0, out.length, fillByte);
+
     // changing-element positions of the reference row; an imaginary
     // all-white row precedes the first one
     var reference = <int>[columns, columns];
+    var current = <int>[];
     var decoded = 0;
 
     while (rows == 0 || decoded < rows) {
@@ -81,75 +86,91 @@ class CcittDecoder {
         useTwoD = bit == 0;
       }
 
-      final List<int>? current;
+      current.clear();
+      final bool ok;
       try {
-        current =
-            useTwoD ? _decodeTwoDRow(reference) : _decodeOneDRow();
+        ok = useTwoD
+            ? _decodeTwoDRow(reference, current)
+            : _decodeOneDRow(current);
       } on _CodingError {
         break;
       }
-      if (current == null) break;
-      out.add(_renderRow(current, rowBytes));
+      if (!ok) break;
+
+      if (decoded >= capacityRows) {
+        final nextCap = capacityRows << 1;
+        final grown = Uint8List(nextCap * rowBytes);
+        grown.setRange(0, out.length, out);
+        if (fillByte != 0) grown.fillRange(out.length, grown.length, fillByte);
+        out = grown;
+        capacityRows = nextCap;
+      }
+      _renderRowInto(out, decoded * rowBytes, current, rowBytes);
       decoded++;
-      reference = [...current, columns, columns];
+
+      current
+        ..add(columns)
+        ..add(columns);
+      final swap = reference;
+      reference = current;
+      current = swap;
     }
 
-    // honor a declared height even if the data fell short
-    final result = out.toBytes();
-    if (rows > 0 && decoded < rows) {
-      final padded = Uint8List(rows * rowBytes)
-        ..fillRange(0, rows * rowBytes, blackIs1 ? 0x00 : 0xFF)
-        ..setRange(0, result.length, result);
-      return padded;
-    }
-    return result;
+    if (rows > 0) return out;
+    final usedBytes = decoded * rowBytes;
+    return usedBytes == out.length
+        ? out
+        : Uint8List.sublistView(out, 0, usedBytes);
   }
 
-  /// Renders transition positions (color changes, starting white) to
-  /// packed bits. White is 1 under the default polarity (/BlackIs1 false
-  /// means 0 bits are black).
-  Uint8List _renderRow(List<int> transitions, int rowBytes) {
-    final row = Uint8List(rowBytes);
-    if (!blackIs1) row.fillRange(0, rowBytes, 0xFF);
+  /// Renders transition positions (color changes, starting white) into [out]
+  /// starting at [rowOffset]. The row must be pre-filled with 0x00 (when
+  /// [blackIs1]) or 0xFF (otherwise).
+  void _renderRowInto(
+      Uint8List out, int rowOffset, List<int> transitions, int rowBytes) {
     var position = 0;
     var white = true;
-    for (final transition in transitions) {
-      final end = transition.clamp(0, columns);
-      if (!white) _fillSpan(row, position, end, set: blackIs1);
+    final len = transitions.length;
+    for (var i = 0; i < len; i++) {
+      var end = transitions[i];
+      if (end < 0) {
+        end = 0;
+      } else if (end > columns) {
+        end = columns;
+      }
+      if (!white) _fillSpan(out, rowOffset, position, end, set: blackIs1);
       position = end;
       white = !white;
     }
-    if (!blackIs1) {
+    if (!blackIs1 && rowBytes > 0) {
       // clear pad bits beyond the last column so they stay deterministic
       final pad = rowBytes * 8 - columns;
-      if (pad > 0) row[rowBytes - 1] &= 0xFF << pad;
+      if (pad > 0) out[rowOffset + rowBytes - 1] &= 0xFF << pad;
     }
-    return row;
   }
 
-  /// Sets (or clears) bits `[start, end)` of a packed row. Whole interior
-  /// bytes go through [Uint8List.fillRange]; only the two partial edge
-  /// bytes are masked. A solid 1728-column run costs ~3 writes instead of
-  /// 1728 read-modify-writes.
-  static void _fillSpan(Uint8List row, int start, int end,
+  /// Sets (or clears) bits `[start, end)` of a packed row at [rowOffset] in
+  /// [buf]. Whole interior bytes go through [Uint8List.fillRange]; only the two
+  /// partial edge bytes are masked.
+  static void _fillSpan(Uint8List buf, int rowOffset, int start, int end,
       {required bool set}) {
     if (start >= end) return;
-    final firstByte = start >> 3;
-    final lastByte = (end - 1) >> 3;
+    final firstByte = rowOffset + (start >> 3);
+    final lastByte = rowOffset + ((end - 1) >> 3);
     // bits at or right of `start` within its byte
     final head = 0xFF >> (start & 7);
     // bits at or left of `end - 1` within its byte
     final tail = (0xFF << (7 - ((end - 1) & 7))) & 0xFF;
     if (firstByte == lastByte) {
       final mask = head & tail;
-      row[firstByte] = set ? row[firstByte] | mask : row[firstByte] & ~mask;
+      buf[firstByte] = set ? buf[firstByte] | mask : buf[firstByte] & ~mask;
       return;
     }
-    row[firstByte] = set ? row[firstByte] | head : row[firstByte] & ~head;
+    buf[firstByte] = set ? buf[firstByte] | head : buf[firstByte] & ~head;
     if (lastByte > firstByte + 1) {
-      row.fillRange(firstByte + 1, lastByte, set ? 0xFF : 0x00);
+      buf.fillRange(firstByte + 1, lastByte, set ? 0xFF : 0x00);
     }
-    row[lastByte] = set ? row[lastByte] | tail : row[lastByte] & ~tail;
+    buf[lastByte] = set ? buf[lastByte] | tail : buf[lastByte] & ~tail;
   }
 
   /// Consumes EOL codes (000000000001) and the zero fill bits that may
@@ -175,27 +196,26 @@ class CcittDecoder {
     }
   }
 
-  List<int>? _decodeOneDRow() {
-    final transitions = <int>[];
+  bool _decodeOneDRow(List<int> transitions) {
     var position = 0;
     var white = true;
     while (position < columns) {
       final run = _readRun(white: white);
       if (run == null) {
-        if (transitions.isEmpty && position == 0) return null; // clean EOF
+        if (transitions.isEmpty && position == 0) return false; // clean EOF
         throw const _CodingError();
       }
       position += run;
       transitions.add(position);
       white = !white;
     }
-    return transitions;
+    return true;
   }
 
-  List<int>? _decodeTwoDRow(List<int> reference) {
-    final transitions = <int>[];
+  bool _decodeTwoDRow(List<int> reference, List<int> transitions) {
     var a0 = -1;
     var white = true;
+    final refLen = reference.length;
 
     // A well-formed row's a0 never decreases, and `reference` is sorted,
     // so the scan for b1 can resume where the last one stopped instead of
@@ -204,7 +224,7 @@ class CcittDecoder {
     // the cursor is only trusted when the row is actually sorted, and it
     // rewinds if a0 moves backwards (a VL code can do that on bad data).
     var sorted = true;
-    for (var i = 1; i < reference.length; i++) {
+    for (var i = 1; i < refLen; i++) {
       if (reference[i] < reference[i - 1]) {
         sorted = false;
         break;
@@ -212,46 +232,41 @@ class CcittDecoder {
     }
     var cursor = 0;
 
-    // b1: first reference transition right of a0 with opposite color of
-    // a0; reference holds alternating white→black, black→white changes
-    int b1Index() {
+    while (a0 < columns) {
+      final mode = _readMode();
+      if (mode == null) {
+        if (transitions.isEmpty && a0 <= 0) return false; // clean EOF
+        throw const _CodingError();
+      }
+      if (mode == _Mode.eol) {
+        return transitions.isNotEmpty;
+      }
+
+      // b1: first reference transition right of a0 with opposite color of a0;
+      // reference holds alternating white->black, black->white changes.
       int index;
       if (sorted) {
         if (cursor > 0 && reference[cursor - 1] > a0) cursor = 0;
-        while (cursor < reference.length && reference[cursor] <= a0) {
+        while (cursor < refLen && reference[cursor] <= a0) {
           cursor++;
         }
         index = cursor;
       } else {
         index = 0;
-        while (index < reference.length && reference[index] <= a0) {
+        while (index < refLen && reference[index] <= a0) {
           index++;
         }
       }
-      // transitions at even indices flip white→black - those are the
-      // "opposite of white" changes
       if (white) {
-        if (index.isOdd) index++;
+        if ((index & 1) != 0) index++;
       } else {
-        if (index.isEven) index++;
+        if ((index & 1) == 0) index++;
       }
-      return index;
-    }
-
-    while (a0 < columns) {
-      final mode = _readMode();
-      if (mode == null) {
-        if (transitions.isEmpty && a0 <= 0) return null; // clean EOF
-        throw const _CodingError();
-      }
-      final index = b1Index();
-      final b1 = index < reference.length ? reference[index] : columns;
-      final b2 =
-          index + 1 < reference.length ? reference[index + 1] : columns;
+      final b1 = index < refLen ? reference[index] : columns;
 
       switch (mode) {
         case _Mode.pass:
-          a0 = b2;
+          a0 = index + 1 < refLen ? reference[index + 1] : columns;
         case _Mode.horizontal:
           final run1 = _readRun(white: white);
           final run2 = _readRun(white: !white);
@@ -275,33 +290,33 @@ class CcittDecoder {
           a0 = a1;
           white = !white;
         case _Mode.eol:
-          if (transitions.isEmpty) return null;
-          return transitions;
+          break;
       }
     }
-    return transitions;
+    return true;
   }
 
   _Mode? _readMode() {
-    final eol = _reader.peek(12);
-    if (eol == 1) {
-      _reader.skip(12);
-      return _Mode.eol;
-    }
     final available = _reader.remainingBits;
     if (available <= 0) return null;
-    // one peek of the longest mode code (7 bits), zero-padded at the very
-    // end of the data, then a single table hit - see [_modeLookup]
+    // Check the 7-bit mode table first: EOL starts with 0000000, which has
+    // entry 0 in _modeLookup, so valid mode codes never pay for a 12-bit peek.
     final prefix = available >= _modeCodeMaxBits
         ? _reader.peek(_modeCodeMaxBits)!
         : _reader.peek(available)! << (_modeCodeMaxBits - available);
     final entry = _modeLookup[prefix];
-    if (entry == 0) return null;
-    final length = entry & 0xF;
-    // a code the padding completed isn't really present
-    if (length > available) return null;
-    _reader.skip(length);
-    return _Mode.values[(entry >> 4) - 1];
+    if (entry != 0) {
+      final length = entry & 0xF;
+      // a code the padding completed isn't really present
+      if (length > available) return null;
+      _reader.skip(length);
+      return _Mode.values[(entry >> 4) - 1];
+    }
+    if (available >= 12 && _reader.peek(12) == 1) {
+      _reader.skip(12);
+      return _Mode.eol;
+    }
+    return null;
   }
 
   static const _modeCodeMaxBits = 7;
@@ -454,8 +469,7 @@ $_extendedMakeup''');
       final pair = entry.trim().split(' ');
       if (pair.length != 2) continue;
       final bits = pair[0];
-      out[(bits.length << 16) | int.parse(bits, radix: 2)] =
-          int.parse(pair[1]);
+      out[(bits.length << 16) | int.parse(bits, radix: 2)] = int.parse(pair[1]);
     }
     return out;
   }
@@ -490,54 +504,53 @@ class _CodingError implements Exception {
 }
 
 class _Bits {
-  _Bits(this.data);
+  _Bits(this.data) : _len = data.length;
 
   final Uint8List data;
-  int _byte = 0;
-  int _bit = 0;
+  final int _len;
+  int _bytePos = 0;
+  int _buf = 0;
+  int _bits = 0;
 
-  bool get atEnd => _byte >= data.length;
+  bool get atEnd => _bits == 0 && _bytePos >= _len;
 
   void alignToByte() {
-    if (_bit != 0) {
-      _bit = 0;
-      _byte++;
+    final drop = _bits & 7;
+    if (drop != 0) {
+      _bits -= drop;
+      _buf &= (1 << _bits) - 1;
     }
   }
 
   void skipToEnd() {
-    _byte = data.length;
-    _bit = 0;
+    _bytePos = _len;
+    _buf = 0;
+    _bits = 0;
   }
 
   bool get remainingAllZero {
-    if (atEnd) return true;
-    if ((data[_byte] & (0xFF >> _bit)) != 0) return false;
-    for (var i = _byte + 1; i < data.length; i++) {
+    if (_buf != 0) return false;
+    for (var i = _bytePos; i < _len; i++) {
       if (data[i] != 0) return false;
     }
     return true;
   }
 
   /// Bits left before the end of the data.
-  int get remainingBits {
-    if (atEnd) return 0;
-    return (data.length - _byte) * 8 - _bit;
-  }
+  int get remainingBits => (_len - _bytePos) * 8 + _bits;
 
-  /// Peeks [count] bits, or null when fewer remain. Callers ask for at
-  /// most 13 bits, so with a bit offset below 8 this touches at most three
-  /// bytes - accumulated whole rather than one bit at a time.
+  /// Peeks [count] bits (up to 16), or null when fewer remain. Uses a 24-bit
+  /// shift register so consecutive mode/run lookups avoid reloading bytes.
+  @pragma('vm:prefer-inline')
+  @pragma('dart2js:prefer-inline')
   int? peek(int count) {
     if (count <= 0) return 0;
-    if (count > remainingBits) return null;
-    final need = _bit + count;
-    final byteCount = (need + 7) >> 3;
-    var accumulator = 0;
-    for (var i = 0; i < byteCount; i++) {
-      accumulator = (accumulator << 8) | data[_byte + i];
+    while (_bits < count && _bytePos < _len) {
+      _buf = (_buf << 8) | data[_bytePos++];
+      _bits += 8;
     }
-    return (accumulator >> (byteCount * 8 - need)) & ((1 << count) - 1);
+    if (_bits < count) return null;
+    return (_buf >> (_bits - count)) & ((1 << count) - 1);
   }
 
   int? tryRead(int count) {
@@ -546,9 +559,27 @@ class _Bits {
     return value;
   }
 
+  @pragma('vm:prefer-inline')
+  @pragma('dart2js:prefer-inline')
   void skip(int count) {
-    _bit += count;
-    _byte += _bit >> 3;
-    _bit &= 7;
+    if (count <= _bits) {
+      _bits -= count;
+      _buf &= (1 << _bits) - 1;
+      return;
+    }
+    count -= _bits;
+    _bits = 0;
+    _buf = 0;
+    final fullBytes = count >> 3;
+    _bytePos += fullBytes;
+    if (_bytePos >= _len) {
+      _bytePos = _len;
+      return;
+    }
+    final rem = count & 7;
+    if (rem != 0) {
+      _buf = data[_bytePos++] & ((1 << (8 - rem)) - 1);
+      _bits = 8 - rem;
+    }
   }
 }

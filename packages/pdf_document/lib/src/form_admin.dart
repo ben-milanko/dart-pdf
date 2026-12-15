@@ -474,6 +474,98 @@ extension PdfFormAdmin on PdfEditor {
     removeXfa();
   }
 
+  /// Flattens the pages at [pages] (out-of-range indices are ignored): every
+  /// paintable annotation on them - markup, ink, stamps, and form-field
+  /// widgets alike - is baked into its page's content and removed, as
+  /// [flattenAnnotations] and [flattenForm] would, but only there. Every
+  /// other page keeps its annotations and fields untouched.
+  ///
+  /// A field whose widgets all sit on [pages] is removed from the form, as
+  /// [flattenForm] removes it. A field that also shows on another page (a
+  /// name repeated in every page's header, say) stays interactive there:
+  /// only its widgets on [pages] are flattened and detached from its /Kids.
+  /// Missing widget appearances are generated first so empty fields keep
+  /// their border and background. When any widget is flattened the XFA copy
+  /// is removed too, for the reason [flattenForm] gives.
+  void flattenPages(Iterable<int> pages) {
+    final targets = <int>{
+      for (final page in pages)
+        if (page >= 0 && page < document.pageCount) page,
+    };
+    if (targets.isEmpty) return;
+
+    // each touched field with the page of each of its widgets, read before
+    // flattening takes the widgets off their pages' /Annots
+    final touched = <(PdfFormField, List<int>)>[];
+    final form = acroForm;
+    if (form != null) {
+      for (final field in form.fields) {
+        final widgetPages = [
+          for (var i = 0; i < field.widgets.length; i++)
+            field.widgetPageIndex(i),
+        ];
+        if (!widgetPages.any(targets.contains)) continue;
+        touched.add((field, widgetPages));
+        try {
+          _prepareFieldForFlatten(field);
+        } catch (_) {
+          // a malformed field must not stop the rest of the pages
+        }
+      }
+    }
+
+    for (final page in targets.toList()..sort()) {
+      _flattenAnnotations(page, (_) => true);
+    }
+
+    for (final (field, widgetPages) in touched) {
+      try {
+        if (widgetPages.every(targets.contains)) {
+          removeField(field);
+        } else {
+          _detachWidgetsOn(field, widgetPages, targets);
+        }
+      } catch (_) {
+        // a broken field tree keeps its remaining widgets
+      }
+    }
+    if (touched.isNotEmpty) removeXfa();
+  }
+
+  /// Drops [field]'s widgets that sit on [pages] - [widgetPages] holds each
+  /// widget's page, read before flattening - from those pages' /Annots and
+  /// from the field's /Kids, leaving its widgets elsewhere in place.
+  void _detachWidgetsOn(
+    PdfFormField field,
+    List<int> widgetPages,
+    Set<int> pages,
+  ) {
+    final cos = document.cos;
+    final widgets = field.widgets;
+    final gone = Set<CosDictionary>.identity()
+      ..addAll([
+        for (var i = 0; i < widgets.length; i++)
+          if (pages.contains(widgetPages[i])) widgets[i],
+      ]);
+    if (gone.isEmpty) return;
+    // hidden widgets are not flattened, so they are still listed
+    for (final page in pages) {
+      _PdfPageAnnotationList(this, page).removeWhere(
+        (_, resolved) => resolved is CosDictionary && gone.contains(resolved),
+        removeIfEmpty: true,
+      );
+    }
+    final kids = cos.resolve(field.dict['Kids']);
+    if (kids is CosArray) {
+      field.dict['Kids'] = CosArray([
+        for (final item in kids.items)
+          if (!gone.contains(cos.resolve(item))) item,
+      ]);
+      _stageFormDict(field, field.dict);
+    }
+    _markAnnotations(pages);
+  }
+
   /// Materializes normal appearances that a viewer would otherwise have to
   /// synthesize from the field value and widget characteristics. In
   /// particular, untouched empty text fields commonly have no /AP at all.

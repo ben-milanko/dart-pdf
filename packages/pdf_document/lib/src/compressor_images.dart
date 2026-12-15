@@ -71,6 +71,13 @@ PdfImageOptimizationStats optimizePdfImages(
   for (final entry in scan.placements.entries) {
     final stream = entry.key;
     final placement = entry.value;
+    // A 1-bit stencil has no samples to resample or re-encode (including
+    // the masks the scanned line-art pass builds), so it is not "preserved"
+    // with a reason; it was never a candidate.
+    if (document.cos.resolve(stream.dictionary['ImageMask']) ==
+        const CosBoolean(true)) {
+      continue;
+    }
     final ref = document.cos.referenceTo(stream);
     if (ref == null || scan.unsafe.contains(stream)) {
       skip('unsupported or uncertain placement');

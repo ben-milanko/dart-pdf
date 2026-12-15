@@ -22,6 +22,21 @@ class DartPdfPrintingLocalizationsEs extends DartPdfPrintingLocalizations {
   }
 
   @override
+  String printDlgSending(int sent, int total) {
+    return 'Enviando la página $sent de $total a la impresora…';
+  }
+
+  @override
+  String get printDlgSendingUnknown => 'Enviando a la impresora…';
+
+  @override
+  String get printDlgCancelling => 'Cancelando…';
+
+  @override
+  String get printDlgNotResponding =>
+      'La impresora no responde. Cancelar deja de esperar; lo que ya se haya enviado puede quedar en la cola de impresión.';
+
+  @override
   String get printDlgTitle => 'Imprimiendo';
 
   @override

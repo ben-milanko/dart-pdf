@@ -47,8 +47,14 @@ def canonical(value):
     return json.dumps(value, sort_keys=True, separators=(',', ':'), ensure_ascii=False).encode()
 
 
-def collect(get):
+def collect(get, expected_pending=''):
+    # Optional exact-draft guard; default callers retain the original receipt.
+    if expected_pending and not re.fullmatch(r'[0-9]{10,30}', expected_pending):
+        raise ValueError('Invalid expected draft ID')
     app = get(BASE + PRODUCT)
+    if expected_pending and (app.get('id') != PRODUCT or
+                            (app.get('pendingApplicationSubmission') or {}).get('id') != expected_pending):
+        raise ValueError('The expected pending submission is no longer current')
     result = {'product': PRODUCT, 'observedAt': datetime.datetime.now(datetime.timezone.utc).isoformat(), 'submissions': {}}
     for role in ('lastPublishedApplicationSubmission', 'pendingApplicationSubmission'):
         ref = app.get(role)
@@ -70,6 +76,38 @@ def collect(get):
             'listingsSha256': hashlib.sha256(canonical(listings)).hexdigest(),
             'applicationPackages': submission.get('applicationPackages'),
         }
+        if expected_pending:
+            # A non-sensitive shape plus exact fingerprints. Sales do not round-trip
+            # in this API; an empty Sales field is not evidence of no promotions.
+            settings_names = ('pricing', 'visibility', 'targetPublishMode', 'targetPublishDate',
+                              'packageDeliveryOptions', 'enterpriseLicensing',
+                              'allowMicrosoftDecideAppAvailabilityToFutureDeviceFamilies',
+                              'allowTargetFutureDeviceFamilies')
+            pricing = submission.get('pricing')
+            if not isinstance(pricing, dict) or not isinstance(pricing.get('priceId'), str):
+                raise ValueError('Pricing plan not readable')
+            settings = {key: submission[key] for key in settings_names if key in submission}
+            safe = result['submissions'][role]
+            safe['draftSafety'] = {
+                'fieldNames': sorted(submission),
+                'settingsFingerprints': {k: hashlib.sha256(canonical(v)).hexdigest()
+                                         for k, v in settings.items()},
+                'basePriceIsFree': pricing['priceId'] == 'Free',
+                'priceIdVerified': pricing['priceId'] == 'Free' or bool(
+                    re.fullmatch(r'Tier[0-9]+', pricing['priceId'])),
+                'marketOverrideCount': len(pricing.get('marketSpecificPricings') or {}),
+                'pricingFieldFingerprints': {
+                    name: hashlib.sha256(canonical(value)).hexdigest()
+                    for name, value in pricing.items()
+                    if name != 'sales'
+                },
+                'devicePolicyAvailable': isinstance(
+                    submission.get('allowMicrosoftDecideAppAvailabilityToFutureDeviceFamilies'), bool)
+                    and isinstance(submission.get('allowTargetFutureDeviceFamilies'), dict),
+                'targetPublishMode': submission.get('targetPublishMode'),
+                'salesNotRepresentedByApi': True,
+                'listingLanguages': sorted(listings),
+            }
     if not any(result['submissions'].values()):
         raise ValueError('No submission evidence')
     return result
@@ -85,10 +123,7 @@ def encrypt(value, recipient):
     return {'schema': aad.decode(), 'key': base64.b64encode(wrapped).decode(), 'nonce': base64.b64encode(nonce).decode(), 'ciphertext': base64.b64encode(ciphertext).decode()}
 
 
-def main():
-    recipient = serialization.load_pem_public_key(os.environ['EVIDENCE_PUBLIC_KEY'].encode())
-    if not isinstance(recipient, rsa.RSAPublicKey) or recipient.key_size < 3072:
-        raise ValueError('Invalid evidence recipient')
+def token_for_store():
     env = os.environ
     tenant, client = env['MSSTORE_TENANT_ID'], env['MSSTORE_CLIENT_ID']
     if not re.fullmatch(r'[0-9a-fA-F-]{36}', tenant):
@@ -102,8 +137,17 @@ def main():
     unsigned = b64(canonical(header)) + b'.' + b64(canonical(claims))
     assertion = unsigned + b'.' + b64(key.sign(unsigned, padding.PKCS1v15(), hashes.SHA256()))
     body = urllib.parse.urlencode({'grant_type': 'client_credentials', 'client_id': client, 'resource': 'https://manage.devcenter.microsoft.com', 'client_assertion_type': 'urn:ietf:params:oauth:client-assertion-type:jwt-bearer', 'client_assertion': assertion.decode()}).encode()
-    token = request(url, 'POST', body, {'Content-Type': 'application/x-www-form-urlencoded'})['access_token']
-    evidence = collect(lambda url: request(url, headers={'Authorization': 'Bearer ' + token}))
+    return request(url, 'POST', body, {'Content-Type': 'application/x-www-form-urlencoded'})['access_token']
+
+
+def main():
+    recipient = serialization.load_pem_public_key(os.environ['EVIDENCE_PUBLIC_KEY'].encode())
+    if not isinstance(recipient, rsa.RSAPublicKey) or recipient.key_size < 3072:
+        raise ValueError('Invalid evidence recipient')
+    env = os.environ
+    token = token_for_store()
+    evidence = collect(lambda url: request(url, headers={'Authorization': 'Bearer ' + token}),
+                       env.get('EXPECTED_PENDING_SUBMISSION', ''))
     with open('msstore-evidence.encrypted.json', 'x') as output:
         json.dump(encrypt(evidence, recipient), output)
     print('Encrypted read-only evidence saved; no Store writes performed.')

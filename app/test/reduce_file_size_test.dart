@@ -1,13 +1,12 @@
-import 'dart:async';
+import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:dart_pdf_editor/dart_pdf_editor.dart';
 import 'package:dart_pdf_editor_app/editor_screen.dart';
 import 'package:dart_pdf_editor_app/file_io.dart';
-import 'package:dart_pdf_editor_app/reduce_file_size.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:pdf_cos/pdf_cos.dart';
 import 'package:pdf_document/pdf_document.dart';
 import 'package:pdf_test_fixtures/pdf_test_fixtures.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -32,35 +31,32 @@ PdfCompressionResult _result(Uint8List bytes,
       ],
     );
 
-Future<void> _openDialog(
-  WidgetTester tester, {
-  required PdfCompressionRunner runner,
-  bool signed = false,
-  double textScale = 1,
-  Future<SaveResult> Function(BuildContext, Uint8List, String)? save,
-}) async {
-  await tester.pumpWidget(MaterialApp(
-    builder: (context, child) => MediaQuery(
-      data: MediaQuery.of(context)
-          .copyWith(textScaler: TextScaler.linear(textScale)),
-      child: child!,
-    ),
-    home: Builder(builder: (context) {
-      return TextButton(
-        onPressed: () => showReduceFileSizeDialog(
-          context,
-          bytes: buildClassicPdf(),
-          title: 'Report.pdf',
-          hasSignatures: signed,
-          runner: runner,
-          saveCopy: save ?? (_, __, ___) async => SaveResult.cancelled,
-        ),
-        child: const Text('Open'),
-      );
-    }),
-  ));
-  await tester.tap(find.text('Open'));
-  await tester.pumpAndSettle();
+/// A one-page PDF past the survey's size floor. The bulk is a content-stream
+/// comment, so the page draws nothing; the survey itself is injected.
+Uint8List _largePdf() {
+  final content = '%${'x' * (300 * 1024)}\n';
+  final builder = CosDocumentBuilder();
+  final stream = builder.add(CosStream(
+      CosDictionary({'Length': CosInteger(content.length)}),
+      Uint8List.fromList(latin1.encode(content))));
+  final pagesDict = CosDictionary({'Type': const CosName('Pages')});
+  final pages = builder.add(pagesDict);
+  final page = builder.add(CosDictionary({
+    'Type': const CosName('Page'),
+    'Parent': pages,
+    'MediaBox': CosArray([
+      const CosInteger(0),
+      const CosInteger(0),
+      const CosInteger(612),
+      const CosInteger(792),
+    ]),
+    'Contents': stream,
+  }));
+  pagesDict['Kids'] = CosArray([page]);
+  pagesDict['Count'] = const CosInteger(1);
+  final root = builder
+      .add(CosDictionary({'Type': const CosName('Catalog'), 'Pages': pages}));
+  return builder.build(root: root);
 }
 
 Future<void> _tap(WidgetTester tester, String key) async {
@@ -72,249 +68,6 @@ Future<void> _tap(WidgetTester tester, String key) async {
 }
 
 void main() {
-  test('copy filenames never suggest the original name', () {
-    expect(reducedPdfFileName('Report.PDF'), 'Report-reduced.pdf');
-    expect(reducedPdfFileName(' report '), 'report-reduced.pdf');
-    expect(reducedPdfFileName('.pdf'), 'document-reduced.pdf');
-  });
-
-  test('the background worker returns a complete readable PDF', () async {
-    final original = buildClassicPdf();
-    final result =
-        await reducePdfBytes(original, const PdfCompressionOptions());
-    expect(result.bytesAfter, lessThanOrEqualTo(original.length));
-    expect(PdfDocument.open(result.bytes).pageCount, 1);
-  });
-
-  testWidgets('defaults to lossless and reports savings before saving a copy',
-      (tester) async {
-    PdfCompressionOptions? requested;
-    final output = Uint8List(1024);
-    var saves = 0;
-    await _openDialog(
-      tester,
-      runner: (bytes, options) async {
-        requested = options;
-        return _result(output, bytesBefore: 4096);
-      },
-      save: (_, bytes, name) async {
-        saves++;
-        expect(bytes, same(output));
-        expect(name, 'Report-reduced.pdf');
-        return SaveResult.downloaded(name);
-      },
-    );
-    expect(find.text('Lossless — preserve image quality'), findsOneWidget);
-    await _tap(tester, 'reduce-size-run');
-    await tester.pumpAndSettle();
-
-    expect(requested!.targetDpi, isNull);
-    expect(requested!.recompressStreams, isTrue);
-    expect(requested!.removeUnusedResources, isTrue);
-    expect(requested!.deduplicate, isTrue);
-    expect(requested!.subsetFonts, isTrue);
-    expect(requested!.allowInvalidateSignatures, isFalse);
-    expect(find.byKey(const ValueKey('reduce-size-report')), findsOneWidget);
-    expect(find.text('4.0 KiB'), findsOneWidget);
-    expect(find.text('1.0 KiB'), findsOneWidget);
-    expect(find.text('3.0 KiB (75%)'), findsOneWidget);
-    expect(find.text('Document structure'), findsOneWidget);
-    expect(saves, 0);
-
-    await _tap(tester, 'reduce-size-save');
-    await tester.pumpAndSettle();
-    expect(saves, 1);
-    expect(find.byKey(const ValueKey('reduce-size-dialog')), findsNothing);
-  });
-
-  testWidgets('screen preset and independent advanced options reach the worker',
-      (tester) async {
-    tester.view.physicalSize = const Size(800, 1200);
-    addTearDown(tester.view.resetPhysicalSize);
-    PdfCompressionOptions? requested;
-    await _openDialog(tester, runner: (bytes, options) async {
-      requested = options;
-      return _result(bytes);
-    });
-    await _tap(tester, 'reduce-size-preset');
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Screen — 72 DPI, JPEG quality 60').last);
-    await tester.pumpAndSettle();
-    await _tap(tester, 'reduce-size-advanced');
-    await tester.pumpAndSettle();
-    await _tap(tester, 'reduce-size-resources');
-    await _tap(tester, 'reduce-size-fonts');
-    await _tap(tester, 'reduce-size-dpi-72.0');
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('300 dpi').last);
-    await tester.pumpAndSettle();
-    final quality = tester
-        .widget<Slider>(find.byKey(const ValueKey('reduce-size-jpeg-quality')));
-    expect(quality.value, 60);
-    quality.onChanged!(82);
-    await tester.pump();
-    expect(find.text('Custom settings'), findsOneWidget);
-    await _tap(tester, 'reduce-size-run');
-    await tester.pumpAndSettle();
-
-    expect(requested!.targetDpi, 300);
-    expect(requested!.jpegQuality, 82);
-    expect(requested!.removeUnusedResources, isFalse);
-    expect(requested!.subsetFonts, isFalse);
-    expect(requested!.recompressStreams, isTrue);
-    expect(requested!.deduplicate, isTrue);
-    expect(find.textContaining('original bytes were kept'), findsOneWidget);
-  });
-
-  testWidgets('signed document requires explicit consent before optimizing',
-      (tester) async {
-    PdfCompressionOptions? requested;
-    await _openDialog(tester, signed: true, runner: (bytes, options) async {
-      requested = options;
-      return _result(bytes);
-    });
-    final run = find.byKey(const ValueKey('reduce-size-run'));
-    expect(tester.getSemantics(run), isSemantics(isEnabled: false));
-    expect(find.textContaining('invalidates its digital signatures'),
-        findsOneWidget);
-    await _tap(tester, 'reduce-size-signature-consent');
-    await _tap(tester, 'reduce-size-run');
-    await tester.pumpAndSettle();
-    expect(requested!.allowInvalidateSignatures, isTrue);
-  });
-
-  testWidgets('cancel while working discards the result and never saves',
-      (tester) async {
-    final pending = Completer<PdfCompressionResult>();
-    var saves = 0;
-    await _openDialog(
-      tester,
-      runner: (_, __) => pending.future,
-      save: (_, __, ___) async {
-        saves++;
-        return SaveResult.cancelled;
-      },
-    );
-    await _tap(tester, 'reduce-size-run');
-    await tester.pump();
-    expect(find.byKey(const ValueKey('reduce-size-progress')), findsOneWidget);
-    // pumpAndSettle cannot finish while an indeterminate spinner runs.
-    await tester.tap(find.byKey(const ValueKey('reduce-size-cancel')));
-    await tester.pumpAndSettle();
-    pending.complete(_result(buildClassicPdf()));
-    await tester.pumpAndSettle();
-    expect(find.byKey(const ValueKey('reduce-size-dialog')), findsNothing);
-    expect(saves, 0);
-    expect(tester.takeException(), isNull);
-  });
-
-  testWidgets('cancel before the next frame never starts optimisation',
-      (tester) async {
-    var runs = 0;
-    await _openDialog(tester, runner: (bytes, _) async {
-      runs++;
-      return _result(bytes);
-    });
-    await tester.tap(find.byKey(const ValueKey('reduce-size-run')));
-    // Dismiss before endOfFrame resumes _run. The route is still mounted
-    // during its reverse transition, so a mounted-only guard is insufficient.
-    await tester.tap(find.byKey(const ValueKey('reduce-size-cancel')));
-    await tester.pumpAndSettle();
-    expect(runs, 0);
-    expect(find.byKey(const ValueKey('reduce-size-dialog')), findsNothing);
-    expect(tester.takeException(), isNull);
-  });
-
-  testWidgets('a result arriving during dismissal stays discarded',
-      (tester) async {
-    final pending = Completer<PdfCompressionResult>();
-    await _openDialog(tester, runner: (_, __) => pending.future);
-    await _tap(tester, 'reduce-size-run');
-    await tester.tap(find.byKey(const ValueKey('reduce-size-cancel')));
-    pending.complete(_result(buildClassicPdf()));
-    await tester.pump();
-    // The closing dialog remains in the tree until its animation completes.
-    expect(find.byKey(const ValueKey('reduce-size-report')), findsNothing);
-    await tester.pumpAndSettle();
-    expect(tester.takeException(), isNull);
-  });
-
-  testWidgets('worker errors leave the settings available for a retry',
-      (tester) async {
-    var runs = 0;
-    await _openDialog(tester, runner: (bytes, _) async {
-      if (runs++ == 0) throw StateError('Unsupported document');
-      return _result(bytes);
-    });
-    await _tap(tester, 'reduce-size-run');
-    await tester.pumpAndSettle();
-    expect(find.textContaining('Unsupported document'), findsOneWidget);
-    expect(find.byKey(const ValueKey('reduce-size-run')), findsOneWidget);
-    await _tap(tester, 'reduce-size-run');
-    await tester.pumpAndSettle();
-    expect(find.byKey(const ValueKey('reduce-size-error')), findsNothing);
-    expect(find.byKey(const ValueKey('reduce-size-report')), findsOneWidget);
-  });
-
-  testWidgets(
-      'phone layout preserves full preset labels and large-text reports',
-      (tester) async {
-    tester.view.physicalSize = const Size(390, 700);
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.resetPhysicalSize);
-    addTearDown(tester.view.resetDevicePixelRatio);
-    const warning = 'Embedded font XYZ+EngineeringFont was preserved because '
-        'this font format cannot be safely subset. Images with unsupported '
-        'color spaces and transparency masks were kept unchanged.';
-    await _openDialog(tester, textScale: 2, runner: (bytes, _) async {
-      return _result(bytes, bytesBefore: 1 << 30, warnings: [warning]);
-    });
-    const label = 'Lossless — preserve image quality';
-    final paragraph = tester.renderObject<RenderParagraph>(find.text(label));
-    final boxes = paragraph.getBoxesForSelection(
-        const TextSelection(baseOffset: 0, extentOffset: label.length));
-    // Dense dropdowns can silently clip the lower text lines without throwing
-    // a RenderFlex overflow, hiding the actual quality setting on phones.
-    expect(boxes.last.bottom, lessThanOrEqualTo(paragraph.size.height + 1));
-    expect(tester.takeException(), isNull);
-    await _tap(tester, 'reduce-size-run');
-    await tester.pumpAndSettle();
-    expect(tester.takeException(), isNull);
-    await tester.ensureVisible(find.text(warning));
-    await tester.pumpAndSettle();
-    expect(find.text(warning), findsOneWidget);
-    await _tap(tester, 'reduce-size-save');
-    await tester.pumpAndSettle();
-    expect(find.byKey(const ValueKey('reduce-size-report')), findsOneWidget);
-    expect(tester.takeException(), isNull);
-  });
-
-  testWidgets('cancelled or failed save keeps the report for another attempt',
-      (tester) async {
-    var saves = 0;
-    await _openDialog(
-      tester,
-      runner: (bytes, _) async => _result(bytes),
-      save: (_, __, name) async {
-        if (saves++ == 0) return SaveResult.cancelled;
-        if (saves == 2) throw StateError('Disk full');
-        return SaveResult.downloaded(name);
-      },
-    );
-    await _tap(tester, 'reduce-size-run');
-    await tester.pumpAndSettle();
-    await _tap(tester, 'reduce-size-save');
-    await tester.pumpAndSettle();
-    expect(find.byKey(const ValueKey('reduce-size-report')), findsOneWidget);
-    await _tap(tester, 'reduce-size-save');
-    await tester.pumpAndSettle();
-    expect(find.textContaining('Disk full'), findsOneWidget);
-    await _tap(tester, 'reduce-size-save');
-    await tester.pumpAndSettle();
-    expect(find.byKey(const ValueKey('reduce-size-dialog')), findsNothing);
-    expect(saves, 3);
-  });
-
   testWidgets(
       'menu includes current ink and saves a copy without replacing history',
       (tester) async {
@@ -502,5 +255,75 @@ void main() {
     expect(tester.getSemantics(action), isSemantics(hasTapAction: false));
     expect(find.text('Needs an open document'), findsOneWidget);
     expect(find.byKey(const ValueKey('reduce-size-dialog')), findsNothing);
+  });
+
+  testWidgets(
+      'a scanned drawing suggests Reduce file size with line art switched on',
+      (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    final prefs = PdfEditingPreferences();
+    addTearDown(prefs.dispose);
+    final source = _largePdf();
+    final surveyed = <Uint8List>[];
+    final requests = <PdfCompressionOptions>[];
+    await tester.pumpWidget(MaterialApp(
+        home: EditorScreen(
+      prefs: prefs,
+      initialDocument: (bytes: source, title: 'Drawing.pdf'),
+      surveyLineArt: (bytes) async {
+        surveyed.add(bytes);
+        return 513804;
+      },
+      compressDocument: (bytes, options) async {
+        requests.add(options);
+        return _result(bytes);
+      },
+    )));
+    await tester.pumpAndSettle();
+    expect(surveyed, isEmpty, reason: 'waits for the first paint to settle');
+    expect(find.byKey(const ValueKey('line-art-suggestion')), findsNothing);
+
+    await tester.pump(const Duration(seconds: 3));
+    await tester.pumpAndSettle();
+    expect(surveyed, hasLength(1));
+    expect(surveyed.single, orderedEquals(source));
+    expect(find.byKey(const ValueKey('line-art-suggestion')), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('line-art-suggestion-action')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('reduce-size-dialog')), findsOneWidget);
+    await _tap(tester, 'reduce-size-run');
+    await tester.pumpAndSettle();
+    expect(requests.single.convertScannedLineArt, isTrue);
+    expect(requests.single.targetDpi, isNull,
+        reason: 'images stay lossless; only the line art converts');
+  });
+
+  testWidgets('small documents and few strokes are not suggested',
+      (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    final prefs = PdfEditingPreferences();
+    addTearDown(prefs.dispose);
+    for (final (bytes, strokes, surveys) in [
+      (buildClassicPdf(), 900000, 0),
+      (_largePdf(), 4000, 1),
+    ]) {
+      var calls = 0;
+      await tester.pumpWidget(MaterialApp(
+          key: UniqueKey(),
+          home: EditorScreen(
+            prefs: prefs,
+            initialDocument: (bytes: bytes, title: 'Doc.pdf'),
+            surveyLineArt: (_) async {
+              calls++;
+              return strokes;
+            },
+          )));
+      await tester.pumpAndSettle();
+      await tester.pump(const Duration(seconds: 3));
+      await tester.pumpAndSettle();
+      expect(calls, surveys);
+      expect(find.byKey(const ValueKey('line-art-suggestion')), findsNothing);
+    }
   });
 }

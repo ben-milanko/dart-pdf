@@ -61,6 +61,7 @@ final class FileAccessExecutor {
 
 class MainFlutterWindow: NSWindow {
   private let fileAccess = FileAccessExecutor()
+  private let memoryMonitor = MacMemoryMonitor()
   private let trackpadSignature = TrackpadSignatureCapture()
   private var windowDrop: WindowDropService?
   private var channelsConfigured = false
@@ -92,6 +93,10 @@ class MainFlutterWindow: NSWindow {
     configureChannels(binaryMessenger: engine.binaryMessenger, registry: engine)
   }
 
+  func stopMemoryMonitor() {
+    memoryMonitor.stop()
+  }
+
   private func configureChannels(
     binaryMessenger: FlutterBinaryMessenger,
     registry: FlutterPluginRegistry
@@ -114,22 +119,20 @@ class MainFlutterWindow: NSWindow {
       }
     }
 
+    memoryMonitor.start(binaryMessenger: binaryMessenger)
+
     let memoryChannel = FlutterMethodChannel(
       name: "dev.milanko.dartpdf/memory",
       binaryMessenger: binaryMessenger)
-    memoryChannel.setMethodCallHandler { (call, result) in
+    memoryChannel.setMethodCallHandler { [weak self] (call, result) in
       guard call.method == "snapshot" else {
         result(FlutterMethodNotImplemented)
         return
       }
-      var snapshot: [String: Any] = [
+      result(self?.memoryMonitor.snapshot() ?? [
         "physicalBytes": Int64(ProcessInfo.processInfo.physicalMemory),
         "lowMemory": false,
-      ]
-      if let available = Self.availableProcessMemory() {
-        snapshot["availableBytes"] = Int64(available)
-      }
-      result(snapshot)
+      ])
     }
 
     // Flutter's multi-window controllers expose their NSWindow pointers to
@@ -322,22 +325,10 @@ class MainFlutterWindow: NSWindow {
     // view; Dart registers each window it creates here instead.
     windowDrop = WindowDropService(binaryMessenger: binaryMessenger)
 
-    RegisterGeneratedPlugins(registry: registry)
-  }
+    // Render-state snapshots for windows that stop painting (#1346).
+    RenderDiagnostics.shared.attach(binaryMessenger: binaryMessenger)
 
-  /// `os_proc_available_memory` is not exposed by Swift's Darwin module map.
-  /// Resolve the documented libSystem function dynamically so the app can use
-  /// its advisory per-process headroom without a private API or helper plugin.
-  private static func availableProcessMemory() -> UInt64? {
-    guard let handle = dlopen(nil, RTLD_NOW) else { return nil }
-    defer { dlclose(handle) }
-    guard let symbol = dlsym(handle, "os_proc_available_memory") else {
-      return nil
-    }
-    typealias AvailableMemory = @convention(c) () -> UInt
-    let function = unsafeBitCast(symbol, to: AvailableMemory.self)
-    let bytes = function()
-    return bytes > 0 ? UInt64(bytes) : nil
+    RegisterGeneratedPlugins(registry: registry)
   }
 
   private func readImageFromClipboard() -> FlutterStandardTypedData? {

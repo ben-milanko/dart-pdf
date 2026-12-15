@@ -17,23 +17,53 @@ class CosParser {
 
   final CosLexer _lexer;
   final CosResolver? _resolver;
-  final List<CosToken> _lookahead = [];
+
+  /// Deepest nesting of arrays and dictionaries [parseObject] accepts.
+  ///
+  /// Parsing recurses once per level, so a hostile file made of nothing but
+  /// `[[[[...` (a few hundred kilobytes) would otherwise overflow the stack.
+  /// Real documents nest a handful of levels; qpdf stops at 500 as well.
+  static const int maxNestingDepth = 500;
+
+  int _depth = 0;
+  // Fixed 4-slot ring buffer for token lookahead (eliminates List.removeAt(0)
+  // shifts on every parsed object and integer).
+  final List<CosToken?> _ring = List<CosToken?>.filled(4, null);
+  int _ringHead = 0;
+  int _ringCount = 0;
+
+  static final List<CosInteger> _smallInts =
+      List<CosInteger>.generate(258, (i) => CosInteger(i - 1));
+
+  static CosInteger _intObject(int value) =>
+      (value >= -1 && value <= 256) ? _smallInts[value + 1] : CosInteger(value);
 
   Uint8List get bytes => _lexer.bytes;
 
   CosToken peekToken([int n = 0]) {
-    while (_lookahead.length <= n) {
-      _lookahead.add(_lexer.nextToken());
+    while (_ringCount <= n) {
+      _ring[(_ringHead + _ringCount) & 3] = _lexer.nextToken();
+      _ringCount++;
     }
-    return _lookahead[n];
+    return _ring[(_ringHead + n) & 3]!;
   }
 
-  CosToken nextToken() =>
-      _lookahead.isNotEmpty ? _lookahead.removeAt(0) : _lexer.nextToken();
+  CosToken nextToken() {
+    if (_ringCount > 0) {
+      final token = _ring[_ringHead]!;
+      _ring[_ringHead] = null;
+      _ringHead = (_ringHead + 1) & 3;
+      _ringCount--;
+      return token;
+    }
+    return _lexer.nextToken();
+  }
 
   /// Discards lookahead and continues lexing from [position].
   void seek(int position) {
-    _lookahead.clear();
+    _ring[0] = _ring[1] = _ring[2] = _ring[3] = null;
+    _ringHead = 0;
+    _ringCount = 0;
     _lexer.position = position;
   }
 
@@ -67,7 +97,7 @@ class CosParser {
           return CosReference(number, generation);
         }
         nextToken();
-        return CosInteger(t.intValue);
+        return _intObject(t.intValue);
       case CosTokenType.real:
         nextToken();
         return CosReal(t.realValue);
@@ -81,9 +111,9 @@ class CosParser {
         nextToken();
         return CosName(t.textValue);
       case CosTokenType.arrayOpen:
-        return _parseArray();
+        return _nested(t, _parseArray);
       case CosTokenType.dictOpen:
-        return _parseDictionaryOrStream();
+        return _nested(t, _parseDictionaryOrStream);
       case CosTokenType.keyword:
         nextToken();
         switch (t.textValue) {
@@ -101,6 +131,20 @@ class CosParser {
       case CosTokenType.arrayClose:
       case CosTokenType.dictClose:
         throw CosParseException('unexpected token $t', t.offset);
+    }
+  }
+
+  T _nested<T>(CosToken open, T Function() parse) {
+    if (_depth >= maxNestingDepth) {
+      throw CosParseException(
+          'arrays and dictionaries nested deeper than $maxNestingDepth',
+          open.offset);
+    }
+    _depth++;
+    try {
+      return parse();
+    } finally {
+      _depth--;
     }
   }
 

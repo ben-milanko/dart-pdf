@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 
 import 'native_print.dart';
+import 'print_job.dart';
 import 'print_printer.dart';
 import 'print_result.dart';
 
@@ -24,8 +25,11 @@ typedef PdfPrinter = Future<void> Function({
 /// that crashed on some of the broken-but-renderable files this engine opens.
 /// See [printDocumentPages].
 ///
-/// [onProgress] is called `(rendered, total)` as each desktop page is prepared.
-/// Whole-PDF backends leave rendering and progress to the platform.
+/// [onProgress] is called `(rendered, total)` as each desktop page is prepared,
+/// then [onSending] as the prepared sheets go on to the printer (see
+/// [PrintSpoolProgress]). Whole-PDF backends leave rendering and progress to
+/// the platform. [cancellation] stops a desktop job early; a cancelled job
+/// returns [PrintDialogResult.cancelled].
 ///
 /// [useDocumentPageSize] preserves sheets already laid out by the app's print
 /// options: native desktop backends print points at their physical size rather
@@ -43,6 +47,8 @@ Future<PrintDialogResult> printPdfBytes({
   required Uint8List bytes,
   required String title,
   void Function(int rendered, int total)? onProgress,
+  void Function(PrintSpoolProgress progress)? onSending,
+  PrintJobCancellation? cancellation,
   bool useDocumentPageSize = false,
   PrintDestination? destination,
 }) {
@@ -50,6 +56,8 @@ Future<PrintDialogResult> printPdfBytes({
     bytes,
     name: printJobName(title),
     onProgress: onProgress,
+    onSending: onSending,
+    cancellation: cancellation,
     useDocumentPageSize: useDocumentPageSize,
     destination: destination,
   );

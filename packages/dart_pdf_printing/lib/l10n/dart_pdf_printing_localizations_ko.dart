@@ -22,6 +22,21 @@ class DartPdfPrintingLocalizationsKo extends DartPdfPrintingLocalizations {
   }
 
   @override
+  String printDlgSending(int sent, int total) {
+    return '$total페이지 중 $sent페이지를 프린터로 보내는 중…';
+  }
+
+  @override
+  String get printDlgSendingUnknown => '프린터로 보내는 중…';
+
+  @override
+  String get printDlgCancelling => '취소하는 중…';
+
+  @override
+  String get printDlgNotResponding =>
+      '프린터가 응답하지 않습니다. 취소하면 대기를 중단하며, 이미 보낸 내용은 인쇄 대기열에 남아 있을 수 있습니다.';
+
+  @override
   String get printDlgTitle => '인쇄 중';
 
   @override

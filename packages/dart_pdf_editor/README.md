@@ -869,6 +869,35 @@ The app includes native PDF/PNG transport on macOS, Windows, and Linux;
 mobile and web use the PNG fallback. Direct imports can use
 `editing.pasteSnapshotBytes(pdfBytes, pageIndex, at: (x, y))`.
 
+## Optional secure storage
+
+`dart_pdf_editor` keeps nothing in the platform keychain itself. Where it needs
+somewhere safe to put a secret it takes a store: `PdfIdentityStore` for one-tap
+signing identities (`showCreateSigningIdentityDialog(store:)`) and
+`PdfFormSecretStore` for password-field values
+(`PdfEditingController(formSecretStore:)`). The package ships in-memory
+implementations (`InMemoryIdentityStore`, `InMemoryFormSecretStore`).
+
+The Keychain/Keystore-backed implementations, `SecureIdentityStore` and
+`SecureFormSecretStore`, are in the companion package
+[`dart_pdf_editor_secure_storage`](../dart_pdf_editor_secure_storage), which
+depends on `flutter_secure_storage`. Keeping that dependency out of the core
+package means a view-only app does not ship `flutter_secure_storage`'s native
+plugins: on Linux, no `libsecret` headers to build and no `libsecret-1.so.0`
+to start.
+
+```sh
+flutter pub add dart_pdf_editor_secure_storage
+```
+
+```dart
+import 'package:dart_pdf_editor_secure_storage/dart_pdf_editor_secure_storage.dart';
+
+final identities = SecureIdentityStore();
+final controller = PdfEditingController(bytes,
+    formSecretStore: SecureFormSecretStore());
+```
+
 ## Optional printing
 
 Add [`dart_pdf_printing`](../dart_pdf_printing) for the DartPDF print preview,

@@ -1,0 +1,40 @@
+{
+  "name": "onnxruntime-c",
+  "version": "1.15.1",
+  "authors": {
+    "ONNX Runtime": "onnxruntime@microsoft.com"
+  },
+  "license": {
+    "type": "MIT",
+    "file": "LICENSE"
+  },
+  "homepage": "https://github.com/microsoft/onnxruntime",
+  "source": {
+    "http": "https://api.nuget.org/v3-flatcontainer/microsoft.ml.onnxruntime/1.15.1/microsoft.ml.onnxruntime.1.15.1.nupkg",
+    "type": "zip",
+    "sha256": "da45c9bf6472637fc97eec243eac979cdc3456d0e4380ecfeffdeec75a627431"
+  },
+  "summary": "ONNX Runtime C/C++ Pod",
+  "platforms": {
+    "ios": "11.0"
+  },
+  "vendored_frameworks": "onnxruntime.xcframework",
+  "static_framework": true,
+  "weak_frameworks": [
+    "CoreML"
+  ],
+  "source_files": "Headers/*.h",
+  "preserve_paths": [
+    "LICENSE",
+    "ThirdPartyNotices.txt"
+  ],
+  "description": "A pod for the ONNX Runtime C/C++ library.",
+  "libraries": "c++",
+  "pod_target_xcconfig": {
+    "OTHER_CPLUSPLUSFLAGS": "-fvisibility=hidden -fvisibility-inlines-hidden"
+  },
+  "prepare_command": "set -eu\nmv runtimes/ios/native/onnxruntime.xcframework ./onnxruntime.xcframework\ncp -R onnxruntime.xcframework/ios-arm64/onnxruntime.framework/Headers ./Headers\ncp LICENSE.txt LICENSE",
+  "frameworks": [
+    "Foundation"
+  ]
+}

@@ -22,9 +22,7 @@ JSON automatically.
 The sting trailer and upload artwork are in
 [`doc/marketing/motion/`](../../../doc/marketing/motion/README.md).
 
-Builds the Store MSIX and pushes it into a Partner Center submission. Both
-halves are plain CLI, so the per-release path is fully headless after the first
-submission has a package registered in Partner Center:
+Builds the Store MSIX and pushes it into a Partner Center submission. Packaging and draft upload use the CLI. Listing verification and certification use Partner Center:
 
 | Step | Tool | Script |
 |---|---|---|
@@ -68,7 +66,7 @@ needs a package already uploaded by step 6. Partner Center is at
       Actions → Variables*). Values and dashboard paths: table below.
 - [ ] **5. Set the 5 repository secrets** (same page, *Secrets* tab).
 - [ ] **6. Dry-run the pipeline.** Actions → *Release Windows Store* → Run
-      workflow, **`commit` unchecked**. This builds the MSIX and uploads it as a
+      workflow (draft only). This builds the MSIX and uploads it as a
       draft — the first end-to-end proof, since `makeappx`/`makepri` and Store
       authentication cannot be tested off Windows. Check the
       `windows-store-msix` artifact exists and the run didn't skip (a skip means
@@ -81,13 +79,10 @@ needs a package already uploaded by step 6. Partner Center is at
 - [ ] **7. Complete the first submission in the UI.** Listing description,
       screenshots, category, privacy policy URL (host `app/PRIVACY.md`, as Play
       does) and the age-rating questionnaire. Screenshots and age rating are not
-      CLI-drivable, so the *first* release is manual — every one after is not.
+      CLI-drivable.
 - [ ] **8. Submit for certification** and confirm it passes.
-- [ ] **9. Confirm the automated path** on the next release: push an `app-v*` tag,
-      check a draft submission appears, then run the workflow with `commit`
-      checked to send it.
-
-After that, `release-windows-store.yml` handles each release.
+- [ ] **9. Confirm the automated draft path** on the next release. Verify the
+      exact package and release notes before requesting certification.
 
 ## Configuration: 4 variables + 5 secrets
 
@@ -134,26 +129,12 @@ path in its error.
 
 ## Per-release flow
 
-Pushing an `app-v*` tag builds the MSIX and uploads it as a **draft** submission
-— nothing reaches the public Store until you review it, mirroring the *draft*
-GitHub Release that `release-app.yml` creates.
-
-To send it to certification, run the workflow manually
-(Actions → Release Windows Store → Run workflow) with **commit** checked, and
-optionally a rollout percentage. Or locally, from `app/packaging/msstore`:
-
-```powershell
-$env:MSSTORE_IDENTITY_NAME = '…'; $env:MSSTORE_PUBLISHER = 'CN=…'
-$env:MSSTORE_PUBLISHER_DISPLAY_NAME = '…'
-./build-msix.ps1 -Version 3.0.0
-
-$env:MSSTORE_TENANT_ID = '…'; $env:MSSTORE_SELLER_ID = '…'
-$env:MSSTORE_CLIENT_ID = '…'
-$env:MSSTORE_CERTIFICATE_BASE64 = '…'
-$env:MSSTORE_CERTIFICATE_PASSWORD = '…'
-$env:MSSTORE_PRODUCT_ID = '…'
-./publish-msix.ps1 -MsixPath ../../build/windows/msstore/dartpdf-windows-store.msix -Commit
-```
+The active Storeflight Windows lane and the legacy manual fallback validate
+the version-specific notes and stage the MSIX as a draft only. In Partner
+Center, verify the exact package version and save and reopen the matching
+**What's new in this version** before requesting certification. Recheck the
+notes on the published submission. Never rerun the package upload just to
+change notes: Microsoft's CLI can replace an existing draft.
 
 ## Gotchas
 

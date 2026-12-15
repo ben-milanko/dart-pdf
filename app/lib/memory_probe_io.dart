@@ -13,7 +13,8 @@ Future<AppMemorySnapshot?> readAppMemorySnapshot() async {
     return AppMemorySnapshot(
       physicalBytes: _positiveInt(raw?['physicalBytes']),
       availableBytes: _positiveInt(raw?['availableBytes']),
-      processRssBytes: ProcessInfo.currentRss,
+      processRssBytes:
+          _positiveInt(raw?['processRssBytes']) ?? ProcessInfo.currentRss,
       processLimitBytes: _positiveInt(raw?['processLimitBytes']),
       lowMemory: raw?['lowMemory'] == true,
     );

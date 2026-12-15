@@ -211,18 +211,38 @@ abstract class PdfColorSpace {
     }
   }
 
+  static final Expando<
+          (_DeviceColorSpace, _DeviceColorSpace, _DeviceColorSpace)>
+      _deviceSpacesByContext =
+      Expando<(_DeviceColorSpace, _DeviceColorSpace, _DeviceColorSpace)>(
+          'PdfColorSpace.deviceSpaces');
+
+  static (
+    _DeviceColorSpace,
+    _DeviceColorSpace,
+    _DeviceColorSpace
+  ) _deviceSpacesFor(PdfColorContext colorContext) =>
+      _deviceSpacesByContext[colorContext] ??= (
+        _DeviceColorSpace('DeviceGray', 1, colorContext),
+        _DeviceColorSpace('DeviceRGB', 3, colorContext),
+        _DeviceColorSpace('DeviceCMYK', 4, colorContext),
+      );
+
   /// The device space for a colour-space name or its inline-image
   /// abbreviation, or null when the name is not a device family.
   static _DeviceColorSpace? _deviceForName(
-          String name, PdfColorContext colorContext) =>
-      switch (name) {
-        'DeviceGray' || 'G' => _DeviceColorSpace('DeviceGray', 1, colorContext),
-        'DeviceRGB' || 'RGB' => _DeviceColorSpace('DeviceRGB', 3, colorContext),
-        'DeviceCMYK' ||
-        'CMYK' =>
-          _DeviceColorSpace('DeviceCMYK', 4, colorContext),
-        _ => null,
-      };
+      String name, PdfColorContext colorContext) {
+    switch (name) {
+      case 'DeviceGray' || 'G':
+        return _deviceSpacesFor(colorContext).$1;
+      case 'DeviceRGB' || 'RGB':
+        return _deviceSpacesFor(colorContext).$2;
+      case 'DeviceCMYK' || 'CMYK':
+        return _deviceSpacesFor(colorContext).$3;
+      default:
+        return null;
+    }
+  }
 }
 
 /// DeviceGray/RGB/CMYK - components map straight through [colorFromComponents].

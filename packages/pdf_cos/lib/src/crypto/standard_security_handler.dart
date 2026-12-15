@@ -459,6 +459,8 @@ class StandardSecurityHandler {
   Uint8List encryptStream(Uint8List data, int objectNumber, int generation) =>
       _encrypt(streamCipher, data, objectNumber, generation);
 
+  late final Aes _aes256Cipher = Aes(_fileKey);
+
   Uint8List _encrypt(
       PdfCipher cipher, Uint8List data, int objectNumber, int generation) {
     switch (cipher) {
@@ -470,7 +472,7 @@ class StandardSecurityHandler {
         return Aes.encryptContent(
             _objectKey(objectNumber, generation, aes: true), data, randomIv());
       case PdfCipher.aes256:
-        return Aes.encryptContent(_fileKey, data, randomIv());
+        return _aes256Cipher.encryptContentPayload(data, randomIv());
     }
   }
 
@@ -485,7 +487,7 @@ class StandardSecurityHandler {
         return Aes.decryptContent(
             _objectKey(objectNumber, generation, aes: true), data);
       case PdfCipher.aes256:
-        return Aes.decryptContent(_fileKey, data);
+        return _aes256Cipher.decryptContentPayload(data);
     }
   }
 

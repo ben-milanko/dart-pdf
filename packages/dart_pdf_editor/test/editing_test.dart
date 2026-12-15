@@ -1248,7 +1248,8 @@ void main() {
           reason: 'a same-geometry revision swap must not reset the scroll');
     });
 
-    testWidgets('escape backs out: selection, then tool', (tester) async {
+    testWidgets('escape backs out of the selection, then rests in Select',
+        (tester) async {
       final (editing, _) = await pumpEditor(tester);
       editing
         ..addRectangle(0, const PdfRect(100, 650, 250, 750))
@@ -1264,9 +1265,10 @@ void main() {
       expect(editing.tool, PdfEditTool.select);
       expect(editing.document.page(0).annotations.single.subtype, 'Square');
 
+      // Select is a navigation mode: Escape comes to rest there
       await tester.sendKeyEvent(LogicalKeyboardKey.escape);
       await tester.pump();
-      expect(editing.tool, isNull);
+      expect(editing.tool, PdfEditTool.select);
       expect(editing.document.page(0).annotations.single.subtype, 'Square');
       await settle(tester);
     });

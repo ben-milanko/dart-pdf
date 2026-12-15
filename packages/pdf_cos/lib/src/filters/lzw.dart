@@ -21,69 +21,130 @@ class LzwFilter extends CosFilter {
     final early = params?['EarlyChange'];
     if (early is CosInteger && early.value == 0) earlyChange = 0;
 
-    final out = BytesBuilder(copy: false);
-    // table[i] for i < 256 is implicit (single byte i); entries hold the
-    // expanded byte sequences for codes >= 258
-    var table = <Uint8List>[];
+    // Flat dictionary arrays (4096 max codes) eliminate per-code Uint8List
+    // copies and O(L^2) chain duplication.
+    final prefix = Int16List(4096);
+    final suffix = Uint8List(4096);
+    final firstByte = Uint8List(4096);
+    final lengths = Uint16List(4096);
+    for (var i = 0; i < 256; i++) {
+      prefix[i] = -1;
+      suffix[i] = i;
+      firstByte[i] = i;
+      lengths[i] = 1;
+    }
+
+    var out = Uint8List(data.length > 64 ? data.length * 2 : 128);
+    var outLen = 0;
+
+    var nextTableCode = _firstFree;
     var codeWidth = 9;
-    Uint8List? previous;
+    var codeMask = (1 << 9) - 1;
+    var prevCode = -1;
 
     var buffer = 0;
     var bitsInBuffer = 0;
     var position = 0;
+    final dataLen = data.length;
 
-    int? nextCode() {
+    while (true) {
       while (bitsInBuffer < codeWidth) {
-        if (position >= data.length) return null;
+        if (position >= dataLen) {
+          return applyPredictor(
+            outLen == out.length ? out : Uint8List.sublistView(out, 0, outLen),
+            params,
+          );
+        }
         buffer = (buffer << 8) | data[position++];
         bitsInBuffer += 8;
       }
       bitsInBuffer -= codeWidth;
-      final code = (buffer >> bitsInBuffer) & ((1 << codeWidth) - 1);
-      return code;
-    }
+      final code = (buffer >> bitsInBuffer) & codeMask;
+      buffer &= (1 << bitsInBuffer) - 1;
 
-    Uint8List entryFor(int code) {
-      if (code < 256) return Uint8List.fromList([code]);
-      final index = code - _firstFree;
-      if (index >= table.length) {
+      if (code == _eodCode) break;
+      if (code == _clearCode) {
+        nextTableCode = _firstFree;
+        codeWidth = 9;
+        codeMask = (1 << 9) - 1;
+        prevCode = -1;
+        continue;
+      }
+
+      if (code < nextTableCode) {
+        // Emit entry [code] directly into [out].
+        final seqLen = lengths[code];
+        final needed = outLen + seqLen;
+        if (needed > out.length) {
+          var newCap = out.length << 1;
+          while (newCap < needed) {
+            newCap <<= 1;
+          }
+          final grown = Uint8List(newCap);
+          grown.setRange(0, outLen, out);
+          out = grown;
+        }
+        if (code < 256) {
+          out[outLen] = code;
+        } else {
+          var pos = needed - 1;
+          var c = code;
+          while (c >= 0) {
+            out[pos--] = suffix[c];
+            c = prefix[c];
+          }
+        }
+        outLen = needed;
+
+        if (prevCode != -1 && nextTableCode <= _maxCode) {
+          prefix[nextTableCode] = prevCode;
+          suffix[nextTableCode] = firstByte[code];
+          firstByte[nextTableCode] = firstByte[prevCode];
+          lengths[nextTableCode] = lengths[prevCode] + 1;
+          nextTableCode++;
+        }
+        prevCode = code;
+      } else if (code == nextTableCode && prevCode != -1) {
+        // Special case: code being defined by this very step (prev + prev[0]).
+        final first = firstByte[prevCode];
+        prefix[nextTableCode] = prevCode;
+        suffix[nextTableCode] = first;
+        firstByte[nextTableCode] = first;
+        final seqLen = lengths[prevCode] + 1;
+        lengths[nextTableCode] = seqLen;
+        nextTableCode++;
+
+        final needed = outLen + seqLen;
+        if (needed > out.length) {
+          var newCap = out.length << 1;
+          while (newCap < needed) {
+            newCap <<= 1;
+          }
+          final grown = Uint8List(newCap);
+          grown.setRange(0, outLen, out);
+          out = grown;
+        }
+        var pos = needed - 1;
+        var c = code;
+        while (c >= 0) {
+          out[pos--] = suffix[c];
+          c = prefix[c];
+        }
+        outLen = needed;
+        prevCode = code;
+      } else {
         throw CosParseException(
             'LZWDecode: code referenced before it was defined');
       }
-      return table[index];
-    }
 
-    while (true) {
-      final code = nextCode();
-      if (code == null || code == _eodCode) break;
-      if (code == _clearCode) {
-        table = [];
-        codeWidth = 9;
-        previous = null;
-        continue;
-      }
-      Uint8List sequence;
-      if (code - _firstFree == table.length && previous != null) {
-        // the one special case: code being defined by this very step
-        sequence = Uint8List(previous.length + 1)
-          ..setRange(0, previous.length, previous)
-          ..[previous.length] = previous[0];
-      } else {
-        sequence = entryFor(code);
-      }
-      out.add(sequence);
-      if (previous != null && _firstFree + table.length <= _maxCode) {
-        final entry = Uint8List(previous.length + 1)
-          ..setRange(0, previous.length, previous)
-          ..[previous.length] = sequence[0];
-        table.add(entry);
-      }
-      previous = sequence;
-      final next = _firstFree + table.length;
-      if (codeWidth < 12 && next + earlyChange > (1 << codeWidth)) {
+      if (codeWidth < 12 && nextTableCode + earlyChange > (1 << codeWidth)) {
         codeWidth++;
+        codeMask = (1 << codeWidth) - 1;
       }
     }
-    return applyPredictor(out.takeBytes(), params);
+    return applyPredictor(
+      outLen == out.length ? out : Uint8List.sublistView(out, 0, outLen),
+      params,
+    );
   }
 }

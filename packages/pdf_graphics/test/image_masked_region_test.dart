@@ -298,6 +298,11 @@ void main() {
                 [const CosInteger(1), const CosInteger(1), const CosInteger(1)])
           })),
       'smaller soft mask': withMask('SMask', soft(const {}, w: 8)),
+      'inverted soft mask': withMask(
+          'SMask',
+          soft({
+            'Decode': CosArray([const CosInteger(1), const CosInteger(0)])
+          })),
       'decode on the base': withMask('SMask', soft(const {}), {
         'Decode': CosArray([
           const CosInteger(1),

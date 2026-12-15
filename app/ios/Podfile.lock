@@ -12,24 +12,25 @@ PODS:
 DEPENDENCIES:
   - Flutter (from `Flutter`)
   - onnxruntime (from `.symlinks/plugins/onnxruntime/ios`)
-
-SPEC REPOS:
-  trunk:
-    - onnxruntime-c
-    - onnxruntime-objc
+  - onnxruntime-c (from `Vendor/onnxruntime-c.podspec.json`)
+  - onnxruntime-objc (from `Vendor/onnxruntime-objc`)
 
 EXTERNAL SOURCES:
   Flutter:
     :path: Flutter
   onnxruntime:
     :path: ".symlinks/plugins/onnxruntime/ios"
+  onnxruntime-c:
+    :podspec: Vendor/onnxruntime-c.podspec.json
+  onnxruntime-objc:
+    :path: Vendor/onnxruntime-objc
 
 SPEC CHECKSUMS:
   Flutter: 71a624a5bc0c04062bf19101d501e466baf2fb47
-  onnxruntime: 2ab1957eb029c71d47f7bb35cc4efc9f0d297828
-  onnxruntime-c: ebdcfd8650bcbd10121c125262f99dea681b92a3
-  onnxruntime-objc: ae7acec7a3d03eaf072d340afed7a35635c1c2a6
+  onnxruntime: e9346181d75b8dea8733bdae512a22c298962e00
+  onnxruntime-c: 62df76db8741552ae408ac1b6f841bdab81512ef
+  onnxruntime-objc: 8cdb68af30e43039a86de7e7d0a97cc727f9f087
 
-PODFILE CHECKSUM: 3ba3a73b1b12adcf321a227a745625fe0888cc82
+PODFILE CHECKSUM: c7ebea1666bc1a11b0e9c48450821f4c8a5cb67e
 
 COCOAPODS: 1.17.0

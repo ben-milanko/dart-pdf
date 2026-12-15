@@ -123,8 +123,8 @@ abstract class PdfFunction {
         } on Exception {
           return null;
         }
-        final program = _PostScriptFunction.parseProgram(
-            String.fromCharCodes(source));
+        final program =
+            _PostScriptFunction.parseProgram(String.fromCharCodes(source));
         if (program == null) return null;
         return _PostScriptFunction(
             x0, x1, program, range, domain.length >= 2 ? domain : [x0, x1]);
@@ -169,25 +169,35 @@ class _CombinedFunction extends PdfFunction {
 }
 
 class _ExponentialFunction extends PdfFunction {
-  const _ExponentialFunction(this.x0, this.x1, this.c0, this.c1, this.n);
+  _ExponentialFunction(this.x0, this.x1, this.c0, this.c1, this.n)
+      : _invSpan = x1 == x0 ? 1.0 : 1.0 / (x1 - x0),
+        _count = math.max(c0.length, c1.length);
 
   final double x0, x1;
   final List<double> c0, c1;
   final double n;
+  final double _invSpan;
+  final int _count;
 
   @override
   List<double> evaluate(double x) {
-    final t = (x.clamp(x0, x1) - x0) / (x1 == x0 ? 1 : x1 - x0);
-    final tn = math.pow(t, n).toDouble();
-    final count = math.max(c0.length, c1.length);
+    final cx = x < x0 ? x0 : (x > x1 ? x1 : x);
+    final t = (cx - x0) * _invSpan;
+    final double tn;
+    if (n == 1.0) {
+      tn = t;
+    } else if (n == 2.0) {
+      tn = t * t;
+    } else {
+      tn = math.pow(t, n).toDouble();
+    }
     return [
-      for (var i = 0; i < count; i++)
+      for (var i = 0; i < _count; i++)
         _at(c0, i) + tn * (_at(c1, i) - _at(c0, i)),
     ];
   }
 
-  static double _at(List<double> list, int i) =>
-      i < list.length ? list[i] : 0;
+  static double _at(List<double> list, int i) => i < list.length ? list[i] : 0;
 }
 
 class _StitchingFunction extends PdfFunction {
@@ -201,17 +211,33 @@ class _StitchingFunction extends PdfFunction {
 
   @override
   List<double> evaluate(double x) {
-    final clamped = x.clamp(x0, x1);
+    final clamped = x < x0 ? x0 : (x > x1 ? x1 : x);
     var index = 0;
-    while (index < bounds.length && clamped >= bounds[index]) {
-      index++;
+    final bLen = bounds.length;
+    if (bLen > 8) {
+      var lo = 0;
+      var hi = bLen;
+      while (lo < hi) {
+        final mid = (lo + hi) >> 1;
+        if (clamped >= bounds[mid]) {
+          lo = mid + 1;
+        } else {
+          hi = mid;
+        }
+      }
+      index = lo;
+    } else {
+      while (index < bLen && clamped >= bounds[index]) {
+        index++;
+      }
     }
-    index = index.clamp(0, functions.length - 1);
+    if (index >= functions.length) index = functions.length - 1;
     final low = index == 0 ? x0 : bounds[index - 1];
-    final high = index < bounds.length ? bounds[index] : x1;
+    final high = index < bLen ? bounds[index] : x1;
     final e0 = index * 2 < encode.length ? encode[index * 2] : 0.0;
     final e1 = index * 2 + 1 < encode.length ? encode[index * 2 + 1] : 1.0;
-    final t = high == low ? e0 : e0 + (clamped - low) / (high - low) * (e1 - e0);
+    final t =
+        high == low ? e0 : e0 + (clamped - low) / (high - low) * (e1 - e0);
     return functions[index].evaluate(t);
   }
 }
@@ -223,8 +249,49 @@ class _StitchingFunction extends PdfFunction {
 /// than one colorant land here, so multi-input evaluation is required, not
 /// just the single-input shading path.
 class _SampledFunction extends PdfFunction {
-  const _SampledFunction(this.domain, this.size, this.data, this.bitsPerSample,
-      this.range, this.encode, this.decode);
+  _SampledFunction(this.domain, this.size, this.data, this.bitsPerSample,
+      this.range, this.encode, this.decode)
+      : _inputs = size.length,
+        _outputs = range.length ~/ 2,
+        _invMax = 1.0 / math.max(1, (1 << bitsPerSample) - 1),
+        _strides = Int32List(size.length),
+        _lower = Int32List(size.length),
+        _frac = Float64List(size.length),
+        _accum = Float64List(range.length ~/ 2),
+        _d0 = Float64List(size.length),
+        _dMin = Float64List(size.length),
+        _dMax = Float64List(size.length),
+        _dInvSpan = Float64List(size.length),
+        _e0 = Float64List(size.length),
+        _eSpan = Float64List(size.length),
+        _dec0 = Float64List(range.length ~/ 2),
+        _decSpan = Float64List(range.length ~/ 2),
+        _rMin = Float64List(range.length ~/ 2),
+        _rMax = Float64List(range.length ~/ 2) {
+    for (var i = 0; i < _inputs; i++) {
+      _strides[i] = i == 0 ? 1 : _strides[i - 1] * size[i - 1];
+      final d0 = i * 2 < domain.length ? domain[i * 2] : 0.0;
+      final d1 = i * 2 + 1 < domain.length ? domain[i * 2 + 1] : 1.0;
+      _d0[i] = d0;
+      _dMin[i] = d0 < d1 ? d0 : d1;
+      _dMax[i] = d0 > d1 ? d0 : d1;
+      _dInvSpan[i] = d1 == d0 ? 0.0 : 1.0 / (d1 - d0);
+      final e0 = i * 2 < encode.length ? encode[i * 2] : 0.0;
+      final e1 = i * 2 + 1 < encode.length ? encode[i * 2 + 1] : size[i] - 1.0;
+      _e0[i] = e0;
+      _eSpan[i] = e1 - e0;
+    }
+    final src = decode.isNotEmpty ? decode : range;
+    for (var j = 0; j < _outputs; j++) {
+      final dec0 = j * 2 < src.length ? src[j * 2] : 0.0;
+      final dec1 = j * 2 + 1 < src.length ? src[j * 2 + 1] : 1.0;
+      _dec0[j] = dec0;
+      _decSpan[j] = dec1 - dec0;
+      final r0 = range[j * 2], r1 = range[j * 2 + 1];
+      _rMin[j] = r0 < r1 ? r0 : r1;
+      _rMax[j] = r0 > r1 ? r0 : r1;
+    }
+  }
 
   final List<double> domain;
   final List<int> size;
@@ -234,71 +301,141 @@ class _SampledFunction extends PdfFunction {
   final List<double> encode;
   final List<double> decode;
 
-  int get _inputs => size.length;
-  int get _outputs => range.length ~/ 2;
+  final int _inputs;
+  final int _outputs;
+  final double _invMax;
+  final Int32List _strides;
+  final Int32List _lower;
+  final Float64List _frac;
+  final Float64List _accum;
+  final Float64List _d0;
+  final Float64List _dMin;
+  final Float64List _dMax;
+  final Float64List _dInvSpan;
+  final Float64List _e0;
+  final Float64List _eSpan;
+  final Float64List _dec0;
+  final Float64List _decSpan;
+  final Float64List _rMin;
+  final Float64List _rMax;
 
   @override
-  List<double> evaluate(double x) => evaluateAt([x]);
+  List<double> evaluate(double x) {
+    final m = _inputs;
+    final n = _outputs;
+    if (m == 0 || n == 0) return const [0];
+    if (m == 1) {
+      // Dedicated 1D fast path (shadings & Separation tint transforms).
+      final size0 = size[0];
+      if (size0 <= 0) {
+        return [for (var j = 0; j < n; j++) _decodeValue(0, j)];
+      }
+      var cx = x;
+      if (cx < _dMin[0]) {
+        cx = _dMin[0];
+      } else if (cx > _dMax[0]) {
+        cx = _dMax[0];
+      }
+      final t = (cx - _d0[0]) * _dInvSpan[0];
+      var pos = _e0[0] + t * _eSpan[0];
+      final maxPos = size0 - 1.0;
+      if (pos < 0.0) {
+        pos = 0.0;
+      } else if (pos > maxPos) {
+        pos = maxPos;
+      }
+      final lo = pos.floor();
+      final hi = lo + 1 < size0 ? lo + 1 : size0 - 1;
+      final f = pos - lo;
+      final invF = 1.0 - f;
+      final loBase = lo * n;
+      final hiBase = hi * n;
+      final out = List<double>.filled(n, 0.0);
+      final invMax = _invMax;
+      if (f == 0.0) {
+        for (var j = 0; j < n; j++) {
+          out[j] = _decodeValue(_sampleAt(loBase + j) * invMax, j);
+        }
+      } else {
+        for (var j = 0; j < n; j++) {
+          final norm =
+              (_sampleAt(loBase + j) * invF + _sampleAt(hiBase + j) * f) *
+                  invMax;
+          out[j] = _decodeValue(norm, j);
+        }
+      }
+      return out;
+    }
+    return evaluateAt([x]);
+  }
 
   @override
   List<double> evaluateAt(List<double> inputs) {
     final m = _inputs;
     final n = _outputs;
     if (m == 0 || n == 0) return const [0];
+    if (m == 1) return evaluate(inputs.isEmpty ? _d0[0] : inputs[0]);
 
     // Encode each input into sample-grid coordinates, split into an integer
     // lower corner and a fractional weight per dimension.
-    final lower = List<int>.filled(m, 0);
-    final frac = List<double>.filled(m, 0);
+    final lower = _lower;
+    final frac = _frac;
     for (var i = 0; i < m; i++) {
       final sizeI = size[i];
       if (sizeI <= 0) return [for (var j = 0; j < n; j++) _decodeValue(0, j)];
-      final d0 = i * 2 < domain.length ? domain[i * 2] : 0.0;
-      final d1 = i * 2 + 1 < domain.length ? domain[i * 2 + 1] : 1.0;
-      final e0 = i * 2 < encode.length ? encode[i * 2] : 0.0;
-      final e1 = i * 2 + 1 < encode.length ? encode[i * 2 + 1] : sizeI - 1.0;
-      final x = (i < inputs.length ? inputs[i] : d0)
-          .clamp(math.min(d0, d1), math.max(d0, d1));
-      final t = d1 == d0 ? 0.0 : (x - d0) / (d1 - d0);
-      final position = (e0 + t * (e1 - e0)).clamp(0.0, sizeI - 1.0);
+      var x = i < inputs.length ? inputs[i] : _d0[i];
+      if (x < _dMin[i]) {
+        x = _dMin[i];
+      } else if (x > _dMax[i]) {
+        x = _dMax[i];
+      }
+      final t = (x - _d0[i]) * _dInvSpan[i];
+      var position = _e0[i] + t * _eSpan[i];
+      final maxPos = sizeI - 1.0;
+      if (position < 0.0) {
+        position = 0.0;
+      } else if (position > maxPos) {
+        position = maxPos;
+      }
       lower[i] = position.floor();
       frac[i] = position - lower[i];
     }
 
-    // Strides into the flat sample array; dimension 0 varies fastest.
-    final stride = List<int>.filled(m, 1);
-    for (var i = 1; i < m; i++) {
-      stride[i] = stride[i - 1] * size[i - 1];
-    }
-
-    final max = math.max(1, (1 << bitsPerSample) - 1);
-    final accum = List<double>.filled(n, 0);
+    final stride = _strides;
+    final invMax = _invMax;
+    final accum = _accum;
+    accum.fillRange(0, n, 0.0);
     final corners = 1 << m;
     for (var corner = 0; corner < corners; corner++) {
       var weight = 1.0;
       var offset = 0;
       for (var i = 0; i < m; i++) {
-        final upper = (corner >> i) & 1 == 1;
-        weight *= upper ? frac[i] : 1 - frac[i];
-        final coord = upper ? math.min(lower[i] + 1, size[i] - 1) : lower[i];
+        final upper = ((corner >> i) & 1) == 1;
+        weight *= upper ? frac[i] : 1.0 - frac[i];
+        final lo = lower[i];
+        final coord = upper ? (lo + 1 < size[i] ? lo + 1 : size[i] - 1) : lo;
         offset += coord * stride[i];
       }
-      if (weight == 0) continue;
+      if (weight == 0.0) continue;
+      final base = offset * n;
+      final scaledW = weight * invMax;
       for (var j = 0; j < n; j++) {
-        accum[j] += weight * _sampleAt(offset * n + j) / max;
+        accum[j] += scaledW * _sampleAt(base + j);
       }
     }
 
-    return [for (var j = 0; j < n; j++) _decodeValue(accum[j], j)];
+    final out = List<double>.filled(n, 0.0);
+    for (var j = 0; j < n; j++) {
+      out[j] = _decodeValue(accum[j], j);
+    }
+    return out;
   }
 
   double _decodeValue(double normalized, int output) {
-    final src = decode.isNotEmpty ? decode : range;
-    final d0 = output * 2 < src.length ? src[output * 2] : 0.0;
-    final d1 = output * 2 + 1 < src.length ? src[output * 2 + 1] : 1.0;
-    final value = d0 + normalized * (d1 - d0);
-    final r0 = range[output * 2], r1 = range[output * 2 + 1];
-    return value.clamp(math.min(r0, r1), math.max(r0, r1));
+    final value = _dec0[output] + normalized * _decSpan[output];
+    final lo = _rMin[output];
+    final hi = _rMax[output];
+    return value < lo ? lo : (value > hi ? hi : value);
   }
 
   double _sampleAt(int sampleIndex) {
@@ -325,23 +462,115 @@ class _SampledFunction extends PdfFunction {
   }
 }
 
+enum _PsOp {
+  add,
+  sub,
+  mul,
+  div,
+  idiv,
+  mod,
+  neg,
+  abs,
+  ceiling,
+  floor,
+  round,
+  truncate,
+  sqrt,
+  sin,
+  cos,
+  atan,
+  exp,
+  ln,
+  log,
+  cvi,
+  cvr,
+  eq,
+  ne,
+  gt,
+  ge,
+  lt,
+  le,
+  and,
+  or,
+  xor,
+  not,
+  bitshift,
+  psTrue,
+  psFalse,
+  pop,
+  exch,
+  dup,
+  copy,
+  psIndex,
+  roll,
+  psIf,
+  psIfelse,
+}
+
 /// Type 4: a PostScript calculator program (§7.10.5). The program is
-/// parsed once into a token list; numbers and booleans share one operand
-/// stack at evaluation time. Angles for sin/cos/atan are in degrees.
+/// compiled once into [_PsOp] opcodes, [double] literals, and nested
+/// procedure lists; numbers and booleans share one operand stack at
+/// evaluation time. Angles for sin/cos/atan are in degrees.
 class _PostScriptFunction extends PdfFunction {
   const _PostScriptFunction(
       this.x0, this.x1, this.program, this.range, this.domain);
 
   final double x0, x1;
 
-  /// Tokens: [double] literals, [String] operator names, and nested
-  /// `List<Object>` procedure bodies for if/ifelse.
+  /// Compiled instructions: [double] literals, [_PsOp] opcodes, unknown
+  /// [String] operator names (preserved so execution throws as before), and
+  /// nested `List<Object>` procedure bodies for if/ifelse.
   final List<Object> program;
   final List<double> range;
 
   /// The full /Domain, pairs per input - multi-input shading functions
   /// clamp each input against its own pair.
   final List<double> domain;
+
+  static const Map<String, _PsOp> _opByName = {
+    'add': _PsOp.add,
+    'sub': _PsOp.sub,
+    'mul': _PsOp.mul,
+    'div': _PsOp.div,
+    'idiv': _PsOp.idiv,
+    'mod': _PsOp.mod,
+    'neg': _PsOp.neg,
+    'abs': _PsOp.abs,
+    'ceiling': _PsOp.ceiling,
+    'floor': _PsOp.floor,
+    'round': _PsOp.round,
+    'truncate': _PsOp.truncate,
+    'sqrt': _PsOp.sqrt,
+    'sin': _PsOp.sin,
+    'cos': _PsOp.cos,
+    'atan': _PsOp.atan,
+    'exp': _PsOp.exp,
+    'ln': _PsOp.ln,
+    'log': _PsOp.log,
+    'cvi': _PsOp.cvi,
+    'cvr': _PsOp.cvr,
+    'eq': _PsOp.eq,
+    'ne': _PsOp.ne,
+    'gt': _PsOp.gt,
+    'ge': _PsOp.ge,
+    'lt': _PsOp.lt,
+    'le': _PsOp.le,
+    'and': _PsOp.and,
+    'or': _PsOp.or,
+    'xor': _PsOp.xor,
+    'not': _PsOp.not,
+    'bitshift': _PsOp.bitshift,
+    'true': _PsOp.psTrue,
+    'false': _PsOp.psFalse,
+    'pop': _PsOp.pop,
+    'exch': _PsOp.exch,
+    'dup': _PsOp.dup,
+    'copy': _PsOp.copy,
+    'index': _PsOp.psIndex,
+    'roll': _PsOp.roll,
+    'if': _PsOp.psIf,
+    'ifelse': _PsOp.psIfelse,
+  };
 
   /// Parses the outermost `{ ... }` block. Returns null on malformed
   /// programs (unbalanced braces, missing body).
@@ -365,7 +594,7 @@ class _PostScriptFunction extends PdfFunction {
           block.add(inner);
         } else {
           final token = tokens[pos++];
-          block.add(double.tryParse(token) ?? token);
+          block.add(double.tryParse(token) ?? _opByName[token] ?? token);
         }
       }
       if (pos >= tokens.length) return null;
@@ -398,7 +627,7 @@ class _PostScriptFunction extends PdfFunction {
       // range, not garbage
       return [for (var i = 0; i < outputs; i++) range[i * 2]];
     }
-    final result = <double>[];
+    final result = List<double>.filled(outputs, 0.0);
     for (var i = 0; i < outputs; i++) {
       final index = stack.length - outputs + i;
       final value = index >= 0 && index < stack.length ? stack[index] : 0.0;
@@ -407,193 +636,205 @@ class _PostScriptFunction extends PdfFunction {
         num n => n.toDouble(),
         _ => 0.0,
       };
-      result.add(number.clamp(range[i * 2], range[i * 2 + 1]));
+      final r0 = range[i * 2], r1 = range[i * 2 + 1];
+      result[i] = number < r0 ? r0 : (number > r1 ? r1 : number);
     }
     return result;
+  }
+
+  static double _popNum(List<Object> stack) {
+    final v = stack.removeLast();
+    if (v is num) return v.toDouble();
+    throw const FormatException('expected a number');
+  }
+
+  static int _popInt(List<Object> stack) => _popNum(stack).truncate();
+
+  static bool _popBool(List<Object> stack) {
+    final v = stack.removeLast();
+    if (v is bool) return v;
+    throw const FormatException('expected a boolean');
+  }
+
+  /// `and or xor not` work on booleans logically and integers bitwise.
+  static Object _popLogical(List<Object> stack) {
+    final v = stack.removeLast();
+    if (v is bool || v is num) return v;
+    throw const FormatException('expected a boolean or integer');
+  }
+
+  static void _reverseSlice(List<Object> list, int lo, int hi) {
+    while (lo < hi) {
+      final tmp = list[lo];
+      list[lo++] = list[hi];
+      list[hi--] = tmp;
+    }
   }
 
   static void _run(List<Object> block, List<Object> stack, int depth) {
     if (depth > 100) {
       throw const FormatException('calculator recursion too deep');
     }
-    double popNum() {
-      final v = stack.removeLast();
-      if (v is num) return v.toDouble();
-      throw const FormatException('expected a number');
-    }
-
-    int popInt() => popNum().truncate();
-
-    bool popBool() {
-      final v = stack.removeLast();
-      if (v is bool) return v;
-      throw const FormatException('expected a boolean');
-    }
-
-    /// `and or xor not` work on booleans logically and integers bitwise.
-    Object popLogical() {
-      final v = stack.removeLast();
-      if (v is bool || v is num) return v;
-      throw const FormatException('expected a boolean or integer');
-    }
-
-    for (final token in block) {
-      if (token is double) {
+    final len = block.length;
+    for (var i = 0; i < len; i++) {
+      final token = block[i];
+      if (token is double || token is List<Object>) {
         stack.add(token);
         continue;
       }
-      if (token is List<Object>) {
-        stack.add(token);
-        continue;
+      if (token is! _PsOp) {
+        throw FormatException('unknown calculator operator: $token');
       }
-      switch (token as String) {
-        case 'add':
-          final b = popNum(), a = popNum();
+      switch (token) {
+        case _PsOp.add:
+          final b = _popNum(stack), a = _popNum(stack);
           stack.add(a + b);
-        case 'sub':
-          final b = popNum(), a = popNum();
+        case _PsOp.sub:
+          final b = _popNum(stack), a = _popNum(stack);
           stack.add(a - b);
-        case 'mul':
-          final b = popNum(), a = popNum();
+        case _PsOp.mul:
+          final b = _popNum(stack), a = _popNum(stack);
           stack.add(a * b);
-        case 'div':
-          final b = popNum(), a = popNum();
+        case _PsOp.div:
+          final b = _popNum(stack), a = _popNum(stack);
           stack.add(b == 0 ? 0.0 : a / b);
-        case 'idiv':
-          final b = popInt(), a = popInt();
+        case _PsOp.idiv:
+          final b = _popInt(stack), a = _popInt(stack);
           stack.add(b == 0 ? 0.0 : (a ~/ b).toDouble());
-        case 'mod':
-          final b = popInt(), a = popInt();
+        case _PsOp.mod:
+          final b = _popInt(stack), a = _popInt(stack);
           stack.add(b == 0 ? 0.0 : (a.remainder(b)).toDouble());
-        case 'neg':
-          stack.add(-popNum());
-        case 'abs':
-          stack.add(popNum().abs());
-        case 'ceiling':
-          stack.add(popNum().ceilToDouble());
-        case 'floor':
-          stack.add(popNum().floorToDouble());
-        case 'round':
-          stack.add(popNum().roundToDouble());
-        case 'truncate':
-          stack.add(popNum().truncateToDouble());
-        case 'sqrt':
-          stack.add(math.sqrt(math.max(0, popNum())));
-        case 'sin':
-          stack.add(math.sin(popNum() * math.pi / 180));
-        case 'cos':
-          stack.add(math.cos(popNum() * math.pi / 180));
-        case 'atan':
-          final den = popNum(), num = popNum();
-          var degrees = math.atan2(num, den) * 180 / math.pi;
+        case _PsOp.neg:
+          stack.add(-_popNum(stack));
+        case _PsOp.abs:
+          stack.add(_popNum(stack).abs());
+        case _PsOp.ceiling:
+          stack.add(_popNum(stack).ceilToDouble());
+        case _PsOp.floor:
+          stack.add(_popNum(stack).floorToDouble());
+        case _PsOp.round:
+          stack.add(_popNum(stack).roundToDouble());
+        case _PsOp.truncate:
+          stack.add(_popNum(stack).truncateToDouble());
+        case _PsOp.sqrt:
+          stack.add(math.sqrt(math.max(0, _popNum(stack))));
+        case _PsOp.sin:
+          stack.add(math.sin(_popNum(stack) * (math.pi / 180)));
+        case _PsOp.cos:
+          stack.add(math.cos(_popNum(stack) * (math.pi / 180)));
+        case _PsOp.atan:
+          final den = _popNum(stack), num = _popNum(stack);
+          var degrees = math.atan2(num, den) * (180 / math.pi);
           if (degrees < 0) degrees += 360;
           stack.add(degrees);
-        case 'exp':
-          final exponent = popNum(), base = popNum();
+        case _PsOp.exp:
+          final exponent = _popNum(stack), base = _popNum(stack);
           stack.add(math.pow(base, exponent).toDouble());
-        case 'ln':
-          stack.add(math.log(math.max(1e-300, popNum())));
-        case 'log':
-          stack.add(math.log(math.max(1e-300, popNum())) / math.ln10);
-        case 'cvi':
-          stack.add(popNum().truncateToDouble());
-        case 'cvr':
-          stack.add(popNum());
-        case 'eq':
+        case _PsOp.ln:
+          stack.add(math.log(math.max(1e-300, _popNum(stack))));
+        case _PsOp.log:
+          stack.add(math.log(math.max(1e-300, _popNum(stack))) / math.ln10);
+        case _PsOp.cvi:
+          stack.add(_popNum(stack).truncateToDouble());
+        case _PsOp.cvr:
+          stack.add(_popNum(stack));
+        case _PsOp.eq:
           final b = stack.removeLast(), a = stack.removeLast();
           stack.add(a == b);
-        case 'ne':
+        case _PsOp.ne:
           final b = stack.removeLast(), a = stack.removeLast();
           stack.add(a != b);
-        case 'gt':
-          final b = popNum(), a = popNum();
+        case _PsOp.gt:
+          final b = _popNum(stack), a = _popNum(stack);
           stack.add(a > b);
-        case 'ge':
-          final b = popNum(), a = popNum();
+        case _PsOp.ge:
+          final b = _popNum(stack), a = _popNum(stack);
           stack.add(a >= b);
-        case 'lt':
-          final b = popNum(), a = popNum();
+        case _PsOp.lt:
+          final b = _popNum(stack), a = _popNum(stack);
           stack.add(a < b);
-        case 'le':
-          final b = popNum(), a = popNum();
+        case _PsOp.le:
+          final b = _popNum(stack), a = _popNum(stack);
           stack.add(a <= b);
-        case 'and':
-          final b = popLogical(), a = popLogical();
+        case _PsOp.and:
+          final b = _popLogical(stack), a = _popLogical(stack);
           stack.add(a is bool && b is bool
               ? a && b
               : ((a as num).truncate() & (b as num).truncate()).toDouble());
-        case 'or':
-          final b = popLogical(), a = popLogical();
+        case _PsOp.or:
+          final b = _popLogical(stack), a = _popLogical(stack);
           stack.add(a is bool && b is bool
               ? a || b
               : ((a as num).truncate() | (b as num).truncate()).toDouble());
-        case 'xor':
-          final b = popLogical(), a = popLogical();
+        case _PsOp.xor:
+          final b = _popLogical(stack), a = _popLogical(stack);
           stack.add(a is bool && b is bool
               ? a != b
               : ((a as num).truncate() ^ (b as num).truncate()).toDouble());
-        case 'not':
-          final a = popLogical();
+        case _PsOp.not:
+          final a = _popLogical(stack);
           stack.add(a is bool ? !a : (~(a as num).truncate()).toDouble());
-        case 'bitshift':
-          final shift = popInt(), value = popInt();
-          stack.add((shift >= 0 ? value << shift : value >> -shift)
-              .toDouble());
-        case 'true':
+        case _PsOp.bitshift:
+          final shift = _popInt(stack), value = _popInt(stack);
+          stack.add((shift >= 0 ? value << shift : value >> -shift).toDouble());
+        case _PsOp.psTrue:
           stack.add(true);
-        case 'false':
+        case _PsOp.psFalse:
           stack.add(false);
-        case 'pop':
+        case _PsOp.pop:
           stack.removeLast();
-        case 'exch':
+        case _PsOp.exch:
           final b = stack.removeLast(), a = stack.removeLast();
           stack
             ..add(b)
             ..add(a);
-        case 'dup':
+        case _PsOp.dup:
           stack.add(stack.last);
-        case 'copy':
-          final n = popInt();
+        case _PsOp.copy:
+          final n = _popInt(stack);
           if (n < 0 || n > stack.length) {
             throw const FormatException('copy out of range');
           }
-          stack.addAll(stack.sublist(stack.length - n));
-        case 'index':
-          final n = popInt();
+          final start = stack.length - n;
+          for (var k = 0; k < n; k++) {
+            stack.add(stack[start + k]);
+          }
+        case _PsOp.psIndex:
+          final n = _popInt(stack);
           if (n < 0 || n >= stack.length) {
             throw const FormatException('index out of range');
           }
           stack.add(stack[stack.length - 1 - n]);
-        case 'roll':
-          final j = popInt(), n = popInt();
+        case _PsOp.roll:
+          final j = _popInt(stack), n = _popInt(stack);
           if (n < 0 || n > stack.length) {
             throw const FormatException('roll out of range');
           }
           if (n > 0 && j != 0) {
-            final window = stack.sublist(stack.length - n);
-            stack.removeRange(stack.length - n, stack.length);
             final shift = ((j % n) + n) % n;
-            stack
-              ..addAll(window.sublist(n - shift))
-              ..addAll(window.sublist(0, n - shift));
+            if (shift != 0) {
+              final start = stack.length - n;
+              final split = start + n - shift;
+              _reverseSlice(stack, start, split - 1);
+              _reverseSlice(stack, split, stack.length - 1);
+              _reverseSlice(stack, start, stack.length - 1);
+            }
           }
-        case 'if':
+        case _PsOp.psIf:
           final proc = stack.removeLast();
-          final condition = popBool();
+          final condition = _popBool(stack);
           if (proc is! List<Object>) {
             throw const FormatException('if needs a procedure');
           }
           if (condition) _run(proc, stack, depth + 1);
-        case 'ifelse':
+        case _PsOp.psIfelse:
           final procElse = stack.removeLast();
           final procThen = stack.removeLast();
-          final condition = popBool();
+          final condition = _popBool(stack);
           if (procThen is! List<Object> || procElse is! List<Object>) {
             throw const FormatException('ifelse needs two procedures');
           }
           _run(condition ? procThen : procElse, stack, depth + 1);
-        default:
-          throw FormatException('unknown calculator operator: $token');
       }
     }
   }

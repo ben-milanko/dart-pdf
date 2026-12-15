@@ -24,27 +24,56 @@ class ExactExtentListView extends ListView {
     required super.itemBuilder,
     required int super.itemCount,
     super.findChildIndexCallback,
+    this.totalExtent,
   }) : super.builder();
+
+  /// Optional precomputed sum of all item extents. When provided,
+  /// [RenderSliverVariedExtentList.estimateMaxScrollOffset] returns it in O(1)
+  /// instead of summing [itemExtentBuilder] over every item on every layout.
+  final double? totalExtent;
 
   @override
   Widget buildChildLayout(BuildContext context) => _ExactVariedExtentList(
-      delegate: childrenDelegate, itemExtentBuilder: itemExtentBuilder!);
+        delegate: childrenDelegate,
+        itemExtentBuilder: itemExtentBuilder!,
+        totalExtent: totalExtent,
+      );
 }
 
 class _ExactVariedExtentList extends SliverVariedExtentList {
-  const _ExactVariedExtentList(
-      {required super.delegate, required super.itemExtentBuilder});
+  const _ExactVariedExtentList({
+    required super.delegate,
+    required super.itemExtentBuilder,
+    this.totalExtent,
+  });
+
+  final double? totalExtent;
 
   @override
   RenderSliverVariedExtentList createRenderObject(BuildContext context) =>
       _ExactRenderSliverVariedExtentList(
-          childManager: context as SliverMultiBoxAdaptorElement,
-          itemExtentBuilder: itemExtentBuilder);
+        childManager: context as SliverMultiBoxAdaptorElement,
+        itemExtentBuilder: itemExtentBuilder,
+        totalExtent: totalExtent,
+      );
+
+  @override
+  void updateRenderObject(
+      BuildContext context, RenderSliverVariedExtentList renderObject) {
+    super.updateRenderObject(context, renderObject);
+    (renderObject as _ExactRenderSliverVariedExtentList).totalExtent =
+        totalExtent;
+  }
 }
 
 class _ExactRenderSliverVariedExtentList extends RenderSliverVariedExtentList {
-  _ExactRenderSliverVariedExtentList(
-      {required super.childManager, required super.itemExtentBuilder});
+  _ExactRenderSliverVariedExtentList({
+    required super.childManager,
+    required super.itemExtentBuilder,
+    this.totalExtent,
+  });
+
+  double? totalExtent;
 
   @override
   double estimateMaxScrollOffset(
@@ -54,6 +83,8 @@ class _ExactRenderSliverVariedExtentList extends RenderSliverVariedExtentList {
     double? leadingScrollOffset,
     double? trailingScrollOffset,
   }) {
+    final exact = totalExtent;
+    if (exact != null) return exact;
     // computeMaxScrollOffset sums itemExtentBuilder over the full child
     // count - the precise value the framework only consults when layout
     // runs past the end of the list. The -1 argument is the deprecated

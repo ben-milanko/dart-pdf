@@ -1270,7 +1270,7 @@ Future<Uint8List?> _recordPageAsync(
     final writer = PdfStreamingCommandWriter(cos: document.cos);
     final interpreter = PdfInterpreter(
       cos: document.cos,
-      device: writer,
+      device: ClipCompactingPdfDevice.wrap(writer, cropBox: page.cropBox),
       cancellation: token,
       collectCharOffsets: true,
     );
@@ -1375,7 +1375,10 @@ Future<Uint8List?> _recordResumablePage(
     final recorder = writer == null ? RecordingPdfDevice() : null;
     final interpreter = PdfInterpreter(
       cos: document.cos,
-      device: writer ?? recorder!,
+      device: commandLimit == null
+          ? ClipCompactingPdfDevice.wrap(writer ?? recorder!,
+              cropBox: page.cropBox)
+          : (writer ?? recorder!),
       collectCharOffsets: true,
     );
     final walk = interpreter.beginPageContent(page, content);
@@ -2027,7 +2030,7 @@ class _BinCommandCache {
     final recorder = RecordingPdfDevice();
     final interpreter = PdfInterpreter(
       cos: document.cos,
-      device: recorder,
+      device: ClipCompactingPdfDevice.wrap(recorder, cropBox: page.cropBox),
       cancellation: token,
       collectCharOffsets: true,
     );
@@ -2092,7 +2095,7 @@ class _BinCommandEntry {
   }
 
   List<PdfRenderCommand> commandsForDetail(PdfRect region) {
-    final buildGrid = wireCommands.length > pdfDetailRegionLinearMaxCommands;
+    final buildGrid = wireCommands.length >= pdfDetailRegionGridMinCommands;
     final index = regionIndex(
       maxCommands: buildGrid
           ? pdfDetailRegionGridMaxCommands

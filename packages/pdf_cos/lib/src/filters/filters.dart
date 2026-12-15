@@ -54,6 +54,43 @@ const Map<String, CosFilter> _filters = {
 /// wrapped around a JPEG while leaving the JPEG for a platform codec.
 Uint8List decodeStream(CosStream stream,
     {CosResolver? resolve, String? stopBeforeFilter}) {
+  var filterObject = stream.dictionary['Filter'];
+  while (filterObject is CosReference && resolve != null) {
+    filterObject = resolve(filterObject);
+  }
+  if (filterObject == null || filterObject is CosNull) {
+    return stream.rawBytes;
+  }
+
+  var paramsObject =
+      stream.dictionary['DecodeParms'] ?? stream.dictionary['DP'];
+  while (paramsObject is CosReference && resolve != null) {
+    paramsObject = resolve(paramsObject);
+  }
+
+  // Fast path (~98% of streams): single named filter, zero list allocations.
+  if (filterObject is CosName) {
+    final name = filterObject.value;
+    if (name == stopBeforeFilter) return stream.rawBytes;
+    final filter = _filters[name];
+    if (filter == null) throw UnsupportedFilterException(name);
+    CosDictionary? p;
+    if (paramsObject is CosDictionary) {
+      p = paramsObject;
+    } else if (paramsObject is CosArray && paramsObject.items.isNotEmpty) {
+      var first = paramsObject[0];
+      while (first is CosReference && resolve != null) {
+        first = resolve(first);
+      }
+      if (first is CosDictionary) p = first;
+    }
+    final t0 = PdfPerf.begin();
+    final data = filter.decode(stream.rawBytes, p);
+    if (PdfPerf.enabled) _recordFilterDecode(name, t0, data.length);
+    PdfPerf.add(PdfPerfCount.streamsDecoded);
+    return data;
+  }
+
   CosObject deref(CosObject? object) {
     var value = object ?? CosNull.instance;
     while (value is CosReference && resolve != null) {
@@ -62,12 +99,7 @@ Uint8List decodeStream(CosStream stream,
     return value;
   }
 
-  final filterObject = deref(stream.dictionary['Filter']);
-  final paramsObject =
-      deref(stream.dictionary['DecodeParms'] ?? stream.dictionary['DP']);
-
   final names = <String>[];
-  if (filterObject is CosName) names.add(filterObject.value);
   if (filterObject is CosArray) {
     for (final f in filterObject.items) {
       final r = deref(f);

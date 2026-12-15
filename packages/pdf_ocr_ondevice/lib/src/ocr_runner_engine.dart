@@ -66,6 +66,15 @@ class OcrRunnerEngine implements PdfOcrEngine {
     ];
   }
 
+  /// Stops a [recognize] in flight, which then throws
+  /// [OcrRecognitionCancelled] - at once when [runner] is a
+  /// [CancellableOcrModelRunner]. Any other runner finishes its page first.
+  void cancel() {
+    if (runner case final CancellableOcrModelRunner cancellable) {
+      cancellable.cancel();
+    }
+  }
+
   /// Releases the backend.
   Future<void> dispose() => runner.dispose();
 }

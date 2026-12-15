@@ -26,11 +26,11 @@ import 'editing_controller.dart';
 import 'editing_panel.dart';
 import 'editing_preferences.dart';
 import 'editing_thumbnail_drop.dart';
+import 'editing_thumbnail_menu.dart';
 import 'page_menu_action.dart';
 import 'thumbnail_cache.dart';
 import '../design/editor_presenter.dart';
 import '../insert_pages_dialog.dart';
-import '../page_resize_dialog.dart';
 
 /// A panel of page thumbnails: tap one to jump there, drag a tile up or
 /// down to reorder pages (with a mouse just drag; on touch, long-press
@@ -385,7 +385,8 @@ class _PdfThumbnailSidebarState extends State<PdfThumbnailSidebar> {
   void _moveKeyboardSelection(int delta) {
     final count = widget.controller.document.pageCount;
     if (count == 0) return;
-    final target = (_keyboardBase() + delta).clamp(0, count - 1).toInt();
+    final target = _steppedShownPage(
+        widget.viewerController, _keyboardBase(), delta, count);
     _focusPage(target);
     if (HardwareKeyboard.instance.isShiftPressed) {
       widget.controller.selectPageRange(target);
@@ -440,7 +441,7 @@ class _PdfThumbnailSidebarState extends State<PdfThumbnailSidebar> {
       // action deliberately reveals the newly pasted page instead, once the
       // new list metrics exist - the same route the menu/header paste paths
       // take.
-      unawaited(_jumpToInsertedPage(widget.viewerController, at));
+      unawaited(jumpToInsertedPage(widget.viewerController, at));
     } else {
       _revealPage(at);
     }
@@ -750,7 +751,22 @@ class _PdfThumbnailSidebarState extends State<PdfThumbnailSidebar> {
         _scroll, widget.controller.document.pageCount);
   }
 
+  /// The viewer's page filter as of the last build - see
+  /// [PdfViewerController.visiblePages].
+  Set<int>? _lastVisiblePages;
+
+  /// Whether page [index] has a tile under the viewer's page filter.
+  bool _pageShown(int index) => widget.viewerController.isPageVisible(index);
+
+  /// Whether the viewer's page filter is hiding any page of this document.
+  bool get _filtered => widget.viewerController.hasPageFilter;
+
   void _onViewerChanged() {
+    // the strip shows the pages the viewer lays out
+    if (!identical(widget.viewerController.visiblePages, _lastVisiblePages)) {
+      _lastVisiblePages = widget.viewerController.visiblePages;
+      if (mounted) setState(() {});
+    }
     final current = widget.viewerController.currentPage;
     if (current == _lastCurrent) return;
     _lastCurrent = current;
@@ -844,6 +860,13 @@ class _PdfThumbnailSidebarState extends State<PdfThumbnailSidebar> {
       // Every horizontal strip tile has the same outer width: thumbnail
       // raster width plus the tile chip's 21px horizontal inset - plus, in
       // spread mode, the gap in front of every spread but the first.
+      if (_filtered) {
+        var before = 0;
+        for (var i = 0; i < index; i++) {
+          if (_pageShown(i)) before++;
+        }
+        return 8 + before * (thumbWidth + 21);
+      }
       final spreadGaps = layout.facing ? _spreadOf(index, layout.coverPage) : 0;
       return 8 + index * (thumbWidth + 21) + spreadGaps * _spreadGap;
     }
@@ -864,6 +887,7 @@ class _PdfThumbnailSidebarState extends State<PdfThumbnailSidebar> {
     }
     var offset = 8.0; // the list's top padding
     for (var i = 0; i < index; i++) {
+      if (!_pageShown(i)) continue; // a filtered-out page has no tile
       final size = PdfPageRenderer.pageSize(widget.controller.pageAt(i));
       offset += 8 + 28 + 2 + thumbWidth * size.height / size.width;
     }
@@ -934,7 +958,13 @@ class _PdfThumbnailSidebarState extends State<PdfThumbnailSidebar> {
     final horizontal = scrollAxis == Axis.horizontal;
     _layoutAxis = scrollAxis;
     final layout = widget.pageLayout;
-    final spreadRows = layout.facing && !horizontal;
+    _lastVisiblePages = widget.viewerController.visiblePages;
+    // Under the viewer's page filter the strip lists the shown pages in one
+    // run: pairing them into the document's spreads would leave holes, and a
+    // drag reorder would have to guess where among the hidden pages a page
+    // belongs, so reordering waits until the filter is cleared.
+    final filtered = _filtered;
+    final spreadRows = layout.facing && !horizontal && !filtered;
     _layoutSpreads = spreadRows;
     // a bottom sheet supplies its own width and resize affordance, so the
     // strip drops the side resize grip; the tile column keeps its preferred
@@ -1182,6 +1212,12 @@ class _PdfThumbnailSidebarState extends State<PdfThumbnailSidebar> {
                           controller.movePage(from, to);
                         },
                         itemBuilder: (context, index) {
+                          // a page the viewer's filter hides keeps its item
+                          // - indices stay the document's - at no size
+                          if (filtered && !_pageShown(index)) {
+                            return SizedBox.shrink(
+                                key: ValueKey('pdf-thumbnail-hidden-$index'));
+                          }
                           Widget tile = _PageTile(
                             key: _tileKeys[index] ??= GlobalKey(),
                             controller: controller,
@@ -1221,6 +1257,7 @@ class _PdfThumbnailSidebarState extends State<PdfThumbnailSidebar> {
                             // spread groups: a gap in front of every spread
                             // but the first, so the pairs read as openings
                             if (layout.facing &&
+                                !filtered &&
                                 index > 0 &&
                                 _spreadFirstPage(
                                         _spreadOf(index, layout.coverPage),
@@ -1245,7 +1282,7 @@ class _PdfThumbnailSidebarState extends State<PdfThumbnailSidebar> {
                             );
                           }
                           // Without the drag listener no reorder can start.
-                          return widget.allowPageEditing
+                          return widget.allowPageEditing && !filtered
                               ? _ReorderDragStartListener(
                                   key: ValueKey(index),
                                   index: index,
@@ -1568,6 +1605,14 @@ class _PageSelectionBar extends StatelessWidget {
           tooltip: pdfL10n(context).thumbCutSelectedPages,
           onPressed: () => controller.cutSelectedPages(),
         ),
+        if (controller.selectedPageCount > 1)
+          _action(
+            key: 'pdf-thumbnail-arrange-selected',
+            icon: Icons.swap_vert,
+            tooltip: pdfL10n(context).thumbArrangePages,
+            onPressed: () =>
+                unawaited(arrangePagesInteractively(context, controller)),
+          ),
       ],
       if (onExportPages != null)
         _action(
@@ -1666,6 +1711,25 @@ int _spreadFirstPage(int spread, bool coverPage) =>
 bool _isLeftSpreadPage(int index, bool coverPage) =>
     coverPage ? index.isOdd : index.isEven;
 
+/// The page [delta] tiles on from [base] in a panel of [count] pages - over
+/// the pages [viewer]'s page filter shows, so arrow keys never land on a page
+/// the panel has no tile for. Stops at the last shown page in that direction.
+int _steppedShownPage(
+    PdfViewerController viewer, int base, int delta, int count) {
+  if (!viewer.hasPageFilter || delta == 0) {
+    return (base + delta).clamp(0, count - 1).toInt();
+  }
+  final step = delta.sign;
+  var remaining = delta.abs();
+  var target = base;
+  for (var i = base + step; i >= 0 && i < count; i += step) {
+    if (!viewer.isPageVisible(i)) continue;
+    target = i;
+    if (--remaining == 0) break;
+  }
+  return target;
+}
+
 /// Every spread of a [pageCount]-page facing layout, as (first, last) page
 /// indices - equal for a page standing alone.
 List<(int, int)> _spreadsOf(int pageCount, {required bool coverPage}) {
@@ -1682,15 +1746,7 @@ List<(int, int)> _spreadsOf(int pageCount, {required bool coverPage}) {
   ];
 }
 
-enum _PageAction { paste, insert, export, split }
-
-const _densePopupMenuHeight = 34.0;
-
-TextStyle? _densePopupTextStyle(BuildContext context, {Color? color}) =>
-    Theme.of(context).textTheme.labelMedium?.copyWith(
-          color: color,
-          height: 1.1,
-        );
+enum _PageAction { paste, insert, arrange, export, split }
 
 /// The thumbnail strip's page-document actions: insert the pages of
 /// another PDF (after the current page) and export a page range to a
@@ -1727,7 +1783,7 @@ class _PageActionsButton extends StatelessWidget {
     // scroll there so the reader sees what landed
     final pastedAt = viewerController.currentPage + 1;
     if (controller.pastePages(at: pastedAt)) {
-      unawaited(_jumpToInsertedPage(viewerController, pastedAt));
+      unawaited(jumpToInsertedPage(viewerController, pastedAt));
     }
   }
 
@@ -1741,7 +1797,7 @@ class _PageActionsButton extends StatelessWidget {
         currentPage: viewerController.currentPage,
       );
       if (inserted != null) {
-        unawaited(_jumpToInsertedPage(viewerController, inserted.pages.first));
+        unawaited(jumpToInsertedPage(viewerController, inserted.pages.first));
       }
       return;
     }
@@ -1758,7 +1814,7 @@ class _PageActionsButton extends StatelessWidget {
       // The structural revision keeps the old reading position by default;
       // this explicit Insert action reveals the newly imported pages once the
       // rebuilt list has its new metrics.
-      unawaited(_jumpToInsertedPage(viewerController, insertedAt));
+      unawaited(jumpToInsertedPage(viewerController, insertedAt));
     } catch (_) {
       // a non-PDF, corrupt, or password-protected file can't be opened -
       // tell the user rather than failing silently
@@ -1827,6 +1883,8 @@ class _PageActionsButton extends StatelessWidget {
             _paste();
           case _PageAction.insert:
             _insert(context);
+          case _PageAction.arrange:
+            unawaited(arrangePagesInteractively(context, controller));
           case _PageAction.export:
             _export(context);
           case _PageAction.split:
@@ -1838,36 +1896,44 @@ class _PageActionsButton extends StatelessWidget {
           PopupMenuItem(
             key: const ValueKey('pdf-thumbnail-paste-pages'),
             value: _PageAction.paste,
-            height: _densePopupMenuHeight,
+            height: densePopupMenuHeight,
             child: Text(
               pdfL10n(context)
                   .thumbPastePages(controller.pageClipboard.pageCount),
-              style: _densePopupTextStyle(context),
+              style: densePopupTextStyle(context),
             ),
           ),
         if (canInsert)
           PopupMenuItem(
             key: const ValueKey('pdf-thumbnail-insert-pdf'),
             value: _PageAction.insert,
-            height: _densePopupMenuHeight,
+            height: densePopupMenuHeight,
             child: Text(pdfL10n(context).thumbInsertPdf,
-                style: _densePopupTextStyle(context)),
+                style: densePopupTextStyle(context)),
+          ),
+        if (allowPageEditing && controller.document.pageCount > 1)
+          PopupMenuItem(
+            key: const ValueKey('pdf-thumbnail-arrange-pages'),
+            value: _PageAction.arrange,
+            height: densePopupMenuHeight,
+            child: Text(pdfL10n(context).thumbArrangePages,
+                style: densePopupTextStyle(context)),
           ),
         if (onSplitPages != null)
           PopupMenuItem(
             key: const ValueKey('pdf-thumbnail-split-pages'),
             value: _PageAction.split,
-            height: _densePopupMenuHeight,
+            height: densePopupMenuHeight,
             child: Text(pdfL10n(context).splitTitle,
-                style: _densePopupTextStyle(context)),
+                style: densePopupTextStyle(context)),
           ),
         if (canExport)
           PopupMenuItem(
             key: const ValueKey('pdf-thumbnail-export-pages'),
             value: _PageAction.export,
-            height: _densePopupMenuHeight,
+            height: densePopupMenuHeight,
             child: Text(pdfL10n(context).thumbExportPagesEllipsis,
-                style: _densePopupTextStyle(context)),
+                style: densePopupTextStyle(context)),
           ),
       ],
     );
@@ -2076,6 +2142,21 @@ class _PdfThumbnailViewState extends State<PdfThumbnailView>
     // page would compete equally; scroll position drives which render first
     _scroll.addListener(_onScroll);
     _attachDrop(widget.fileDropController);
+    _visiblePages = widget.viewerController.visiblePages;
+    widget.viewerController.addListener(_onViewerFilter);
+  }
+
+  /// The viewer's page filter the grid last built with - see
+  /// [PdfViewerController.visiblePages].
+  Set<int>? _visiblePages;
+
+  /// Rebuilds when the viewer's page filter changes, and only then: viewer
+  /// scrolling repaints the per-tile viewport indicators alone.
+  void _onViewerFilter() {
+    final pages = widget.viewerController.visiblePages;
+    if (identical(pages, _visiblePages)) return;
+    _visiblePages = pages;
+    if (mounted) setState(() {});
   }
 
   @override
@@ -2084,6 +2165,11 @@ class _PdfThumbnailViewState extends State<PdfThumbnailView>
     if (!identical(old.fileDropController, widget.fileDropController)) {
       _detachDrop(old.fileDropController);
       _attachDrop(widget.fileDropController);
+    }
+    if (!identical(old.viewerController, widget.viewerController)) {
+      old.viewerController.removeListener(_onViewerFilter);
+      widget.viewerController.addListener(_onViewerFilter);
+      _visiblePages = widget.viewerController.visiblePages;
     }
     if (!identical(old.controller.preferences, _preferences)) {
       old.controller.preferences.removeListener(_onPreferences);
@@ -2099,6 +2185,7 @@ class _PdfThumbnailViewState extends State<PdfThumbnailView>
   @override
   void dispose() {
     _detachDrop(widget.fileDropController);
+    widget.viewerController.removeListener(_onViewerFilter);
     _preferences.removeListener(_onPreferences);
     HardwareKeyboard.instance.removeHandler(_onKeyEvent);
     // the cache belongs to the session, not this grid - only withdraw its
@@ -2419,7 +2506,8 @@ class _PdfThumbnailViewState extends State<PdfThumbnailView>
   void _moveKeyboardSelection(int delta) {
     final count = widget.controller.document.pageCount;
     if (count == 0) return;
-    final target = (_keyboardBase() + delta).clamp(0, count - 1).toInt();
+    final target = _steppedShownPage(
+        widget.viewerController, _keyboardBase(), delta, count);
     _focusPage(target);
     if (HardwareKeyboard.instance.isShiftPressed) {
       widget.controller.selectPageRange(target);
@@ -2632,6 +2720,8 @@ class _PdfThumbnailViewState extends State<PdfThumbnailView>
                   final dropIndex = widget.fileDropController
                       ?.indicatorIndexFor(_dropResolver);
                   final rtl = Directionality.of(context) == TextDirection.rtl;
+                  // the pages the viewer's filter hides have no cell
+                  final filtered = widget.viewerController.hasPageFilter;
                   return Column(
                     children: [
                       // header: title, the tile-size control, and the page-actions menu
@@ -2698,86 +2788,94 @@ class _PdfThumbnailViewState extends State<PdfThumbnailView>
                                     for (var i = 0;
                                         i < controller.document.pageCount;
                                         i++)
-                                      KeyedSubtree(
-                                        key: _tileKeys[i] ??= GlobalKey(),
-                                        // always present (offset zero at
-                                        // rest) so a slide starting never
-                                        // remounts the cell
-                                        child: AnimatedBuilder(
-                                          animation: _reorderSlide,
-                                          builder: (context, child) =>
-                                              Transform.translate(
-                                            offset: _slideOffset(i),
-                                            child: child,
-                                          ),
-                                          child: SizedBox(
-                                            key: ValueKey(
-                                                'pdf-thumbnail-grid-cell-$i'),
-                                            width: tileWidth,
-                                            child: _GridPageCell(
-                                              controller: controller,
-                                              viewerController:
-                                                  widget.viewerController,
-                                              pageIndex: i,
-                                              pageColor: widget.pageColor,
-                                              showAnnotations:
-                                                  widget.showAnnotations,
-                                              hiddenAnnotationSubtypes: widget
-                                                  .hiddenAnnotationSubtypes,
-                                              allowPageEditing:
-                                                  widget.allowPageEditing,
-                                              onExportPages:
-                                                  widget.onExportPages,
-                                              pageMenuActionsBuilder:
-                                                  widget.pageMenuActionsBuilder,
-                                              pageThumbnailOverlayBuilder: widget
-                                                  .pageThumbnailOverlayBuilder,
-                                              cache: _cache,
-                                              // the tile pads ~21px around the thumbnail
-                                              tileWidth: tileWidth - 21,
-                                              renderWorker: widget.renderWorker,
-                                              onActivatePage: _openPage,
-                                              inRangePreview:
-                                                  rangePreview.contains(i),
-                                              showPasteIndicator:
-                                                  pasteInsertionPage == i,
-                                              reversed: rtl,
-                                              dropEdge: _reorderMark != null
-                                                  ? (_reorderMark!.page == i
-                                                      ? _reorderMark!.edge
-                                                      : null)
-                                                  : _tileDropEdge(
-                                                      dropIndex,
-                                                      i,
-                                                      controller
-                                                          .document.pageCount,
-                                                      Axis.horizontal,
-                                                      reversed: rtl,
-                                                    ),
-                                              showPageActions:
-                                                  !pdfPanelControlsRevealOnHover() ||
-                                                      _hoverPage == i,
-                                              onHover: (hovering) =>
-                                                  _setHover(i, hovering),
-                                              onFocusPage: _focusPage,
-                                              dimmed: _dragPage != null &&
-                                                  i != _dragPage &&
-                                                  controller.isPageSelected(
-                                                      _dragPage!) &&
-                                                  controller.isPageSelected(i),
-                                              onDragStarted: () =>
-                                                  setState(() => _dragPage = i),
-                                              onDragEnded: () {
-                                                if (mounted) {
-                                                  setState(
-                                                      () => _dragPage = null);
-                                                  _endReorderDrag();
-                                                }
-                                              },
+                                      // the viewer's page filter hides a
+                                      // page here too
+                                      if (!filtered ||
+                                          widget.viewerController
+                                              .isPageVisible(i))
+                                        KeyedSubtree(
+                                          key: _tileKeys[i] ??= GlobalKey(),
+                                          // always present (offset zero at
+                                          // rest) so a slide starting never
+                                          // remounts the cell
+                                          child: AnimatedBuilder(
+                                            animation: _reorderSlide,
+                                            builder: (context, child) =>
+                                                Transform.translate(
+                                              offset: _slideOffset(i),
+                                              child: child,
+                                            ),
+                                            child: SizedBox(
+                                              key: ValueKey(
+                                                  'pdf-thumbnail-grid-cell-$i'),
+                                              width: tileWidth,
+                                              child: _GridPageCell(
+                                                controller: controller,
+                                                viewerController:
+                                                    widget.viewerController,
+                                                pageIndex: i,
+                                                pageColor: widget.pageColor,
+                                                showAnnotations:
+                                                    widget.showAnnotations,
+                                                hiddenAnnotationSubtypes: widget
+                                                    .hiddenAnnotationSubtypes,
+                                                allowPageEditing:
+                                                    widget.allowPageEditing,
+                                                onExportPages:
+                                                    widget.onExportPages,
+                                                pageMenuActionsBuilder: widget
+                                                    .pageMenuActionsBuilder,
+                                                pageThumbnailOverlayBuilder: widget
+                                                    .pageThumbnailOverlayBuilder,
+                                                cache: _cache,
+                                                // the tile pads ~21px around the thumbnail
+                                                tileWidth: tileWidth - 21,
+                                                renderWorker:
+                                                    widget.renderWorker,
+                                                onActivatePage: _openPage,
+                                                reorderable: !filtered,
+                                                inRangePreview:
+                                                    rangePreview.contains(i),
+                                                showPasteIndicator:
+                                                    pasteInsertionPage == i,
+                                                reversed: rtl,
+                                                dropEdge: _reorderMark != null
+                                                    ? (_reorderMark!.page == i
+                                                        ? _reorderMark!.edge
+                                                        : null)
+                                                    : _tileDropEdge(
+                                                        dropIndex,
+                                                        i,
+                                                        controller
+                                                            .document.pageCount,
+                                                        Axis.horizontal,
+                                                        reversed: rtl,
+                                                      ),
+                                                showPageActions:
+                                                    !pdfPanelControlsRevealOnHover() ||
+                                                        _hoverPage == i,
+                                                onHover: (hovering) =>
+                                                    _setHover(i, hovering),
+                                                onFocusPage: _focusPage,
+                                                dimmed: _dragPage != null &&
+                                                    i != _dragPage &&
+                                                    controller.isPageSelected(
+                                                        _dragPage!) &&
+                                                    controller
+                                                        .isPageSelected(i),
+                                                onDragStarted: () => setState(
+                                                    () => _dragPage = i),
+                                                onDragEnded: () {
+                                                  if (mounted) {
+                                                    setState(
+                                                        () => _dragPage = null);
+                                                    _endReorderDrag();
+                                                  }
+                                                },
+                                              ),
                                             ),
                                           ),
                                         ),
-                                      ),
                                   ],
                                 ),
                               ),
@@ -2900,6 +2998,7 @@ class _GridPageCell extends StatefulWidget {
     required this.renderWorker,
     this.onActivatePage,
     this.activateOnTap = false,
+    this.reorderable = true,
     required this.dimmed,
     required this.onDragStarted,
     required this.onDragEnded,
@@ -2940,6 +3039,11 @@ class _GridPageCell extends StatefulWidget {
   /// opens a page on double-click; the strip's spread rows keep tap-to-jump.
   final void Function(int pageIndex)? onActivatePage;
   final bool activateOnTap;
+
+  /// Whether the cell can be dragged to reorder (with [allowPageEditing]).
+  /// Off while the viewer's page filter hides pages: a drop between two shown
+  /// pages could not say where among the hidden ones the page belongs.
+  final bool reorderable;
   final bool dimmed;
   final VoidCallback onDragStarted;
   final VoidCallback onDragEnded;
@@ -3004,7 +3108,7 @@ class _GridPageCellState extends State<_GridPageCell> {
   @override
   Widget build(BuildContext context) {
     final tile = _tile();
-    if (!widget.allowPageEditing) return tile;
+    if (!widget.allowPageEditing || !widget.reorderable) return tile;
 
     final draggable = AnimatedOpacity(
       key: ValueKey('pdf-thumbnail-grid-reorder-companion-${widget.pageIndex}'),
@@ -3399,7 +3503,7 @@ class _PageTileState extends State<_PageTile> {
       // on the strip's selection when this tile belongs to it
       onSecondaryTapUp: (details) {
         onFocusPage?.call(pageIndex);
-        _showPageTileMenu(
+        showPageTileMenu(
           context: context,
           position: details.globalPosition,
           controller: controller,
@@ -3713,265 +3817,6 @@ class _InsertionMarker extends StatelessWidget {
     );
   }
 }
-
-/// The page actions a thumbnail's right-click (secondary tap) menu offers.
-enum _PageTileAction {
-  rotateLeft,
-  rotateRight,
-  rotate180,
-  resize,
-  duplicate,
-  copy,
-  cut,
-  paste,
-  insertBefore,
-  insertAfter,
-  export,
-  delete,
-}
-
-/// Shows the thumbnail context menu at [position] (global coordinates) for
-/// the page right-clicked. When that page is already part of a multi-page
-/// strip selection the actions span the whole selection; otherwise the
-/// menu first selects just that page (so its target is unambiguous), then
-/// acts on it alone. Resolves when the menu closes, after the picked
-/// action ran.
-///
-/// [allowPageEditing] gates the structural entries (rotate, resize,
-/// duplicate, insert, delete); [onExportPages] gates Export - each is omitted when
-/// unavailable, so a read-only strip with no export handler never opens a
-/// menu at all.
-Future<void> _showPageTileMenu({
-  required BuildContext context,
-  required Offset position,
-  required PdfEditingController controller,
-  required PdfViewerController viewerController,
-  required int pageIndex,
-  required bool allowPageEditing,
-  required void Function(Uint8List bytes)? onExportPages,
-  PdfPageMenuActionsBuilder? pageMenuActionsBuilder,
-}) async {
-  final canExport = onExportPages != null;
-  if (!allowPageEditing && !canExport && pageMenuActionsBuilder == null) {
-    return;
-  }
-  // right-clicking a tile that isn't already selected selects just it (a
-  // right-click on a tile that is part of a multi-selection keeps the
-  // selection), so the pages the menu acts on always include this one
-  if (!controller.isPageSelected(pageIndex)) controller.selectPage(pageIndex);
-  final targets = controller.selectedPages;
-  final multi = targets.length > 1;
-  final pageCount = controller.document.pageCount;
-  final l10n = pdfL10n(context);
-  // "Duplicate page" / "Export 3 pages" - the verb's object reflects how
-  // many pages the action spans (each verb is its own ICU plural)
-  final count = targets.length;
-  final hostActions = pageMenuActionsBuilder?.call(
-          context, pageIndex, List.unmodifiable(targets)) ??
-      const <PdfPageMenuAction>[];
-
-  // Object-typed so the host's entries (picked as their PdfPageMenuAction)
-  // share the menu with the built-in _PageTileAction rows
-  final items = <PdfMenuEntry<Object>>[
-    if (allowPageEditing) ...[
-      _pageMenuRow(context, _PageTileAction.rotateLeft,
-          tileKey: 'pdf-thumbnail-menu-rotate-left',
-          icon: Icons.rotate_left,
-          label: l10n.thumbRotateLeft),
-      _pageMenuRow(context, _PageTileAction.rotateRight,
-          tileKey: 'pdf-thumbnail-menu-rotate-right',
-          icon: Icons.rotate_right,
-          label: l10n.thumbRotateRight),
-      _pageMenuRow(context, _PageTileAction.rotate180,
-          tileKey: 'pdf-thumbnail-menu-rotate-180',
-          icon: Icons.cached,
-          label: l10n.thumbRotate180),
-      _pageMenuRow(context, _PageTileAction.resize,
-          tileKey: 'pdf-thumbnail-menu-resize',
-          icon: Icons.aspect_ratio,
-          label: l10n.thumbResizePages(count)),
-      _pageMenuRow(context, _PageTileAction.duplicate,
-          tileKey: 'pdf-thumbnail-menu-duplicate',
-          icon: Icons.copy_all_outlined,
-          label: l10n.thumbDuplicatePages(count)),
-      // copy/cut fill the shared page clipboard (cross-tab); paste drops
-      // its pages after the right-clicked page. Cut can't empty the
-      // document, so it dims when it would take every page.
-      _pageMenuRow(context, _PageTileAction.copy,
-          tileKey: 'pdf-thumbnail-menu-copy',
-          icon: Icons.copy_outlined,
-          label: l10n.thumbCopyPages(count)),
-      _pageMenuRow(context, _PageTileAction.cut,
-          tileKey: 'pdf-thumbnail-menu-cut',
-          icon: Icons.content_cut,
-          label: l10n.thumbCutPages(count),
-          enabled: multi ? targets.length < pageCount : pageCount > 1),
-      _pageMenuRow(context, _PageTileAction.paste,
-          tileKey: 'pdf-thumbnail-menu-paste',
-          icon: Icons.content_paste,
-          label: l10n.thumbPastePages(controller.pageClipboard.pageCount),
-          enabled: controller.hasPageClipboard),
-      // insert is relative to the right-clicked page - a single insertion
-      // point - so it stays singular even under a multi-selection
-      _pageMenuRow(context, _PageTileAction.insertBefore,
-          tileKey: 'pdf-thumbnail-menu-insert-before',
-          icon: Icons.vertical_align_top,
-          label: l10n.thumbInsertBlankBefore),
-      _pageMenuRow(context, _PageTileAction.insertAfter,
-          tileKey: 'pdf-thumbnail-menu-insert-after',
-          icon: Icons.vertical_align_bottom,
-          label: l10n.thumbInsertBlankAfter),
-    ],
-    for (final action in hostActions) _hostPageMenuRow(context, action),
-    if (canExport)
-      _pageMenuRow(context, _PageTileAction.export,
-          tileKey: 'pdf-thumbnail-menu-export',
-          icon: Icons.file_download_outlined,
-          label: l10n.thumbExportPagesMenu(count)),
-    if (allowPageEditing)
-      _pageMenuRow(context, _PageTileAction.delete,
-          tileKey: 'pdf-thumbnail-menu-delete',
-          icon: Icons.delete_outline,
-          label: l10n.thumbDeletePages(count),
-          // a document must keep at least one page
-          enabled: multi ? targets.length < pageCount : pageCount > 1),
-  ];
-  if (items.isEmpty) return;
-
-  final picked = await PdfEditorPresenter.of(context).menu(
-    context,
-    PdfMenuRequest<Object>.at(position, entries: items),
-  );
-  switch (picked) {
-    case null:
-      return;
-    case PdfPageMenuAction(:final onSelected):
-      onSelected();
-    case _PageTileAction.rotateLeft:
-      controller.rotatePages(targets, -90);
-    case _PageTileAction.rotateRight:
-      controller.rotatePages(targets, 90);
-    case _PageTileAction.rotate180:
-      controller.rotatePages(targets, 180);
-    case _PageTileAction.resize:
-      // seeded with the right-clicked page's size as displayed
-      final page = controller.document.page(pageIndex);
-      final size = PdfPageRenderer.pageSize(page, rotation: page.rotation);
-      if (!context.mounted) return;
-      final request = await showPdfPageResizeDialog(
-        context,
-        width: size.width,
-        height: size.height,
-        pageCount: targets.length,
-      );
-      if (request == null) return;
-      controller.resizePages(targets, request.width, request.height,
-          mode: request.mode);
-    case _PageTileAction.duplicate:
-      controller.duplicatePages(targets);
-    case _PageTileAction.copy:
-      controller.copyPages(targets);
-    case _PageTileAction.cut:
-      controller.cutPages(targets);
-    case _PageTileAction.paste:
-      final pastedAt = pageIndex + 1;
-      if (controller.pastePages(at: pastedAt)) {
-        unawaited(_jumpToInsertedPage(viewerController, pastedAt));
-      }
-    case _PageTileAction.insertBefore:
-      controller.addBlankPage(at: pageIndex);
-    case _PageTileAction.insertAfter:
-      final insertedPage = pageIndex + 1;
-      controller.addBlankPage(at: insertedPage);
-      unawaited(_jumpToInsertedPage(viewerController, insertedPage));
-    case _PageTileAction.export:
-      onExportPages?.call(controller.exportPages(targets));
-    case _PageTileAction.delete:
-      controller.removeSelectedPages();
-  }
-}
-
-Future<void> _jumpToInsertedPage(
-  PdfViewerController viewerController,
-  int pageIndex,
-) async {
-  // The controller notification first rebuilds the viewer with the new page
-  // list and restores its existing reading anchor. Navigate on the following
-  // frame, after both the new list metrics and that restoration have landed,
-  // so this deliberate reveal of the inserted page wins. `endOfFrame`
-  // schedules a frame when idle and avoids leaving a test-host timer behind.
-  await SchedulerBinding.instance.endOfFrame;
-  await SchedulerBinding.instance.endOfFrame;
-  await viewerController.jumpToPage(pageIndex);
-}
-
-/// A host [PdfPageMenuAction] as a dense menu row matching [_pageMenuRow];
-/// picking it resolves the menu to the action itself.
-PdfMenuItem<Object> _hostPageMenuRow(
-  BuildContext context,
-  PdfPageMenuAction action,
-) {
-  final enabled = action.enabled;
-  final icon = action.icon;
-  final key = action.key;
-  final disabledColor = Theme.of(context).disabledColor;
-  return PdfMenuItem<Object>(
-    // ValueKey<String> exactly: the presenter reads the key back only from
-    // that type (a ValueKey<String?> is silently dropped)
-    key: key == null ? null : ValueKey<String>(key),
-    value: action,
-    label: action.label,
-    icon: icon,
-    enabled: enabled,
-    height: _densePopupMenuHeight,
-    child: Row(children: [
-      if (icon != null)
-        Icon(icon, size: 16, color: enabled ? null : disabledColor)
-      else
-        const SizedBox(width: 16),
-      const SizedBox(width: 8),
-      Flexible(
-        child: Text(
-          action.label,
-          overflow: TextOverflow.ellipsis,
-          style: _densePopupTextStyle(context,
-              color: enabled ? null : disabledColor),
-        ),
-      ),
-    ]),
-  );
-}
-
-PdfMenuItem<_PageTileAction> _pageMenuRow(
-  BuildContext context,
-  _PageTileAction action, {
-  required String tileKey,
-  required IconData icon,
-  required String label,
-  bool enabled = true,
-}) =>
-    PdfMenuItem<_PageTileAction>(
-      key: ValueKey(tileKey),
-      value: action,
-      label: label,
-      icon: icon,
-      enabled: enabled,
-      height: _densePopupMenuHeight,
-      child: Row(children: [
-        // PopupMenuItem dims only its text when disabled; match it on the icon
-        Icon(icon,
-            size: 16, color: enabled ? null : Theme.of(context).disabledColor),
-        const SizedBox(width: 8),
-        Flexible(
-          child: Text(
-            label,
-            overflow: TextOverflow.ellipsis,
-            style: _densePopupTextStyle(context,
-                color: enabled ? null : Theme.of(context).disabledColor),
-          ),
-        ),
-      ]),
-    );
 
 /// Renders a page to a tile-resolution bitmap, served from the session's
 /// shared [PdfThumbnailCache] and keyed by the page's render stamp - an

@@ -249,16 +249,27 @@ class PdfBandedTranscript {
     final orders = picked.keys.toList()..sort();
     final scratch = <PdfRenderCommand>[picked[orders.first]!.command];
     var replayed = 0;
+    var open = false;
+    PdfRegionClipState? activeClips;
+    PdfBlendMode? activeBlend;
     for (final order in orders) {
       final unit = picked[order]!;
-      canvas.save();
-      device.setBlendMode(unit.blendMode);
-      unit.clips?.replay(device);
+      if (!open || !identical(unit.clips, activeClips)) {
+        if (open) canvas.restore();
+        canvas.save();
+        unit.clips?.replay(device);
+        open = true;
+        activeClips = unit.clips;
+      }
+      if (activeBlend != unit.blendMode) {
+        device.setBlendMode(unit.blendMode);
+        activeBlend = unit.blendMode;
+      }
       scratch[0] = unit.command;
       replayCommands(scratch, device);
-      canvas.restore();
       replayed++;
     }
+    if (open) canvas.restore();
     return replayed;
   }
 }

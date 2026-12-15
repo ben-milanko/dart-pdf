@@ -19,8 +19,13 @@
 //     through the workspace packages and their pub dependencies. It stops at
 //     the Flutter SDK's own libraries (package:flutter/widgets.dart importing
 //     cupertino internals is the SDK's business) and allows exactly one known
-//     edge: the generated localizations under lib/l10n/ importing
-//     package:flutter_localizations, which pulls in flutter/material.
+//     edge: the generated localizations under lib/l10n/ importing their
+//     delegates. Before Flutter 3.50.2 gen-l10n imported
+//     package:flutter_localizations (which pulls in flutter/material); since
+//     then, in a package that depends on material_ui, it imports
+//     `package:material_ui/material_ui.dart show GlobalMaterialLocalizations`
+//     (cupertino_ui likewise). That import is not a design-library importer
+//     for (a) either; anything more from those libraries still is.
 //
 // (c) Raw component counters, over the editor's and the printing package's
 //     lib/ (outside the editor's lib/src/design/ and lib/src/legacy/): uses
@@ -157,6 +162,24 @@ bool isDesignUri(String uri) =>
     uri.startsWith('package:material_ui/') ||
     uri.startsWith('package:cupertino_ui/');
 
+/// What gen-l10n (Flutter 3.50.2+) imports from a standalone UI package: the
+/// localization delegates and nothing else.
+const l10nDelegateImports = {
+  'package:material_ui/material_ui.dart': {'GlobalMaterialLocalizations'},
+  'package:cupertino_ui/cupertino_ui.dart': {'GlobalCupertinoLocalizations'},
+};
+
+/// Whether the directive `uri show show` in the file at [path] is the
+/// generated localizations' delegate import (see (b) above).
+bool isL10nDelegateImport(String path, String uri, Set<String>? show) {
+  final delegates = l10nDelegateImports[uri];
+  return delegates != null &&
+      show != null &&
+      show.isNotEmpty &&
+      delegates.containsAll(show) &&
+      _isGeneratedL10n(path);
+}
+
 void main(List<String> args) {
   final update = args.contains('--update-baseline');
   if (!File('pubspec.yaml').existsSync()) {
@@ -261,8 +284,12 @@ ScanResult scan(String root, PackageResolver resolver) {
     if (!dir.existsSync()) continue;
     for (final file in _dartFiles(dir)) {
       final rel = _relative(root, file.path);
-      final uris = directiveUris(file.readAsStringSync());
-      if (uris.any(isDesignUri)) importers.add(rel);
+      final found = directives(file.readAsStringSync());
+      final uris = [for (final d in found) d.uri];
+      if (found.any((d) =>
+          isDesignUri(d.uri) && !isL10nDelegateImport(rel, d.uri, d.show))) {
+        importers.add(rel);
+      }
       problems.addAll(checkLegacyImports(rel, uris));
     }
   }
@@ -367,6 +394,7 @@ List<String> checkClosure(String root, String entry, PackageResolver resolver) {
     final file = File(path);
     if (!file.existsSync()) continue;
     for (final (:uri, :show) in directives(file.readAsStringSync())) {
+      if (isL10nDelegateImport(path, uri, show)) continue;
       if (isDesignUri(uri)) {
         problems.add('$entry must stay Material-free, but '
             '${chain(path).join(' -> ')} imports $uri'

@@ -67,6 +67,18 @@
       "params": { "targetPage": 0, "earlyPrefixMin": 262144 },
       "note": "Cold-open first-content on a ~270k-op/~450KB-content dense diagram: the #527 bounded-early-prefix BASELINE. A/B vs open-diagram-progressive for the #564 reveal (earlyPrefixMin lowered so this just-under-512KB page engages both)."
     },
+    "open-line-art": {
+      "kind": "open",
+      "pdf": "test_corpora/dartpdf/line-art-scan-1p.pdf",
+      "params": { "targetPage": 0 },
+      "note": "Cold-open first-content on a raster-to-vector scan: one A3 page of ~320k hairline `m l S` strokes, one per pixel run. Every stroke used to be its own render command, codec record, replay step and raster draw; the interpreter now merges hairline runs."
+    },
+    "zoom-line-art": {
+      "kind": "scroll",
+      "pdf": "test_corpora/dartpdf/line-art-scan-1p.pdf",
+      "params": { "passes": 1, "fast": 0, "maxPages": 1, "zoom": 2 },
+      "note": "Deep-zoom settle cycles on the same scan: detail-patch replay and viewport culling over the merged hairline runs (each a narrow column band)."
+    },
     "open-diagram-progressive": {
       "kind": "open",
       "pdf": "test_corpora/dartpdf/diagram-dense-3p.pdf",

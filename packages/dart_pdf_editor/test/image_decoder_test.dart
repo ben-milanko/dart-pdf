@@ -8,6 +8,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:pdf_cos/pdf_cos.dart';
 import 'package:dart_pdf_editor/src/canvas_device.dart';
 import 'package:dart_pdf_editor/src/image_decoder.dart';
+import 'package:dart_pdf_editor/src/image_readback.dart';
 import 'package:pdf_document/pdf_document.dart';
 import 'package:pdf_graphics/pdf_graphics.dart';
 import 'package:pdf_test_fixtures/pdf_test_fixtures.dart';
@@ -195,6 +196,87 @@ void main() {
       }
     });
   });
+
+  // LibreOffice exports a transparent PNG as a DCT colour base under a soft
+  // mask written with /Decode [1 0]: sample 0 is opaque. Reading the samples
+  // raw painted each icon as its matte with the artwork punched out.
+  for (final dctMask in [false, true]) {
+    testWidgets(
+        'an inverted /SMask (/Decode [1 0]) under a JPEG base '
+        '(DCT mask: $dctMask)', (tester) async {
+      await tester.runAsync(() async {
+        // Left half sample 0 (opaque once inverted), right half 255.
+        final samples = Uint8List.fromList([
+          for (var y = 0; y < 8; y++)
+            for (var x = 0; x < 8; x++) x < 4 ? 0 : 255,
+        ]);
+        final CosStream smask;
+        if (dctMask) {
+          final gray = img.Image(width: 8, height: 8);
+          for (final pixel in gray) {
+            final value = samples[pixel.y * 8 + pixel.x];
+            pixel
+              ..r = value
+              ..g = value
+              ..b = value;
+          }
+          smask = CosStream(
+            CosDictionary({
+              'Width': const CosInteger(8),
+              'Height': const CosInteger(8),
+              'BitsPerComponent': const CosInteger(8),
+              'ColorSpace': const CosName('DeviceGray'),
+              'Filter': const CosName('DCTDecode'),
+              'Decode': CosArray([const CosInteger(1), const CosInteger(0)]),
+            }),
+            Uint8List.fromList(img.encodeJpg(gray, quality: 100)),
+          );
+        } else {
+          smask = CosStream(
+            CosDictionary({
+              'Width': const CosInteger(8),
+              'Height': const CosInteger(8),
+              'BitsPerComponent': const CosInteger(8),
+              'ColorSpace': const CosName('DeviceGray'),
+              'Decode': CosArray([const CosInteger(1), const CosInteger(0)]),
+            }),
+            samples,
+          );
+        }
+        final image = CosStream(
+          CosDictionary({
+            'Width': const CosInteger(8),
+            'Height': const CosInteger(8),
+            'BitsPerComponent': const CosInteger(8),
+            'ColorSpace': const CosName('DeviceRGB'),
+            'Filter': const CosName('DCTDecode'),
+            'SMask': smask,
+          }),
+          buildTestJpeg(),
+        );
+        final request = req(image);
+        final images = await decodeImages(cos, [request]);
+        // Draw it, so a mask kept as a GPU companion is judged too.
+        final recorder = ui.PictureRecorder();
+        CanvasPdfDevice(ui.Canvas(recorder)..scale(8, 8), images: images)
+            .drawImage(request);
+        final picture = recorder.endRecording();
+        final rendered = await picture.toImage(8, 8);
+        final pixels = await pixelsOf(rendered);
+        for (var y = 1; y < 7; y++) {
+          expect(pixels[(y * 8 + 1) * 4 + 3], greaterThan(240),
+              reason: 'row $y left half is opaque');
+          expect(pixels[(y * 8 + 6) * 4 + 3], lessThan(15),
+              reason: 'row $y right half is transparent');
+        }
+        rendered.dispose();
+        picture.dispose();
+        for (final image in images.values) {
+          disposePdfDecodedImage(image);
+        }
+      });
+    });
+  }
 
   testWidgets('an accelerated grayscale DCT mask stays on the GPU path',
       (tester) async {
@@ -941,6 +1023,51 @@ void main() {
       expect(pixels[1], greaterThan(200));
       expect(pixels[2], greaterThan(200));
       expect(pixels[3], 255);
+    });
+  });
+
+  testWidgets('the raster-thread readback leaves JPEG post-processing exact',
+      (tester) async {
+    await tester.runAsync(() async {
+      // /Decode and a color key both read the engine-decoded JPEG back; on
+      // Windows/Linux that goes through the raster copy (#1353, #1369).
+      CosStream jpeg() => CosStream(
+            CosDictionary({
+              'Width': const CosInteger(8),
+              'Height': const CosInteger(8),
+              'BitsPerComponent': const CosInteger(8),
+              'ColorSpace': const CosName('DeviceRGB'),
+              'Filter': const CosName('DCTDecode'),
+              'Decode': CosArray([
+                const CosInteger(1), const CosInteger(0), //
+                const CosInteger(1), const CosInteger(0),
+                const CosInteger(1), const CosInteger(0),
+              ]),
+              // Keys match raw samples (red), before /Decode inverts them.
+              'Mask': CosArray([
+                const CosInteger(200), const CosInteger(255), //
+                const CosInteger(0), const CosInteger(50),
+                const CosInteger(0), const CosInteger(50),
+              ]),
+            }),
+            buildTestJpeg(),
+          );
+      Future<Uint8List> decode({required bool rasterCopy}) async {
+        debugReadbackThroughRasterCopy = rasterCopy;
+        final image = jpeg();
+        final images = await decodeImages(cos, [req(image)]);
+        return pixelsOf(images[image]!);
+      }
+
+      try {
+        final direct = await decode(rasterCopy: false);
+        final copied = await decode(rasterCopy: true);
+        // Keyed out, so the readback really fed the post-processing.
+        expect(direct[3], 0);
+        expect(copied, equals(direct));
+      } finally {
+        debugReadbackThroughRasterCopy = null;
+      }
     });
   });
 

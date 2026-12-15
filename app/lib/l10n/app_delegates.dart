@@ -1,5 +1,7 @@
 import 'package:dart_pdf_editor/dart_pdf_editor.dart'
     show PdfEditorLocalizations;
+import 'package:dart_pdf_optimizer/dart_pdf_optimizer.dart'
+    show DartPdfOptimizerLocalizations;
 import 'package:dart_pdf_printing/l10n/dart_pdf_printing_localizations.dart';
 import 'package:flutter/widgets.dart';
 
@@ -18,5 +20,6 @@ const List<LocalizationsDelegate<dynamic>> appLocalizationsDelegates =
     <LocalizationsDelegate<dynamic>>[
   AppLocalizations.delegate,
   DartPdfPrintingLocalizations.delegate,
+  DartPdfOptimizerLocalizations.delegate,
   ...PdfEditorLocalizations.delegates,
 ];

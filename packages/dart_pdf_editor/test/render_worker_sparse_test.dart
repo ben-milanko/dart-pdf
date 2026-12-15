@@ -113,7 +113,13 @@ void main() {
       final retry = await source.rerecordWithOverprintMaxDimension(768)!;
       addTearDown(retry.dispose);
       expect(retry.commands.length, source.commands.length);
-      expect(retry.commands.length, _record(document, 0).length);
+      expect(
+        retry.commands.length,
+        compactRedundantClips(
+          _record(document, 0),
+          cropBox: document.page(0).cropBox,
+        ).length,
+      );
     });
   });
 

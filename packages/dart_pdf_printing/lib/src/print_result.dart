@@ -9,6 +9,7 @@ enum PrintDialogResult {
   handedToSystem,
 
   /// The print dialog - or the app's print preview in front of it - was
-  /// dismissed without printing. Nothing was sent to a printer.
+  /// dismissed without printing, or the user stopped the job from its
+  /// progress dialog and the backend withdrew it. Nothing is left to print.
   cancelled,
 }

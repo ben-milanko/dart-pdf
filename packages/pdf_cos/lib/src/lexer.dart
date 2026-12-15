@@ -13,53 +13,82 @@ class CosLexer {
   /// consuming raw (non-tokenized) byte ranges like stream payloads.
   int position;
 
+  // 256-entry character-class table: 0 = regular, 1 = whitespace, 2 = delimiter.
+  static final Uint8List _charClass = _buildCharClass();
+  // 256-entry hex digit table: 0..15 for valid hex digits, -1 otherwise.
+  static final Int8List _hexTable = _buildHexTable();
+
+  static Uint8List _buildCharClass() {
+    final t = Uint8List(256);
+    for (final b in const [0x00, 0x09, 0x0A, 0x0C, 0x0D, 0x20]) {
+      t[b] = 1;
+    }
+    for (final b in const [
+      0x28,
+      0x29,
+      0x3C,
+      0x3E,
+      0x5B,
+      0x5D,
+      0x7B,
+      0x7D,
+      0x2F,
+      0x25
+    ]) {
+      t[b] = 2;
+    }
+    return t;
+  }
+
+  static Int8List _buildHexTable() {
+    final t = Int8List(256)..fillRange(0, 256, -1);
+    for (var i = 0; i < 10; i++) {
+      t[0x30 + i] = i;
+    }
+    for (var i = 0; i < 6; i++) {
+      t[0x41 + i] = 10 + i;
+      t[0x61 + i] = 10 + i;
+    }
+    return t;
+  }
+
   static bool isWhitespace(int byte) =>
-      byte == 0x00 ||
-      byte == 0x09 ||
-      byte == 0x0A ||
-      byte == 0x0C ||
-      byte == 0x0D ||
-      byte == 0x20;
+      (byte & ~0xFF) == 0 && _charClass[byte] == 1;
 
   static bool isDelimiter(int byte) =>
-      byte == 0x28 ||
-      byte == 0x29 || // ( )
-      byte == 0x3C ||
-      byte == 0x3E || // < >
-      byte == 0x5B ||
-      byte == 0x5D || // [ ]
-      byte == 0x7B ||
-      byte == 0x7D || // { }
-      byte == 0x2F ||
-      byte == 0x25; // / %
+      (byte & ~0xFF) == 0 && _charClass[byte] == 2;
 
-  static bool isRegular(int byte) => !isWhitespace(byte) && !isDelimiter(byte);
+  static bool isRegular(int byte) =>
+      (byte & ~0xFF) == 0 && _charClass[byte] == 0;
 
   static bool _isDigit(int b) => b >= 0x30 && b <= 0x39;
 
   static int? hexDigit(int b) {
-    if (b >= 0x30 && b <= 0x39) return b - 0x30;
-    if (b >= 0x41 && b <= 0x46) return b - 0x41 + 10;
-    if (b >= 0x61 && b <= 0x66) return b - 0x61 + 10;
-    return null;
+    if ((b & ~0xFF) != 0) return null;
+    final v = _hexTable[b];
+    return v < 0 ? null : v;
   }
 
   void skipWhitespaceAndComments() {
-    while (position < bytes.length) {
-      final b = bytes[position];
-      if (isWhitespace(b)) {
-        position++;
+    final data = bytes;
+    final len = data.length;
+    final cls = _charClass;
+    var p = position;
+    while (p < len) {
+      final b = data[p];
+      if (cls[b] == 1) {
+        p++;
       } else if (b == 0x25) {
         // % comment runs to end of line
-        while (position < bytes.length &&
-            bytes[position] != 0x0A &&
-            bytes[position] != 0x0D) {
-          position++;
+        p++;
+        while (p < len && data[p] != 0x0A && data[p] != 0x0D) {
+          p++;
         }
       } else {
         break;
       }
     }
+    position = p;
   }
 
   /// Consumes one end-of-line sequence (CRLF, LF, or lone CR) if present.
@@ -140,16 +169,18 @@ class CosLexer {
     // Accumulate the mantissa while finding the token boundary. CAD exports
     // contain millions of coordinates; scanning each number again to parse it
     // needlessly doubles the byte walk on the tokenizer's hottest path.
+    final data = bytes;
+    final len = data.length;
     var p = start;
-    final first = bytes[p];
+    final first = data[p];
     final negative = first == 0x2D;
     if (negative || first == 0x2B) p++;
     var mantissa = 0;
     var digits = 0;
     var dot = -1;
     var valid = true;
-    while (p < bytes.length) {
-      final b = bytes[p];
+    while (p < len) {
+      final b = data[p];
       final digit = b - 0x30;
       if (digit >= 0 && digit <= 9) {
         // Eighteen decimal digits fit in int64. Longer values use the exact
@@ -172,15 +203,23 @@ class CosLexer {
 
     if (dot < 0) {
       if (valid && digits > 0 && digits <= 18) {
-        return _token(reuse, CosTokenType.integer, start,
-            negative ? -mantissa : mantissa);
+        final v = negative ? -mantissa : mantissa;
+        if (reuse != null) {
+          reuse.setInt(start, v);
+          return reuse;
+        }
+        return CosToken(CosTokenType.integer, start, v);
       }
-      final raw = String.fromCharCodes(bytes, start, p);
+      final raw = String.fromCharCodes(data, start, p);
       final value = int.tryParse(raw);
       if (value == null) {
         throw CosParseException('malformed number "$raw"', start);
       }
-      return _token(reuse, CosTokenType.integer, start, value);
+      if (reuse != null) {
+        reuse.setInt(start, value);
+        return reuse;
+      }
+      return CosToken(CosTokenType.integer, start, value);
     }
 
     // With at most 15 digits both integers in mantissa / 10^fraction are
@@ -303,45 +342,81 @@ class CosLexer {
   }
 
   CosToken _hexString(int start, CosTokenBuffer? reuse) {
-    position++; // <
-    final out = BytesBuilder();
-    int? pending;
+    final data = bytes;
+    final len = data.length;
+    final hex = _hexTable;
+    final cls = _charClass;
+    var p = position + 1; // skip '<'
+    final contentStart = p;
+    // Fast scan to count hex digits and locate '>' without allocating a
+    // 1 KB BytesBuilder for every 2-byte CID glyph or ToUnicode entry.
+    var hexCount = 0;
+    var hasWhitespace = false;
     while (true) {
-      if (position >= bytes.length) {
+      if (p >= len) {
+        position = p;
         throw CosParseException('unterminated hex string', start);
       }
-      final b = bytes[position++];
+      final b = data[p];
       if (b == 0x3E) break;
-      if (isWhitespace(b)) continue;
-      final d = hexDigit(b);
-      if (d == null) {
-        throw CosParseException('invalid hex digit in string', position - 1);
-      }
-      if (pending == null) {
-        pending = d;
+      if (hex[b] >= 0) {
+        hexCount++;
+      } else if (cls[b] == 1) {
+        hasWhitespace = true;
       } else {
-        out.addByte((pending << 4) | d);
-        pending = null;
+        position = p + 1;
+        throw CosParseException('invalid hex digit in string', p);
       }
+      p++;
     }
-    // an odd final digit is padded with zero (§7.3.4.3)
-    if (pending != null) out.addByte(pending << 4);
-    return _token(reuse, CosTokenType.hexString, start, out.takeBytes());
+    final end = p;
+    position = end + 1; // past '>'
+    final out = Uint8List((hexCount + 1) >> 1);
+    if (!hasWhitespace) {
+      var oi = 0;
+      var i = contentStart;
+      final pairEnd = end - (hexCount & 1);
+      while (i < pairEnd) {
+        out[oi++] = (hex[data[i]] << 4) | hex[data[i + 1]];
+        i += 2;
+      }
+      if (i < end) out[oi] = hex[data[i]] << 4;
+    } else {
+      var oi = 0;
+      var pending = -1;
+      for (var i = contentStart; i < end; i++) {
+        final d = hex[data[i]];
+        if (d < 0) continue;
+        if (pending < 0) {
+          pending = d;
+        } else {
+          out[oi++] = (pending << 4) | d;
+          pending = -1;
+        }
+      }
+      if (pending >= 0) out[oi] = pending << 4;
+    }
+    return _token(reuse, CosTokenType.hexString, start, out);
   }
 
   CosToken _name(int start, CosTokenBuffer? reuse) {
-    position++; // /
-    final nameStart = position;
+    final data = bytes;
+    final len = data.length;
+    final cls = _charClass;
+    var p = position + 1; // /
+    final nameStart = p;
     // Fast path: a name with no `#XX` escape is just the regular-byte run, so
     // build the string straight from the range (most names have no escapes).
-    while (position < bytes.length && isRegular(bytes[position])) {
-      if (bytes[position] == 0x23) {
+    while (p < len && cls[data[p]] == 0) {
+      if (data[p] == 0x23) {
+        position = nameStart;
         return _nameWithEscapes(start, nameStart, reuse);
       }
-      position++;
+      p++;
     }
+    position = p;
     return _token(reuse, CosTokenType.name, start,
-        String.fromCharCodes(bytes, nameStart, position));
+        String.fromCharCodes(data, nameStart, p));
   }
 
   CosToken _nameWithEscapes(int start, int nameStart, CosTokenBuffer? reuse) {
@@ -364,13 +439,16 @@ class CosLexer {
   }
 
   CosToken _keyword(int start, CosTokenBuffer? reuse) {
+    final data = bytes;
+    final len = data.length;
+    final cls = _charClass;
     var p = position;
-    while (p < bytes.length && isRegular(bytes[p])) {
+    while (p < len && cls[data[p]] == 0) {
       p++;
     }
     if (p == start) {
       throw CosParseException(
-          'unexpected byte 0x${bytes[position].toRadixString(16)}', start);
+          'unexpected byte 0x${data[position].toRadixString(16)}', start);
     }
     position = p;
     if (reuse == null) {

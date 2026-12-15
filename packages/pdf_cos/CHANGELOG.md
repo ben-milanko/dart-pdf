@@ -1,5 +1,13 @@
 # Changelog
 
+## 16.5.2
+
+- Align with the DartPDF 16.5.2 SDK release.
+
+## 16.4.0
+
+- `ContentOperationCursor.offset`: the byte offset just past the current operator, so a rewriter can splice a stream's original text instead of re-serializing it.
+
 ## 16.3.0
 
 - See the [16.3.0 migration guide](https://github.com/ben-milanko/dart-pdf/blob/main/doc/MIGRATING-16.3.0.md) for compatibility.

@@ -1,6 +1,7 @@
 import 'package:dart_pdf_editor_app/document_tab.dart';
 import 'package:dart_pdf_editor_app/form_secrets.dart';
 import 'package:dart_pdf_editor/dart_pdf_editor.dart';
+import 'package:dart_pdf_editor_secure_storage/dart_pdf_editor_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pdf_test_fixtures/pdf_test_fixtures.dart';
 import 'package:shared_preferences/shared_preferences.dart';

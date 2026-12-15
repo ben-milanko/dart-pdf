@@ -231,20 +231,40 @@ class PdfRegionReplayIndex {
       return grid.replay(region, units, commands, device);
     }
     var replayed = 0;
+    var open = false;
+    PdfRegionClipState? activeClips;
+    PdfBlendMode? activeBlend;
     for (final unit in units) {
       if (!_intersects(unit.bounds, region)) continue;
-      device.save();
-      device.setBlendMode(unit.blendMode);
-      unit.clips?.replay(device);
+      if (!open || !identical(unit.clips, activeClips)) {
+        if (open) device.restore();
+        device.save();
+        unit.clips?.replay(device);
+        open = true;
+        activeClips = unit.clips;
+      }
+      if (activeBlend != unit.blendMode) {
+        device.setBlendMode(unit.blendMode);
+        activeBlend = unit.blendMode;
+      }
       replayCommands(
         commands,
         device,
         start: unit.commandIndex,
         end: unit.endCommandIndex,
       );
-      device.restore();
-      replayed += unit.endCommandIndex - unit.commandIndex;
+      final span = unit.endCommandIndex - unit.commandIndex;
+      if (span > 1) {
+        // Multi-command units (groups/soft masks) can mutate device blend or
+        // layer state; close the scope so nothing leaks to the next unit.
+        device.restore();
+        open = false;
+        activeClips = null;
+        activeBlend = null;
+      }
+      replayed += span;
     }
+    if (open) device.restore();
     return replayed;
   }
 
@@ -296,14 +316,31 @@ class PdfRegionReplayIndex {
       return commands;
     }
     final out = <PdfRenderCommand>[];
+    var open = false;
+    PdfRegionClipState? activeClips;
+    PdfBlendMode? activeBlend;
     for (final unit in selected) {
-      out.add(const PdfSaveCommand());
-      out.add(PdfSetBlendModeCommand(unit.blendMode));
-      unit.clips?.appendCommands(out);
+      if (!open || !identical(unit.clips, activeClips)) {
+        if (open) out.add(const PdfRestoreCommand());
+        out.add(const PdfSaveCommand());
+        unit.clips?.appendCommands(out);
+        open = true;
+        activeClips = unit.clips;
+      }
+      if (activeBlend != unit.blendMode) {
+        out.add(PdfSetBlendModeCommand(unit.blendMode));
+        activeBlend = unit.blendMode;
+      }
       out.addAll(commands.getRange(unit.commandIndex, unit.endCommandIndex));
-      out.add(const PdfRestoreCommand());
-      if (out.length >= commands.length) return commands;
+      if (unit.endCommandIndex - unit.commandIndex > 1) {
+        out.add(const PdfRestoreCommand());
+        open = false;
+        activeClips = null;
+        activeBlend = null;
+      }
+      if (out.length + (open ? 1 : 0) >= commands.length) return commands;
     }
+    if (open) out.add(const PdfRestoreCommand());
     return List<PdfRenderCommand>.unmodifiable(out);
   }
 }
@@ -447,20 +484,38 @@ class PdfRegionReplayGrid {
   ) {
     final candidates = select(region, units);
     var replayed = 0;
+    var open = false;
+    PdfRegionClipState? activeClips;
+    PdfBlendMode? activeBlend;
     for (final idx in candidates) {
       final unit = units[idx];
-      device.save();
-      device.setBlendMode(unit.blendMode);
-      unit.clips?.replay(device);
+      if (!open || !identical(unit.clips, activeClips)) {
+        if (open) device.restore();
+        device.save();
+        unit.clips?.replay(device);
+        open = true;
+        activeClips = unit.clips;
+      }
+      if (activeBlend != unit.blendMode) {
+        device.setBlendMode(unit.blendMode);
+        activeBlend = unit.blendMode;
+      }
       replayCommands(
         commands,
         device,
         start: unit.commandIndex,
         end: unit.endCommandIndex,
       );
-      device.restore();
-      replayed += unit.endCommandIndex - unit.commandIndex;
+      final span = unit.endCommandIndex - unit.commandIndex;
+      if (span > 1) {
+        device.restore();
+        open = false;
+        activeClips = null;
+        activeBlend = null;
+      }
+      replayed += span;
     }
+    if (open) device.restore();
     return replayed;
   }
 
@@ -822,13 +877,25 @@ PdfRect? _textBounds(PdfTextRun run) {
   );
 }
 
+final Expando<PdfRect> _pathBoundsCache =
+    Expando<PdfRect>('pdfRenderPathBounds');
+const PdfRect _emptyPathBoundsSentinel =
+    PdfRect(double.nan, double.nan, double.nan, double.nan);
+
 PdfRect? pdfRenderPathBounds(PdfPath path) {
-  double? left, right, bottom, top;
+  final cached = _pathBoundsCache[path];
+  if (cached != null) {
+    return cached.left.isNaN ? null : cached;
+  }
+  var minX = double.infinity;
+  var minY = double.infinity;
+  var maxX = double.negativeInfinity;
+  var maxY = double.negativeInfinity;
   void include(double x, double y) {
-    left = left == null ? x : math.min(left!, x);
-    right = right == null ? x : math.max(right!, x);
-    bottom = bottom == null ? y : math.min(bottom!, y);
-    top = top == null ? y : math.max(top!, y);
+    if (x < minX) minX = x;
+    if (x > maxX) maxX = x;
+    if (y < minY) minY = y;
+    if (y > maxY) maxY = y;
   }
 
   final cursor = path.cursor();
@@ -845,8 +912,13 @@ PdfRect? pdfRenderPathBounds(PdfPath path) {
         break;
     }
   }
-  if (left == null) return null;
-  return PdfRect(left!, bottom!, right!, top!);
+  if (maxX < minX) {
+    _pathBoundsCache[path] = _emptyPathBoundsSentinel;
+    return null;
+  }
+  final rect = PdfRect(minX, minY, maxX, maxY);
+  _pathBoundsCache[path] = rect;
+  return rect;
 }
 
 PdfRect _matrixBounds(
@@ -856,18 +928,30 @@ PdfRect _matrixBounds(
   double right,
   double top,
 ) {
-  final points = <(double, double)>[
-    (matrix.transformX(left, bottom), matrix.transformY(left, bottom)),
-    (matrix.transformX(right, bottom), matrix.transformY(right, bottom)),
-    (matrix.transformX(right, top), matrix.transformY(right, top)),
-    (matrix.transformX(left, top), matrix.transformY(left, top)),
-  ];
-  return PdfRect(
-    points.map((point) => point.$1).reduce(math.min),
-    points.map((point) => point.$2).reduce(math.min),
-    points.map((point) => point.$1).reduce(math.max),
-    points.map((point) => point.$2).reduce(math.max),
-  );
+  final a = matrix.a, b = matrix.b, c = matrix.c, d = matrix.d;
+  final e = matrix.e, f = matrix.f;
+  final x0 = a * left + c * bottom + e;
+  final y0 = b * left + d * bottom + f;
+  final x1 = a * right + c * bottom + e;
+  final y1 = b * right + d * bottom + f;
+  final x2 = a * right + c * top + e;
+  final y2 = b * right + d * top + f;
+  final x3 = a * left + c * top + e;
+  final y3 = b * left + d * top + f;
+  var minX = x0, maxX = x0, minY = y0, maxY = y0;
+  if (x1 < minX) minX = x1;
+  if (x1 > maxX) maxX = x1;
+  if (y1 < minY) minY = y1;
+  if (y1 > maxY) maxY = y1;
+  if (x2 < minX) minX = x2;
+  if (x2 > maxX) maxX = x2;
+  if (y2 < minY) minY = y2;
+  if (y2 > maxY) maxY = y2;
+  if (x3 < minX) minX = x3;
+  if (x3 > maxX) maxX = x3;
+  if (y3 < minY) minY = y3;
+  if (y3 > maxY) maxY = y3;
+  return PdfRect(minX, minY, maxX, maxY);
 }
 
 PdfRect _inflate(PdfRect rect, double amount) => PdfRect(
@@ -1203,7 +1287,7 @@ class _IdxReader {
 
   Uint8List bytes() {
     final n = u32();
-    final out = Uint8List.fromList(Uint8List.sublistView(_bytes, _o, _o + n));
+    final out = Uint8List.sublistView(_bytes, _o, _o + n);
     _o += n;
     return out;
   }

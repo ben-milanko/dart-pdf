@@ -18,7 +18,9 @@ class AppMemorySnapshot {
   /// Memory the OS currently considers available without heavy reclamation.
   final int? availableBytes;
 
-  /// Resident bytes attributed to this process/tab, where observable.
+  /// Resident or physical-footprint bytes attributed to this process/tab, where
+  /// observable. On macOS this prefers Mach `phys_footprint` so compressed and
+  /// swapped allocations stay visible under memory pressure.
   final int? processRssBytes;
 
   /// A platform-provided per-process or JS-heap limit, where one exists.

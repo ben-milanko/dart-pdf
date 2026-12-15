@@ -236,7 +236,9 @@ class PdfRenderTrace {
 
     clock.reset();
     final recorder = RecordingPdfDevice();
-    final interpreter = PdfInterpreter(cos: document.cos, device: recorder)
+    final interpreter = PdfInterpreter(
+        cos: document.cos,
+        device: ClipCompactingPdfDevice.wrap(recorder, cropBox: page.cropBox))
       ..drawPageOperations(page, operations);
     if (annotations) interpreter.drawAnnotations(page);
     trace.interpretUs = clock.elapsedMicroseconds;

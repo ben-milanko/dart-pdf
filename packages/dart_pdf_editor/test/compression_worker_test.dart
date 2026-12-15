@@ -140,7 +140,7 @@ void main() {
           actual.steps.fold<int>(0, (sum, step) => sum + step.bytesSaved));
       if (options.targetDpi != null) {
         expect(actual.warnings, isNotEmpty,
-            reason: 'the mask preservation warning must cross the boundary');
+            reason: 'the image preservation warning must cross the boundary');
         expect(actual.resourcesRemoved, greaterThan(0));
         expect(actual.duplicatesRemoved, greaterThan(0));
       } else {
@@ -153,6 +153,27 @@ void main() {
       }
     });
   }
+
+  test('the line-art survey counts a scanned drawing off the UI thread',
+      () async {
+    final scan = _lineArtScanPdf();
+    final original = Uint8List.fromList(scan);
+    final found = PdfLineArtSurveyTask.start(scan);
+    addTearDown(found.cancel);
+    expect(await found.result, greaterThan(1000));
+    expect(scan, orderedEquals(original), reason: 'the caller keeps its bytes');
+
+    final none = PdfLineArtSurveyTask.start(_compressionPdf());
+    addTearDown(none.cancel);
+    expect(await none.result, 0);
+  });
+
+  test('a cancelled line-art survey completes its result', () async {
+    final task = PdfLineArtSurveyTask.start(_lineArtScanPdf());
+    task.cancel();
+    await expectLater(
+        task.result, throwsA(isA<PdfCompressionCancelledException>()));
+  });
 
   test('worker errors complete the result instead of leaving it pending',
       () async {
@@ -183,8 +204,8 @@ void main() {
   }
 }
 
-/// A real PDF with a large reachable stream, an unused resource, and two
-/// identical masks. The stream exercises deflate without spending the test's
+/// A real PDF with a large reachable stream, an unused resource, two
+/// identical masks, and a 1-bit gray image the image pass cannot process. The stream exercises deflate without spending the test's
 /// time constructing millions of drawing operators. Small versions also cover
 /// resource pruning, deduplication, and image-preservation warning transport.
 Uint8List _compressionPdf({int payloadLength = 32 * 1024}) {
@@ -220,12 +241,25 @@ Uint8List _compressionPdf({int payloadLength = 32 * 1024}) {
         'First': mask(),
         'Second': mask(),
         'Unused': mask(),
+        // Bitonal gray: preserved by the image pass, with a warning.
+        'Bitonal': builder.add(CosStream(
+          CosDictionary({
+            'Type': const CosName('XObject'),
+            'Subtype': const CosName('Image'),
+            'Width': const CosInteger(64),
+            'Height': const CosInteger(64),
+            'ColorSpace': const CosName('DeviceGray'),
+            'BitsPerComponent': const CosInteger(1),
+          }),
+          Uint8List(512)..fillRange(0, 512, 0x33),
+        )),
       }),
     }),
     'Contents': builder.add(CosStream(
         CosDictionary(),
         Uint8List.fromList(
-            'q 64 0 0 64 0 0 cm /First Do /Second Do Q'.codeUnits))),
+            'q 64 0 0 64 0 0 cm /First Do /Second Do /Bitonal Do Q'
+                .codeUnits))),
   }));
   pages['Kids'] = CosArray([page]);
   pages['Count'] = const CosInteger(1);
@@ -235,6 +269,47 @@ Uint8List _compressionPdf({int payloadLength = 32 * 1024}) {
       'Pages': pagesRef,
       'CompressionTestPayload':
           builder.add(CosStream(CosDictionary(), payload)),
+    })),
+  );
+}
+
+/// A scanned drawing in the shape raster-to-vector products write it: one
+/// `0 w` hairline stroke per vertical run of black pixels on a 1-unit lattice.
+/// Built here rather than with pdf_test_fixtures'
+/// `buildSyntheticLineArtScan`, whose 64-bit LCG cannot compile with dart2js
+/// and this file also runs in Chrome.
+Uint8List _lineArtScanPdf({int columns = 48, int runsPerColumn = 30}) {
+  final content = StringBuffer('0 w\n2 j\n0 G\n');
+  // Bands of runs several columns thick, so neighbouring runs touch the way a
+  // scanned line's pixels do.
+  for (var x = 0; x < columns; x++) {
+    for (var r = 0; r < runsPerColumn; r++) {
+      final y = 20 + r * 10 + (x ~/ 8);
+      content.write('${x + 40}.5 $y m\n${x + 40}.5 ${y + 4} l\nS\n');
+    }
+  }
+  final builder = CosDocumentBuilder();
+  final pages = CosDictionary({'Type': const CosName('Pages')});
+  final pagesRef = builder.add(pages);
+  final page = builder.add(CosDictionary({
+    'Type': const CosName('Page'),
+    'Parent': pagesRef,
+    'MediaBox': CosArray([
+      const CosInteger(0),
+      const CosInteger(0),
+      const CosInteger(612),
+      const CosInteger(792),
+    ]),
+    'Resources': CosDictionary(),
+    'Contents': builder.add(CosStream(
+        CosDictionary(), Uint8List.fromList(content.toString().codeUnits))),
+  }));
+  pages['Kids'] = CosArray([page]);
+  pages['Count'] = const CosInteger(1);
+  return builder.build(
+    root: builder.add(CosDictionary({
+      'Type': const CosName('Catalog'),
+      'Pages': pagesRef,
     })),
   );
 }
