@@ -26,7 +26,6 @@ jobs:
     timeout-minutes: 45
     env:
       DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
-      CP_CACHE_DIR: ${{ runner.temp }}/dartpdf-onnx-cold-cocoapods
     defaults:
       run:
         shell: bash
@@ -44,7 +43,9 @@ jobs:
       - name: Install iOS pods from an empty cache
         run: |
           set -euo pipefail
+          export CP_CACHE_DIR="$RUNNER_TEMP/dartpdf-onnx-cold-cocoapods"
           test ! -e "$CP_CACHE_DIR"
+          printf 'CP_CACHE_DIR=%s\n' "$CP_CACHE_DIR" >> "$GITHUB_ENV"
           flutter precache --ios
           flutter pub get --enforce-lockfile
           test "$(pod --version)" = 1.17.0
