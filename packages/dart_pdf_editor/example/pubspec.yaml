@@ -10,7 +10,7 @@ environment:
 
 dependencies:
   # The Cupertino host demo (lib/cupertino_host.dart).
-  cupertino_ui: ^1.1.7
+  cupertino_ui: ^1.1.8
   file_selector: ^1.0.3
   flutter:
     sdk: flutter

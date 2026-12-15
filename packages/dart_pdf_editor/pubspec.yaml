@@ -22,7 +22,7 @@ dependencies:
   archive: ^4.7.1
   # The iOS/macOS text-selection menus and their localizations (material_ui
   # depends on it too; listed because the library imports it directly).
-  cupertino_ui: ^1.1.7
+  cupertino_ui: ^1.1.8
   flutter:
     sdk: flutter
   flutter_localizations:
@@ -36,7 +36,7 @@ dependencies:
   # Cross-platform HTTP client (VM + web via fetch) for the progressive remote
   # PDF byte source (PdfHttpByteSource); uses Range requests, no dart:io in our
   # code. See src/http_byte_source.dart.
-  http: ^1.2.0
+  http: ^1.7.0
   image: ^4.13.1
   pdf_cos: ^16.4.0
   pdf_document: ^16.4.0
