@@ -643,8 +643,9 @@ void main() {
       expect(backend.stats.advancedBlendBlits, 32);
       expect(
         backend.stats.transientEmplacedBytes,
-        lessThanOrEqualTo(13440),
-        reason: 'identical tile transforms should be shared across passes',
+        lessThanOrEqualTo(13568),
+        reason: 'identical tile transforms should be shared across passes '
+            '(13440 base + 8 B StrokeInfo per tile across 16 tiles)',
       );
       final attachmentsPerTile =
           gpu.gpuContext.doesSupportOffscreenMSAA ? 2 : 1;
