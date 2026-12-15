@@ -1,5 +1,9 @@
 # Changelog
 
+## 16.5.2
+
+- Ship the bundled web rendering worker rebuilt against DartPDF 16.5.2.
+
 ## 16.4.0
 
 - Align with the DartPDF 16.4.0 SDK release.

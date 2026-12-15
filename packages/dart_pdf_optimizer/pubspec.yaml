@@ -25,8 +25,8 @@ dependencies:
     sdk: flutter
   intl: ^0.20.2
   material_ui: ^1.11.1
-  dart_pdf_editor: ^16.4.0
-  pdf_document: ^16.4.0
+  dart_pdf_editor: ^16.5.2
+  pdf_document: ^16.5.2
 
 dev_dependencies:
   flutter_lints: ^6.0.0
