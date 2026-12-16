@@ -80,8 +80,12 @@ Stream<Uint8List> _scanlines(
   const tileWidth = 2048;
   const bleed = 3;
   final stride = width * 4 + 1; // filter byte 0 at the start of every row.
-  // Keep one band under 6 MiB, independent of page width/height.
-  final bandHeight = math.min(256, (6 * 1024 * 1024) ~/ stride);
+  // Every tile replays the whole page picture, so the tile count - not the
+  // band size - is what an export costs. Bands are as tall as a tile (up to
+  // 2048 rows) while one band stays under 64 MiB, so a 4961x7016 export is
+  // 12 tiles rather than 84, and a 14142x14142 one 84 rather than about 900.
+  final bandHeight =
+      math.max(1, math.min(tileWidth, (64 * 1024 * 1024) ~/ stride));
   for (var y = 0; y < height; y += bandHeight) {
     final rows = math.min(bandHeight, height - y);
     final band = Uint8List(stride * rows);

@@ -127,6 +127,21 @@ void main() {
     });
   });
 
+  testWidgets('fitDpi lowers an oversized JPEG to the largest it accepts',
+      (tester) async {
+    await tester.runAsync(() async {
+      final page = _longPlot().page(0);
+      final dpi = PdfPageExport.fitDpi(page, 72);
+      expect(dpi, lessThan(72));
+      expect(dpi, greaterThan(69)); // 16384 / 17000 of 72, give or take a px
+      expect(PdfPageExport.fitDpi(page, 36), 36);
+      final jpeg = img.decodeJpg(await PdfPageExport.exportPage(page,
+          dpi: dpi, format: PdfRasterFormat.jpeg))!;
+      expect(jpeg.width, lessThanOrEqualTo(16384));
+      expect(jpeg.width, greaterThan(16300));
+    });
+  });
+
   testWidgets('JPEG export carries the same picture within tolerance',
       (tester) async {
     await tester.runAsync(() async {
