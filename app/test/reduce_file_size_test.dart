@@ -11,6 +11,8 @@ import 'package:pdf_document/pdf_document.dart';
 import 'package:pdf_test_fixtures/pdf_test_fixtures.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'test_finders.dart';
+
 PdfCompressionResult _result(Uint8List bytes,
         {int? bytesBefore, List<String> warnings = const []}) =>
     PdfCompressionResult(
@@ -67,9 +69,14 @@ Future<void> _tap(WidgetTester tester, String key) async {
   await tester.pump();
 }
 
+Finder _tabTitle(String name) => find.descendant(
+      of: find.byKey(const ValueKey('tab-strip')),
+      matching: findMiddleEllipsisText(name),
+    );
+
 void main() {
   testWidgets(
-      'menu includes current ink and saves a copy without replacing history',
+      'optimised copy opens with current ink and preserves original history',
       (tester) async {
     SharedPreferences.setMockInitialValues({});
     final prefs = PdfEditingPreferences();
@@ -90,7 +97,7 @@ void main() {
       saveDocumentAs: (_, bytes, name) async {
         saved = bytes;
         expect(name, 'Original-reduced.pdf');
-        return SaveResult.saved('/tmp/Original-reduced.pdf');
+        return SaveResult.saved(r'C:\Documents\Result.pdf');
       },
     )));
     await tester.pumpAndSettle();
@@ -126,12 +133,71 @@ void main() {
     expect(requests, 1);
     expect(saved, orderedEquals(original));
     final shell = tester.widget<PdfEditorView>(find.byType(PdfEditorView));
-    expect(shell.controller, same(session));
-    expect(shell.documentId, 'Original.pdf');
+    expect(shell.controller, isNot(same(session)));
+    expect(shell.documentId, r'C:\Documents\Result.pdf');
+    expect(shell.controller!.bytes, orderedEquals(saved!));
+    expect(_tabTitle('Original.pdf'), findsOneWidget);
+    expect(_tabTitle('Result.pdf'), findsOneWidget);
+    await tester.tap(_tabTitle('Original.pdf'));
+    await tester.pumpAndSettle();
+    expect(tester.widget<PdfEditorView>(find.byType(PdfEditorView)).controller,
+        same(session));
     expect(session.revisionId, revision);
     expect(session.bytes, orderedEquals(original));
     expect(session.canUndo, isTrue);
     expect(session.isModified, isTrue);
+  });
+
+  testWidgets('cancel and failure do not open a tab; a download retry does',
+      (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    final prefs = PdfEditingPreferences();
+    addTearDown(prefs.dispose);
+    final optimised = buildMultiPagePdf(2);
+    final outcomes = [
+      SaveResult.cancelled,
+      SaveResult.failed('disk full'),
+      SaveResult.downloaded('Original-reduced.pdf'),
+    ];
+    var attempts = 0;
+    await tester.pumpWidget(MaterialApp(
+        home: EditorScreen(
+      prefs: prefs,
+      initialDocument: (bytes: buildClassicPdf(), title: 'Original.pdf'),
+      compressDocument: (_, __) async => _result(optimised),
+      saveDocumentAs: (_, bytes, name) async {
+        expect(bytes, orderedEquals(optimised));
+        expect(name, 'Original-reduced.pdf');
+        return outcomes[attempts++];
+      },
+    )));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('DartPDF menu'));
+    await tester.pumpAndSettle();
+    await _tap(tester, 'menu-reduce-file-size');
+    await tester.pumpAndSettle();
+    await _tap(tester, 'reduce-size-run');
+    await tester.pumpAndSettle();
+
+    for (var attempt = 0; attempt < 2; attempt++) {
+      await _tap(tester, 'reduce-size-save');
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('reduce-size-dialog')), findsOneWidget);
+      expect(_tabTitle('Original-reduced.pdf'), findsNothing);
+      expect(find.textContaining('disk full'),
+          attempt == 0 ? findsNothing : findsOneWidget);
+    }
+
+    await _tap(tester, 'reduce-size-save');
+    await tester.pumpAndSettle();
+    expect(attempts, 3);
+    expect(find.byKey(const ValueKey('reduce-size-dialog')), findsNothing);
+    expect(_tabTitle('Original.pdf'), findsOneWidget);
+    expect(_tabTitle('Original-reduced.pdf'), findsOneWidget);
+    final shell = tester.widget<PdfEditorView>(find.byType(PdfEditorView));
+    expect(shell.documentId, 'Original-reduced.pdf');
+    expect(shell.controller!.document.pageCount, 2);
+    expect(shell.controller!.bytes, orderedEquals(optimised));
   });
 
   testWidgets('command palette opens the same reduce-file-size tool',
