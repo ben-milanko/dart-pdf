@@ -1,6 +1,7 @@
 #include "native_print.h"
 
 #include <commdlg.h>
+#include <compressapi.h>
 #include <wincodec.h>
 #include <winspool.h>
 #include <wrl/client.h>
@@ -634,7 +635,8 @@ void ReplayText(StreamReader* r, HDC hdc, const DeviceTransform& t) {
   lf.lfOrientation = tenths;
   lf.lfCharSet = DEFAULT_CHARSET;
   lf.lfOutPrecision = OUT_TT_PRECIS;  // prefer a scalable (TrueType) face
-  wcscpy_s(lf.lfFaceName, L"Arial");
+  // VPR1 flag 0x04 is the explicit Verdana family hint for this GDI path.
+  wcscpy_s(lf.lfFaceName, (flags & 0x04) ? L"Verdana" : L"Arial");
 
   HFONT font = ::CreateFontIndirectW(&lf);
   HGDIOBJ old_font = ::SelectObject(hdc, font);
@@ -1167,13 +1169,64 @@ bool NativePrinter::Begin(const std::wstring& document_name,
 }
 
 bool NativePrinter::AddPage(const std::vector<uint8_t>& image) {
-  pages_.push_back(Page{image, false});
+  if (image.empty() ||
+      image.size() > PrintPageBuffer::kMaxSheetBytes ||
+      image.size() + sizeof(Page) >
+          PrintPageBuffer::kMaxBufferedBytes - buffered_bytes_) {
+    error_ = "The print job exceeds the memory limit. Print fewer pages at once.";
+    return false;
+  }
+  try {
+    Page page;
+    page.bytes = image;
+    pages_.push_back(std::move(page));
+  } catch (const std::bad_alloc&) {
+    error_ = "Could not buffer the print page. Print fewer pages at once.";
+    return false;
+  }
+  buffered_bytes_ += image.size() + sizeof(Page);
   journal_.Stage(L"receiving", pages_.size());
   return true;
 }
 
 bool NativePrinter::AddVectorPage(const std::vector<uint8_t>& stream) {
-  pages_.push_back(Page{stream, true});
+  Page page;
+  page.is_vector = true;
+  if (!VectorPageSize(stream, &page.width, &page.height)) {
+    error_ = "The prepared print page is invalid.";
+    return false;
+  }
+  if (PrintPageBuffer::kMaxBufferedBytes - buffered_bytes_ < sizeof(Page)) {
+    error_ = "The print job exceeds the memory limit. Print fewer pages at once.";
+    return false;
+  }
+  COMPRESSOR_HANDLE compressor = nullptr;
+  // Buffer mode on bounded blocks stores the original sizes safely and avoids
+  // allocating a second uncompressed page while transferring a large scan.
+  ::CreateCompressor(COMPRESS_ALGORITHM_XPRESS_HUFF, nullptr, &compressor);
+  const bool packed = page.packed.Pack(
+      stream, PrintPageBuffer::kMaxBufferedBytes - buffered_bytes_ - sizeof(Page),
+      [&](const uint8_t* input, size_t bytes, uint8_t* output, size_t capacity) {
+        SIZE_T written = 0;
+        return compressor != nullptr &&
+                       ::Compress(compressor, input, bytes, output, capacity,
+                                  &written)
+                   ? static_cast<size_t>(written)
+                   : size_t{0};
+      });
+  if (compressor != nullptr) ::CloseCompressor(compressor);
+  if (!packed) {
+    error_ = "The print job exceeds the memory limit. Print fewer pages at once.";
+    return false;
+  }
+  const size_t bytes = page.packed.retained_bytes() + sizeof(Page);
+  try {
+    pages_.push_back(std::move(page));
+  } catch (const std::bad_alloc&) {
+    error_ = "Could not buffer the print page. Print fewer pages at once.";
+    return false;
+  }
+  buffered_bytes_ += bytes;
   journal_.Stage(L"receiving", pages_.size());
   return true;
 }
@@ -1188,6 +1241,7 @@ void NativePrinter::End(HWND owner, EndCallback done) {
   // below leaves this instance idle for the next one.
   auto job = std::make_shared<Job>();
   job->pages.swap(pages_);
+  buffered_bytes_ = 0;
   job->name = std::move(doc_name_);
   doc_name_.clear();
   job->prepared = use_document_page_size_;
@@ -1361,9 +1415,9 @@ bool NativePrinter::Spool(Job* job, PrintSpoolStatus* status) {
   };
   double configured_width = 0, configured_height = 0;
   if (job->prepared && job->pages.front().is_vector) {
-    if (!VectorPageSize(job->pages.front().bytes, &configured_width,
-                        &configured_height) ||
-        !configure_sheet(configured_width, configured_height)) {
+    configured_width = job->pages.front().width;
+    configured_height = job->pages.front().height;
+    if (!configure_sheet(configured_width, configured_height)) {
       ::DeleteDC(hdc);
       if (job->error.empty()) {
         job->error = "The prepared print page is invalid.";
@@ -1415,7 +1469,7 @@ bool NativePrinter::Spool(Job* job, PrintSpoolStatus* status) {
 
   bool ok = true;
   size_t page_number = 0;
-  for (const auto& page : job->pages) {
+  for (auto& page : job->pages) {
     // Abort between sheets on request: the spooler deletes the partial job,
     // so nothing prints. An empty error reports it as a cancellation.
     if (status->cancel_requested) {
@@ -1425,12 +1479,7 @@ bool NativePrinter::Spool(Job* job, PrintSpoolStatus* status) {
     ++page_number;
     if (page.is_vector) {
       if (job->prepared) {
-        double width = 0, height = 0;
-        if (!VectorPageSize(page.bytes, &width, &height)) {
-          job->error = "The prepared print page is invalid.";
-          ok = false;
-          break;
-        }
+        const double width = page.width, height = page.height;
         if (width != configured_width || height != configured_height) {
           if (!configure_sheet(width, height)) {
             ok = false;
@@ -1459,7 +1508,29 @@ bool NativePrinter::Spool(Job* job, PrintSpoolStatus* status) {
           configured_height = height;
         }
       }
-      if (!RenderVectorPage(hdc, page.bytes, job->prepared, &job->journal,
+      std::vector<uint8_t> sheet;
+      DECOMPRESSOR_HANDLE decompressor = nullptr;
+      ::CreateDecompressor(COMPRESS_ALGORITHM_XPRESS_HUFF, nullptr,
+                          &decompressor);
+      job->journal.Stage(L"decodePage", page_number);
+      const bool unpacked = page.packed.Unpack(
+          &sheet, [&](const uint8_t* input, size_t bytes, uint8_t* output,
+                      size_t capacity) {
+            SIZE_T written = 0;
+            return decompressor != nullptr &&
+                   ::Decompress(decompressor, input, bytes, output, capacity,
+                                &written) &&
+                   written == capacity;
+          });
+      if (decompressor != nullptr) ::CloseDecompressor(decompressor);
+      if (!unpacked) {
+        job->error = "Could not decode a buffered vector print page.";
+        ok = false;
+        break;
+      }
+      // Release the packed page before replaying its image operations.
+      page.packed = PrintPageBuffer();
+      if (!RenderVectorPage(hdc, sheet, job->prepared, &job->journal,
                             page_number)) {
         Fail(&job->error, "Could not print a page");
         ok = false;
@@ -1515,6 +1586,7 @@ void NativePrinter::Cancel() {
   journal_.Finish(L"cancelled");
   doc_name_.clear();
   pages_.clear();
+  buffered_bytes_ = 0;
   use_document_page_size_ = false;
   printer_.clear();
   driver_mode_.clear();

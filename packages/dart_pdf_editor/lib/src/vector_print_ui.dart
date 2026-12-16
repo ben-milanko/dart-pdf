@@ -17,11 +17,14 @@ import 'image_readback.dart';
 /// page we hand the print system the page's own vector primitives (paths,
 /// glyph outlines, selectable substituted text) plus decoded image rasters.
 Future<Uint8List> encodePageForVectorPrinting(PdfPage page,
-        {int? rotation, bool annotations = true}) =>
+        {int? rotation,
+        bool annotations = true,
+        bool preserveGdiTextPositions = false}) =>
     encodeVectorPrintPage(
       page,
       rotation: rotation,
       annotations: annotations,
+      preserveGdiTextPositions: preserveGdiTextPositions,
       decodeImages: _decodeVectorPrintImages,
     );
 

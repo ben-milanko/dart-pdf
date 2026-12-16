@@ -8,6 +8,7 @@ import 'dart:typed_data';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pdf_document/pdf_document.dart';
+import 'package:pdf_graphics/pdf_graphics.dart';
 import 'package:pdf_test_fixtures/pdf_test_fixtures.dart';
 
 import 'package:dart_pdf_printing/src/native_print_io.dart';
@@ -95,6 +96,55 @@ void main() {
         throwsA(isA<PlatformException>()),
       );
       expect(methods, ['beginJob', 'printPageVector', 'endJob', 'cancelJob']);
+    });
+  });
+
+  testWidgets(
+      'a rejected vector sheet discards the job before submission and can retry',
+      (tester) async {
+    await tester.runAsync(() async {
+      final methods = <String>[];
+      var rejectAfterOneSheet = true;
+      var pages = 0;
+      const reason =
+          'The print job exceeds the memory limit. Print fewer pages at once.';
+      messenger.setMockMethodCallHandler(channel, (call) async {
+        methods.add(call.method);
+        if (call.method == 'beginJob') {
+          pages = 0;
+          return {'vector': true, 'positionedGdiText': true};
+        }
+        if (call.method == 'printPageVector' &&
+            ++pages == 2 &&
+            rejectAfterOneSheet) {
+          throw PlatformException(code: 'print_failed', message: reason);
+        }
+        return true;
+      });
+      const destination = PrintDestination(printer: 'Office printer');
+      await expectLater(
+        printDocumentPages(
+          buildMultiPagePdf(2),
+          name: 'Over budget',
+          destination: destination,
+        ),
+        throwsA(isA<PlatformException>()
+            .having((error) => error.message, 'message', reason)),
+      );
+      expect(methods,
+          ['beginJob', 'printPageVector', 'printPageVector', 'cancelJob']);
+
+      methods.clear();
+      rejectAfterOneSheet = false;
+      expect(
+        await printDocumentPages(
+          buildMultiPagePdf(1),
+          name: 'Smaller retry',
+          destination: destination,
+        ),
+        PrintDialogResult.handedToSystem,
+      );
+      expect(methods, ['beginJob', 'printPageVector', 'endJob']);
     });
   });
 
@@ -261,6 +311,48 @@ void main() {
       }
       expect(ends, 1);
       expect(progress, [(1, 2), (2, 2)]);
+    });
+  });
+
+  testWidgets('Windows runner enables positioned text without rasterising',
+      (tester) async {
+    await tester.runAsync(() async {
+      Future<Uint8List> streamFor(bool positioned) async {
+        Uint8List? stream;
+        messenger.setMockMethodCallHandler(channel, (call) async {
+          switch (call.method) {
+            case 'printPdf':
+              throw MissingPluginException();
+            case 'beginJob':
+              return {'vector': true, 'positionedGdiText': positioned};
+            case 'printPageVector':
+              stream = (call.arguments as Map)['page'] as Uint8List;
+              return true;
+            case 'printPage':
+              fail('positioned text must remain vector');
+            case 'endJob':
+              return true;
+          }
+          return null;
+        });
+        expect(await printDocumentPages(buildClassicPdf(), name: 'Report'),
+            PrintDialogResult.handedToSystem);
+        return stream!;
+      }
+
+      final legacy = decodeVectorPrint(await streamFor(false))
+          .ops
+          .whereType<VpText>()
+          .toList();
+      final positioned = decodeVectorPrint(await streamFor(true))
+          .ops
+          .whereType<VpText>()
+          .toList();
+      expect(legacy.single.text, 'Hello, world!');
+      expect(positioned.map((op) => op.text).join(), 'Hello,world!');
+      expect(positioned.every((op) => op.text.length == 1), isTrue);
+      expect(positioned[6].matrix[4] - positioned[5].matrix[4],
+          greaterThan(3)); // a real word gap, not a drawable space
     });
   });
 
