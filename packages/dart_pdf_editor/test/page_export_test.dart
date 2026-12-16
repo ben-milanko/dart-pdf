@@ -8,6 +8,7 @@ import 'package:dart_pdf_editor/dart_pdf_editor.dart';
 import 'package:flutter/painting.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
+import 'package:pdf_cos/pdf_cos.dart';
 import 'package:pdf_document/pdf_document.dart';
 
 /// A [size]×[size] solid-colour PNG.
@@ -15,6 +16,32 @@ List<int> _solidPng(int size, int r, int g, int b) {
   final image = img.Image(width: size, height: size);
   img.fill(image, color: img.ColorRgb8(r, g, b));
   return img.encodePng(image);
+}
+
+/// Plot with marks crossing horizontal and vertical tile boundaries, plus
+/// right and lower edge features that a clamped full-page render would lose.
+PdfDocument _longPlot() {
+  final builder = CosDocumentBuilder();
+  final pages = CosDictionary({'Type': const CosName('Pages')});
+  final parent = builder.add(pages);
+  const plot = '1 0 0 rg 2000 55 120 30 re f '
+      '0 0 1 rg 16850 1 100 18 re f '
+      '0 1 0 rg 5900 160 230 40 re f';
+  final page = builder.add(CosDictionary({
+    'Type': const CosName('Page'),
+    'Parent': parent,
+    'MediaBox': CosArray([
+      for (final n in [0, 0, 17000, 270]) CosInteger(n)
+    ]),
+    'Contents': builder
+        .add(CosStream(CosDictionary(), Uint8List.fromList(plot.codeUnits))),
+    'Resources': CosDictionary(),
+  }));
+  pages['Kids'] = CosArray([page]);
+  pages['Count'] = const CosInteger(1);
+  final root = builder
+      .add(CosDictionary({'Type': const CosName('Catalog'), 'Pages': parent}));
+  return PdfDocument.open(builder.build(root: root));
 }
 
 void main() {
@@ -52,12 +79,60 @@ void main() {
     });
   });
 
+  testWidgets('large PNG preserves the whole plot on a single pixel grid',
+      (tester) async {
+    await tester.runAsync(() async {
+      final bytes =
+          await PdfPageExport.exportPage(_longPlot().page(0), dpi: 72);
+      final decoded = img.decodePng(bytes)!;
+      expect((decoded.width, decoded.height), (17000, 270));
+      (num, num, num, num) at(int x, int y) {
+        final p = decoded.getPixel(x, y);
+        return (p.r, p.g, p.b, p.a);
+      }
+
+      expect(at(2047, 200), (255, 0, 0, 255));
+      expect(at(2048, 200), (255, 0, 0, 255));
+      expect(at(5999, 91), (0, 255, 0, 255));
+      expect(at(6000, 92), (0, 255, 0, 255));
+      expect(at(16900, 260), (0, 0, 255, 255));
+      expect(at(16999, 269), (255, 255, 255, 255));
+      final data = ByteData.sublistView(bytes);
+      expect(String.fromCharCodes(bytes.sublist(37, 41)), 'pHYs');
+      expect(data.getUint32(41), 2835); // 72 dpi in pixels per metre.
+    });
+  });
+
+  testWidgets('large PNG respects rotation and transparent paper',
+      (tester) async {
+    await tester.runAsync(() async {
+      final bytes = await PdfPageExport.exportPage(_longPlot().page(0),
+          scale: 0.25, rotation: 90, pageColor: const Color(0x00000000));
+      final decoded = img.decodePng(bytes)!;
+      expect((decoded.width, decoded.height), (68, 4250));
+      expect(decoded.getPixel(10, 100).a, 0);
+      final edge = decoded.getPixel(3, 4225);
+      expect((edge.r, edge.g, edge.b, edge.a), (0, 0, 255, 255));
+    });
+  });
+
+  testWidgets('a huge JPEG is refused rather than silently cropped',
+      (tester) async {
+    await tester.runAsync(() async {
+      await expectLater(
+        PdfPageExport.exportPage(_longPlot().page(0),
+            dpi: 72, format: PdfRasterFormat.jpeg),
+        throwsA(isA<StateError>()),
+      );
+    });
+  });
+
   testWidgets('JPEG export carries the same picture within tolerance',
       (tester) async {
     await tester.runAsync(() async {
       final doc = redDoc();
-      final png = img.decodePng(
-          await PdfPageExport.exportPage(doc.page(0), dpi: 72))!;
+      final png =
+          img.decodePng(await PdfPageExport.exportPage(doc.page(0), dpi: 72))!;
       final jpegBytes = await PdfPageExport.exportPage(
         doc.page(0),
         format: PdfRasterFormat.jpeg,

@@ -6,6 +6,7 @@ import 'package:image/image.dart' as img;
 import 'package:pdf_document/pdf_document.dart';
 
 import 'renderer.dart';
+import 'tiled_png_export.dart';
 
 /// The raster encodings [PdfPageExport] can produce.
 enum PdfRasterFormat {
@@ -58,11 +59,37 @@ class PdfPageExport {
     int? rotation,
     int jpegQuality = 90,
   }) async {
-    if (dpi <= 0) throw ArgumentError.value(dpi, 'dpi', 'must be positive');
-    if (scale != null && scale <= 0) {
-      throw ArgumentError.value(scale, 'scale', 'must be positive');
+    if (!dpi.isFinite || dpi <= 0) {
+      throw ArgumentError.value(dpi, 'dpi', 'must be finite and positive');
+    }
+    if (scale != null && (!scale.isFinite || scale <= 0)) {
+      throw ArgumentError.value(scale, 'scale', 'must be finite and positive');
     }
     final pixelRatio = scale ?? dpi / 72;
+    final plan = PdfPageRenderPlan(
+        pageColor: pageColor, annotations: annotations, rotation: rotation);
+    final size = plan.pageSize(page);
+    final outputWidth = size.width * pixelRatio;
+    final outputHeight = size.height * pixelRatio;
+    if (!outputWidth.isFinite ||
+        !outputHeight.isFinite ||
+        outputWidth <= 0 ||
+        outputHeight <= 0 ||
+        outputWidth > 65535 ||
+        outputHeight > 65535 ||
+        outputWidth.ceil() * outputHeight.ceil() > 200000000) {
+      throw StateError('Image export is too large; choose a lower DPI');
+    }
+    final width = outputWidth.ceil();
+    final height = outputHeight.ceil();
+    if (format == PdfRasterFormat.png &&
+        (width > 4096 || height > 4096 || width * height > 12000000)) {
+      return exportTiledPng(page, plan, pixelRatio, width, height);
+    }
+    if (format == PdfRasterFormat.jpeg &&
+        (width > 16384 || height > 16384 || width * height > 80000000)) {
+      throw StateError('JPEG export is too large; use PNG or a lower DPI');
+    }
     final image = await PdfPageRenderer.renderImage(
       page,
       pixelRatio: pixelRatio,
@@ -129,8 +156,7 @@ class PdfPageExport {
         // dart:ui has no JPEG encoder, so pull raw RGBA and hand it to the
         // image package. JPEG carries no alpha; flatten onto the page colour
         // so transparent margins read as paper, not black.
-        final raw =
-            await image.toByteData(format: ui.ImageByteFormat.rawRgba);
+        final raw = await image.toByteData(format: ui.ImageByteFormat.rawRgba);
         if (raw == null) {
           throw StateError('failed to read page pixels for JPEG encoding');
         }
