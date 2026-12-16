@@ -1860,7 +1860,11 @@ Future<List<PdfRenderCommand>> _withBrowserDecodedImages(
               maxImagePixelRatio,
               budgetScale: imageBudgetScale,
             );
-            if (target != null) {
+            // A DecompressionStream costs milliseconds to set up and drain,
+            // however little it inflates, and a page tiled from hundreds of
+            // small images pays that once per image. Below this size the
+            // general path's synchronous inflate is far cheaper.
+            if (target != null && request.stream.rawBytes.length >= 4096) {
               decoded = imageCache.get(
                 request.stream,
                 target.$1,
