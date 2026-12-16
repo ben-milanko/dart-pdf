@@ -264,6 +264,8 @@ class NativePrinter {
   std::wstring doc_name_;
   std::vector<Page> pages_;
   size_t buffered_bytes_ = 0;
+  // Set per job by Begin() from the memory available then.
+  size_t budget_bytes_ = PrintPageBuffer::kMaxBufferedBytes;
   bool use_document_page_size_ = false;
   std::wstring printer_;
   std::vector<uint8_t> driver_mode_;
