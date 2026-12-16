@@ -2906,11 +2906,11 @@ class _EditorScreenState extends State<EditorScreen>
       {bool background = false}) async {
     final tab = _openBytes(result, ocrResultTitle(appL10n(context), title),
         background: background, activity: WindowsActivity.openOcrResult);
-    await _library.snapshot(tab, result);
-    await _library.persist();
-    // Never discard a completed job just because its tab was displayed. The
-    // result stays recoverable until the replacement snapshot is saved.
-    if (mounted && tab.cachePath != null) await _ocr.acknowledgeResult(result);
+    // Transfer the finished job to the document library before acknowledging
+    // delivery. Thereafter, normal session restore respects tab closure.
+    if (await _library.retainOcrResult(tab, result) && mounted) {
+      await _ocr.acknowledgeResult(result);
+    }
   }
 
   Future<void> _runOcr() async {
