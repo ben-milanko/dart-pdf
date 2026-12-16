@@ -124,6 +124,11 @@ Future<Set<String>?> pruneCachedPdfs(Set<String> keep) async {
   return null;
 }
 
-final _snapshotName = RegExp(r'^\d+_[a-f0-9]{40}\.pdf$');
+/// A file this store may own: any visible `*.pdf` directly in the store.
+/// Deliberately not the current content-key shape (`<length>_<sha1>.pdf`):
+/// snapshots written under an earlier key scheme must still re-anchor after
+/// an iOS container move and still be pruned once nothing refers to them.
+/// In-flight writes live in hidden `.writing-*` directories, never here.
+final _snapshotName = RegExp(r'^[^/.][^/]*\.pdf$');
 
 String _fileName(String path) => path.replaceAll(r'\', '/').split('/').last;
