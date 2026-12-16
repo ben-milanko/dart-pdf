@@ -14,7 +14,8 @@ bool get canManageCachedPdfs => true;
 
 final _cache = WebPdfCache();
 
-Future<String?> cacheOpenedPdf(Uint8List bytes) => _cache.put(bytes);
+Future<String?> cacheOpenedPdf(Uint8List bytes, {bool ocrResult = false}) =>
+    _cache.put(bytes);
 Future<Uint8List?> readCachedPdf(String key) => _cache.read(key);
 
 /// IndexedDB keys are content hashes, not paths - nothing to re-anchor.
@@ -51,32 +52,35 @@ class WebPdfCache {
 
   Future<web.IDBDatabase> _database() async {
     try {
-      final db = await (_db ??= openIdb(databaseName, const [_pdfs, _meta],
-          onUpgrade: (_, transaction) {
-        // Upgrade the old raw-byte store one PDF at a time: getAll() here
-        // would clone the entire, potentially multi-GB legacy cache into RAM.
-        final metadata = transaction.objectStore(_meta);
-        final request = transaction.objectStore(_pdfs).openCursor();
-        request.onsuccess = (web.Event _) {
-          try {
-            if (request.result == null) return;
-            final cursor = request.result as web.IDBCursorWithValue;
-            final key = (cursor.key as JSString).toDart;
-            final size = (cursor.value as JSUint8Array).toDart.length;
-            if (size > maxFileBytes || size > maxBytes) {
-              cursor.delete();
-              metadata.delete(cursor.key);
-            } else {
-              // Historical access times aren't available. Legacy snapshots are
-              // oldest until first reopened; content keys and bytes stay intact.
-              metadata.put(_Entry(key, size, 0).encode().toJS, cursor.key);
+      final db = await (_db ??= openIdb(
+        databaseName,
+        const [_pdfs, _meta],
+        onUpgrade: (_, transaction) {
+          // Upgrade the old raw-byte store one PDF at a time: getAll() here
+          // would clone the entire, potentially multi-GB legacy cache into RAM.
+          final metadata = transaction.objectStore(_meta);
+          final request = transaction.objectStore(_pdfs).openCursor();
+          request.onsuccess = (web.Event _) {
+            try {
+              if (request.result == null) return;
+              final cursor = request.result as web.IDBCursorWithValue;
+              final key = (cursor.key as JSString).toDart;
+              final size = (cursor.value as JSUint8Array).toDart.length;
+              if (size > maxFileBytes || size > maxBytes) {
+                cursor.delete();
+                metadata.delete(cursor.key);
+              } else {
+                // Historical access times aren't available. Legacy snapshots are
+                // oldest until first reopened; content keys and bytes stay intact.
+                metadata.put(_Entry(key, size, 0).encode().toJS, cursor.key);
+              }
+              cursor.continue_();
+            } catch (_) {
+              transaction.abort();
             }
-            cursor.continue_();
-          } catch (_) {
-            transaction.abort();
-          }
-        }.toJS;
-      }));
+          }.toJS;
+        },
+      ));
       db.onversionchange = (web.Event _) {
         db.close();
         _db = null;
@@ -104,8 +108,11 @@ class WebPdfCache {
       return await _withEntries((transaction, entries) {
         final existing = entries.any((entry) => entry.key == key);
         if (!existing &&
-            !pdfCacheFitsQuota(bytes.length,
-                usage: estimate.usage, quota: estimate.quota)) {
+            !pdfCacheFitsQuota(
+              bytes.length,
+              usage: estimate.usage,
+              quota: estimate.quota,
+            )) {
           _trim(transaction, entries);
           return null;
         }
@@ -140,10 +147,13 @@ class WebPdfCache {
           all.onsuccess = (web.Event _) {
             try {
               metadata.put(
-                  _Entry(key, bytes.length, _nextAccess(_entries(all.result)))
-                      .encode()
-                      .toJS,
-                  key.toJS);
+                _Entry(
+                  key,
+                  bytes.length,
+                  _nextAccess(_entries(all.result)),
+                ).encode().toJS,
+                key.toJS,
+              );
               result(bytes);
             } catch (_) {
               transaction.abort();
@@ -182,7 +192,9 @@ class WebPdfCache {
       return await _withEntries((transaction, entries) {
         _trim(transaction, entries);
         return PdfCacheUsage(
-            entries.fold(0, (sum, entry) => sum + entry.size), entries.length);
+          entries.fold(0, (sum, entry) => sum + entry.size),
+          entries.length,
+        );
       });
     } catch (_) {
       return null;
@@ -209,11 +221,15 @@ class WebPdfCache {
   }
 
   int _nextAccess(List<_Entry> entries) => entries.fold(
-      DateTime.now().millisecondsSinceEpoch,
-      (time, entry) => time > entry.used ? time : entry.used + 1);
+        DateTime.now().millisecondsSinceEpoch,
+        (time, entry) => time > entry.used ? time : entry.used + 1,
+      );
 
-  void _trim(web.IDBTransaction transaction, List<_Entry> entries,
-      {int reserve = 0}) {
+  void _trim(
+    web.IDBTransaction transaction,
+    List<_Entry> entries, {
+    int reserve = 0,
+  }) {
     entries.sort((a, b) {
       final order = a.used.compareTo(b.used);
       return order == 0 ? a.key.compareTo(b.key) : order;
@@ -234,7 +250,8 @@ class WebPdfCache {
   }
 
   Future<T> _withEntries<T>(
-      T Function(web.IDBTransaction, List<_Entry>) edit) async {
+    T Function(web.IDBTransaction, List<_Entry>) edit,
+  ) async {
     final db = await _database();
     return _transaction<T>(db, (transaction, result) {
       final request = transaction.objectStore(_meta).getAll();
@@ -255,11 +272,15 @@ class WebPdfCache {
           _Entry.decode(value.toDart),
       ];
 
-  Future<T> _transaction<T>(web.IDBDatabase db,
-      void Function(web.IDBTransaction, void Function(T)) start) {
+  Future<T> _transaction<T>(
+    web.IDBDatabase db,
+    void Function(web.IDBTransaction, void Function(T)) start,
+  ) {
     final done = Completer<T>();
-    final transaction =
-        db.transaction([_pdfs.toJS, _meta.toJS].toJS, 'readwrite');
+    final transaction = db.transaction(
+      [_pdfs.toJS, _meta.toJS].toJS,
+      'readwrite',
+    );
     late T value;
     transaction.oncomplete = (web.Event _) {
       try {
@@ -269,8 +290,12 @@ class WebPdfCache {
       }
     }.toJS;
     transaction.onabort = (web.Event _) {
-      done.completeError(StateError('PDF cache transaction aborted: '
-          '${transaction.error?.message}'));
+      done.completeError(
+        StateError(
+          'PDF cache transaction aborted: '
+          '${transaction.error?.message}',
+        ),
+      );
     }.toJS;
     try {
       start(transaction, (result) {

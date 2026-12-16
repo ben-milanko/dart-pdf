@@ -15,7 +15,7 @@ abstract interface class PdfSnapshotStore {
   bool get available;
 
   /// Stores [bytes], returning their key, or null when the write failed.
-  Future<String?> store(Uint8List bytes);
+  Future<String?> store(Uint8List bytes, {bool ocrResult = false});
 
   /// Deletes every snapshot not in [keep], returning the keys still present,
   /// or null when unknown.
@@ -30,7 +30,8 @@ class PlatformPdfSnapshots implements PdfSnapshotStore {
   bool get available => canCacheRecentPdfs;
 
   @override
-  Future<String?> store(Uint8List bytes) => cacheOpenedPdf(bytes);
+  Future<String?> store(Uint8List bytes, {bool ocrResult = false}) =>
+      cacheOpenedPdf(bytes, ocrResult: ocrResult);
 
   @override
   Future<Set<String>?> prune(Set<String> keep) => pruneCachedPdfs(keep);
@@ -68,12 +69,15 @@ List<SessionDocument> sessionDocumentsOf(Iterable<DocumentTab> tabs) {
     final cachePath = tab.cachePath;
     final key = (path != null && path.isNotEmpty) ? path : cachePath;
     if (key == null || key.isEmpty || !seen.add(key)) continue;
-    documents.add(SessionDocument(
+    documents.add(
+      SessionDocument(
         title: tab.title,
         path: path ?? '',
         cachePath: cachePath,
         bookmark: tab.originBookmark,
-        uri: tab.originUri));
+        uri: tab.originUri,
+      ),
+    );
   }
   return documents;
 }
@@ -131,15 +135,17 @@ class DocumentLibrary {
   /// bytes first when it has no reusable source ([recentRecordingFor]). The
   /// snapshot runs off the open hot path; await the result only to know when
   /// it landed.
-  Future<void> recordOpened(DocumentTab tab, Uint8List bytes) {
+  Future<void> recordOpened(DocumentTab tab, Uint8List bytes) async {
     switch (_recordingFor(tab)) {
       case RecentRecording.now:
-        return recents.add(
-            title: tab.title,
-            path: tab.originPath,
-            cachePath: tab.cachePath,
-            bookmark: tab.originBookmark,
-            uri: tab.originUri);
+        await recents.add(
+          title: tab.title,
+          path: tab.originPath,
+          cachePath: tab.cachePath,
+          bookmark: tab.originBookmark,
+          uri: tab.originUri,
+        );
+        return;
       case RecentRecording.afterSnapshot:
         return snapshot(tab, bytes);
     }
@@ -155,9 +161,10 @@ class DocumentLibrary {
   }
 
   RecentRecording _recordingFor(DocumentTab tab) => recentRecordingFor(
-      originPath: tab.originPath,
-      cachePath: tab.cachePath,
-      canSnapshot: snapshots.available);
+        originPath: tab.originPath,
+        cachePath: tab.cachePath,
+        canSnapshot: snapshots.available,
+      );
 
   /// Copies [bytes] into the private store as [tab]'s reopenable source, then
   /// records the recent and re-persists the session. A failed write still
@@ -170,21 +177,44 @@ class DocumentLibrary {
     });
   }
 
+  /// Makes completed OCR output reopenable on all supported platforms,
+  /// including desktop, without enabling caching for ordinary desktop picks.
+  /// Even a tab closed before the write finishes is kept in Recent files;
+  /// the session excludes that tab and the job need not deliver it again.
+  Future<bool> retainOcrResult(DocumentTab tab, Uint8List bytes) {
+    final work = _cacheWork.then((_) async {
+      if (_disposed) return false;
+      final key = await snapshots.store(bytes, ocrResult: true);
+      if (_disposed || key == null) return false;
+      if (!await recents.add(title: tab.title, cachePath: key)) return false;
+      if (tabs.contains(tab)) tab.cachePath = key;
+      await persist();
+      await _pruneNow();
+      return true;
+    });
+    _cacheWork = work.then<void>((_) {});
+    return work;
+  }
+
   Future<void> _snapshotNow(DocumentTab tab, Uint8List bytes) async {
     if (_disposed || !tabs.contains(tab)) return;
     final key = await snapshots.store(bytes);
     if (_disposed || !tabs.contains(tab)) return;
     if (key == null) {
       await recents.add(
-          title: tab.title, bookmark: tab.originBookmark, uri: tab.originUri);
+        title: tab.title,
+        bookmark: tab.originBookmark,
+        uri: tab.originUri,
+      );
       return;
     }
     tab.cachePath = key;
     await recents.add(
-        title: tab.title,
-        cachePath: key,
-        bookmark: tab.originBookmark,
-        uri: tab.originUri);
+      title: tab.title,
+      cachePath: key,
+      bookmark: tab.originBookmark,
+      uri: tab.originUri,
+    );
     unawaited(persist());
   }
 
@@ -198,9 +228,25 @@ class DocumentLibrary {
   Future<void> _pruneNow() async {
     if (_disposed) return;
     final keep = {
+      for (final tab in tabs.tabs)
+        if (tab.cachePath != null) tab.cachePath!,
       for (final entry in recents.items)
         if (entry.cachePath != null) entry.cachePath!,
     };
+    if (snapshots is PlatformPdfSnapshots && !snapshots.available) {
+      // Native desktop windows own separate Recent lists. Keep the backing
+      // files named in the persisted multi-window session and current global
+      // Recent list too, not just the entries visible from this window.
+      final persistedRecents = RecentsStore();
+      try {
+        await persistedRecents.load();
+        keep.addAll(persistedRecents.items.map((e) => e.cachePath).nonNulls);
+        final documents = await SessionStore().load();
+        keep.addAll(documents.map((doc) => doc.cachePath).nonNulls);
+      } finally {
+        persistedRecents.dispose();
+      }
+    }
     final available = await snapshots.prune(keep);
     if (_disposed) return;
     if (available != null) {

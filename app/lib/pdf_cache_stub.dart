@@ -1,4 +1,5 @@
 import 'dart:typed_data';
+
 import 'pdf_cache_policy.dart';
 
 bool get canManageCachedPdfs => false;
@@ -9,7 +10,11 @@ Future<bool> clearCachedPdfs() async => false;
 /// so Recent entries there still need a fresh pick to reopen.
 bool get canCacheRecentPdfs => false;
 
-Future<String?> cacheOpenedPdf(Uint8List bytes) async => null;
+Future<String?> cacheOpenedPdf(
+  Uint8List bytes, {
+  bool ocrResult = false,
+}) async =>
+    null;
 
 Future<Uint8List?> readCachedPdf(String cacheKey) async => null;
 

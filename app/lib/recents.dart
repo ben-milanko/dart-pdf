@@ -98,7 +98,7 @@ class RecentFile {
 abstract interface class RecentsLog {
   List<RecentFile> get items;
 
-  Future<void> add(
+  Future<bool> add(
       {required String title,
       String? path,
       String? cachePath,
@@ -183,7 +183,7 @@ class RecentsStore extends ChangeNotifier implements RecentsLog {
 
   /// Records (or refreshes) a recently opened document at the front.
   @override
-  Future<void> add(
+  Future<bool> add(
       {required String title,
       String? path,
       String? cachePath,
@@ -201,7 +201,7 @@ class RecentsStore extends ChangeNotifier implements RecentsLog {
     _items.insert(0, entry);
     if (_items.length > _cap) _items.removeRange(_cap, _items.length);
     notifyListeners();
-    await _persist();
+    return _persist();
   }
 
   Future<void> remove(String id) async {
@@ -263,15 +263,16 @@ class RecentsStore extends ChangeNotifier implements RecentsLog {
 
   void _sort() => _items.sort((a, b) => b.openedAt.compareTo(a.openedAt));
 
-  Future<void> _persist() async {
+  Future<bool> _persist() async {
     try {
       final prefs = await SharedPreferences.getInstance();
-      await prefs.setString(
+      return await prefs.setString(
           _key, jsonEncode(_items.map((e) => e.toJson()).toList()));
     } catch (e) {
       // No storage - nothing to persist.
       AppDevTools.instance
           .addLog('recents persist failed: $e', level: DevLogLevel.error);
+      return false;
     }
   }
 }
