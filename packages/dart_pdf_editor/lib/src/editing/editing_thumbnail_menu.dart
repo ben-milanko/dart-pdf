@@ -234,8 +234,9 @@ Future<void> showPageTileMenu({
                   ? request.width
                   : request.height);
         } on ArgumentError {
-          ScaffoldMessenger.maybeOf(context)?.showSnackBar(
-            SnackBar(content: Text(l10n.pageResizeInvalid)),
+          PdfEditorPresenter.of(context).notice(
+            context,
+            PdfEditorNotice(l10n.pageResizeInvalid, kind: PdfNoticeKind.error),
           );
         }
       } else {
