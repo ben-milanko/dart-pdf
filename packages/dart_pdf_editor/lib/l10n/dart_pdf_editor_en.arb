@@ -3370,6 +3370,10 @@
   "@pageResizeScaleToFit": {
     "description": "Resize-page dialog option: scale the existing page content so it fits the new size."
   },
+  "pageCropToContent": "Crop to content…",
+  "pageCropScanning": "Checking pages…",
+  "pageCropNothing": "No blank margins could be safely trimmed.",
+  "pageCropExplanation": "This hides blank margins without changing scale or deleting content.",
   "pageResizeKeepSize": "Keep content size",
   "@pageResizeKeepSize": {
     "description": "Resize-page dialog option: keep the content at its current size, centered on the new page."

@@ -1432,4 +1432,30 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get paletteTermsSignature => 'توقيع;رسم توقيع;توقيع بخط اليد';
+
+  @override
+  String get tiledPdfTitle => 'تصدير PDF مقسّم إلى أوراق';
+
+  @override
+  String get tiledPdfMargin => 'الهوامش (مم)';
+
+  @override
+  String get tiledPdfOverlap => 'التداخل (مم)';
+
+  @override
+  String tiledPdfSheets(int count) {
+    return 'الأوراق: $count';
+  }
+
+  @override
+  String get tiledPdfFlattened =>
+      'تُدمج العلامات الظاهرة في النسخة. ويظل الأصل قابلاً للتحرير.';
+
+  @override
+  String get tiledPdfInvalid =>
+      'تحقّق من المقياس والهوامش والتداخل. الحد الأقصى 999 ورقة لكل مخطط.';
+
+  @override
+  String get tiledPdfSourceUnsupported =>
+      'يلزم ملف PDF غير مشفّر ومحمّل بالكامل لتقسيمه إلى أوراق.';
 }

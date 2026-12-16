@@ -1794,5 +1794,38 @@
   "paletteTermsSignature": "sign;draw signature;handwritten signature",
   "@paletteTermsSignature": {
     "description": "Semicolon-separated command search aliases for placing a handwritten signature, distinct from certificate-based digital signing. Translate task words; keep semicolons."
+  },
+  "tiledPdfTitle": "Export tiled PDF",
+  "@tiledPdfTitle": {
+    "description": "Title and app menu action for exporting one long drawing onto multiple overlapping PDF sheets."
+  },
+  "tiledPdfMargin": "Margins (mm)",
+  "@tiledPdfMargin": {
+    "description": "Margin on each output sheet, in millimetres."
+  },
+  "tiledPdfOverlap": "Overlap (mm)",
+  "@tiledPdfOverlap": {
+    "description": "Overlap between adjacent output sheets, in millimetres."
+  },
+  "tiledPdfSheets": "Sheets: {count}",
+  "@tiledPdfSheets": {
+    "description": "Live number of output sheets for the selected tiled PDF settings.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "tiledPdfFlattened": "Visible markups are flattened into the copy. The original stays editable.",
+  "@tiledPdfFlattened": {
+    "description": "Warning that visible markup becomes ordinary content in the copy, with the editable source retained."
+  },
+  "tiledPdfInvalid": "Check the scale, margins and overlap. A plot can use at most 999 sheets.",
+  "@tiledPdfInvalid": {
+    "description": "Validation message for tile settings or an excessively large sheet count."
+  },
+  "tiledPdfSourceUnsupported": "Tiling requires a fully loaded, unencrypted PDF.",
+  "@tiledPdfSourceUnsupported": {
+    "description": "Message when the source PDF is not yet fully loaded or is encrypted."
   }
 }

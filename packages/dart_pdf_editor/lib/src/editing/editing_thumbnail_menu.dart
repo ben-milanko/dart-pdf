@@ -3,10 +3,12 @@ import 'dart:typed_data';
 
 import 'package:flutter/scheduler.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:pdf_document/pdf_document.dart';
 
 import '../design/editor_presenter.dart';
 import '../l10n/pdf_l10n.dart';
 import '../page_arrange_dialog.dart';
+import '../page_crop_content_dialog.dart';
 import '../page_resize_dialog.dart';
 import '../pdf_viewer.dart';
 import '../renderer.dart';
@@ -35,6 +37,7 @@ enum _PageTileAction {
   rotateRight,
   rotate180,
   resize,
+  cropContent,
   flatten,
   arrange,
   duplicate,
@@ -121,6 +124,8 @@ Future<void> showPageTileMenu({
             l10n.thumbRotate180),
         row(_PageTileAction.resize, 'resize', Icons.aspect_ratio,
             l10n.thumbResizePages(count)),
+        row(_PageTileAction.cropContent, 'crop-content', Icons.crop,
+            l10n.pageCropToContent),
         // bakes the pages' annotations and form fields into their content;
         // dims when there is nothing on them to bake
         row(_PageTileAction.flatten, 'flatten', Icons.layers_clear_outlined,
@@ -196,15 +201,49 @@ Future<void> showPageTileMenu({
       final page = controller.document.page(pageIndex);
       final size = PdfPageRenderer.pageSize(page, rotation: page.rotation);
       if (!context.mounted) return;
-      final request = await showPdfPageResizeDialog(
+      final request = await showPdfPageSizeToolDialog(
         context,
         width: size.width,
         height: size.height,
         pageCount: targets.length,
       );
-      if (request == null) return;
-      controller.resizePages(targets, request.width, request.height,
-          mode: request.mode);
+      if (request == null || !context.mounted) return;
+      if (request.dimension case final dimension?) {
+        try {
+          controller.normalizePageDimension(
+              targets,
+              dimension,
+              dimension == PdfPageDimension.width
+                  ? request.width
+                  : request.height);
+        } on ArgumentError {
+          ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+            SnackBar(content: Text(l10n.pageResizeInvalid)),
+          );
+        }
+      } else {
+        controller.resizePages(targets, request.width, request.height,
+            mode: request.mode);
+      }
+    case _PageTileAction.cropContent:
+      if (!context.mounted) return;
+      FocusManager.instance.primaryFocus?.unfocus();
+      await Future<void>.delayed(Duration.zero);
+      if (!context.mounted) return;
+      controller.finishInk();
+      final revision = controller.revisionId;
+      final document = controller.document;
+      final bounds = await showPdfCropToContentDialog(
+        context,
+        document: document,
+        indices: targets,
+      );
+      if (bounds != null &&
+          context.mounted &&
+          controller.revisionId == revision &&
+          identical(controller.document, document)) {
+        controller.apply((editor) => editor.cropPagesToBounds(bounds));
+      }
     case _PageTileAction.flatten:
       controller.flattenPages(targets);
     case _PageTileAction.arrange:

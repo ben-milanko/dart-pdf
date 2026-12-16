@@ -2758,6 +2758,20 @@ class DartPdfEditorLocalizationsAr extends DartPdfEditorLocalizations {
   String get pageResizeScaleToFit => 'تحجيم المحتوى ليلائم الصفحة';
 
   @override
+  String get pageCropToContent => 'اقتصاص إلى المحتوى…';
+
+  @override
+  String get pageCropScanning => 'جارٍ فحص الصفحات…';
+
+  @override
+  String get pageCropNothing =>
+      'لم يتم العثور على هوامش فارغة يمكن إزالتها بأمان.';
+
+  @override
+  String get pageCropExplanation =>
+      'سيزيل الاقتصاص الهوامش الفارغة دون تغيير المقياس أو حذف المحتوى.';
+
+  @override
   String get pageResizeKeepSize => 'الإبقاء على حجم المحتوى';
 
   @override

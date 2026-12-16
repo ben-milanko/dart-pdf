@@ -386,6 +386,127 @@ void main() {
         returnsNormally);
   });
 
+  test('plot tiles use row-major margin and overlap at actual size', () {
+    const margin = 20.0;
+    const overlap = 40.0;
+    const options = PlotTileSettings(
+      paperSize: PrintPaperSize.a4,
+      landscape: false,
+      margin: margin,
+      overlap: overlap,
+    );
+    final source = _fixture(box: const PdfRect(0, 0, 1300, 1000));
+    final plan = planPlotTiles(source, 0, options);
+    expect((plan.columns, plan.rows, plan.pageCount), (3, 2, 6));
+    final output = PdfDocument.open(prepareTiledPlotPdf(source, 0, options));
+    expect(output.pageCount, plan.pageCount);
+    final resources = output.page(0).dict['Resources'];
+    final positions = <(double, double)>[];
+    for (var i = 0; i < output.pageCount; i++) {
+      final page = output.page(i);
+      expect(page.mediaBox.width, closeTo(210 * 72 / 25.4, 1e-8));
+      expect(page.mediaBox.height, closeTo(297 * 72 / 25.4, 1e-8));
+      expect(page.dict['Resources'], resources,
+          reason: 'every sheet draws the same vector Form');
+      final lines = String.fromCharCodes(page.contentBytes()).split('\n');
+      final rect = lines.singleWhere((line) => line.endsWith(' re'));
+      final rectArgs = rect.split(' ').take(4).map(double.parse).toList();
+      expect(rectArgs[0], margin);
+      expect(rectArgs[1], margin);
+      expect(rectArgs[2], closeTo(plan.printableWidth, 1e-8));
+      expect(rectArgs[3], closeTo(plan.printableHeight, 1e-8));
+      expect(lines, containsAllInOrder(['W', 'n', '/Plot Do']));
+      final cm = lines.singleWhere((line) => line.endsWith(' cm'));
+      final transform = cm.split(' ').take(6).map(double.parse).toList();
+      expect(transform.take(4), [1, 0, 0, 1]);
+      positions.add((transform[4], transform[5]));
+      expect(page.annotations, isEmpty);
+    }
+    expect(positions[0].$1, margin);
+    expect(positions[0].$2, closeTo(plan.paperHeight - margin - 1000, 1e-8));
+    for (final firstInRow in [0, 3]) {
+      expect(positions[firstInRow].$1, margin);
+      for (var i = firstInRow + 1; i <= firstInRow + 2; i++) {
+        expect(positions[i - 1].$1 - positions[i].$1,
+            closeTo(plan.printableWidth - overlap, 1e-8));
+      }
+    }
+    expect(positions[3].$2 - positions[0].$2,
+        closeTo(plan.printableHeight - overlap, 1e-8));
+    expect(source.pageCount, 1);
+    expect(source.page(0).mediaBox, const PdfRect(0, 0, 1300, 1000));
+  });
+
+  test('plot geometry respects rotated offset boxes, UserUnit and scale', () {
+    final source =
+        _fixture(rotation: 90, unit: 2, box: const PdfRect(20, 30, 420, 730));
+    const options = PlotTileSettings(margin: 20, overlap: 5);
+    final plan = planPlotTiles(source, 0, options);
+    expect((plan.columns, plan.rows), (2, 1));
+    final output = PdfDocument.open(prepareTiledPlotPdf(source, 0, options));
+    expect(output.page(0).rotation, 0);
+    expect(output.page(0).mediaBox.width, closeTo(420 * 72 / 25.4, 1e-8));
+    expect(output.page(0).mediaBox.height, closeTo(297 * 72 / 25.4, 1e-8));
+    expect(texts(output).join(' '), contains('Page content'));
+    const half = PlotTileSettings(scale: 0.5);
+    expect(planPlotTiles(source, 0, half).pageCount, 1);
+    final halfPdf = PdfDocument.open(prepareTiledPlotPdf(source, 0, half));
+    expect(String.fromCharCodes(halfPdf.page(0).contentBytes()),
+        contains('0.5 0 0 0.5 0 '));
+  });
+
+  test('tiles flatten visible notes and stamps without changing print flags',
+      () {
+    final source = _fixture(
+      printVisible: false,
+      annotations: [
+        _annotation('Blue notes', flags: 0),
+        _annotation('Print only', flags: 4 | 32),
+        _annotation('Hidden', flags: 2),
+        _appearanceAnnotation('Stamp', 0xFF0000)..['F'] = const CosInteger(0),
+      ],
+    );
+    final before = source.page(0).dict.toString();
+    final output = PdfDocument.open(prepareTiledPlotPdf(
+        source, 0, const PlotTileSettings(landscape: false)));
+    final tiled = texts(output).single;
+    expect(tiled, contains('Page content'));
+    expect(tiled, contains('Blue notes'));
+    expect(tiled, isNot(contains('Print only')));
+    expect(tiled, isNot(contains('Hidden')));
+    final device = RecordingPdfDevice();
+    PdfInterpreter(cos: output.cos, device: device).drawPage(output.page(0));
+    expect(device.commands.whereType<PdfFillPathCommand>().map((c) => c.color),
+        contains(const PdfColor(1, 0, 0)));
+    expect(output.page(0).annotations, isEmpty);
+    expect(source.page(0).dict.toString(), before);
+    expect(source.page(0).annotations, hasLength(4));
+    final printed = texts(prepare(source, PrintSettings(pages: [0]))).single;
+    expect(printed, isNot(contains('Page content')));
+    expect(printed, isNot(contains('Blue notes')));
+    expect(printed, contains('Print only'));
+  });
+
+  test('plot planning rejects unreasonable inputs before reading artwork', () {
+    final source = _fixture();
+    for (final options in [
+      const PlotTileSettings(paperSize: PrintPaperSize.auto),
+      const PlotTileSettings(margin: 999),
+      const PlotTileSettings(overlap: 999),
+      const PlotTileSettings(overlap: -1),
+      const PlotTileSettings(scale: 0),
+      const PlotTileSettings(scale: double.nan),
+      const PlotTileSettings(scale: 1000),
+    ]) {
+      expect(() => planPlotTiles(source, 0, options), throwsArgumentError);
+    }
+    expect(() => planPlotTiles(source, 1, const PlotTileSettings()),
+        throwsRangeError);
+    final huge = _fixture(box: const PdfRect(0, 0, 100000000, 100));
+    expect(() => prepareTiledPlotPdf(huge, 0, const PlotTileSettings()),
+        throwsArgumentError);
+  });
+
   test('validation rejects empty, invalid, nonfinite and impossible jobs', () {
     final source = PdfDocument.open(buildMultiPagePdf(1));
     for (final settings in [

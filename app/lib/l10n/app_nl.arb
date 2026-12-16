@@ -359,5 +359,12 @@
   "editorMenuFormData": "Formuliergegevens en opmerkingen",
   "paletteTermsReduceFileSize": "comprimeren;verkleinen;kleiner maken;PDF comprimeren",
   "paletteTermsAddText": "tekst toevoegen;tekst typen;tekstvak",
-  "paletteTermsSignature": "ondertekenen;handtekening tekenen;handgeschreven handtekening"
+  "paletteTermsSignature": "ondertekenen;handtekening tekenen;handgeschreven handtekening",
+  "tiledPdfTitle": "Getegelde PDF exporteren",
+  "tiledPdfMargin": "Marges (mm)",
+  "tiledPdfOverlap": "Overlap (mm)",
+  "tiledPdfSheets": "Vellen: {count}",
+  "tiledPdfFlattened": "Zichtbare markeringen worden vastgelegd in de kopie. Het origineel blijft bewerkbaar.",
+  "tiledPdfInvalid": "Controleer schaal, marges en overlap. Een tekening mag maximaal 999 vellen beslaan.",
+  "tiledPdfSourceUnsupported": "Voor tegelen moet de PDF volledig geladen en niet-versleuteld zijn."
 }

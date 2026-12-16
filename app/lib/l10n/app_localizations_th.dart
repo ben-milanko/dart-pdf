@@ -1398,4 +1398,30 @@ class AppLocalizationsTh extends AppLocalizations {
   @override
   String get paletteTermsSignature =>
       'ลงชื่อ;วาดลายเซ็น;ลายเซ็นที่เขียนด้วยมือ';
+
+  @override
+  String get tiledPdfTitle => 'ส่งออก PDF แบบแบ่งแผ่น';
+
+  @override
+  String get tiledPdfMargin => 'ระยะขอบ (มม.)';
+
+  @override
+  String get tiledPdfOverlap => 'ระยะซ้อนทับ (มม.)';
+
+  @override
+  String tiledPdfSheets(int count) {
+    return 'จำนวนแผ่น: $count';
+  }
+
+  @override
+  String get tiledPdfFlattened =>
+      'คำอธิบายประกอบที่มองเห็นจะถูกรวมเข้ากับสำเนา ต้นฉบับยังแก้ไขได้';
+
+  @override
+  String get tiledPdfInvalid =>
+      'ตรวจสอบมาตราส่วน ระยะขอบ และระยะซ้อนทับ แบบหนึ่งใช้ได้สูงสุด 999 แผ่น';
+
+  @override
+  String get tiledPdfSourceUnsupported =>
+      'การแบ่งแผ่นต้องใช้ PDF ที่โหลดเสร็จแล้วและไม่ได้เข้ารหัส';
 }

@@ -1413,4 +1413,30 @@ class AppLocalizationsId extends AppLocalizations {
   @override
   String get paletteTermsSignature =>
       'tanda tangan;gambar tanda tangan;tanda tangan tulisan tangan';
+
+  @override
+  String get tiledPdfTitle => 'Ekspor PDF dalam ubin';
+
+  @override
+  String get tiledPdfMargin => 'Margin (mm)';
+
+  @override
+  String get tiledPdfOverlap => 'Tumpang tindih (mm)';
+
+  @override
+  String tiledPdfSheets(int count) {
+    return 'Lembar: $count';
+  }
+
+  @override
+  String get tiledPdfFlattened =>
+      'Anotasi yang terlihat menyatu dengan salinan. Dokumen asli tetap dapat diedit.';
+
+  @override
+  String get tiledPdfInvalid =>
+      'Periksa skala, margin, dan tumpang tindih. Satu gambar dapat memakai hingga 999 lembar.';
+
+  @override
+  String get tiledPdfSourceUnsupported =>
+      'Untuk membagi halaman, PDF harus sudah dimuat sepenuhnya dan tidak dienkripsi.';
 }

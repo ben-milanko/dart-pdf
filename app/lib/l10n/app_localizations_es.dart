@@ -1424,4 +1424,30 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get paletteTermsSignature => 'firmar;dibujar firma;firma manuscrita';
+
+  @override
+  String get tiledPdfTitle => 'Exportar PDF dividido en hojas';
+
+  @override
+  String get tiledPdfMargin => 'Márgenes (mm)';
+
+  @override
+  String get tiledPdfOverlap => 'Solapamiento (mm)';
+
+  @override
+  String tiledPdfSheets(int count) {
+    return 'Hojas: $count';
+  }
+
+  @override
+  String get tiledPdfFlattened =>
+      'Las anotaciones visibles se integran en la copia. El original sigue siendo editable.';
+
+  @override
+  String get tiledPdfInvalid =>
+      'Comprueba la escala, los márgenes y el solapamiento. El plano puede ocupar hasta 999 hojas.';
+
+  @override
+  String get tiledPdfSourceUnsupported =>
+      'Para dividir el plano, el PDF debe estar totalmente cargado y sin cifrar.';
 }

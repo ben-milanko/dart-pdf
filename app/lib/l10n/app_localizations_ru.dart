@@ -1434,4 +1434,30 @@ class AppLocalizationsRu extends AppLocalizations {
   @override
   String get paletteTermsSignature =>
       'подписать;нарисовать подпись;рукописная подпись';
+
+  @override
+  String get tiledPdfTitle => 'Экспортировать PDF по листам';
+
+  @override
+  String get tiledPdfMargin => 'Поля (мм)';
+
+  @override
+  String get tiledPdfOverlap => 'Перекрытие (мм)';
+
+  @override
+  String tiledPdfSheets(int count) {
+    return 'Листов: $count';
+  }
+
+  @override
+  String get tiledPdfFlattened =>
+      'Видимые пометки встраиваются в копию. Оригинал остаётся доступным для редактирования.';
+
+  @override
+  String get tiledPdfInvalid =>
+      'Проверьте масштаб, поля и перекрытие. Чертёж может занимать не более 999 листов.';
+
+  @override
+  String get tiledPdfSourceUnsupported =>
+      'Для разбиения нужен полностью загруженный и незашифрованный PDF.';
 }

@@ -1430,4 +1430,30 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String get paletteTermsSignature =>
       'unterschreiben;Unterschrift zeichnen;handschriftliche Unterschrift';
+
+  @override
+  String get tiledPdfTitle => 'Gekachelte PDF exportieren';
+
+  @override
+  String get tiledPdfMargin => 'Ränder (mm)';
+
+  @override
+  String get tiledPdfOverlap => 'Überlappung (mm)';
+
+  @override
+  String tiledPdfSheets(int count) {
+    return 'Blätter: $count';
+  }
+
+  @override
+  String get tiledPdfFlattened =>
+      'Sichtbare Markierungen werden in die Kopie eingebettet. Das Original bleibt bearbeitbar.';
+
+  @override
+  String get tiledPdfInvalid =>
+      'Prüfen Sie Maßstab, Ränder und Überlappung. Eine Zeichnung darf höchstens 999 Blätter belegen.';
+
+  @override
+  String get tiledPdfSourceUnsupported =>
+      'Zum Kacheln muss die PDF vollständig geladen und unverschlüsselt sein.';
 }

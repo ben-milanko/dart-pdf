@@ -359,5 +359,12 @@
   "editorMenuFormData": "양식 데이터 및 주석",
   "paletteTermsReduceFileSize": "압축;축소;크기 줄이기;PDF 압축",
   "paletteTermsAddText": "텍스트 추가;글자 입력;텍스트 상자",
-  "paletteTermsSignature": "서명;서명 그리기;손글씨 서명"
+  "paletteTermsSignature": "서명;서명 그리기;손글씨 서명",
+  "tiledPdfTitle": "분할된 PDF 내보내기",
+  "tiledPdfMargin": "여백(mm)",
+  "tiledPdfOverlap": "겹침(mm)",
+  "tiledPdfSheets": "용지: {count}장",
+  "tiledPdfFlattened": "표시된 주석은 사본에 병합됩니다. 원본은 계속 편집할 수 있습니다.",
+  "tiledPdfInvalid": "배율, 여백, 겹침을 확인하세요. 도면당 최대 999장까지 사용할 수 있습니다.",
+  "tiledPdfSourceUnsupported": "분할하려면 PDF가 완전히 로드되어 있고 암호화되지 않아야 합니다."
 }

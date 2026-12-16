@@ -2652,6 +2652,18 @@ class DartPdfEditorLocalizationsJa extends DartPdfEditorLocalizations {
   String get pageResizeScaleToFit => '内容を合わせて拡大縮小';
 
   @override
+  String get pageCropToContent => 'コンテンツに合わせて切り抜く…';
+
+  @override
+  String get pageCropScanning => 'ページを確認中…';
+
+  @override
+  String get pageCropNothing => '安全に切り抜ける余白はありません。';
+
+  @override
+  String get pageCropExplanation => '縮尺を変えたり内容を削除したりせずに、余白を非表示にします。';
+
+  @override
   String get pageResizeKeepSize => '内容のサイズを維持';
 
   @override

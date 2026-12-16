@@ -5923,6 +5923,25 @@ class PdfEditingController extends ChangeNotifier {
     return changed;
   }
 
+  /// Matches a displayed dimension without changing each page's own
+  /// aspect ratio. All selected pages change in one undoable revision.
+  bool normalizePageDimension(
+      Iterable<int> indices, PdfPageDimension dimension, double points) {
+    final targets = indices
+        .where((i) => i >= 0 && i < _document.pageCount)
+        .toSet()
+        .toList()
+      ..sort();
+    if (targets.isEmpty || !points.isFinite || points <= 0) return false;
+    final changed =
+        apply((e) => e.normalizePageDimension(targets, dimension, points));
+    if (changed && _selected.isNotEmpty) {
+      _selected.clear();
+      notifyListeners();
+    }
+    return changed;
+  }
+
   /// Returns explicit page-content colors across [pages], or the whole
   /// document when [pages] is null.
   ///

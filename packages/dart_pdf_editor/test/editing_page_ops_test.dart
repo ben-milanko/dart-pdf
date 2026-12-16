@@ -1258,6 +1258,80 @@ void main() {
       await tester.pump(const Duration(seconds: 2));
     });
 
+    testWidgets('matches selected widths in one undo without distortion',
+        (tester) async {
+      final editing = await pumpStrip(tester, count: 3);
+      editing.rotatePages([1], 90);
+      editing.selectPage(0);
+      editing.selectPageRange(1);
+
+      await rightClickTile(tester, 'Page 1');
+      await tester.tap(find.byKey(const ValueKey('pdf-thumbnail-menu-resize')));
+      await tester.pumpAndSettle();
+      final mode = find.byKey(const ValueKey('pdf-page-resize-dimension'));
+      await tester.tap(find.descendant(of: mode, matching: find.text('Width')));
+      await tester.pumpAndSettle();
+      expect(
+          find.byKey(const ValueKey('pdf-page-resize-height')), findsNothing);
+      await tester.enterText(
+          find.byKey(const ValueKey('pdf-page-resize-width')), '6');
+      await tester.tap(find.byKey(const ValueKey('pdf-page-resize-confirm')));
+      await tester.pumpAndSettle();
+
+      final a = editing.document.page(0);
+      final b = editing.document.page(1);
+      expect(a.mediaBox.width, 432);
+      expect(a.mediaBox.height, closeTo(432 * 792 / 612, 0.001));
+      expect(b.rotation, 90);
+      expect(b.mediaBox.height, 432);
+      expect(b.mediaBox.width, closeTo(432 * 612 / 792, 0.001));
+      expect(editing.document.page(2).mediaBox.width, 612);
+      editing.undo();
+      expect(editing.document.page(0).mediaBox.width, 612);
+      expect(editing.document.page(1).rotation, 90);
+      expect(editing.document.page(1).mediaBox.height, 792);
+      await tester.pump(const Duration(seconds: 2));
+    });
+
+    testWidgets('crop to content waits for confirmation and retains a stamp',
+        (tester) async {
+      final editing = await pumpStrip(tester, count: 2);
+      const stamp = PdfRect(300, 405, 440, 470);
+      editing.apply((editor) => editor.addStamp(0, stamp, 'CORRELATION COPY'));
+      final before = editing.revisionId;
+      final initialMedia = editing.document.page(0).mediaBox;
+      await rightClickTile(tester, 'Page 1');
+      await tester.runAsync(() async {
+        await tester
+            .tap(find.byKey(const ValueKey('pdf-thumbnail-menu-crop-content')));
+        await tester.pumpAndSettle();
+        for (var i = 0; i < 100; i++) {
+          final found = find.byKey(const ValueKey('pdf-page-crop-confirm'));
+          if (found.evaluate().isNotEmpty &&
+              tester.widget<FilledButton>(found).onPressed != null) {
+            break;
+          }
+          await Future<void>.delayed(const Duration(milliseconds: 10));
+          await tester.pump();
+        }
+      });
+      expect(editing.revisionId, before);
+      final confirm = find.byKey(const ValueKey('pdf-page-crop-confirm'));
+      expect(tester.widget<FilledButton>(confirm).onPressed, isNotNull);
+      await tester.tap(confirm);
+      await tester.pumpAndSettle();
+      final page = editing.document.page(0);
+      expect(page.mediaBox, initialMedia);
+      expect(page.cropBox.width, lessThan(initialMedia.width));
+      expect(page.cropBox.height, lessThan(initialMedia.height));
+      expect(stamp.intersect(page.cropBox), stamp);
+      expect(page.annotations.single.subtype, 'Stamp');
+      expect(editing.document.page(1).cropBox.width, 612);
+      editing.undo();
+      expect(editing.document.page(0).cropBox, initialMedia);
+      await tester.pump(const Duration(seconds: 2));
+    });
+
     testWidgets('the menu inserts a blank page before and after',
         (tester) async {
       final editing = await pumpStrip(tester, count: 2);

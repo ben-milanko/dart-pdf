@@ -359,5 +359,12 @@
   "editorMenuFormData": "Datos de formulario y comentarios",
   "paletteTermsReduceFileSize": "comprimir;reducir;hacer más pequeño;comprimir PDF",
   "paletteTermsAddText": "añadir texto;agregar texto;escribir texto;cuadro de texto",
-  "paletteTermsSignature": "firmar;dibujar firma;firma manuscrita"
+  "paletteTermsSignature": "firmar;dibujar firma;firma manuscrita",
+  "tiledPdfTitle": "Exportar PDF dividido en hojas",
+  "tiledPdfMargin": "Márgenes (mm)",
+  "tiledPdfOverlap": "Solapamiento (mm)",
+  "tiledPdfSheets": "Hojas: {count}",
+  "tiledPdfFlattened": "Las anotaciones visibles se integran en la copia. El original sigue siendo editable.",
+  "tiledPdfInvalid": "Comprueba la escala, los márgenes y el solapamiento. El plano puede ocupar hasta 999 hojas.",
+  "tiledPdfSourceUnsupported": "Para dividir el plano, el PDF debe estar totalmente cargado y sin cifrar."
 }

@@ -2701,6 +2701,20 @@ class DartPdfEditorLocalizationsNl extends DartPdfEditorLocalizations {
   String get pageResizeScaleToFit => 'Inhoud passend schalen';
 
   @override
+  String get pageCropToContent => 'Bijsnijden tot inhoud…';
+
+  @override
+  String get pageCropScanning => 'Pagina’s controleren…';
+
+  @override
+  String get pageCropNothing =>
+      'Geen lege marges gevonden die veilig kunnen worden bijgesneden.';
+
+  @override
+  String get pageCropExplanation =>
+      'Hiermee worden lege marges verborgen zonder de schaal te wijzigen of inhoud te verwijderen.';
+
+  @override
   String get pageResizeKeepSize => 'Inhoudsformaat behouden';
 
   @override

@@ -2292,6 +2292,48 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'sign;draw signature;handwritten signature'**
   String get paletteTermsSignature;
+
+  /// Title and app menu action for exporting one long drawing onto multiple overlapping PDF sheets.
+  ///
+  /// In en, this message translates to:
+  /// **'Export tiled PDF'**
+  String get tiledPdfTitle;
+
+  /// Margin on each output sheet, in millimetres.
+  ///
+  /// In en, this message translates to:
+  /// **'Margins (mm)'**
+  String get tiledPdfMargin;
+
+  /// Overlap between adjacent output sheets, in millimetres.
+  ///
+  /// In en, this message translates to:
+  /// **'Overlap (mm)'**
+  String get tiledPdfOverlap;
+
+  /// Live number of output sheets for the selected tiled PDF settings.
+  ///
+  /// In en, this message translates to:
+  /// **'Sheets: {count}'**
+  String tiledPdfSheets(int count);
+
+  /// Warning that visible markup becomes ordinary content in the copy, with the editable source retained.
+  ///
+  /// In en, this message translates to:
+  /// **'Visible markups are flattened into the copy. The original stays editable.'**
+  String get tiledPdfFlattened;
+
+  /// Validation message for tile settings or an excessively large sheet count.
+  ///
+  /// In en, this message translates to:
+  /// **'Check the scale, margins and overlap. A plot can use at most 999 sheets.'**
+  String get tiledPdfInvalid;
+
+  /// Message when the source PDF is not yet fully loaded or is encrypted.
+  ///
+  /// In en, this message translates to:
+  /// **'Tiling requires a fully loaded, unencrypted PDF.'**
+  String get tiledPdfSourceUnsupported;
 }
 
 class _AppLocalizationsDelegate

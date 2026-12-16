@@ -2653,6 +2653,18 @@ class DartPdfEditorLocalizationsKo extends DartPdfEditorLocalizations {
   String get pageResizeScaleToFit => '내용을 크기에 맞게 조정';
 
   @override
+  String get pageCropToContent => '내용에 맞게 자르기…';
+
+  @override
+  String get pageCropScanning => '페이지 확인 중…';
+
+  @override
+  String get pageCropNothing => '안전하게 자를 수 있는 빈 여백이 없습니다.';
+
+  @override
+  String get pageCropExplanation => '축척을 바꾸거나 내용을 삭제하지 않고 빈 여백을 숨깁니다.';
+
+  @override
   String get pageResizeKeepSize => '내용 크기 유지';
 
   @override

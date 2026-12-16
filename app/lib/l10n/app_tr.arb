@@ -359,5 +359,12 @@
   "editorMenuFormData": "Form verileri ve yorumlar",
   "paletteTermsReduceFileSize": "sıkıştır;küçült;boyutu azalt;PDF sıkıştır",
   "paletteTermsAddText": "metin ekle;metin yaz;metin kutusu",
-  "paletteTermsSignature": "imzala;imza çiz;el yazısı imza"
+  "paletteTermsSignature": "imzala;imza çiz;el yazısı imza",
+  "tiledPdfTitle": "Döşenmiş PDF’yi dışa aktar",
+  "tiledPdfMargin": "Kenar boşlukları (mm)",
+  "tiledPdfOverlap": "Bindirme (mm)",
+  "tiledPdfSheets": "Sayfa: {count}",
+  "tiledPdfFlattened": "Görünür işaretlemeler kopyaya gömülür. Asıl belge düzenlenebilir kalır.",
+  "tiledPdfInvalid": "Ölçeği, kenar boşluklarını ve bindirmeyi kontrol edin. Bir çizim en fazla 999 sayfa olabilir.",
+  "tiledPdfSourceUnsupported": "Döşeme için PDF tamamen yüklenmiş ve şifrelenmemiş olmalıdır."
 }
