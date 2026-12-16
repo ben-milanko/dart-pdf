@@ -1,5 +1,6 @@
 #include "../print_page_buffer.h"
 
+#include <algorithm>
 #include <cassert>
 #include <cstdint>
 #include <vector>

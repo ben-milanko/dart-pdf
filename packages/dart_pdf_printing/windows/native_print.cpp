@@ -14,6 +14,8 @@
 #include <thread>
 #include <utility>
 
+#include "text_run_batch.h"
+
 using Microsoft::WRL::ComPtr;
 
 namespace {
@@ -596,10 +598,10 @@ void ReplayClip(StreamReader* r, HDC hdc, const DeviceTransform& t) {
   ::SelectClipPath(hdc, RGN_AND);
 }
 
-// The last font ReplayText created. Positioned GDI text replays one op per
-// glyph, so consecutive ops nearly always want the same face, size and angle:
-// reuse it rather than creating and deleting an HFONT per character. Never
-// left selected into the DC between ops; RenderVectorPage frees it.
+// The last font DrawTextRun created. Consecutive runs nearly always want the
+// same face, size and angle: reuse it rather than creating and deleting an
+// HFONT per run. Never left selected into the DC between runs;
+// RenderVectorPage frees it.
 struct TextFontCache {
   LOGFONTW lf = {};
   HFONT font = nullptr;
@@ -622,8 +624,29 @@ struct TextFontCache {
   ~TextFontCache() { Reset(); }
 };
 
+// Draws one gathered run (text_run_batch.h): ExtTextOutW with per-glyph
+// advances when it came from positioned ops, GDI's own advances otherwise.
+void DrawTextRun(HDC hdc, TextFontCache* fonts, const TextRun& run) {
+  LOGFONTW lf;
+  if (run.style.size() != sizeof(lf)) return;
+  std::memcpy(&lf, run.style.data(), sizeof(lf));
+  HFONT font = fonts->Get(lf);
+  HGDIOBJ old_font = ::SelectObject(hdc, font);
+  const UINT old_align =
+      ::SetTextAlign(hdc, TA_LEFT | TA_BASELINE | TA_NOUPDATECP);
+  ::SetBkMode(hdc, TRANSPARENT);
+  ::SetTextColor(hdc, static_cast<COLORREF>(run.color));
+  ::ExtTextOutW(hdc, static_cast<int>(run.x), static_cast<int>(run.y), 0,
+                nullptr, run.text.c_str(), static_cast<UINT>(run.text.size()),
+                run.dx.empty() ? nullptr : run.dx.data());
+  ::SetTextAlign(hdc, old_align);
+  ::SelectObject(hdc, old_font);
+}
+
+// Reads one text op and hands it to |batch|, which draws through DrawTextRun
+// once the run it belongs to is complete.
 void ReplayText(StreamReader* r, HDC hdc, const DeviceTransform& t,
-                TextFontCache* fonts) {
+                TextFontCache* fonts, TextRunBatcher* batch) {
   uint8_t alpha = 255;
   COLORREF color = ReadRgb(r, &alpha);
   const uint8_t flags = r->U8();
@@ -665,15 +688,12 @@ void ReplayText(StreamReader* r, HDC hdc, const DeviceTransform& t,
   // VPR1 flag 0x04 is the explicit Verdana family hint for this GDI path.
   wcscpy_s(lf.lfFaceName, (flags & 0x04) ? L"Verdana" : L"Arial");
 
-  HFONT font = fonts->Get(lf);
-  HGDIOBJ old_font = ::SelectObject(hdc, font);
-  const UINT old_align =
-      ::SetTextAlign(hdc, TA_LEFT | TA_BASELINE | TA_NOUPDATECP);
-  ::SetBkMode(hdc, TRANSPARENT);
-  ::SetTextColor(hdc, color);
-  ::TextOutW(hdc, t.X(e), t.Y(f), wide.c_str(), wide_len);
-  ::SetTextAlign(hdc, old_align);
-  ::SelectObject(hdc, old_font);
+  // Device origin unrounded: the batcher rounds it exactly as t.X/t.Y do.
+  batch->Add(&lf, sizeof(lf), static_cast<uint32_t>(color),
+             e * t.scale + t.off_x, f * t.scale_y + t.off_y, tenths == 0,
+             wide.c_str(), wide.size(), [&](const TextRun& run) {
+               DrawTextRun(hdc, fonts, run);
+             });
 }
 
 void ReplayImage(StreamReader* r, HDC hdc, const DeviceTransform& t) {
@@ -787,8 +807,15 @@ bool RenderVectorPage(HDC hdc, const std::vector<uint8_t>& stream,
   journal->Stage(L"drawPage", page);
   ::SetGraphicsMode(hdc, GM_ADVANCED);
   TextFontCache fonts;
+  TextRunBatcher text;
+  const auto draw_text = [&](const TextRun& run) {
+    DrawTextRun(hdc, &fonts, run);
+  };
   while (r.ok && r.p < r.end) {
     const uint8_t op = r.U8();
+    // Gathered text draws before anything else touches the page or the DC
+    // state, so paint order, clips and SaveDC/RestoreDC stay as recorded.
+    if (op != 0x20) text.Flush(draw_text);
     switch (op) {
       case 0x01:
         ::SaveDC(hdc);
@@ -806,7 +833,7 @@ bool RenderVectorPage(HDC hdc, const std::vector<uint8_t>& stream,
         ReplayClip(&r, hdc, t);
         break;
       case 0x20:
-        ReplayText(&r, hdc, t, &fonts);
+        ReplayText(&r, hdc, t, &fonts, &text);
         break;
       case 0x30:
         ReplayImage(&r, hdc, t);
@@ -816,6 +843,7 @@ bool RenderVectorPage(HDC hdc, const std::vector<uint8_t>& stream,
         break;
     }
   }
+  text.Flush(draw_text);
   journal->Stage(L"endPage", page);
   const bool page_ok = ::EndPage(hdc) > 0;
   return r.ok && page_ok;
