@@ -16,6 +16,7 @@ import 'package:archive/archive.dart';
 import 'package:dart_pdf_editor/dart_pdf_editor.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pdf_cos/pdf_cos.dart';
+import 'package:pdf_document/pdf_document.dart' show PdfRect;
 
 const _workerUrl = '/packages/dart_pdf_editor/src/sparse_test_worker.js';
 
@@ -50,7 +51,111 @@ void main() {
         '($summary)');
     // The one large image, and none of the small ones.
     expect(summary, contains('flate=1 '));
+
+    // Zooming in records the tiles again for a region. The small ones are
+    // not in the worker's sample cache, and must not each open a stream
+    // there either.
+    final detail = await worker.record(
+      0,
+      imageDecodeRegion: const PdfRect(0, 0, 595, 500),
+    );
+    expect(detail, isNotNull);
+    final detailSummary = worker.lastRenderTrace!.imageDecodeSummary!;
+    printOnFailure(detailSummary);
+    expect(detailSummary, isNot(contains('regionFlate=')));
   });
+
+  test('a small stream that inflates large still uses the stream inflater',
+      () async {
+    // 600x600 RGB of one colour: ~1 MB of samples in a ~2 KB stream.
+    final worker = PdfRenderWorker.startUncached(_singleImagePage(
+      (builder) => _flateImage(builder, 600, Uint8List(600 * 600 * 3)),
+    ));
+    addTearDown(worker.dispose);
+    expect(await worker.record(0, imagePixelRatio: 1), isNotNull);
+    final summary = worker.lastRenderTrace!.imageDecodeSummary!;
+    printOnFailure(summary);
+    expect(summary, contains('flate=1'));
+  });
+
+  test('a small image with a large /Mask still uses the stream inflater',
+      () async {
+    final random = Random(2);
+    final worker = PdfRenderWorker.startUncached(_singleImagePage((builder) {
+      // A 1-bit 1024x1024 stencil of noise: ~128 KB compressed.
+      final mask = Uint8List(128 * 1024);
+      for (var i = 0; i < mask.length; i++) {
+        mask[i] = random.nextInt(256);
+      }
+      final maskData = const ZLibEncoder().encodeBytes(mask);
+      final maskRef = builder.add(CosStream(
+        CosDictionary({
+          'Type': CosName('XObject'),
+          'Subtype': CosName('Image'),
+          'Width': const CosInteger(1024),
+          'Height': const CosInteger(1024),
+          'ImageMask': const CosBoolean(true),
+          'BitsPerComponent': const CosInteger(1),
+          'Filter': CosName('FlateDecode'),
+          'Length': CosInteger(maskData.length),
+        }),
+        maskData,
+      ));
+      // A 256x256 Indexed underlay of a single palette entry: tiny.
+      final base = const ZLibEncoder().encodeBytes(Uint8List(256 * 256));
+      return builder.add(CosStream(
+        CosDictionary({
+          'Type': CosName('XObject'),
+          'Subtype': CosName('Image'),
+          'Width': const CosInteger(256),
+          'Height': const CosInteger(256),
+          'ColorSpace': CosArray([
+            CosName('Indexed'),
+            CosName('DeviceRGB'),
+            const CosInteger(1),
+            CosString(Uint8List.fromList([0, 0, 0, 255, 0, 0])),
+          ]),
+          'BitsPerComponent': const CosInteger(8),
+          'Mask': maskRef,
+          'Filter': CosName('FlateDecode'),
+          'Length': CosInteger(base.length),
+        }),
+        base,
+      ));
+    }));
+    addTearDown(worker.dispose);
+    expect(await worker.record(0, imagePixelRatio: 1), isNotNull);
+    final summary = worker.lastRenderTrace!.imageDecodeSummary!;
+    printOnFailure(summary);
+    expect(summary, contains('flate=1'));
+  });
+}
+
+/// A FlateDecode RGB image [size] pixels square holding [samples].
+CosReference _flateImage(
+    CosDocumentBuilder builder, int size, Uint8List samples) {
+  final data = const ZLibEncoder().encodeBytes(samples);
+  return builder.add(CosStream(
+    CosDictionary({
+      'Type': CosName('XObject'),
+      'Subtype': CosName('Image'),
+      'Width': CosInteger(size),
+      'Height': CosInteger(size),
+      'ColorSpace': CosName('DeviceRGB'),
+      'BitsPerComponent': const CosInteger(8),
+      'Filter': CosName('FlateDecode'),
+      'Length': CosInteger(data.length),
+    }),
+    data,
+  ));
+}
+
+/// One page drawing the image [add] creates across most of the page.
+Uint8List _singleImagePage(
+    CosReference Function(CosDocumentBuilder builder) add) {
+  final builder = CosDocumentBuilder();
+  final images = CosDictionary({'Im': add(builder)});
+  return _page(builder, images, 'q 500 0 0 500 40 300 cm /Im Do Q\n');
 }
 
 /// One page drawing [small] 32x32 images and a single 128x128 one, all RGB and
@@ -64,20 +169,7 @@ Uint8List _tiledPage({required int small}) {
     for (var i = 0; i < samples.length; i++) {
       samples[i] = random.nextInt(256);
     }
-    final data = const ZLibEncoder().encodeBytes(samples);
-    return builder.add(CosStream(
-      CosDictionary({
-        'Type': CosName('XObject'),
-        'Subtype': CosName('Image'),
-        'Width': CosInteger(size),
-        'Height': CosInteger(size),
-        'ColorSpace': CosName('DeviceRGB'),
-        'BitsPerComponent': const CosInteger(8),
-        'Filter': CosName('FlateDecode'),
-        'Length': CosInteger(data.length),
-      }),
-      data,
-    ));
+    return _flateImage(builder, size, samples);
   }
 
   final images = CosDictionary({'Large': image(128)});
@@ -87,8 +179,14 @@ Uint8List _tiledPage({required int small}) {
     content
         .write('q 16 0 0 16 ${(i % 32) * 18} ${(i ~/ 32) * 18} cm /I$i Do Q\n');
   }
-  final bytes = Uint8List.fromList(content.toString().codeUnits);
+  return _page(builder, images, content.toString());
+}
 
+/// Finishes [builder] as a one-page document drawing [content] with
+/// [images] as its XObjects.
+Uint8List _page(
+    CosDocumentBuilder builder, CosDictionary images, String content) {
+  final bytes = Uint8List.fromList(content.codeUnits);
   final pages = CosDictionary({
     'Type': CosName('Pages'),
     'Count': const CosInteger(1),

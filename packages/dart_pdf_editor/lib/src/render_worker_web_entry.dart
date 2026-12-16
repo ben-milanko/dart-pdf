@@ -1862,9 +1862,11 @@ Future<List<PdfRenderCommand>> _withBrowserDecodedImages(
             );
             // A DecompressionStream costs milliseconds to set up and drain,
             // however little it inflates, and a page tiled from hundreds of
-            // small images pays that once per image. Below this size the
-            // general path's synchronous inflate is far cheaper.
-            if (target != null && request.stream.rawBytes.length >= 4096) {
+            // small images pays that once per image. Small images (and their
+            // /Mask, which _decodeBrowserFlate inflates alongside) take the
+            // general path's synchronous inflate instead.
+            if (target != null &&
+                !_smallBrowserFlateImage(cos, request.stream)) {
               decoded = imageCache.get(
                 request.stream,
                 target.$1,
@@ -2440,6 +2442,13 @@ Future<bool?> _seedBrowserFlateRegionSamples(
   } catch (_) {
     // The decoder remains responsible for malformed optional image metadata.
   }
+  // A small plane the full-page pass left to the portable path is not in the
+  // sample cache; inflating it natively here would pay the per-stream setup
+  // _smallBrowserFlateImage avoids, once per small tile a detail record
+  // crosses. The portable decode puts it in the COS cache instead.
+  if (sampleCache[stream] == null && _smallBrowserFlateStream(cos, stream)) {
+    return null;
+  }
   final stencilBytes =
       isStencil ? _declaredStencilSampleBytes(cos, stream.dictionary) : null;
   if (stencilBytes != null &&
@@ -2469,6 +2478,69 @@ Future<bool?> _seedBrowserFlateRegionSamples(
     return retained != null;
   } catch (_) {
     // The existing portable, lenient filter path remains the fallback.
+    return null;
+  }
+}
+
+/// Below either size a stream skips the browser's DecompressionStream.
+///
+/// Setting one up and draining it costs ~10 ms per image in Chrome (800
+/// tiles took 8.3 s, #1428). Measured under node (V8, dart2js -O2), the
+/// portable inflate takes ~0.3 ms for 64 KiB of samples and ~1 ms for
+/// 256 KiB of flat ones, but ~19 ms for 4 MiB of flat samples, which
+/// compress to only ~7 KB. So the compressed size alone cannot say an image
+/// is cheap: both bounds must hold.
+const _smallFlateCompressedBytes = 4096;
+const _smallFlateSampleBytes = 256 * 1024;
+
+/// Whether [stream] and its /Mask stream, if any, are small enough to
+/// inflate synchronously (see [_smallFlateCompressedBytes]).
+bool _smallBrowserFlateImage(CosDocument cos, CosStream stream) {
+  if (!_smallBrowserFlateStream(cos, stream)) return false;
+  try {
+    final mask = cos.resolve(stream.dictionary['Mask']);
+    return mask is! CosStream || _smallBrowserFlateStream(cos, mask);
+  } catch (_) {
+    return false; // Malformed: keep the established native path.
+  }
+}
+
+bool _smallBrowserFlateStream(CosDocument cos, CosStream stream) {
+  if (stream.rawBytes.length >= _smallFlateCompressedBytes) return false;
+  final samples = _declaredImageSampleBytes(cos, stream.dictionary);
+  return samples != null && samples <= _smallFlateSampleBytes;
+}
+
+/// An upper bound on an image stream's inflated size, from /Width, /Height,
+/// /BitsPerComponent and the colour space (four components when unknown).
+/// Null when the dimensions are missing or invalid.
+int? _declaredImageSampleBytes(CosDocument cos, CosDictionary dictionary) {
+  try {
+    final width = cos.resolve(dictionary['Width']);
+    final height = cos.resolve(dictionary['Height']);
+    final bitsObject = cos.resolve(dictionary['BitsPerComponent']);
+    final stencil =
+        cos.resolve(dictionary['ImageMask']) == const CosBoolean(true);
+    final bits =
+        bitsObject is CosInteger ? bitsObject.value : (stencil ? 1 : 0);
+    if (width is! CosInteger ||
+        height is! CosInteger ||
+        width.value <= 0 ||
+        height.value <= 0 ||
+        bits <= 0) {
+      return null;
+    }
+    final components = stencil || dictionary['ColorSpace'] == null
+        ? 1
+        : switch (pdfImageColorFamily(cos, dictionary)) {
+            'DeviceGray' || 'Indexed' || 'Separation' => 1,
+            'DeviceRGB' || 'Lab' => 3,
+            _ => 4,
+          };
+    // One PNG predictor tag byte per row on top of the packed samples.
+    final rowBytes = ((width.value * bits * components + 7) >> 3) + 1;
+    return rowBytes * height.value;
+  } catch (_) {
     return null;
   }
 }
