@@ -207,6 +207,7 @@ Future<PrintDialogResult> _printDocumentPages(
     return PrintDialogResult.cancelled;
   }
   final vector = info?['vector'] == true;
+  final preserveGdiTextPositions = info?['positionedGdiText'] == true;
   final reportsSpool = info?['spoolProgress'] == true;
   final dpi = _resolveDpi(info);
   // Copies are laid out by the print options as repeated page dictionaries
@@ -244,7 +245,8 @@ Future<PrintDialogResult> _printDocumentPages(
             'Print.encodeSheet',
             i + 1,
             () => vector
-                ? encodePageForVectorPrinting(document.page(i))
+                ? encodePageForVectorPrinting(document.page(i),
+                    preserveGdiTextPositions: preserveGdiTextPositions)
                 : PdfPageExport.exportPage(
                     document.page(i),
                     format: PdfRasterFormat.jpeg,

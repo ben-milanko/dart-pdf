@@ -59,4 +59,4 @@ set(dart_pdf_printing_bundled_libraries
 
 
 target_compile_definitions(${PLUGIN_NAME} PRIVATE NOMINMAX)
-target_link_libraries(${PLUGIN_NAME} PRIVATE windowscodecs ole32 comdlg32 advapi32 gdi32 winspool)
+target_link_libraries(${PLUGIN_NAME} PRIVATE windowscodecs ole32 comdlg32 advapi32 gdi32 winspool cabinet)

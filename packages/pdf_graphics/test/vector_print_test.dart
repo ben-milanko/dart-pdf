@@ -10,7 +10,10 @@ import 'package:test/test.dart';
 /// Builds a one-page PDF whose single content stream is [content], on a
 /// [width]x[height] MediaBox with a Helvetica /F1 font resource.
 Uint8List buildContentPdf(String content,
-    {double width = 612, double height = 792, int rotate = 0}) {
+    {double width = 612,
+    double height = 792,
+    int rotate = 0,
+    String fontName = "Helvetica"}) {
   final rotateEntry = rotate == 0 ? '' : ' /Rotate $rotate';
   final objects = <String>[
     '<< /Type /Catalog /Pages 2 0 R >>',
@@ -18,7 +21,7 @@ Uint8List buildContentPdf(String content,
     '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 $width $height]$rotateEntry '
         '/Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>',
     '<< /Length ${content.length} >>\nstream\n$content\nendstream',
-    '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>',
+    '<< /Type /Font /Subtype /Type1 /BaseFont /$fontName >>',
   ];
   final buffer = StringBuffer('%PDF-1.4\n');
   final offsets = <int>[];
@@ -383,6 +386,51 @@ void main() {
       final m = text.matrix;
       final det = m[0] * m[3] - m[1] * m[2];
       expect(det.abs(), greaterThan(1e-6));
+    });
+
+    test('GDI text preserves fragment, glyph, and table-column origins',
+        () async {
+      final doc = PdfDocument.open(buildContentPdf(
+        'BT /F1 12 Tf 40 200 Td (Busb) Tj (ar) Tj '
+        '1 0 0 1 40 180 Tm 12 Tw (0.12 0.) Tj (05) Tj ET',
+        fontName: 'Verdana-Bold',
+      ));
+      final source = doc.page(0);
+      final recorder = RecordingPdfDevice();
+      PdfInterpreter(cos: doc.cos, device: recorder)
+          .drawPageContent(source, source.contentBytes());
+      final expected = <(String, double, double)>[];
+      for (final c in recorder.commands.whereType<PdfDrawTextCommand>()) {
+        final run = c.run;
+        for (var i = 0; i < run.text.length; i++) {
+          if (run.text[i] == ' ') continue;
+          expected.add((
+            run.text[i],
+            run.transform.e + run.transform.a * run.charOffsets![i],
+            792 - run.transform.f - run.transform.b * run.charOffsets![i],
+          ));
+        }
+      }
+      final encoded = decodeVectorPrint(
+          await encodeVectorPrintPage(source, preserveGdiTextPositions: true));
+      final positioned = encoded.ops.whereType<VpText>().toList();
+      expect(positioned.map((op) => op.text).join(), 'Busbar0.120.05');
+      expect(positioned, hasLength(expected.length));
+      for (var i = 0; i < expected.length; i++) {
+        final (char, x, y) = expected[i];
+        expect(positioned[i].text, char);
+        expect(positioned[i].matrix[4], closeTo(x, 0.001));
+        expect(positioned[i].matrix[5], closeTo(y, 0.001));
+        expect(positioned[i].verdana, isTrue);
+        expect(positioned[i].bold, isTrue);
+      }
+      // Linux and older Windows runners keep their existing stream.
+      final legacy = decodeVectorPrint(await encodeVectorPrintPage(source))
+          .ops
+          .whereType<VpText>()
+          .toList();
+      expect(legacy.first.text, 'Busb');
+      expect(legacy.every((op) => !op.verdana), isTrue);
     });
 
     test('stroke-only (mode 1) substituted text still emits selectable text',
