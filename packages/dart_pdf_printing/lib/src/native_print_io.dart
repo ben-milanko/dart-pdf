@@ -250,7 +250,9 @@ Future<PrintDialogResult> _printDocumentPages(
                 : PdfPageExport.exportPage(
                     document.page(i),
                     format: PdfRasterFormat.jpeg,
-                    dpi: dpi.toDouble(),
+                    // The runner fits each image to the printable area, so a
+                    // large-format sheet prints at whatever resolution fits.
+                    dpi: PdfPageExport.fitDpi(document.page(i), dpi.toDouble()),
                     jpegQuality: 85,
                   ));
         if (left > 0 && cachedBytes + bytes.length <= _maxCachedSheetBytes) {

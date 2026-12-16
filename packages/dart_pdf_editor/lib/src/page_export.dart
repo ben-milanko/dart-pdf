@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
@@ -6,6 +7,7 @@ import 'package:image/image.dart' as img;
 import 'package:pdf_document/pdf_document.dart';
 
 import 'renderer.dart';
+import 'tiled_png_export.dart';
 
 /// The raster encodings [PdfPageExport] can produce.
 enum PdfRasterFormat {
@@ -37,6 +39,63 @@ enum PdfRasterFormat {
 class PdfPageExport {
   PdfPageExport._();
 
+  // Largest raster [exportPage] produces. PNG past the single-surface size is
+  // streamed in tiles, so only the overall bounds apply to it; a JPEG is
+  // rendered and encoded whole, so it stays within one engine surface.
+  static const _maxEdge = 65535;
+  static const _maxPixels = 200000000;
+  static const _maxJpegEdge = 16384;
+  static const _maxJpegPixels = 80000000;
+
+  static (int, int) _limits(PdfRasterFormat format) =>
+      format == PdfRasterFormat.jpeg
+          ? (_maxJpegEdge, _maxJpegPixels)
+          : (_maxEdge, _maxPixels);
+
+  /// The highest resolution, at most [dpi], at which [exportPage] accepts
+  /// [page] as [format] - [dpi] itself unless the page is too large for it.
+  ///
+  /// [exportPage] refuses an oversized raster rather than cropping it; a
+  /// caller that must produce *some* image (printing a large-format sheet)
+  /// asks for this resolution instead. Returns [dpi] when the page has no
+  /// usable size, leaving [exportPage] to report it.
+  static double fitDpi(
+    PdfPage page,
+    double dpi, {
+    PdfRasterFormat format = PdfRasterFormat.jpeg,
+    int? rotation,
+  }) {
+    final size = PdfPageRenderer.pageSize(page, rotation: rotation);
+    final w = size.width, h = size.height;
+    if (!dpi.isFinite ||
+        dpi <= 0 ||
+        !w.isFinite ||
+        !h.isFinite ||
+        w <= 0 ||
+        h <= 0) {
+      return dpi;
+    }
+    final (maxEdge, maxPixels) = _limits(format);
+    bool fits(double ratio) {
+      final pw = (w * ratio).ceil(), ph = (h * ratio).ceil();
+      return pw <= maxEdge && ph <= maxEdge && pw * ph <= maxPixels;
+    }
+
+    var ratio = dpi / 72;
+    if (fits(ratio)) return dpi;
+    ratio = math.min(
+      math.min(maxEdge / w, maxEdge / h),
+      math.sqrt(maxPixels / (w * h)),
+    );
+    // Check the value handed back, as exportPage will see it (dpi / 72):
+    // rounding up to whole pixels can still cross a bound by one.
+    var fitted = math.min(dpi, ratio * 72);
+    while (!fits(fitted / 72)) {
+      fitted *= 0.999;
+    }
+    return fitted;
+  }
+
   /// Renders [page] and encodes it as [format] bytes.
   ///
   /// [dpi] sets the resolution (default 150); [scale] overrides it with an
@@ -58,11 +117,39 @@ class PdfPageExport {
     int? rotation,
     int jpegQuality = 90,
   }) async {
-    if (dpi <= 0) throw ArgumentError.value(dpi, 'dpi', 'must be positive');
-    if (scale != null && scale <= 0) {
-      throw ArgumentError.value(scale, 'scale', 'must be positive');
+    if (!dpi.isFinite || dpi <= 0) {
+      throw ArgumentError.value(dpi, 'dpi', 'must be finite and positive');
+    }
+    if (scale != null && (!scale.isFinite || scale <= 0)) {
+      throw ArgumentError.value(scale, 'scale', 'must be finite and positive');
     }
     final pixelRatio = scale ?? dpi / 72;
+    final plan = PdfPageRenderPlan(
+        pageColor: pageColor, annotations: annotations, rotation: rotation);
+    final size = plan.pageSize(page);
+    final outputWidth = size.width * pixelRatio;
+    final outputHeight = size.height * pixelRatio;
+    if (!outputWidth.isFinite ||
+        !outputHeight.isFinite ||
+        outputWidth <= 0 ||
+        outputHeight <= 0 ||
+        outputWidth > _maxEdge ||
+        outputHeight > _maxEdge ||
+        outputWidth.ceil() * outputHeight.ceil() > _maxPixels) {
+      throw StateError('Image export is too large; choose a lower DPI');
+    }
+    final width = outputWidth.ceil();
+    final height = outputHeight.ceil();
+    if (format == PdfRasterFormat.png &&
+        (width > 4096 || height > 4096 || width * height > 12000000)) {
+      return exportTiledPng(page, plan, pixelRatio, width, height);
+    }
+    if (format == PdfRasterFormat.jpeg &&
+        (width > _maxJpegEdge ||
+            height > _maxJpegEdge ||
+            width * height > _maxJpegPixels)) {
+      throw StateError('JPEG export is too large; use PNG or a lower DPI');
+    }
     final image = await PdfPageRenderer.renderImage(
       page,
       pixelRatio: pixelRatio,
@@ -129,8 +216,7 @@ class PdfPageExport {
         // dart:ui has no JPEG encoder, so pull raw RGBA and hand it to the
         // image package. JPEG carries no alpha; flatten onto the page colour
         // so transparent margins read as paper, not black.
-        final raw =
-            await image.toByteData(format: ui.ImageByteFormat.rawRgba);
+        final raw = await image.toByteData(format: ui.ImageByteFormat.rawRgba);
         if (raw == null) {
           throw StateError('failed to read page pixels for JPEG encoding');
         }
