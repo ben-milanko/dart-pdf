@@ -51,7 +51,7 @@ void main() {
   );
   vec2 h_table = read_pair(base + 1.0 + h_band);
   float coverage_h = 0.0;
-  for (int i = 0; i < 16; i++) {
+  for (int i = 0; i < 32; i++) {
     if (float(i) >= h_table.y) break;
     float curve_t = base + read_pair(base + h_table.x + float(i)).x;
     vec2 p0 = read_em(curve_t);
@@ -103,7 +103,7 @@ void main() {
   );
   vec2 v_table = read_pair(base + 1.0 + band_count + v_band);
   float coverage_v = 0.0;
-  for (int i = 0; i < 16; i++) {
+  for (int i = 0; i < 32; i++) {
     if (float(i) >= v_table.y) break;
     float curve_t = base + read_pair(base + v_table.x + float(i)).x;
     vec2 p0 = read_em(curve_t);

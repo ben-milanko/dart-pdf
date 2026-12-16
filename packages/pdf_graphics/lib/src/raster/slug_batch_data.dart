@@ -43,7 +43,10 @@ class SlugGlyphData {
     SlugGlyphData result;
     try {
       final quads = outlineToQuads(outline);
-      final bands = buildBands(quads, bandCount: 8);
+      var bands = buildBands(quads, bandCount: 8);
+      if (bands.overflow) {
+        bands = buildBands(quads, bandCount: 16);
+      }
       if (quads.isEmpty || bands.overflow) {
         result = _overflow;
       } else {

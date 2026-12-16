@@ -195,7 +195,7 @@ class GlyphBands {
   GlyphBands._(this.bandCount, this.minX, this.minY, this.maxX, this.maxY,
       this.bands, this.vBands, this.overflow);
 
-  static const int maxCurvesPerBandDefault = 16;
+  static const int maxCurvesPerBandDefault = 32;
 
   final int bandCount;
   final double minX, minY, maxX, maxY;

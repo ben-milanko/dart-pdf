@@ -10,13 +10,17 @@ if [[ -z "${FLUTTER_ROOT:-}" ]]; then
   FLUTTER_ROOT="$HOME/fvm/versions/$fvm_version"
 fi
 
+host_os=$(uname -s)
 host_arch=$(uname -m)
-case "$host_arch" in
-  arm64) artifact=darwin-arm64 ;;
-  *) artifact=darwin-x64 ;;
+case "$host_os:$host_arch" in
+  Darwin:arm64) artifact=darwin-arm64 ;;
+  Darwin:*)     artifact=darwin-x64 ;;
+  Linux:aarch64|Linux:arm64) artifact=linux-arm64 ;;
+  Linux:*)      artifact=linux-x64 ;;
+  *)            artifact=darwin-x64 ;;
 esac
 impellerc="$FLUTTER_ROOT/bin/cache/artifacts/engine/$artifact/impellerc"
-if [[ ! -x "$impellerc" ]]; then
+if [[ ! -x "$impellerc" && "$host_os" == "Darwin" ]]; then
   # FVM installations can carry translated x64 engine tools on Apple Silicon.
   impellerc="$FLUTTER_ROOT/bin/cache/artifacts/engine/darwin-x64/impellerc"
 fi
@@ -36,6 +40,8 @@ bundle=$(cat <<EOF
   "PdfTileBlendFragment":  {"type":"fragment", "file":"$src/pdf_tile_blend.frag"},
   "PdfTileGlyphVertex":    {"type":"vertex",   "file":"$src/pdf_tile_glyph.vert"},
   "PdfTileGlyphFragment":  {"type":"fragment", "file":"$src/pdf_tile_glyph.frag"},
+  "PdfTileStrokeVertex":   {"type":"vertex",   "file":"$src/pdf_tile_stroke.vert"},
+  "PdfTileStrokeFragment": {"type":"fragment", "file":"$src/pdf_tile_stroke.frag"},
   "PdfTileSoftMaskVertex":  {"type":"vertex",   "file":"$src/pdf_tile_soft_mask.vert"},
   "PdfTileSoftMaskFragment":{"type":"fragment", "file":"$src/pdf_tile_soft_mask.frag"}
 }
