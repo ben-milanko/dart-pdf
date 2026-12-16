@@ -3483,22 +3483,28 @@ class _EditorScreenState extends State<EditorScreen>
     final result = await _saveAsDocument(context, bytes, tab.title);
     if (!mounted) return;
     if (result.succeeded) {
-      final path = result.path;
-      final bookmark =
-          path == null ? null : await securityBookmarkForPath(path);
+      await _openSavedCopy(bytes, tab.title, result.path);
       if (!mounted) return;
-      _openBytes(
-        bytes,
-        path == null
-            ? ensurePdfName(tab.title)
-            : path.split(RegExp(r'[/\\]')).last,
-        originPath: path,
-        originBookmark: bookmark,
-      );
     }
     // Up to here the export said nothing at all, so a write that failed
     // (a full disk, a folder gone read-only) passed in silence.
     if (result.message != null) _toast(result.message!);
+  }
+
+  /// Opens the exact bytes that were saved. Native destinations can be
+  /// saved back in place; downloads and shares open without a file origin.
+  Future<void> _openSavedCopy(
+      Uint8List bytes, String suggestedName, String? path) async {
+    final bookmark = path == null ? null : await securityBookmarkForPath(path);
+    if (!mounted) return;
+    _openBytes(
+      bytes,
+      path == null
+          ? ensurePdfName(suggestedName)
+          : path.split(RegExp(r'[/\\]')).last,
+      originPath: path,
+      originBookmark: bookmark,
+    );
   }
 
   /// Shares [tabs] in one go (the tabs overview's selection): one share sheet
@@ -3602,6 +3608,7 @@ class _EditorScreenState extends State<EditorScreen>
     if (!mounted || !identical(tab.session, session)) return;
     session.finishInk();
     final bytes = Uint8List.fromList(session.bytes);
+    ({Uint8List bytes, String name, String? path})? savedCopy;
     await showPdfOptimizerDialog(
       context,
       bytes: bytes,
@@ -3611,13 +3618,20 @@ class _EditorScreenState extends State<EditorScreen>
       runner: widget.compressDocument,
       saveCopy: (context, bytes, name) async {
         final saved = await _saveAsDocument(context, bytes, name);
-        if (saved.succeeded) return const PdfOptimizerSaveOutcome.saved();
+        if (saved.succeeded) {
+          savedCopy = (bytes: bytes, name: name, path: saved.path);
+          return const PdfOptimizerSaveOutcome.saved();
+        }
         final message = saved.message;
         return message == null
             ? const PdfOptimizerSaveOutcome.cancelled()
             : PdfOptimizerSaveOutcome.failed(message);
       },
     );
+    if (!mounted) return;
+    if (savedCopy case final copy?) {
+      await _openSavedCopy(copy.bytes, copy.name, copy.path);
+    }
   }
 
   /// Reuses a keyless (Sigstore/Fulcio) identity across signatures while its
