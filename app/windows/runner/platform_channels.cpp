@@ -20,6 +20,10 @@ namespace {
 constexpr char kIncomingChannelName[] = "dev.milanko.dartpdf/incoming";
 constexpr char kImageClipboardChannelName[] =
     "dev.milanko.dartpdf/image_clipboard";
+constexpr char kActivityChannelName[] = "dev.milanko.dartpdf/activity";
+constexpr wchar_t kActivityKey[] = L"Software\\DartPDF\\Diagnostics";
+constexpr wchar_t kLastActivity[] = L"LastActivity";
+constexpr size_t kMaxActivityLength = 80;
 constexpr char kMemoryChannelName[] = "dev.milanko.dartpdf/memory";
 // Below this much available RAM (or 5% of it, whichever is larger) the memory
 // snapshot reports lowMemory.
@@ -147,6 +151,38 @@ flutter::EncodableValue FilePayload(const std::wstring& path,
   return flutter::EncodableValue(std::move(payload));
 }
 
+// The registry survives a process exit without depending on Dart file
+// buffers or a shutdown hook. Capture this once, before the first record
+// from the new session. The Dart reader validates the version and enum.
+std::string ReadPreviousActivity() {
+  wchar_t record[kMaxActivityLength + 1] = {};
+  DWORD bytes = sizeof(record);
+  if (::RegGetValueW(HKEY_CURRENT_USER, kActivityKey, kLastActivity,
+                     RRF_RT_REG_SZ, nullptr, record, &bytes) != ERROR_SUCCESS) {
+    return {};
+  }
+  return Utf8FromUtf16(record);
+}
+
+void RecordActivity(const std::string& record) {
+  // Only the compact version, timestamp, action and renderer request.
+  if (record.empty() || record.size() > kMaxActivityLength ||
+      record.find_first_not_of(
+          "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789;") !=
+          std::string::npos) {
+    return;
+  }
+  const auto text = Utf16FromUtf8(record);
+  HKEY key = nullptr;
+  if (::RegCreateKeyExW(HKEY_CURRENT_USER, kActivityKey, 0, nullptr, 0,
+                        KEY_SET_VALUE, nullptr, &key, nullptr) == ERROR_SUCCESS) {
+    ::RegSetValueExW(key, kLastActivity, 0, REG_SZ,
+                     reinterpret_cast<const BYTE*>(text.c_str()),
+                     static_cast<DWORD>((text.size() + 1) * sizeof(wchar_t)));
+    ::RegCloseKey(key);
+  }
+}
+
 }  // namespace
 
 DartPdfPlatformChannels* DartPdfPlatformChannels::incoming_owner_ = nullptr;
@@ -182,6 +218,29 @@ void DartPdfPlatformChannels::Register(flutter::BinaryMessenger* messenger) {
         // launch may still be forwarding their files.
         initial_files_result_ = std::move(result);
         ArmIncomingFlush();
+      });
+
+  activity_channel_ =
+      std::make_unique<flutter::MethodChannel<flutter::EncodableValue>>(
+          messenger, kActivityChannelName,
+          &flutter::StandardMethodCodec::GetInstance());
+  activity_channel_->SetMethodCallHandler(
+      [previous = ReadPreviousActivity()](
+          const flutter::MethodCall<flutter::EncodableValue>& call,
+          std::unique_ptr<flutter::MethodResult<flutter::EncodableValue>>
+              result) {
+        if (call.method_name() == "previous") {
+          result->Success(flutter::EncodableValue(previous));
+        } else if (call.method_name() == "record") {
+          if (const auto* args = call.arguments()) {
+            if (const auto* record = std::get_if<std::string>(args)) {
+              RecordActivity(*record);
+            }
+          }
+          result->Success();
+        } else {
+          result->NotImplemented();
+        }
       });
 
   memory_channel_ =

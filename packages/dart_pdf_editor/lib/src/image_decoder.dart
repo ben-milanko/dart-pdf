@@ -11,6 +11,7 @@ import 'package:pdf_graphics/pdf_graphics.dart';
 
 import 'browser_jpeg_decode.dart';
 import 'budgeted_cache.dart';
+import 'image_readback.dart';
 import 'jpeg_accelerator.dart';
 import 'perf_log.dart';
 import 'performance_policy.dart';
@@ -49,7 +50,9 @@ Object pdfImageKey(PdfImageRequest request) {
 /// [pdfDocumentImageContentKey] instead.
 Object pdfImageContentKey(PdfImageRequest request) {
   final content = request.sourceReference ??
-      (request.isInline ? PdfInlineImageKey(request.stream) : request.stream);
+      (request.isInline
+          ? PdfInlineImageKey.of(request.stream)
+          : request.stream);
   return request.isLuminosityMask ? (content, true) : content;
 }
 
@@ -126,15 +129,28 @@ class PdfSizedImageKey {
 class PdfInlineImageKey {
   PdfInlineImageKey(CosStream stream)
       : _dict = stream.dictionary.toString(),
-        _data = stream.rawBytes;
+        _data = stream.rawBytes {
+    _hashCode = Object.hash(_dict, _data.length,
+        _data.isEmpty ? 0 : _data.first, _data.isEmpty ? 0 : _data.last);
+  }
+
+  static final Expando<PdfInlineImageKey> _cache =
+      Expando<PdfInlineImageKey>('pdfInlineImageKey');
+
+  static PdfInlineImageKey of(CosStream stream) =>
+      _cache[stream] ??= PdfInlineImageKey(stream);
 
   final String _dict;
   final Uint8List _data;
+  late final int _hashCode;
 
   @override
   bool operator ==(Object other) {
+    if (identical(this, other)) return true;
     if (other is! PdfInlineImageKey) return false;
-    if (other._dict != _dict || other._data.length != _data.length) {
+    if (other._hashCode != _hashCode ||
+        other._dict != _dict ||
+        other._data.length != _data.length) {
       return false;
     }
     for (var i = 0; i < _data.length; i++) {
@@ -144,8 +160,7 @@ class PdfInlineImageKey {
   }
 
   @override
-  int get hashCode => Object.hash(_dict, _data.length,
-      _data.isEmpty ? 0 : _data.first, _data.isEmpty ? 0 : _data.last);
+  int get hashCode => _hashCode;
 }
 
 // A simple DCT grayscale /SMask can stay as its own GPU image and be applied
@@ -711,6 +726,20 @@ final class _DctGrayBatchCache {
 
 int? _intOrNull(CosObject? o) => o is CosInteger ? o.value : null;
 
+/// The portable part of a cold vector-print decode. Apply the same edge
+/// and area limits as [decodeImages] even though these pixels skip upload.
+/// A null result still needs the viewer's platform codec and mask handling.
+Future<PdfDecodedPixels?> decodePortablePrintPixels(
+    CosDocument cos, PdfImageRequest request) async {
+  if (request.decoded != null) return request.decoded;
+  final source = _resolveReferencedImage(cos, request);
+  final target = _decodeTarget(cos, source, null, 1);
+  return _decodePortablePixels(cos, source.stream,
+      targetWidth: target?.$1,
+      targetHeight: target?.$2,
+      luminosityMask: source.isLuminosityMask);
+}
+
 Future<PdfDecodedPixels?> _decodePortablePixels(
   CosDocument cos,
   CosStream stream, {
@@ -855,38 +884,33 @@ Future<ui.Image?> _decodeOne(CosDocument cos, CosStream stream,
     );
   }
   if (pureBase != null) {
-    // The common DCT /SMask shape needs no CPU access to the mask samples.
-    // Decode both surfaces through the platform codec and let the rendering
-    // backend apply the grayscale mask with dstIn. The old path below pulled
-    // the mask texture back to RGBA, copied it, multiplied every base pixel on
-    // the UI isolate, then uploaded the composite again - hundreds of
-    // milliseconds on the large real-world sheets this renderer targets.
-    // /Matte and non-default /Decode need per-pixel colour correction, so they
-    // deliberately keep the established CPU path.
-    final uploadClock = PdfPerfLog.enabled ? (Stopwatch()..start()) : null;
-    final baseImage = pureBase.opaque
-        ? await _imageFromPremultiplied(
-            pureBase.rgba, pureBase.width, pureBase.height)
-        : await _imageFromStraight(
-            pureBase.rgba, pureBase.width, pureBase.height);
-    if (uploadClock != null) {
-      PdfPerfLog.log('softmask base-upload '
-          '${pureBase.width}x${pureBase.height} '
-          'ms=${(uploadClock.elapsedMicroseconds / 1000).toStringAsFixed(1)}');
-    }
+    // Check whether a simple DCT /SMask can stay on the GPU BEFORE uploading
+    // [pureBase.rgba], avoiding a wasted upload/dispose (and double upload when
+    // no mask exists).
     final gpuMask = deferSimpleDctSoftMask
         ? await _decodeSimpleSoftMaskImage(
             cos,
             dict,
-            baseImage,
+            pureBase.width,
+            pureBase.height,
             grayDctImages: grayDctImages,
           )
         : null;
     if (gpuMask != null) {
+      final uploadClock = PdfPerfLog.enabled ? (Stopwatch()..start()) : null;
+      final baseImage = pureBase.opaque
+          ? await _imageFromPremultiplied(
+              pureBase.rgba, pureBase.width, pureBase.height)
+          : await _imageFromStraight(
+              pureBase.rgba, pureBase.width, pureBase.height);
+      if (uploadClock != null) {
+        PdfPerfLog.log('softmask base-upload '
+            '${pureBase.width}x${pureBase.height} '
+            'ms=${(uploadClock.elapsedMicroseconds / 1000).toStringAsFixed(1)}');
+      }
       _gpuSoftMasks[baseImage] = gpuMask;
       return baseImage;
     }
-    baseImage.dispose();
     final mask = await _resolveDartUiMask(cos, dict,
         targetWidth: pureBase.width, targetHeight: pureBase.height);
     if (mask == null) {
@@ -1009,7 +1033,8 @@ Future<ui.Image?> _decodeOne(CosDocument cos, CosStream stream,
         final gpuMask = await _decodeSimpleSoftMaskImage(
           cos,
           dict,
-          accelerated,
+          accelerated.width,
+          accelerated.height,
           allowNonDct: true,
           grayDctImages: grayDctImages,
         );
@@ -1086,7 +1111,8 @@ Future<ui.Image?> _decodeOne(CosDocument cos, CosStream stream,
     final gpuMask = await _decodeSimpleSoftMaskImage(
       cos,
       dict,
-      base,
+      base.width,
+      base.height,
       allowNonDct: true,
       grayDctImages: grayDctImages,
     );
@@ -1100,9 +1126,9 @@ Future<ui.Image?> _decodeOne(CosDocument cos, CosStream stream,
   if (mask == null && ranges == null && colorKey == null) {
     return base;
   }
-  final raw = await base.toByteData(format: ui.ImageByteFormat.rawRgba);
+  final raw = await readImagePixels(base);
   if (raw == null) return base;
-  final rgba = Uint8List.fromList(raw.buffer.asUint8List());
+  final rgba = raw.buffer.asUint8List(raw.offsetInBytes, raw.lengthInBytes);
   if (ranges != null || colorKey != null) {
     pdfApplyImageDecodeAndColorKey(rgba, components, ranges, colorKey);
   }
@@ -1278,7 +1304,8 @@ Future<ui.Image?> _maskImageForGpu(
 Future<ui.Image?> _decodeSimpleSoftMaskImage(
   CosDocument cos,
   CosDictionary imageDict,
-  ui.Image base, {
+  int baseWidth,
+  int baseHeight, {
   bool allowNonDct = false,
   _DctGrayBatchCache? grayDctImages,
 }) async {
@@ -1310,8 +1337,8 @@ Future<ui.Image?> _decodeSimpleSoftMaskImage(
       final decoded = decodePdfImage(
         cos,
         smask,
-        targetWidth: base.width,
-        targetHeight: base.height,
+        targetWidth: baseWidth,
+        targetHeight: baseHeight,
       );
       if (decoded == null) return null;
       final decodeMs = decodeClock?.elapsedMicroseconds ?? 0;
@@ -1352,18 +1379,18 @@ Future<ui.Image?> _decodeSimpleSoftMaskImage(
   try {
     final accelerated = await (grayDctImages?.take(
           smask,
-          base.width,
-          base.height,
+          baseWidth,
+          baseHeight,
           () => _acceleratedDctGrayImage(
             bytes,
-            targetWidth: base.width,
-            targetHeight: base.height,
+            targetWidth: baseWidth,
+            targetHeight: baseHeight,
           ),
         ) ??
         _acceleratedDctGrayImage(
           bytes,
-          targetWidth: base.width,
-          targetHeight: base.height,
+          targetWidth: baseWidth,
+          targetHeight: baseHeight,
         ));
     if (accelerated != null) {
       if (clock != null) {
@@ -1375,21 +1402,21 @@ Future<ui.Image?> _decodeSimpleSoftMaskImage(
     }
     mask = await decodeJpegWithBrowser(
       bytes,
-      targetWidth: base.width,
-      targetHeight: base.height,
+      targetWidth: baseWidth,
+      targetHeight: baseHeight,
     );
     if (mask == null) {
       codec = await ui.instantiateImageCodec(
         bytes,
-        targetWidth: base.width,
-        targetHeight: base.height,
+        targetWidth: baseWidth,
+        targetHeight: baseHeight,
       );
       mask = (await codec.getNextFrame()).image;
     }
 
     if (clock != null) {
       PdfPerfLog.log('softmask gpu-mask '
-          '${base.width}x${base.height} '
+          '${baseWidth}x$baseHeight '
           'ms=${(clock.elapsedMicroseconds / 1000).toStringAsFixed(1)}');
     }
     final result = mask;
@@ -1560,11 +1587,15 @@ Future<PdfImageSoftMask?> _resolveDartUiMask(
             '${gray.width}x${gray.height} '
             'ms=${(clock.elapsedMicroseconds / 1000).toStringAsFixed(1)}');
       }
-      return PdfImageSoftMask(
-        gray.alpha,
-        gray.width,
-        gray.height,
-        sampleStride: gray.sampleStride,
+      return pdfApplySoftMaskDecode(
+        cos,
+        dict,
+        PdfImageSoftMask(
+          gray.alpha,
+          gray.width,
+          gray.height,
+          sampleStride: gray.sampleStride,
+        ),
       );
     }
     ui.Codec? codec;
@@ -1586,7 +1617,7 @@ Future<PdfImageSoftMask?> _resolveDartUiMask(
             : await ui.instantiateImageCodec(dctBytes);
         image = (await codec.getNextFrame()).image;
       }
-      final raw = await image.toByteData(format: ui.ImageByteFormat.rawRgba);
+      final raw = await readImagePixels(image);
       if (raw != null) {
         final rgba = raw.buffer.asUint8List(
           raw.offsetInBytes,
@@ -1597,11 +1628,15 @@ Future<PdfImageSoftMask?> _resolveDartUiMask(
               '${image.width}x${image.height} '
               'ms=${(clock.elapsedMicroseconds / 1000).toStringAsFixed(1)}');
         }
-        return PdfImageSoftMask(
-          rgba,
-          image.width,
-          image.height,
-          sampleStride: 4,
+        return pdfApplySoftMaskDecode(
+          cos,
+          dict,
+          PdfImageSoftMask(
+            rgba,
+            image.width,
+            image.height,
+            sampleStride: 4,
+          ),
         );
       }
     } on Exception {

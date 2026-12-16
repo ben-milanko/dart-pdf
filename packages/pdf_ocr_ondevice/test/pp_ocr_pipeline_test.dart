@@ -110,6 +110,26 @@ void main() {
     expect(inference.recognitionWidths.last, greaterThan(320));
   });
 
+  test('cancel stops a page at its next model call; the next page runs',
+      () async {
+    // Seven lines: two recognition batches. Cancel during the first.
+    final blobs = [
+      for (var i = 0; i < 6; i++) (4, 8 + i * 20, 20, 14 + i * 20),
+      (4, 130, 120, 136),
+    ];
+    late final PpOcrPipeline pipeline;
+    final inference = _CancellingInference(blobs, () => pipeline.cancel());
+    pipeline = PpOcrPipeline(inference);
+    await pipeline.load();
+    await expectLater(pipeline.recognize(_white(128, 160)),
+        throwsA(isA<OcrRecognitionCancelled>()));
+    expect(inference.batchSizes, [6], reason: 'the second batch never runs');
+
+    inference.cancelOnRecognize = false;
+    expect(await pipeline.recognize(_white(128, 160)), hasLength(7),
+        reason: 'a cancel only stops what was already in flight');
+  });
+
   test('recognize before load is an error', () async {
     expect(() => PpOcrPipeline(_FakeInference()).recognize(_white(32, 32)),
         throwsStateError);
@@ -132,5 +152,21 @@ class _FlakyLoad extends _FakeInference {
   Future<String> load() async {
     if (fail()) throw StateError('network down');
     return super.load();
+  }
+}
+
+/// Calls [onRecognize] (a cancel) from inside the first recognition batch.
+class _CancellingInference extends _FakeInference {
+  _CancellingInference(List<(int, int, int, int)> blobs, this.onRecognize)
+      : super(blobs: blobs);
+
+  final void Function() onRecognize;
+  bool cancelOnRecognize = true;
+
+  @override
+  Future<OcrTensor> recognize(
+      Float32List input, int batch, int height, int width) {
+    if (cancelOnRecognize) onRecognize();
+    return super.recognize(input, batch, height, width);
   }
 }

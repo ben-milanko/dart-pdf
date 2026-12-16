@@ -266,6 +266,43 @@ void main() {
       expect(flattened, contains('1 0 0 RG'));
     });
 
+    test('flattenPages bakes only the given pages', () {
+      final setup = PdfEditor(PdfDocument.open(buildMultiPagePdf(3)));
+      final group = setup.addRadioGroup(
+          0, 'pick', [(const PdfRect(72, 500, 90, 518), 'A')],
+          selected: 'A');
+      // the same group shows on page 1 too
+      setup.addRadioButton(group, 1, const PdfRect(72, 500, 90, 518), 'B');
+      setup.addTextField(0, 'first', const PdfRect(72, 600, 300, 624));
+      setup.addTextField(1, 'second', const PdfRect(72, 600, 300, 624));
+      setup.addSquare(0, const PdfRect(400, 100, 500, 200));
+      setup.addSquare(1, const PdfRect(400, 100, 500, 200));
+      final editor = PdfEditor(PdfDocument.open(setup.save()));
+      editor.setTextValue(editor.acroForm!.fieldNamed('first')!, 'Jane');
+
+      editor.flattenPages([0, 7, -1]); // out-of-range pages are ignored
+
+      final out = PdfDocument.open(editor.save());
+      expect(out.page(0).annotations, isEmpty);
+      expect(latin1.decode(out.page(0).contentBytes()), contains('Do'));
+      expect(_flattenedContent(out), contains('(Jane) Tj'));
+      // page 1 keeps its square, its own field and the group's other button
+      expect(out.page(1).annotations, hasLength(3));
+      final form = PdfAcroForm.of(out)!;
+      expect(form.fieldNamed('first'), isNull);
+      expect(form.fieldNamed('second'), isNotNull);
+      final pick = form.fieldNamed('pick')!;
+      expect(pick.widgets, hasLength(1));
+      expect(pick.widgetPageIndex(0), 1);
+      expect(pick.onStates, ['B']);
+    });
+
+    test('flattenPages on a page with nothing to flatten changes nothing', () {
+      final editor = PdfEditor(PdfDocument.open(buildMultiPagePdf(2)));
+      editor.flattenPages([1]);
+      expect(editor.hasChanges, isFalse);
+    });
+
     test('broken widgets cannot derail flattening', () {
       final doc = PdfDocument.open(buildAcroFormPdf());
       // corrupt one widget: junk /Rect and a dangling /AP reference

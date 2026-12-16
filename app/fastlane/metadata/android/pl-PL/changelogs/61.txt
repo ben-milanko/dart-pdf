@@ -1,0 +1,3 @@
+DartPDF 16.5.1
+
+Rysuj zwykłe wielokąty przeciąganiem. Naprawiono przesuwanie strony przy przeciąganiu wielokąta chmurki z klawiszem Ctrl, puste strony po szybkim przewinięciu do końca i kompresję linii skanowania w bardzo szerokich rysunkach.

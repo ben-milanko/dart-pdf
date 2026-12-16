@@ -1,0 +1,3 @@
+DartPDF 16.5.1
+
+Dibuja polígonos simples arrastrando. Corregimos el desplazamiento de la página al arrastrar un polígono de nube con Ctrl, las páginas en blanco al llegar al final con un desplazamiento rápido y la compresión de líneas de escaneo en dibujos muy anchos.

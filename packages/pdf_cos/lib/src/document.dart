@@ -418,28 +418,63 @@ class CosDocument {
   /// bytes plus the xref entries its revision replaced.
   static const int _maxJournaledUpdates = 256;
 
+  bool _hasNonZeroGenCached = false;
+  int? _maxObjectNumberCache;
+
+  /// Cached highest object number across the xref, avoiding O(N) scans in
+  /// [CosIncrementalUpdater] on every interactive edit.
+  int get maxObjectNumber {
+    final cached = _maxObjectNumberCache;
+    if (cached != null) return cached;
+    var maxNum = 0;
+    for (final n in _xref.keys) {
+      if (n > maxNum) maxNum = n;
+    }
+    return _maxObjectNumberCache = maxNum;
+  }
+
   /// Drops the cached state of every object in [redefined] - loaded objects
   /// (both caches and the reverse index) and parsed object streams - with the
   /// lazily built header scan, and advances [revision]: what a revision that
   /// redefines those objects, forward ([applyIncrementalUpdate]) or back
   /// ([rollbackTo]), leaves stale. Untouched objects keep their warm cache.
   void _evictRedefined(Set<int> redefined) {
-    _cache.removeWhere((key, obj) {
-      if (!redefined.contains(_objectNumberOf(key))) return false;
-      final reverse = _reverseCache[obj];
-      if (reverse != null &&
-          _packable(reverse.objectNumber, reverse.generation) &&
-          _cacheKey(reverse.objectNumber, reverse.generation) == key) {
-        _reverseCache.remove(obj);
+    _maxObjectNumberCache = null;
+    if (!_hasNonZeroGenCached) {
+      for (final number in redefined) {
+        if (number >= 0 && number < _objectNumberLimit) {
+          final obj = _cache.remove(number);
+          if (obj != null) {
+            final reverse = _reverseCache[obj];
+            if (reverse != null &&
+                reverse.objectNumber == number &&
+                reverse.generation == 0) {
+              _reverseCache.remove(obj);
+            }
+          }
+        }
+        _objectStreams.remove(number);
       }
-      return true;
-    });
-    _unpackedCache.removeWhere((ref, obj) {
-      if (!redefined.contains(ref.objectNumber)) return false;
-      if (_reverseCache[obj] == ref) _reverseCache.remove(obj);
-      return true;
-    });
-    _objectStreams.removeWhere((number, _) => redefined.contains(number));
+    } else {
+      _cache.removeWhere((key, obj) {
+        if (!redefined.contains(_objectNumberOf(key))) return false;
+        final reverse = _reverseCache[obj];
+        if (reverse != null &&
+            _packable(reverse.objectNumber, reverse.generation) &&
+            _cacheKey(reverse.objectNumber, reverse.generation) == key) {
+          _reverseCache.remove(obj);
+        }
+        return true;
+      });
+      _objectStreams.removeWhere((number, _) => redefined.contains(number));
+    }
+    if (_unpackedCache.isNotEmpty) {
+      _unpackedCache.removeWhere((ref, obj) {
+        if (!redefined.contains(ref.objectNumber)) return false;
+        if (_reverseCache[obj] == ref) _reverseCache.remove(obj);
+        return true;
+      });
+    }
     _scannedHeaders = null;
     _revision++;
   }
@@ -886,6 +921,7 @@ class CosDocument {
     final objectNumber = ref.objectNumber;
     final generation = ref.generation;
     if (_packable(objectNumber, generation)) {
+      if (generation != 0) _hasNonZeroGenCached = true;
       _cache[_cacheKey(objectNumber, generation)] = object;
     } else {
       _unpackedCache[ref] = object;
@@ -1045,7 +1081,7 @@ class CosDocument {
               ? bytes
               : Uint8List.sublistView(bytes, 0, limit),
           offset: at,
-          resolver: _resolveRef);
+          resolver: _resolverFn);
       final indirect = parser.parseIndirectObject();
       return indirect.objectNumber == objectNumber ? indirect : null;
     } on Exception {
@@ -1056,6 +1092,7 @@ class CosDocument {
   }
 
   bool _reportedHoleRead = false;
+  late final CosResolver _resolverFn = _resolveRef;
 
   /// End of the populated run containing [offset], or -1 when it lies in a
   /// hole. A complete buffer answers [bytes].length for every offset.
@@ -1164,7 +1201,7 @@ class CosDocument {
       }
     }
     return decodeStream(source,
-        resolve: _resolveRef, stopBeforeFilter: stopBeforeFilter);
+        resolve: _resolverFn, stopBeforeFilter: stopBeforeFilter);
   }
 
   /// Takes a platform-seeded full decode when present, otherwise decodes

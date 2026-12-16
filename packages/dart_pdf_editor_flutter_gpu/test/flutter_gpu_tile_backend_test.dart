@@ -880,14 +880,17 @@ void main() {
       const color = PdfColor(0.08, 0.24, 0.82);
       const first = PdfPath([
         PdfMoveTo(80, 180),
+        PdfLineTo(290, 380),
         PdfLineTo(500, 500),
       ]);
       const second = PdfPath([
         PdfMoveTo(80, 500),
+        PdfLineTo(290, 300),
         PdfLineTo(500, 180),
       ]);
       const translucent = PdfPath([
         PdfMoveTo(80, 340),
+        PdfLineTo(290, 360),
         PdfLineTo(500, 340),
       ]);
       final page = PdfDocument.open(buildClassicPdf()).page(0);
@@ -932,6 +935,7 @@ void main() {
       }
       const path = PdfPath([
         PdfMoveTo(80, 300),
+        PdfLineTo(290, 340),
         PdfLineTo(500, 300),
       ]);
       const stroke = PdfStroke(width: 8, cap: 1, join: 1);
@@ -972,14 +976,17 @@ void main() {
       const color = PdfColor(0.08, 0.24, 0.82);
       const first = PdfPath([
         PdfMoveTo(80, 180),
+        PdfLineTo(290, 380),
         PdfLineTo(500, 500),
       ]);
       const second = PdfPath([
         PdfMoveTo(80, 500),
+        PdfLineTo(290, 300),
         PdfLineTo(500, 180),
       ]);
       const translucent = PdfPath([
         PdfMoveTo(80, 340),
+        PdfLineTo(290, 360),
         PdfLineTo(500, 340),
       ]);
       final page = PdfDocument.open(buildClassicPdf()).page(0);
@@ -6850,6 +6857,59 @@ void main() {
       expect(backend.stats.texturesUploaded, 2);
       expect(backend.stats.textureBytes, 8192,
           reason: '32x32 RGBA base plus its 32x32 RGBA mask');
+    });
+  });
+
+  testWidgets('coalesces opaque single-segment strokes without stencil passes',
+      (tester) async {
+    await tester.runAsync(() async {
+      if (!_gpuAvailable()) {
+        markTestSkipped('run with --enable-impeller --enable-flutter-gpu');
+        return;
+      }
+      final page = PdfDocument.open(buildClassicPdf()).page(0);
+      const commands = <PdfRenderCommand>[
+        PdfStrokePathCommand(
+          PdfPath([PdfMoveTo(40, 60), PdfLineTo(220, 140)]),
+          PdfColor(0.1, 0.2, 0.8),
+          PdfStroke(width: 6, cap: 0),
+          1,
+        ),
+        PdfStrokePathCommand(
+          PdfPath([PdfMoveTo(40, 140), PdfLineTo(220, 220)]),
+          PdfColor(0.8, 0.2, 0.1),
+          PdfStroke(width: 6, cap: 1),
+          1,
+        ),
+        PdfStrokePathCommand(
+          PdfPath([PdfMoveTo(40, 220), PdfLineTo(220, 300)]),
+          PdfColor(0.1, 0.6, 0.2),
+          PdfStroke(width: 6, cap: 2),
+          1,
+        ),
+      ];
+      final scene = await PdfRetainedScene.fromCommands(page, commands);
+      addTearDown(scene.dispose);
+      final backend = FlutterGpuTileRasterBackend();
+      final session = backend.createSession(scene);
+      expect(session, isNotNull, reason: backend.stats.lastRejection);
+      addTearDown(session!.dispose);
+
+      final region = Offset.zero & scene.pageSize;
+      final expected = await scene.rasterizeRegion(region, pixelRatio: 1);
+      final actual = await session.rasterizeRegion(region, pixelRatio: 1);
+      addTearDown(expected.dispose);
+      addTearDown(actual.dispose);
+      final a = await _pixels(expected), b = await _pixels(actual);
+      var difference = 0;
+      for (var i = 0; i < a.length; i++) {
+        difference += (a[i] - b[i]).abs();
+      }
+      expect(difference / a.length, lessThan(2));
+      expect(backend.stats.stencilFanDrawCalls, 0);
+      expect(backend.stats.stencilCoverDrawCalls, 0);
+      expect(backend.stats.coalescedDrawBatches, 1);
+      expect(backend.stats.drawCallsSaved, 2);
     });
   });
 }

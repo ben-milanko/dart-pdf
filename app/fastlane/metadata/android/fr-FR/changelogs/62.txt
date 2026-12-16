@@ -1,0 +1,3 @@
+DartPDF 16.5.2
+
+Amélioration du rendu des zones de découpe et des lignes droites dans les PDF complexes. Correction des pages blanches après un défilement rapide.

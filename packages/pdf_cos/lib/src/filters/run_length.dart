@@ -11,22 +11,46 @@ class RunLengthFilter extends CosFilter {
 
   @override
   Uint8List decode(Uint8List data, CosDictionary? params) {
-    final out = BytesBuilder(copy: false);
+    final len = data.length;
+    // Pass 1: compute exact decoded byte length without allocations.
+    var totalLen = 0;
     var i = 0;
-    while (i < data.length) {
+    while (i < len) {
       final length = data[i++];
       if (length == 128) break;
       if (length < 128) {
         final count = length + 1;
-        final end = i + count > data.length ? data.length : i + count;
-        out.add(Uint8List.sublistView(data, i, end));
-        i = end;
+        final avail = len - i;
+        final take = count < avail ? count : avail;
+        totalLen += take;
+        i += take;
       } else {
-        if (i >= data.length) break;
-        out.add(Uint8List(257 - length)..fillRange(0, 257 - length, data[i]));
+        if (i >= len) break;
+        totalLen += 257 - length;
         i++;
       }
     }
-    return out.takeBytes();
+    // Pass 2: write directly into exact-sized output buffer.
+    final out = Uint8List(totalLen);
+    var outPos = 0;
+    i = 0;
+    while (i < len) {
+      final length = data[i++];
+      if (length == 128) break;
+      if (length < 128) {
+        final count = length + 1;
+        final end = i + count > len ? len : i + count;
+        final take = end - i;
+        out.setRange(outPos, outPos + take, data, i);
+        outPos += take;
+        i = end;
+      } else {
+        if (i >= len) break;
+        final count = 257 - length;
+        out.fillRange(outPos, outPos + count, data[i++]);
+        outPos += count;
+      }
+    }
+    return out;
   }
 }

@@ -138,10 +138,12 @@ directory name on pub.dev.
 | [`pdf_graphics`](packages/pdf_graphics) | [![pub package](https://img.shields.io/pub/v/pdf_graphics.svg)](https://pub.dev/packages/pdf_graphics) | Content-stream interpreter, device interface, font engine, ICC color, text extraction. |
 | [`dart_pdf_cli`](packages/dart_pdf_cli) | — | Pure-Dart `dartpdf` command line and stdio MCP server for bounded document inspection, text extraction, form listing, and annotation listing. |
 | [`dart_pdf_editor`](packages/dart_pdf_editor) | [![pub package](https://img.shields.io/pub/v/dart_pdf_editor.svg)](https://pub.dev/packages/dart_pdf_editor) | Flutter viewer and editing UI: canvas device, `PdfViewer`, tools, panels, forms. |
-| [`dart_pdf_printing`](packages/dart_pdf_printing) | Initial release pending | Optional print preview, sheet layout and native system printing on all six Flutter platforms. |
-| [`dart_pdf_tabs`](packages/dart_pdf_tabs) | Initial release pending | Browser-style document tabs: Chrome-style tab strip, searchable tabs overview and the tab-set model. Engine-independent; the DartPDF app's tabs are built on it. |
+| [`dart_pdf_printing`](packages/dart_pdf_printing) | [0.13.0](https://pub.dev/packages/dart_pdf_printing/versions/0.13.0) | Optional print preview, sheet layout and native system printing on all six Flutter platforms. |
+| [`dart_pdf_tabs`](packages/dart_pdf_tabs) | [0.1.0](https://pub.dev/packages/dart_pdf_tabs/versions/0.1.0) | Browser-style document tabs: Chrome-style tab strip, searchable tabs overview and the tab-set model. Engine-independent; the DartPDF app's tabs are built on it. |
+| [`dart_pdf_optimizer`](packages/dart_pdf_optimizer) | [0.1.0](https://pub.dev/packages/dart_pdf_optimizer/versions/0.1.0) | The DartPDF app's **Reduce file size** dialog as a package. It runs lossless and preset optimisation (including converting scanned line art to images) on a background isolate or Web Worker, reports savings per step and saves a copy. Localized into 21 languages. |
 | [`dart_pdf_editor_flutter_gpu`](packages/dart_pdf_editor_flutter_gpu) | [![pub package](https://img.shields.io/pub/v/dart_pdf_editor_flutter_gpu.svg)](https://pub.dev/packages/dart_pdf_editor_flutter_gpu) | Experimental opt-in Impeller/`flutter_gpu` tile renderer for supported native targets, with exact Canvas fallback for unsupported pages. |
 | [`dart_pdf_editor_assets`](packages/dart_pdf_editor_assets) | [![pub package](https://img.shields.io/pub/v/dart_pdf_editor_assets.svg)](https://pub.dev/packages/dart_pdf_editor_assets) | Optional bundled editor fonts + web render worker (~4.2 MB package download); depend on it and call `registerBundledEditorAssets()` for the full editor, omit for a size-minimal viewer. |
+| [`dart_pdf_editor_secure_storage`](packages/dart_pdf_editor_secure_storage) | [0.1.0](https://pub.dev/packages/dart_pdf_editor_secure_storage/versions/0.1.0) | Optional Keychain/Keystore stores (`SecureIdentityStore`, `SecureFormSecretStore`) on `flutter_secure_storage`; omit for a view-only app, which then needs no `libsecret` on Linux. |
 | [`pdf_ocr_ondevice`](packages/pdf_ocr_ondevice) | [![pub package](https://img.shields.io/pub/v/pdf_ocr_ondevice.svg)](https://pub.dev/packages/pdf_ocr_ondevice) | Optional on-device OCR engine for native Flutter apps; downloads a small PP-OCR model once and adds searchable text layers offline. |
 | [`pdf_ocr_vlm`](packages/pdf_ocr_vlm) | [![pub package](https://img.shields.io/pub/v/pdf_ocr_vlm.svg)](https://pub.dev/packages/pdf_ocr_vlm) | Optional HTTP OCR engine for web, mobile, and desktop; talks to dots.ocr/vLLM or any service returning text boxes. |
 | [`pdf_test_fixtures`](packages/pdf_test_fixtures) | [![pub package](https://img.shields.io/pub/v/pdf_test_fixtures.svg)](https://pub.dev/packages/pdf_test_fixtures) | Programmatic, structurally-correct PDF builders for tests. |
@@ -447,7 +449,7 @@ subsampling/PCRL-CPRL progressions.
 
 ## Development
 
-This repo uses [fvm](https://fvm.app) (Flutter 3.50.0) and pub workspaces.
+This repo uses [fvm](https://fvm.app) (Flutter 3.50.3) and pub workspaces.
 
 ```sh
 fvm flutter pub get          # resolve the whole workspace

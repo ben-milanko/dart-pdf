@@ -1,0 +1,3 @@
+DartPDF 16.5.2
+
+Melhoramos a renderização de áreas recortadas e linhas retas em PDFs complexos. Corrigimos as páginas em branco após rolagem rápida.

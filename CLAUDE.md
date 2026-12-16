@@ -2,7 +2,7 @@
 
 Monorepo using **pub workspaces** (root `pubspec.yaml` lists members under
 `packages/`). Flutter is managed with **fvm** (see `.fvmrc`); use
-`fvm flutter` / `fvm dart`, or the binaries in `~/fvm/versions/3.50.0/bin/`.
+`fvm flutter` / `fvm dart`, or the binaries in `~/fvm/versions/3.50.3/bin/`.
 
 ## Commands
 
@@ -80,6 +80,11 @@ every image the pages draw and reports `decodeMs`.
 - `CosDictionary` is keyed by `String` (name without the slash).
 - Test fixtures are built programmatically in `test/fixtures.dart` so byte
   offsets are always correct - don't hand-edit offsets.
+- Read pixels back from an engine-decoded `ui.Image` (codec,
+  `decodeImageFromPixels`) with `readImagePixels` (`image_readback.dart`),
+  never `toByteData` directly: Impeller GLES reads IO-owned images back on
+  the IO thread, which crashed Windows GPU drivers (#1353). Page rasters
+  from `Picture.toImage` are raster-owned and need no copy.
 
 ## Test corpus
 
@@ -144,7 +149,15 @@ file via `CosDocumentBuilder` (pdf_cos's from-scratch writer).
 `resizePages` (`page_resize.dart`) changes paper size as displayed -
 scale-to-fit or keep-size, content wrapped in `q cm … Q` (never rewritten),
 annotations mapped; the strip's right-click "Resize page…" drives it via
-`showPdfPageResizeDialog`.
+`showPdfPageResizeDialog`. `PdfPageArrangement` (`page_arrange.dart`:
+reverse / interleave halves / interleave with the second half reversed /
+separate odd-even) rearranges a set of pages **in the slots they occupy**
+via `PdfEditor.arrangePages`; the strip's "Reorder pages…" opens
+`showPdfPageArrangeDialog` (scope + live preview) - see
+doc/dev-log/2026-12-03-reorder-pages-tool.md. `flattenPages` (form_admin.dart) bakes one
+set of pages' annotations + form widgets (a field also shown on another page
+stays live there), on the strip menu as "Flatten pages"; that menu lives in
+`editing_thumbnail_menu.dart`, in divider-separated groups.
 Digital signatures are in: `PdfSignature.of(doc)` + `validate()`
 (`signature.dart`; CMS/X.509/RSA/ECDSA primitives live in
 `pdf_cos/src/crypto/` - asn1, rsa, ecdsa, cms) and `PdfEditor.saveSigned`
@@ -192,9 +205,13 @@ unknown" outside our own `PdfTrustStore`; pair with a default TSA
 `PdfSigningIdentity.generateCa` + `ca.issue(...)` - members chain to a
 shared CA and validate via `PdfTrustStore.trusting([caDer])`. Flutter key
 storage + the "Create signing identity" UI are in dart_pdf_editor
-(`PdfIdentityStore`/`InMemoryIdentityStore`/`SecureIdentityStore` on
-flutter_secure_storage; `CreateSigningIdentityForm` /
-`showCreateSigningIdentityDialog`). Sigstore/Fulcio keyless (Tier 3) is in
+(`PdfIdentityStore`/`InMemoryIdentityStore`; `CreateSigningIdentityForm` /
+`showCreateSigningIdentityDialog`). The flutter_secure_storage backends
+(`SecureIdentityStore`, `SecureFormSecretStore`) are in the opt-in companion
+`dart_pdf_editor_secure_storage`, so a view-only app never links libsecret on
+Linux; dart_pdf_editor itself must not depend on flutter_secure_storage (CI's
+fresh-host Linux print job builds without libsecret). See
+doc/dev-log/2026-12-02-optional-secure-storage.md. Sigstore/Fulcio keyless (Tier 3) is in
 `fulcio.dart` (pdf_document): `fulcioSigningIdentity({oidcToken, transport})`
 mints an ephemeral P-256 key, proves possession (`fulcioProofOfPossession` =
 ECDSA over `sha256(subject)`), POSTs the Fulcio v2 `signingCert` request
@@ -469,6 +486,29 @@ The app's browser-style tabs (strip, overview grid, `DocumentTabs` model,
 can reuse them; the app keeps only its extras (cross-window drag, hover
 previews, menus) and wires them through `DocumentTabStrip.tabBuilder` - see
 doc/dev-log/2026-11-26-dart-pdf-tabs-package.md.
+The **Reduce file size** dialog likewise lives in `packages/dart_pdf_optimizer`
+(`showPdfOptimizerDialog`, own `DartPdfOptimizerLocalizations`, host save
+callback returning `PdfOptimizerSaveOutcome`); the engine stays
+`PdfCompressor` in pdf_document and the worker stays in dart_pdf_editor
+(`compression_worker.dart`, protocol version bumped with every new option).
+Its opt-in `convertScannedLineArt` pass (`compressor_line_art.dart`) rebuilds
+scan-vectorizer output - one hairline `m l S` per pixel run - as 1-bit
+`/ImageMask`s, splicing the stream via `ContentOperationCursor.offset`; see
+doc/dev-log/2026-12-04-scanned-line-art-optimizer-package.md. A drawing too
+big for one image is written as abutting tiles (`pdfLineArtMaxTilePixels`).
+The app suggests the pass unprompted: `EditorScreen._maybeSuggestLineArt`
+surveys each newly shown tab on the worker (`PdfLineArtSurveyTask`,
+`PdfCompressor.countScannedLineArtStrokes`) and toasts above 50k strokes;
+converting at render time was measured and rejected (the scan costs 3-4x a
+vector render) - see doc/dev-log/2026-12-06-line-art-suggestion.md. Unconverted,
+such pages render through `PdfInterpreter.coalesceHairlineStrokes`: consecutive
+opaque same-paint `0 w` strokes reach the device as one path (≤4096 verbs,
+pixel-identical because hairline subpaths rasterize independently); a run is
+flushed by any operator that could reach the device and by every content loop's
+exit, and stays open across resumable-walk chunks so chunked and one-shot walks
+record the same commands. Fixture: `buildSyntheticLineArtScan` /
+`test_corpora/dartpdf/line-art-scan-1p.pdf`; see
+doc/dev-log/2026-12-04-hairline-stroke-runs.md.
 Page management UI: `PdfThumbnailSidebar` (editing_thumbnails.dart) -
 display-list thumbnails (`renderPicture` replayed scaled, no
 rasterization), tap to jump, long-press drag to reorder

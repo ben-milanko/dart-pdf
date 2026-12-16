@@ -438,7 +438,7 @@ class PdfRetainedScene {
     final recorder = RecordingPdfDevice();
     final recording = PdfInterpreter(
       cos: cos,
-      device: recorder,
+      device: ClipCompactingPdfDevice.wrap(recorder, cropBox: page.cropBox),
       overprintMaxDimension: overprintMaxDimension,
     )..drawPageContent(page, page.contentBytes());
     if (plan.annotations) {
@@ -530,7 +530,8 @@ class PdfRetainedScene {
       final recorder = RecordingPdfDevice();
       final interpreter = PdfInterpreter(
         cos: document.cos,
-        device: recorder,
+        device:
+            ClipCompactingPdfDevice.wrap(recorder, cropBox: retryPage.cropBox),
         overprintMaxDimension: maxDimension,
       )..drawPageContent(retryPage, retryPage.contentBytes());
       if (annotations) {

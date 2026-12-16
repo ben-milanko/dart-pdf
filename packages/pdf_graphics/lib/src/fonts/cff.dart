@@ -241,17 +241,21 @@ class CffFont {
   }
 
   PdfPath? outlineForGlyph(int gid) {
-    return _outlineCache.putIfAbsent(gid, () {
-      try {
-        final builder = _run(gid);
-        if (builder == null) return null;
+    final hit = _outlineCache[gid];
+    if (hit != null || _outlineCache.containsKey(gid)) return hit;
+    PdfPath? result;
+    try {
+      final builder = _run(gid);
+      if (builder != null) {
         _advanceCache[gid] =
             builder.width * _effectiveMatrix(_fdFor(gid))[0].abs();
-        return builder.segments.isEmpty ? null : PdfPath(builder.segments);
-      } on Object {
-        return null;
+        result = builder.segments.isEmpty ? null : PdfPath(builder.segments);
       }
-    });
+    } on Object {
+      result = null;
+    }
+    _outlineCache[gid] = result;
+    return result;
   }
 
   int _fdFor(int gid) {
@@ -640,14 +644,18 @@ class _OpenTypeCmap {
     final segmentCount = reader.u16() ~/ 2;
     reader.skip(6);
     final endCodesAt = reader.position;
-    var segment = -1;
-    for (var index = 0; index < segmentCount; index++) {
-      if (reader.u16() >= codePoint) {
-        segment = index;
-        break;
+    var lo = 0, hi = segmentCount;
+    while (lo < hi) {
+      final mid = (lo + hi) >> 1;
+      reader.seek(endCodesAt + mid * 2);
+      if (reader.u16() < codePoint) {
+        lo = mid + 1;
+      } else {
+        hi = mid;
       }
     }
-    if (segment < 0) return 0;
+    if (lo >= segmentCount) return 0;
+    final segment = lo;
     final startCodesAt = endCodesAt + segmentCount * 2 + 2;
     reader.seek(startCodesAt + segment * 2);
     final startCode = reader.u16();
@@ -676,12 +684,19 @@ class _OpenTypeCmap {
   int _format12(_Reader reader, int codePoint) {
     reader.skip(10);
     final count = reader.u32();
-    for (var index = 0; index < count; index++) {
+    final base = reader.position;
+    var lo = 0, hi = count - 1;
+    while (lo <= hi) {
+      final mid = (lo + hi) >> 1;
+      reader.seek(base + mid * 12);
       final start = reader.u32();
       final end = reader.u32();
-      final firstGlyph = reader.u32();
-      if (codePoint >= start && codePoint <= end) {
-        return firstGlyph + codePoint - start;
+      if (codePoint < start) {
+        hi = mid - 1;
+      } else if (codePoint > end) {
+        lo = mid + 1;
+      } else {
+        return reader.u32() + codePoint - start;
       }
     }
     return 0;

@@ -10,17 +10,10 @@
 
   Defaults to leaving the submission as a **draft** (`--noCommit`), matching how
   release-app.yml creates a *draft* GitHub Release: nothing reaches the public
-  Store until a human reviews it. Pass -Commit to send it to certification.
+  Store until the exact package and What's New are verified in Partner Center.
 
 .PARAMETER MsixPath
   The .msix to upload - the output of build-msix.ps1.
-
-.PARAMETER Commit
-  Commit the submission (sends it to Store certification). Without this the
-  submission stays a draft in Partner Center.
-
-.PARAMETER RolloutPercentage
-  Package rollout percentage, 0-100. Only meaningful with -Commit.
 
 .PARAMETER CliVersion
   msstore CLI release tag to install. Pinned so a CLI release cannot silently
@@ -46,6 +39,9 @@ param(
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 
+if ($Commit -or $RolloutPercentage -ge 0) {
+  throw "Certification requires verifying version-matched What's New in Partner Center."
+}
 if (-not (Test-Path $MsixPath)) { throw "MSIX not found: $MsixPath" }
 $MsixPath = (Resolve-Path $MsixPath).Path
 
@@ -134,15 +130,8 @@ try {
   $publishArgs = @(
     'publish', '--inputDirectory', $inputDirectory, '--appId', $productId
   )
-  if (-not $Commit) {
-    Write-Host 'Uploading as a DRAFT submission (pass -Commit to send to certification)'
-    $publishArgs += '--noCommit'
-  } else {
-    Write-Host 'Uploading and COMMITTING the submission - this sends it to Store certification'
-    if ($RolloutPercentage -ge 0) {
-      $publishArgs += @('--packageRolloutPercentage', "$RolloutPercentage")
-    }
-  }
+  Write-Host "Uploading as a DRAFT. Verify the version and What's New in Partner Center before certification."
+  $publishArgs += '--noCommit'
 
   & $msstore @publishArgs
   if ($LASTEXITCODE -ne 0) { throw "msstore publish failed ($LASTEXITCODE)" }

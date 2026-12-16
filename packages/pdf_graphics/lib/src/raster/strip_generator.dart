@@ -373,21 +373,27 @@ class StripGenerator {
     final la = qa / 64.0, lb = qb / 64.0, lc = qc / 64.0, ld = qd / 64.0;
     final lx = qx * 0.25, ly = qy * 0.25;
     // Device-space bbox of the em bounds through the local matrix.
-    var minX = double.infinity, minY = double.infinity;
-    var maxX = double.negativeInfinity, maxY = double.negativeInfinity;
-    for (final (ex, ey) in [
-      (bounds.left, bounds.top),
-      (bounds.right, bounds.top),
-      (bounds.left, bounds.bottom),
-      (bounds.right, bounds.bottom),
-    ]) {
-      final x = la * ex + lc * ey + lx;
-      final y = lb * ex + ld * ey + ly;
-      if (x < minX) minX = x;
-      if (x > maxX) maxX = x;
-      if (y < minY) minY = y;
-      if (y > maxY) maxY = y;
-    }
+    final x0 = la * bounds.left + lc * bounds.top + lx;
+    final y0 = lb * bounds.left + ld * bounds.top + ly;
+    final x1 = la * bounds.right + lc * bounds.top + lx;
+    final y1 = lb * bounds.right + ld * bounds.top + ly;
+    final x2 = la * bounds.left + lc * bounds.bottom + lx;
+    final y2 = lb * bounds.left + ld * bounds.bottom + ly;
+    final x3 = la * bounds.right + lc * bounds.bottom + lx;
+    final y3 = lb * bounds.right + ld * bounds.bottom + ly;
+    var minX = x0, maxX = x0, minY = y0, maxY = y0;
+    if (x1 < minX) minX = x1;
+    if (x1 > maxX) maxX = x1;
+    if (y1 < minY) minY = y1;
+    if (y1 > maxY) maxY = y1;
+    if (x2 < minX) minX = x2;
+    if (x2 > maxX) maxX = x2;
+    if (y2 < minY) minY = y2;
+    if (y2 > maxY) maxY = y2;
+    if (x3 < minX) minX = x3;
+    if (x3 > maxX) maxX = x3;
+    if (y3 < minY) minY = y3;
+    if (y3 > maxY) maxY = y3;
     if (!(minX.isFinite && minY.isFinite && maxX.isFinite && maxY.isFinite)) {
       return;
     }
@@ -551,23 +557,24 @@ class StripGenerator {
       _shapePush(qdy);
     }
 
-    for (final segment in path.segments) {
-      switch (segment) {
-        case PdfMoveTo(:final x, :final y):
+    final cursor = path.cursor();
+    while (cursor.moveNext()) {
+      switch (cursor.verb) {
+        case PdfPathVerb.moveTo:
           _shapePush(_shapeOpMove);
           subpathDraws = 0;
-          pt(x, y);
-        case PdfLineTo(:final x, :final y):
+          pt(cursor.x1, cursor.y1);
+        case PdfPathVerb.lineTo:
           _shapePush(_shapeOpLine);
           if (++subpathDraws >= 2) hasJoins = true;
-          pt(x, y);
-        case PdfCubicTo():
+          pt(cursor.x1, cursor.y1);
+        case PdfPathVerb.cubicTo:
           _shapePush(_shapeOpCubic);
           hasJoins = true;
-          pt(segment.x1, segment.y1);
-          pt(segment.x2, segment.y2);
-          pt(segment.x3, segment.y3);
-        case PdfClosePath():
+          pt(cursor.x1, cursor.y1);
+          pt(cursor.x2, cursor.y2);
+          pt(cursor.x3, cursor.y3);
+        case PdfPathVerb.close:
           _shapePush(_shapeOpClose);
           if (subpathDraws >= 1) hasJoins = true;
       }
@@ -748,16 +755,18 @@ class StripGenerator {
   List<FlatSubpath> _flattenShapeContent(
       Int32List c, int start, int len, double bx, double by, double tolerance) {
     final out = <FlatSubpath>[];
-    DoubleBuilder? current;
+    final scratch = DoubleBuilder(64);
+    var hasSubpath = false;
     var closed = false;
     var startX = 0.0, startY = 0.0, lastX = 0.0, lastY = 0.0;
 
     void finish() {
-      final done = current;
-      if (done != null && done.length >= 4) {
-        out.add(FlatSubpath(Float64List.fromList(done.view), closed: closed));
+      if (hasSubpath && scratch.length >= 4) {
+        out.add(
+            FlatSubpath(Float64List.fromList(scratch.view), closed: closed));
       }
-      current = null;
+      scratch.clear();
+      hasSubpath = false;
       closed = false;
     }
 
@@ -768,19 +777,19 @@ class StripGenerator {
         finish();
         lastX = startX = bx + c[p++] / 64.0;
         lastY = startY = by + c[p++] / 64.0;
-        current = DoubleBuilder(64)..add2(startX, startY);
+        hasSubpath = true;
+        scratch.add2(startX, startY);
       } else if (op == _shapeOpLine) {
         final x = bx + c[p++] / 64.0, y = by + c[p++] / 64.0;
-        if (current == null) continue;
+        if (!hasSubpath) continue;
         lastX = x;
         lastY = y;
-        current!.add2(x, y);
+        scratch.add2(x, y);
       } else if (op == _shapeOpCubic) {
         final x1 = bx + c[p++] / 64.0, y1 = by + c[p++] / 64.0;
         final x2 = bx + c[p++] / 64.0, y2 = by + c[p++] / 64.0;
         final x3 = bx + c[p++] / 64.0, y3 = by + c[p++] / 64.0;
-        final cur = current;
-        if (cur == null) continue;
+        if (!hasSubpath) continue;
         final d1 =
             math.max((lastX - 2 * x1 + x2).abs(), (lastY - 2 * y1 + y2).abs());
         final d2 = math.max((x1 - 2 * x2 + x3).abs(), (y1 - 2 * y2 + y3).abs());
@@ -793,17 +802,16 @@ class StripGenerator {
           final mt = 1 - t;
           final a = mt * mt * mt, b = 3 * mt * mt * t, cc = 3 * mt * t * t;
           final e = t * t * t;
-          cur.add2(a * lastX + b * x1 + cc * x2 + e * x3,
+          scratch.add2(a * lastX + b * x1 + cc * x2 + e * x3,
               a * lastY + b * y1 + cc * y2 + e * y3);
         }
         lastX = x3;
         lastY = y3;
       } else {
         // close
-        final cur = current;
-        if (cur == null) continue;
+        if (!hasSubpath) continue;
         if (lastX != startX || lastY != startY) {
-          cur.add2(startX, startY);
+          scratch.add2(startX, startY);
         }
         closed = true;
         lastX = startX;
@@ -888,17 +896,17 @@ class StripGenerator {
       if (dy > maxY) maxY = dy;
     }
 
-    for (final s in path.segments) {
-      switch (s) {
-        case PdfMoveTo(:final x, :final y):
-          pt(x, y);
-        case PdfLineTo(:final x, :final y):
-          pt(x, y);
-        case PdfCubicTo():
-          pt(s.x1, s.y1);
-          pt(s.x2, s.y2);
-          pt(s.x3, s.y3);
-        case PdfClosePath():
+    final cursor = path.cursor();
+    while (cursor.moveNext()) {
+      switch (cursor.verb) {
+        case PdfPathVerb.moveTo:
+        case PdfPathVerb.lineTo:
+          pt(cursor.x1, cursor.y1);
+        case PdfPathVerb.cubicTo:
+          pt(cursor.x1, cursor.y1);
+          pt(cursor.x2, cursor.y2);
+          pt(cursor.x3, cursor.y3);
+        case PdfPathVerb.close:
           break;
       }
     }
@@ -913,27 +921,29 @@ class StripGenerator {
 
   void _flattenEdges(PdfPath path, PdfMatrix m, double tolerance) {
     _subpathOpen = false;
-    for (final segment in path.segments) {
-      switch (segment) {
-        case PdfMoveTo(:final x, :final y):
+    final cursor = path.cursor();
+    while (cursor.moveNext()) {
+      switch (cursor.verb) {
+        case PdfPathVerb.moveTo:
           _closeSubpath();
-          _penX = _startX = m.transformX(x, y);
-          _penY = _startY = m.transformY(x, y);
+          _penX = _startX = m.transformX(cursor.x1, cursor.y1);
+          _penY = _startY = m.transformY(cursor.x1, cursor.y1);
           _subpathOpen = true;
-        case PdfLineTo(:final x, :final y):
+        case PdfPathVerb.lineTo:
           if (!_subpathOpen) continue;
-          final dx = m.transformX(x, y), dy = m.transformY(x, y);
+          final dx = m.transformX(cursor.x1, cursor.y1);
+          final dy = m.transformY(cursor.x1, cursor.y1);
           _edge(_penX, _penY, dx, dy);
           _penX = dx;
           _penY = dy;
-        case PdfCubicTo():
+        case PdfPathVerb.cubicTo:
           if (!_subpathOpen) continue;
-          final x1 = m.transformX(segment.x1, segment.y1);
-          final y1 = m.transformY(segment.x1, segment.y1);
-          final x2 = m.transformX(segment.x2, segment.y2);
-          final y2 = m.transformY(segment.x2, segment.y2);
-          final x3 = m.transformX(segment.x3, segment.y3);
-          final y3 = m.transformY(segment.x3, segment.y3);
+          final x1 = m.transformX(cursor.x1, cursor.y1);
+          final y1 = m.transformY(cursor.x1, cursor.y1);
+          final x2 = m.transformX(cursor.x2, cursor.y2);
+          final y2 = m.transformY(cursor.x2, cursor.y2);
+          final x3 = m.transformX(cursor.x3, cursor.y3);
+          final y3 = m.transformY(cursor.x3, cursor.y3);
           final d1 = math.max(
               (_penX - 2 * x1 + x2).abs(), (_penY - 2 * y1 + y2).abs());
           final d2 =
@@ -956,7 +966,7 @@ class StripGenerator {
           }
           _penX = x3;
           _penY = y3;
-        case PdfClosePath():
+        case PdfPathVerb.close:
           if (!_subpathOpen) continue;
           _closeSubpath();
           _penX = _startX;
@@ -1016,6 +1026,18 @@ class StripGenerator {
       return; // broken transforms produce NaN/inf geometry - drop it
     }
     final yLimit = _rowCount * 4.0;
+    final w = _width.toDouble();
+    if (y0 >= 0 &&
+        y0 <= yLimit &&
+        y1 >= 0 &&
+        y1 <= yLimit &&
+        x0 >= 0 &&
+        x0 <= w &&
+        x1 >= 0 &&
+        x1 <= w) {
+      _binSegment(x0, y0, x1, y1);
+      return;
+    }
 
     // Parametric y-clip to [0, yLimit].
     var t0 = 0.0, t1 = 1.0;
@@ -1032,7 +1054,6 @@ class StripGenerator {
     // Split at x = 0 and x = width crossings (at most two interior
     // breakpoints); out-of-range pieces become vertical edges on the
     // boundary, preserving their winding contribution.
-    final w = _width.toDouble();
     if (ax == bx) {
       var cx = ax;
       if (cx < 0) cx = 0;

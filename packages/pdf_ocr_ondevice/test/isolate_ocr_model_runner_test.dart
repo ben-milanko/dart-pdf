@@ -106,6 +106,28 @@ void main() {
     },
   );
 
+  test('cancel fails the page in flight at once and stops the worker',
+      () async {
+    final runner = IsolateOcrModelRunner(_CancellableSlowRunner());
+    addTearDown(runner.dispose);
+    await runner.load();
+
+    final page = runner.recognize(_image());
+    // Let the request reach the worker and start its (endless) page.
+    await Future<void>.delayed(const Duration(milliseconds: 100));
+    runner.cancel();
+    await expectLater(page.timeout(const Duration(seconds: 2)),
+        throwsA(isA<OcrRecognitionCancelled>()));
+
+    // The worker stopped that page, so it is free for the next one - which
+    // would otherwise queue behind it forever.
+    final next =
+        await runner.recognize(_image()).timeout(const Duration(seconds: 5));
+    expect(next.single.text, 'next page');
+    await expectLater(
+        runner.dispose().timeout(const Duration(seconds: 5)), completes);
+  });
+
   test('a load failure is reported once and dispose remains safe', () async {
     final runner = IsolateOcrModelRunner(_BusyRunner(failLoad: true));
 
@@ -121,4 +143,33 @@ void main() {
     );
     await expectLater(runner.dispose(), completes);
   });
+}
+
+/// Its first page never ends until cancelled (a page of a large drawing); later
+/// pages answer straight away. Top-level state is per isolate, so this lives in
+/// the worker's copy.
+class _CancellableSlowRunner implements CancellableOcrModelRunner {
+  Completer<void>? _cancelled;
+  var _pages = 0;
+
+  @override
+  Future<void> load() async {}
+
+  @override
+  Future<List<RecognizedTextLine>> recognize(OcrImage image) async {
+    if (_pages++ == 0) {
+      final cancelled = _cancelled = Completer<void>();
+      await cancelled.future;
+      throw const OcrRecognitionCancelled();
+    }
+    return const [
+      RecognizedTextLine(text: 'next page', pixelBounds: Rect.zero),
+    ];
+  }
+
+  @override
+  void cancel() => _cancelled?.complete();
+
+  @override
+  Future<void> dispose() async {}
 }

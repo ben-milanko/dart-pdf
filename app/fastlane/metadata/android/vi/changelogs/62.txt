@@ -1,0 +1,3 @@
+DartPDF 16.5.2
+
+Cải thiện cách hiển thị vùng cắt và đường thẳng trong các tệp PDF phức tạp. Đã sửa lỗi trang trắng sau khi cuộn nhanh.

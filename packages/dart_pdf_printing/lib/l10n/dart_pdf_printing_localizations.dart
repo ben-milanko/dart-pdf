@@ -3,7 +3,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
-import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:material_ui/material_ui.dart' show GlobalMaterialLocalizations;
 import 'package:intl/intl.dart' as intl;
 
 import 'dart_pdf_printing_localizations_ar.dart';
@@ -97,8 +97,7 @@ abstract class DartPdfPrintingLocalizations {
   /// delegates.
   ///
   /// Returns a list of localizations delegates containing this delegate along with
-  /// GlobalMaterialLocalizations.delegate, GlobalCupertinoLocalizations.delegate,
-  /// and GlobalWidgetsLocalizations.delegate.
+  /// GlobalMaterialLocalizations.delegates.
   ///
   /// Additional delegates can be added by appending to this list in
   /// MaterialApp. This list does not have to be used at all if a custom list
@@ -106,9 +105,7 @@ abstract class DartPdfPrintingLocalizations {
   static const List<LocalizationsDelegate<dynamic>> localizationsDelegates =
       <LocalizationsDelegate<dynamic>>[
     delegate,
-    GlobalMaterialLocalizations.delegate,
-    GlobalCupertinoLocalizations.delegate,
-    GlobalWidgetsLocalizations.delegate,
+    ...GlobalMaterialLocalizations.delegates,
   ];
 
   /// A list of this localizations delegate's supported locales.
@@ -154,6 +151,30 @@ abstract class DartPdfPrintingLocalizations {
   /// In en, this message translates to:
   /// **'Rendering page {rendered} of {total}…'**
   String printDlgRendering(int rendered, int total);
+
+  /// Progress line while prepared print pages are sent to the printer; {sent} is the page being sent.
+  ///
+  /// In en, this message translates to:
+  /// **'Sending page {sent} of {total} to the printer…'**
+  String printDlgSending(int sent, int total);
+
+  /// Progress line while prepared print pages are sent to the printer, when the platform cannot report which page.
+  ///
+  /// In en, this message translates to:
+  /// **'Sending to the printer…'**
+  String get printDlgSendingUnknown;
+
+  /// Progress line after the user cancelled a print job, until it stops.
+  ///
+  /// In en, this message translates to:
+  /// **'Canceling…'**
+  String get printDlgCancelling;
+
+  /// Notice in the print progress dialog when the printer driver has made no progress for a while.
+  ///
+  /// In en, this message translates to:
+  /// **'The printer isn\'t responding. Cancel stops waiting; anything already sent may stay in the print queue.'**
+  String get printDlgNotResponding;
 
   /// Title of the modal dialog shown while a print job renders pages.
   ///

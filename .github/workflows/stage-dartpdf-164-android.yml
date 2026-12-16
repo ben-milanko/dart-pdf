@@ -1,0 +1,53 @@
+name: Stage exact DartPDF 16.4 direct Android signature
+on:
+  workflow_dispatch:
+    inputs:
+      recipient_certificate:
+        description: 'PEM for the designated release custodian; only encrypted APK is retained'
+        required: true
+        type: string
+permissions:
+  actions: read
+  contents: read
+concurrency:
+  group: storeflight-${{ github.repository }}-production
+  cancel-in-progress: false
+jobs:
+  sign:
+    if: github.repository_id == '1264447327' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    environment: storeflight-production
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Test retained artifact policy
+        run: |
+          python3 -m unittest discover -s .github/scripts -p "test_retained_android_assets.py"
+          python3 -m unittest discover -s .github/scripts -p "test_stage_dartpdf_164_apk.py"
+      - name: Install pinned tooling
+        run: '"$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "build-tools;36.1.0"'
+      - name: Verify exact retained artifact
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 .github/scripts/stage_dartpdf_164_apk.py fetch
+      - name: Sign immutable payload and encrypt the result
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: python3 .github/scripts/stage_dartpdf_164_apk.py sign
+      - uses: actions/upload-artifact@v7
+        with:
+          name: dartpdf-164-direct-apk-encrypted
+          path: |
+            ${{ runner.temp }}/dartpdf-164-encrypted/app-release.apk.cms
+            ${{ runner.temp }}/dartpdf-164-encrypted/signing-receipt.json
+          if-no-files-found: error
+          retention-days: 3

@@ -16,6 +16,92 @@ PdfCompressionTask startCompressionTask(
 ) =>
     _WebCompressionTask(bytes, options);
 
+PdfLineArtSurveyTask startLineArtSurveyTask(Uint8List bytes) =>
+    _WebLineArtSurveyTask(bytes);
+
+/// One survey on a dedicated instance of the worker script, with the same
+/// version handshake as [_WebCompressionTask].
+class _WebLineArtSurveyTask extends PdfLineArtSurveyTask {
+  _WebLineArtSurveyTask(Uint8List bytes) : _bytes = bytes {
+    try {
+      final url = pdfRenderWorkerScriptUrl;
+      if (url == null || url.isEmpty) {
+        throw StateError('The PDF optimisation worker is not configured.');
+      }
+      final worker = _worker = web.Worker(url.toJS);
+      worker.onmessage = _onMessage.toJS;
+      worker.onerror = ((web.Event event) {
+        _fail(StateError('Could not load the PDF optimisation worker.'));
+      }).toJS;
+      _readyTimeout = Timer(const Duration(seconds: 30), () {
+        _fail(StateError('The PDF optimisation worker did not start.'));
+      });
+      worker.postMessage(
+          JSObject()..setProperty('kind'.toJS, 'compressionHello'.toJS));
+    } catch (error, stack) {
+      _fail(error, stack);
+    }
+  }
+
+  Uint8List? _bytes;
+  final _result = Completer<int>();
+  web.Worker? _worker;
+  Timer? _readyTimeout;
+
+  @override
+  Future<int> get result => _result.future;
+
+  void _onMessage(web.MessageEvent event) {
+    if (_result.isCompleted) return;
+    try {
+      final data = event.data as JSObject;
+      final kind = (data.getProperty('kind'.toJS) as JSString).toDart;
+      if (kind == 'compressionReady' && _bytes != null) {
+        final version =
+            (data.getProperty('version'.toJS) as JSNumber?)?.toDartInt;
+        if (version != compressionWorkerProtocolVersion) {
+          throw StateError('The PDF optimisation worker is out of date.');
+        }
+        _readyTimeout?.cancel();
+        // Our own copy: transferring the caller's buffer would detach it.
+        final buffer = Uint8List.fromList(_bytes!).buffer.toJS;
+        _bytes = null;
+        _worker!.postMessage(
+          JSObject()
+            ..setProperty('kind'.toJS, 'lineArtSurvey'.toJS)
+            ..setProperty('bytes'.toJS, buffer),
+          <JSAny>[buffer].toJS,
+        );
+      } else if (kind == 'lineArtSurveyResult') {
+        final report = (data.getProperty('report'.toJS) as JSString).toDart;
+        _result.complete(lineArtSurveyFromJson(report));
+        _release();
+      } else if (kind == 'compressionError') {
+        _fail(StateError((data.getProperty('error'.toJS) as JSString).toDart));
+      }
+    } catch (error, stack) {
+      _fail(error, stack);
+    }
+  }
+
+  void _fail(Object error, [StackTrace? stack]) {
+    if (_result.isCompleted) return;
+    _result.completeError(error, stack);
+    _release();
+  }
+
+  void _release() {
+    _readyTimeout?.cancel();
+    _readyTimeout = null;
+    _worker?.terminate();
+    _worker = null;
+    _bytes = null;
+  }
+
+  @override
+  void cancel() => _fail(const PdfCompressionCancelledException());
+}
+
 class _WebCompressionTask extends PdfCompressionTask {
   _WebCompressionTask(Uint8List bytes, PdfCompressionOptions options)
       : _bytes = bytes,

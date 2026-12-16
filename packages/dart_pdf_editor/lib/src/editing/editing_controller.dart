@@ -1128,9 +1128,30 @@ class PdfEditingController extends ChangeNotifier {
   /// viewer using stable page identities.
   PdfEditImpact? get lastRevisionImpact => _lastRevisionImpact;
 
+  Uint8List? _bytesViewSource;
+  int _bytesViewLength = -1;
+  Uint8List? _bytesView;
+
   /// The current revision's bytes - what "save to disk" should write.
-  Uint8List get bytes =>
-      Uint8List.sublistView(_bytes, 0, _history.current.length);
+  ///
+  /// The returned view is cached for the active backing buffer and revision
+  /// length so repeated reads between edits (such as
+  /// `PdfReader(bytes: controller.bytes)` across widget rebuilds) return an
+  /// `identical` instance without allocating a fresh `Uint8List.sublistView`.
+  Uint8List get bytes {
+    final length = _history.current.length;
+    final cached = _bytesView;
+    if (cached != null &&
+        identical(_bytesViewSource, _bytes) &&
+        _bytesViewLength == length) {
+      return cached;
+    }
+    final view = Uint8List.sublistView(_bytes, 0, length);
+    _bytesViewSource = _bytes;
+    _bytesViewLength = length;
+    _bytesView = view;
+    return view;
+  }
 
   /// Set once a redaction burn replaces the byte buffer: the undo history
   /// is reset to a single revision, so the cursor no longer reflects that
@@ -1395,11 +1416,22 @@ class PdfEditingController extends ChangeNotifier {
   }) {
     final newLength = beforeLength + tail.length;
     if (newLength > _bytes.length) {
-      // Amortised doubling: a realloc every ~log(n) revisions instead of one
-      // whole-file copy per revision.
-      var capacity = _bytes.isEmpty ? newLength : _bytes.length;
-      while (capacity < newLength) {
-        capacity *= 2;
+      // Small buffers double for amortised O(log n) reallocs; large PDFs
+      // (>= 8 MiB) grow with bounded slack (at most 9 MiB) instead of doubling
+      // a 200 MiB drawing set to 400 MiB on the first ink stroke.
+      const maxHeadroom = 8 << 20;
+      final int capacity;
+      if (_bytes.isEmpty) {
+        capacity = newLength;
+      } else if (_bytes.length < maxHeadroom) {
+        var doubled = _bytes.length;
+        while (doubled < newLength) {
+          doubled *= 2;
+        }
+        capacity = doubled;
+      } else {
+        final slack = math.min(newLength >> 4, maxHeadroom) + (1 << 20);
+        capacity = newLength + slack;
       }
       final grown = Uint8List(capacity)..setRange(0, beforeLength, _bytes);
       _bytes = grown;
@@ -2297,6 +2329,106 @@ class PdfEditingController extends ChangeNotifier {
     }
   }
 
+  /// Replays a batch of [changes] from another device or session in a **single**
+  /// PDF revision, a single undo checkpoint, a single worker delta, and a
+  /// single annotation-baseline advance.
+  ///
+  /// Equivalent to calling [applyRemoteChange] for each entry in order, without
+  /// paying O(N × pages) whole-document scans or N separate incremental saves
+  /// when hydrating or toggling dozens/hundreds of marks on a large drawing.
+  /// Returns whether the document changed.
+  bool applyRemoteChanges(List<PdfAnnotationChange> changes) {
+    if (changes.isEmpty) return false;
+    if (changes.length == 1) return applyRemoteChange(changes.single);
+
+    _applyingRemote = true;
+    _committingRemoteRevision = true;
+    try {
+      final pageCount = _document.pageCount;
+      // Locate every named annotation in one walk so both removals and upserts
+      // avoid O(pages) scans per change.
+      final existingByName = <String, List<(int, PdfAnnotation)>>{};
+      for (var pageIndex = 0; pageIndex < pageCount; pageIndex++) {
+        for (final annotation in _page(pageIndex).annotations) {
+          final name = annotation.name;
+          if (name != null) {
+            (existingByName[name] ??= []).add((pageIndex, annotation));
+          }
+        }
+      }
+
+      final touchedPages = <int>{};
+      final mutatedNames = <String>{};
+      final pendingRemovals = <int, List<PdfAnnotation>>{};
+
+      void flushRemovals(PdfEditor editor) {
+        if (pendingRemovals.isEmpty) return;
+        pendingRemovals.forEach(editor.removeAnnotations);
+        pendingRemovals.clear();
+      }
+
+      final changed = apply((editor) {
+        for (final change in changes) {
+          switch (change.kind) {
+            case PdfAnnotationChangeKind.created:
+            case PdfAnnotationChangeKind.modified:
+              final snapshot = change.snapshot;
+              final name = snapshot?.name;
+              if (snapshot == null || name == null) continue;
+              if (change.pageIndex < 0 || change.pageIndex >= pageCount) {
+                continue;
+              }
+              touchedPages.add(change.pageIndex);
+              final existing = existingByName[name];
+              if (existing != null) {
+                for (final loc in existing) {
+                  touchedPages.add(loc.$1);
+                }
+              }
+              if (!mutatedNames.add(name)) {
+                // Same /NM touched earlier in this batch: flush and fall back
+                // to upsertAnnotation so exact sequential semantics hold.
+                flushRemovals(editor);
+                editor.upsertAnnotation(change.pageIndex, snapshot);
+              } else if (existing != null) {
+                for (final loc in existing) {
+                  (pendingRemovals[loc.$1] ??= []).add(loc.$2);
+                }
+                flushRemovals(editor);
+                editor.pasteAnnotation(change.pageIndex, snapshot);
+              } else {
+                flushRemovals(editor);
+                editor.pasteAnnotation(change.pageIndex, snapshot);
+              }
+            case PdfAnnotationChangeKind.removed:
+              final name = change.name;
+              if (name == null) continue;
+              if (!mutatedNames.add(name)) {
+                flushRemovals(editor);
+                editor.removeAnnotationByName(name);
+              } else {
+                final existing = existingByName[name];
+                if (existing == null) continue;
+                for (final loc in existing) {
+                  touchedPages.add(loc.$1);
+                  (pendingRemovals[loc.$1] ??= []).add(loc.$2);
+                }
+              }
+          }
+        }
+        flushRemovals(editor);
+      });
+
+      if (changed && touchedPages.isNotEmpty) {
+        _selected.removeWhere((slot) => touchedPages.contains(slot.$1));
+      }
+      return changed;
+    } finally {
+      _committingRemoteRevision = false;
+      _applyingRemote = false;
+    }
+  }
+
   /// Stamps a generated /NM on every annotation that lacks one (see
   /// [PdfAnnotationEditing.nameAnnotations]) - run once when opening a
   /// document for sync, before [annotationBaseline]. Returns how many
@@ -2403,6 +2535,7 @@ class PdfEditingController extends ChangeNotifier {
     if (next.tool != PdfEditTool.eraser) _eraserToggledOn = false;
     _rememberToolLeft(next.tool);
     _mode = next;
+    if (next is PdfHandMode || next.armsSelect) _navigationMode = next;
     if (next.tool != PdfEditTool.select) _selected.clear();
     if (next.tool != PdfEditTool.content) _selectedElement = null;
     _cropModeArmed = false;
@@ -2423,6 +2556,21 @@ class PdfEditingController extends ChangeNotifier {
     notifyListeners();
     if (deferInkCommit) Timer.run(finishInk);
   }
+
+  // the last of Hand or Select entered; see [navigationMode]
+  PdfEditingMode? _navigationMode;
+
+  /// The navigation mode used most recently - [PdfHandMode] or Select
+  /// ([PdfToolMode] with [PdfEditTool.select]) - which Escape returns to
+  /// from an armed tool, a markup kind or a saved-annotation placement
+  /// ([returnToNavigationMode]). Plain [PdfReaderMode] until either has
+  /// been entered, so a host that never offers them keeps backing out to
+  /// the reader.
+  PdfEditingMode get navigationMode => _navigationMode ?? const PdfReaderMode();
+
+  /// Backs out of whatever is armed to [navigationMode]. Leaving an ink
+  /// tool commits its pending stroke, as any mode change does.
+  void returnToNavigationMode() => _enterMode(navigationMode);
 
   /// Whether a press on an annotation selects it: the Select tool, or a
   /// default-mode annotation selection already in play.
@@ -2486,8 +2634,9 @@ class PdfEditingController extends ChangeNotifier {
   ///
   /// Hand mode differs from the ordinary tool-free reader state: mouse
   /// drags always pan and touch long-presses do not select text. Links and
-  /// form controls remain interactive. Assigning [tool] (including null),
-  /// arming a markup, or pressing Escape leaves Hand mode.
+  /// form controls remain interactive. Assigning [tool] (including null) or
+  /// arming a markup leaves Hand mode. Hand is a navigation mode: Escape
+  /// from a tool armed after it comes back here ([navigationMode]).
   bool get isHandMode => _handMode;
 
   /// Disarms editing and markup tools and enters explicit Hand mode.
@@ -5327,6 +5476,44 @@ class PdfEditingController extends ChangeNotifier {
     return true;
   }
 
+  /// Rearranges the pages at [indices] within the positions they occupy -
+  /// reversed, interleaved or separated (see [PdfPageArrangement]) - in one
+  /// edit (one undo). Every other page stays put. Returns false, committing
+  /// nothing, when no valid index is given or the arrangement would leave
+  /// the order unchanged.
+  ///
+  /// The arranged positions are the same set before and after, so a page
+  /// selection over exactly those pages survives - the arrangement can be
+  /// re-applied, or followed by another, without re-selecting. Any other
+  /// page selection is cleared.
+  bool arrangePages(Iterable<int> indices, PdfPageArrangement arrangement) {
+    final slots = indices
+        .where((i) => i >= 0 && i < _document.pageCount)
+        .toSet()
+        .toList()
+      ..sort();
+    if (!arrangement.changes(slots.length)) return false;
+    final keepSelection = _selectedPages.length == slots.length &&
+        _selectedPages.containsAll(slots);
+    final anchor = _pageSelectionAnchor;
+    _selected.clear();
+    _selectedPages.clear();
+    _pageSelectionAnchor = null;
+    final changed = apply((e) => e.arrangePages(slots, arrangement));
+    if (keepSelection) {
+      // the commit drops the page selection on any structural edit; the
+      // arranged slots are the same set, so put it back
+      _selectedPages.addAll(slots);
+      _pageSelectionAnchor = anchor;
+      notifyListeners();
+    }
+    return changed;
+  }
+
+  /// [arrangePages] over the strip's selected pages.
+  bool arrangeSelectedPages(PdfPageArrangement arrangement) =>
+      arrangePages(selectedPages, arrangement);
+
   /// Removes the page at [index]. Refused (a no-op) on the last page -
   /// a document must keep at least one.
   void removePage(int index) {
@@ -5660,6 +5847,45 @@ class PdfEditingController extends ChangeNotifier {
     if (targets.isEmpty || degrees % 360 == 0) return false;
     return apply((e) => e.rotatePages(targets, degrees));
   }
+
+  /// Whether any of [indices] carries something [flattenPages] would bake
+  /// in: a visible annotation with an appearance, or a form-field widget
+  /// (whose appearance flattening generates when it is missing).
+  bool canFlattenPages(Iterable<int> indices) => indices.any((i) {
+        if (i < 0 || i >= _document.pageCount) return false;
+        return _page(i).annotations.any((annotation) =>
+            annotation.subtype != 'Popup' &&
+            !annotation.isHidden &&
+            !annotation.isNoView &&
+            (annotation.subtype == 'Widget' ||
+                annotation.normalAppearance != null));
+      });
+
+  /// Flattens [indices] in one edit (one undo): every annotation and form
+  /// field on those pages is baked into the page content and removed
+  /// ([PdfFormAdmin.flattenPages]); other pages keep theirs, and a field
+  /// that also shows on another page stays interactive there. Page indices
+  /// do not shift, so the page selection is preserved, but the slot-based
+  /// annotation selection is cleared because annotations were removed from
+  /// under it. Returns false (a no-op) when nothing valid is given or there
+  /// was nothing to flatten.
+  bool flattenPages(Iterable<int> indices) {
+    final targets = indices
+        .where((i) => i >= 0 && i < _document.pageCount)
+        .toSet()
+        .toList()
+      ..sort();
+    if (targets.isEmpty) return false;
+    final oldSelection = List<(int, int)>.of(_selected);
+    _selected.clear();
+    final changed = apply((e) => e.flattenPages(targets));
+    if (!changed) _selected.addAll(oldSelection);
+    return changed;
+  }
+
+  /// Flattens the pages selected in the strip ([flattenPages]). A no-op
+  /// (returns false) when nothing is selected.
+  bool flattenSelectedPages() => flattenPages(selectedPages);
 
   /// Rotates the selected pages clockwise by [degrees] (default: 90; pass
   /// -90 to turn counterclockwise) in one edit. A no-op (returns false)
@@ -7437,7 +7663,7 @@ class PdfEditingController extends ChangeNotifier {
   /// Cancels the pointer-following library placement mode.
   void cancelSavedAnnotationPlacement() {
     if (_activeSavedAnnotationId == null) return;
-    _enterMode(const PdfReaderMode());
+    returnToNavigationMode();
   }
 
   /// Drops the active library item centered on ([x], [y]) and keeps it armed

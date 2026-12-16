@@ -1,0 +1,3 @@
+DartPDF 16.5.1
+
+Teken gewone veelhoeken door te slepen. Verholpen: de pagina verschoof bij het slepen van een wolkpolygoon met Ctrl, pagina’s bleven leeg na snel scrollen tot het einde, en scanlijnen in zeer brede tekeningen werden niet goed gecomprimeerd.

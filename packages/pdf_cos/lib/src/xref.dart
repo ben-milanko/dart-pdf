@@ -140,13 +140,16 @@ class CosXrefReader {
       }
       if (!visited.add(offset)) continue;
       final section = parseSection(offset);
-      for (final entry in section.entries.entries) {
-        entries.putIfAbsent(entry.key, () => entry.value);
-      }
-      // The first section reached is the newest; its trailer wins.
+      // The first section reached is the newest; take its map directly instead
+      // of copying every entry into an empty map.
       if (!parsedSection) {
+        entries.addAll(section.entries);
         trailer = section.trailer;
         parsedSection = true;
+      } else {
+        section.entries.forEach((key, value) {
+          entries[key] ??= value;
+        });
       }
       final hybrid = section.trailer['XRefStm'];
       if (hybrid is CosInteger) pending.add(hybrid.value + shift);
@@ -182,10 +185,9 @@ class CosXrefReader {
         final kind = parser.nextToken();
         final objectNumber = start + i;
         if (kind.isKeyword('n')) {
-          entries.putIfAbsent(
-              objectNumber, () => CosXrefEntry.inUse(first, second));
+          entries[objectNumber] ??= CosXrefEntry.inUse(first, second);
         } else if (kind.isKeyword('f')) {
-          entries.putIfAbsent(objectNumber, () => const CosXrefEntry.free());
+          entries[objectNumber] ??= const CosXrefEntry.free();
         } else {
           throw CosParseException('invalid xref entry type', kind.offset);
         }
@@ -232,32 +234,44 @@ class CosXrefReader {
         : [0, size.value];
 
     final entries = <int, CosXrefEntry>{};
-    final rowLength = widths.fold(0, (a, b) => a + b);
+    final w0 = widths[0], w1 = widths[1], w2 = widths[2];
+    final extraBytes =
+        widths.length > 3 ? widths.skip(3).fold<int>(0, (a, b) => a + b) : 0;
+    final rowLength = w0 + w1 + w2 + extraBytes;
     var pos = 0;
     for (var r = 0; r + 1 < ranges.length; r += 2) {
       final start = ranges[r];
       final count = ranges[r + 1];
       for (var i = 0; i < count && pos + rowLength <= data.length; i++) {
-        final fields = <int>[];
-        for (final width in widths) {
-          var value = 0;
-          for (var k = 0; k < width; k++) {
-            value = (value << 8) | data[pos++];
-          }
-          fields.add(value);
+        var f0 = 0;
+        for (var k = 0; k < w0; k++) {
+          f0 = (f0 << 8) | data[pos++];
         }
+        var f1 = 0;
+        if (w1 <= 4) {
+          for (var k = 0; k < w1; k++) {
+            f1 = (f1 << 8) | data[pos++];
+          }
+        } else {
+          for (var k = 0; k < w1; k++) {
+            f1 = f1 * 256 + data[pos++];
+          }
+        }
+        var f2 = 0;
+        for (var k = 0; k < w2; k++) {
+          f2 = (f2 << 8) | data[pos++];
+        }
+        pos += extraBytes;
         // a zero-width type field defaults to "in use" (§7.5.8.3)
-        final type = widths[0] == 0 ? 1 : fields[0];
+        final type = w0 == 0 ? 1 : f0;
         final objectNumber = start + i;
         switch (type) {
           case 0:
-            entries.putIfAbsent(objectNumber, () => const CosXrefEntry.free());
+            entries[objectNumber] ??= const CosXrefEntry.free();
           case 1:
-            entries.putIfAbsent(objectNumber,
-                () => CosXrefEntry.inUse(fields[1], fields[2]));
+            entries[objectNumber] ??= CosXrefEntry.inUse(f1, f2);
           case 2:
-            entries.putIfAbsent(objectNumber,
-                () => CosXrefEntry.compressed(fields[1], fields[2]));
+            entries[objectNumber] ??= CosXrefEntry.compressed(f1, f2);
         }
       }
     }

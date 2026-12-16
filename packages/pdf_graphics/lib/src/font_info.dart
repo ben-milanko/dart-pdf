@@ -552,8 +552,31 @@ class PdfFontInfo {
     return null;
   }
 
+  static const _cacheLimit = 256;
+  static const _missingOutline = PdfPath(<PdfPathSegment>[]);
+
+  List<PdfPath?>? _outlineCache;
+  Map<int, double>? _cidWidthCache;
+  Map<int, String>? _cidCharCache;
+  late final bool _isSymbolFace = _isSymbol(baseFont);
+  late final bool _isZapfDingbatsFace = _isZapfDingbats(baseFont);
+
   /// Real outline for one character code, in em units, or null.
   PdfPath? outlineFor(int code) {
+    if (!isCid && code >= 0 && code < _cacheLimit) {
+      final cache = _outlineCache ??= List<PdfPath?>.filled(_cacheLimit, null);
+      final hit = cache[code];
+      if (hit != null) {
+        return identical(hit, _missingOutline) ? null : hit;
+      }
+      final computed = _computeOutlineFor(code);
+      cache[code] = computed ?? _missingOutline;
+      return computed;
+    }
+    return _computeOutlineFor(code);
+  }
+
+  PdfPath? _computeOutlineFor(int code) {
     final trueType = _trueType;
     if (trueType != null) return trueType.outlineForGlyph(_gidFor(code));
     final cff = _cff;
@@ -644,11 +667,11 @@ class PdfFontInfo {
     // Built-in encodings of the symbolic standard-14 faces, before the Latin-1
     // guess - otherwise a substituted font is asked for the glyph at U+0061 and
     // draws 'a' where the document wanted alpha.
-    if (_isSymbol(baseFont)) {
+    if (_isSymbolFace) {
       final mapped = symbolUnicode(code);
       if (mapped != null) return mapped;
     }
-    if (_isZapfDingbats(baseFont)) {
+    if (_isZapfDingbatsFace) {
       final mapped = zapfDingbatsUnicode(code);
       if (mapped != null) return mapped;
     }
@@ -672,15 +695,18 @@ class PdfFontInfo {
   /// Glyph advance in em units (1.0 = the font size). Falls back to the
   /// embedded font's hmtx metrics before the default width.
   double widthOf(int code) {
-    if (!isCid && code >= 0 && code < 256) {
-      final cache =
-          _widthCache ??= Float64List(256)..fillRange(0, 256, double.nan);
+    if (code >= 0 && code < _cacheLimit) {
+      final cache = _widthCache ??= Float64List(_cacheLimit)
+        ..fillRange(0, _cacheLimit, double.nan);
       final hit = cache[code];
       // NaN (the only value unequal to itself) marks "not computed yet".
       if (hit == hit) return hit;
       return cache[code] = _computeWidthOf(code);
     }
-    return _computeWidthOf(code);
+    final map = _cidWidthCache ??= <int, double>{};
+    final hit = map[code];
+    if (hit != null) return hit;
+    return map[code] = _computeWidthOf(code);
   }
 
   /// Per-code advance memo for simple (non-CID) fonts - the [_charCache]
@@ -744,13 +770,16 @@ class PdfFontInfo {
 
   /// Best-effort Unicode for one character code.
   String charFor(int code) {
-    if (!isCid && code >= 0 && code < 256) {
-      final cache = _charCache ??= List<String?>.filled(256, null);
+    if (code >= 0 && code < _cacheLimit) {
+      final cache = _charCache ??= List<String?>.filled(_cacheLimit, null);
       final hit = cache[code];
       if (hit != null) return hit;
       return cache[code] = _computeCharFor(code);
     }
-    return _computeCharFor(code);
+    final map = _cidCharCache ??= <int, String>{};
+    final hit = map[code];
+    if (hit != null) return hit;
+    return map[code] = _computeCharFor(code);
   }
 
   String _computeCharFor(int code) {
@@ -771,7 +800,7 @@ class PdfFontInfo {
         if (mapped != null) return String.fromCharCode(mapped);
       }
     }
-    if (!isCid && _isZapfDingbats(baseFont)) {
+    if (!isCid && _isZapfDingbatsFace) {
       final mapped = zapfDingbatsUnicode(code);
       if (mapped != null) return String.fromCharCode(mapped);
     }
@@ -779,7 +808,7 @@ class PdfFontInfo {
     // encoding: producers routinely tag a Symbol font /WinAnsiEncoding while
     // meaning the Greek/math glyphs, and honouring WinAnsi there yields Latin
     // letters. Only /Differences (handled above) overrides it.
-    if (!isCid && _isSymbol(baseFont)) {
+    if (!isCid && _isSymbolFace) {
       final mapped = symbolUnicode(code);
       if (mapped != null) return String.fromCharCode(mapped);
     }
@@ -1083,10 +1112,10 @@ class PdfFontInfo {
       } else if (dst.type == CosTokenType.hexString) {
         parser.nextToken();
         final base = dst.bytesValue;
+        final baseCode = base.length <= 2 ? _codeOf(base) : 0;
         for (var code = loCode; code <= hiCode; code++) {
-          final unit = _codeOf(base) + (code - loCode);
           map[code] = base.length <= 2
-              ? String.fromCharCode(unit)
+              ? String.fromCharCode(baseCode + (code - loCode))
               : _utf16Be(_withIncrementedTail(base, code - loCode));
         }
       } else {
@@ -1115,9 +1144,15 @@ class PdfFontInfo {
   }
 
   static String _utf16Be(Uint8List bytes) {
-    final units = <int>[];
-    for (var i = 0; i + 1 < bytes.length; i += 2) {
-      units.add((bytes[i] << 8) | bytes[i + 1]);
+    final len = bytes.length;
+    if (len == 2) {
+      return String.fromCharCode((bytes[0] << 8) | bytes[1]);
+    }
+    if (len < 2) return '';
+    final count = len >> 1;
+    final units = List<int>.filled(count, 0);
+    for (var i = 0; i < count; i++) {
+      units[i] = (bytes[i * 2] << 8) | bytes[i * 2 + 1];
     }
     return String.fromCharCodes(units);
   }

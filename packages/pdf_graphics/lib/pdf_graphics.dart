@@ -9,6 +9,7 @@ export 'src/color_space.dart';
 export 'src/colorants.dart';
 export 'src/overprint_compositor.dart';
 export 'src/calibrated_color.dart';
+export 'src/clip_compactor.dart';
 export 'src/document_ai.dart';
 export 'package:pdf_cos/pdf_cos.dart'
     show ContentOperation, ContentStreamParser;

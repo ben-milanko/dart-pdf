@@ -92,7 +92,14 @@ class CosDocumentBuilder {
     );
 
     // both /ID halves may be identical for a freshly created file (§14.4)
-    final id = Uint8List.fromList(md5.convert(out.toBytes()).bytes);
+    final id = _computeFileId(
+      version: version,
+      size: _objects.length + 1,
+      xrefOffset: xrefOffset,
+      root: root,
+      info: info,
+      byteLength: out.length,
+    );
     final trailer = CosDictionary({
       'Size': CosInteger(_objects.length + 1),
       'Root': root,
@@ -105,6 +112,49 @@ class CosDocumentBuilder {
     tail.writeTrailer(trailer);
     tail.writeEpilogue(xrefOffset);
     return out.takeBytes();
+  }
+
+  /// Deterministic 16-byte /ID derived from document structure & object
+  /// lengths (§14.4) without allocating a full-file copy via `out.toBytes()`
+  /// or hashing tens of megabytes of already-compressed media streams.
+  Uint8List _computeFileId({
+    required String version,
+    required int size,
+    required int xrefOffset,
+    required CosReference root,
+    required CosReference? info,
+    required int byteLength,
+  }) {
+    final meta = BytesBuilder();
+    void addStr(String s) {
+      for (var i = 0; i < s.length; i++) {
+        meta.addByte(s.codeUnitAt(i) & 0xFF);
+      }
+    }
+
+    addStr('$version|$size|$xrefOffset|$byteLength|'
+        '${root.objectNumber}:${root.generation}|'
+        '${info?.objectNumber ?? -1}:${info?.generation ?? -1}|');
+    for (var i = 0; i < _objects.length; i++) {
+      final obj = _objects[i];
+      if (obj is CosStream) {
+        final raw = obj.rawBytes;
+        addStr('s${raw.length},');
+        if (raw.isNotEmpty) {
+          meta
+            ..addByte(raw.first)
+            ..addByte(raw[raw.length >> 1])
+            ..addByte(raw.last);
+        }
+      } else if (obj is CosDictionary) {
+        addStr('d${obj.entries.length},');
+      } else if (obj is CosArray) {
+        addStr('a${obj.length},');
+      } else {
+        addStr('o$i,');
+      }
+    }
+    return Uint8List.fromList(md5.convert(meta.takeBytes()).bytes);
   }
 
   /// Object-stream + xref-stream output (PDF 1.5). Streams and the
@@ -146,11 +196,12 @@ class CosDocumentBuilder {
       final streamNumber = nextNumber++;
 
       final bodies = BytesBuilder();
+      final bodySerializer =
+          CosSerializer(bodies, preserveRealPrecision: preserveRealPrecision);
       final bodyOffsets = <int>[];
       for (final number in members) {
         bodyOffsets.add(bodies.length);
-        bodies.add(CosSerializer.serialize(_objects[number - 1],
-            preserveRealPrecision: preserveRealPrecision));
+        bodySerializer.writeObject(_objects[number - 1]);
         bodies.addByte(0x0A); // whitespace separator between bodies
       }
       final headerText = StringBuffer();
@@ -163,8 +214,7 @@ class CosDocumentBuilder {
             ..add(headerBytes)
             ..add(bodies.takeBytes()))
           .takeBytes();
-      final payload = Uint8List.fromList(
-          const ZLibEncoder().encodeBytes(plain, level: level));
+      final payload = const ZLibEncoder().encodeBytes(plain, level: level);
 
       for (var j = 0; j < members.length; j++) {
         compressed[members[j]] = [streamNumber, j];
@@ -202,20 +252,43 @@ class CosDocumentBuilder {
     offsets[xrefNumber] = xrefOffset;
     final size = nextNumber; // one past the highest number (object 0..xref)
 
-    final id = Uint8List.fromList(md5.convert(out.toBytes()).bytes);
-    final data = BytesBuilder();
+    final id = _computeFileId(
+      version: _atLeast15(version),
+      size: size,
+      xrefOffset: xrefOffset,
+      root: root,
+      info: info,
+      byteLength: out.length,
+    );
+    final rawXref = Uint8List(size * 7);
+    var xPos = 0;
     for (var number = 0; number < size; number++) {
+      final int type, field2, field3;
       if (number == 0) {
-        _xrefEntry(data, 0, 0, 0xFFFF); // free-list head
-      } else if (compressed.containsKey(number)) {
-        final loc = compressed[number]!;
-        _xrefEntry(data, 2, loc[0], loc[1]);
+        type = 0;
+        field2 = 0;
+        field3 = 0xFFFF;
       } else {
-        _xrefEntry(data, 1, offsets[number]!, 0);
+        final loc = compressed[number];
+        if (loc != null) {
+          type = 2;
+          field2 = loc[0];
+          field3 = loc[1];
+        } else {
+          type = 1;
+          field2 = offsets[number]!;
+          field3 = 0;
+        }
       }
+      rawXref[xPos++] = type;
+      rawXref[xPos++] = (field2 >> 24) & 0xFF;
+      rawXref[xPos++] = (field2 >> 16) & 0xFF;
+      rawXref[xPos++] = (field2 >> 8) & 0xFF;
+      rawXref[xPos++] = field2 & 0xFF;
+      rawXref[xPos++] = (field3 >> 8) & 0xFF;
+      rawXref[xPos++] = field3 & 0xFF;
     }
-    final xrefPayload = Uint8List.fromList(
-        const ZLibEncoder().encodeBytes(data.takeBytes(), level: level));
+    final xrefPayload = const ZLibEncoder().encodeBytes(rawXref, level: level);
 
     serializer.writeIndirectObject(CosIndirectObject(
       xrefNumber,
@@ -245,19 +318,6 @@ class CosDocumentBuilder {
 
     _writeText(out, 'startxref\n$xrefOffset\n%%EOF\n');
     return out.takeBytes();
-  }
-
-  /// Writes one `W [1 4 2]` cross-reference-stream entry: a one-byte type,
-  /// a four-byte second field, and a two-byte third field, all big-endian.
-  static void _xrefEntry(BytesBuilder out, int type, int field2, int field3) {
-    out
-      ..addByte(type)
-      ..addByte((field2 >> 24) & 0xFF)
-      ..addByte((field2 >> 16) & 0xFF)
-      ..addByte((field2 >> 8) & 0xFF)
-      ..addByte(field2 & 0xFF)
-      ..addByte((field3 >> 8) & 0xFF)
-      ..addByte(field3 & 0xFF);
   }
 
   static String _atLeast15(String version) {

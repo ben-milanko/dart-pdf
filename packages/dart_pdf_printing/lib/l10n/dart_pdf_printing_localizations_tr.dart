@@ -22,6 +22,21 @@ class DartPdfPrintingLocalizationsTr extends DartPdfPrintingLocalizations {
   }
 
   @override
+  String printDlgSending(int sent, int total) {
+    return 'Sayfa $sent/$total yazıcıya gönderiliyor…';
+  }
+
+  @override
+  String get printDlgSendingUnknown => 'Yazıcıya gönderiliyor…';
+
+  @override
+  String get printDlgCancelling => 'İptal ediliyor…';
+
+  @override
+  String get printDlgNotResponding =>
+      'Yazıcı yanıt vermiyor. İptal beklemeyi durdurur; önceden gönderilenler yazdırma kuyruğunda kalabilir.';
+
+  @override
   String get printDlgTitle => 'Yazdırılıyor';
 
   @override

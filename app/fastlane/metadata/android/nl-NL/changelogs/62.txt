@@ -1,0 +1,3 @@
+DartPDF 16.5.2
+
+Verbeterde weergave van uitsnijdingen en rechte lijnen in complexe pdf’s. Lege pagina’s na snel scrollen verholpen.

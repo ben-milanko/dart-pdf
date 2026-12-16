@@ -50,6 +50,11 @@ class PdfMatrix {
         e * after.b + f * after.d + after.f,
       );
 
+  /// Returns `PdfMatrix.translation(dx, dy).concat(this)` without allocating
+  /// the intermediate translation matrix.
+  PdfMatrix preTranslated(double dx, double dy) =>
+      PdfMatrix(a, b, c, d, dx * a + dy * c + e, dx * b + dy * d + f);
+
   double transformX(double x, double y) => a * x + c * y + e;
 
   double transformY(double x, double y) => b * x + d * y + f;

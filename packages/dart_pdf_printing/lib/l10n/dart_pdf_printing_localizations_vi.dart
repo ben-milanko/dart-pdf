@@ -22,6 +22,21 @@ class DartPdfPrintingLocalizationsVi extends DartPdfPrintingLocalizations {
   }
 
   @override
+  String printDlgSending(int sent, int total) {
+    return 'Đang gửi trang $sent/$total đến máy in…';
+  }
+
+  @override
+  String get printDlgSendingUnknown => 'Đang gửi đến máy in…';
+
+  @override
+  String get printDlgCancelling => 'Đang hủy…';
+
+  @override
+  String get printDlgNotResponding =>
+      'Máy in không phản hồi. Hủy sẽ dừng chờ; phần đã gửi có thể vẫn nằm trong hàng đợi in.';
+
+  @override
   String get printDlgTitle => 'Đang in';
 
   @override

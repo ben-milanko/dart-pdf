@@ -157,7 +157,7 @@ class _GraphCopier {
       case CosArray array:
         return CosArray([for (final item in array.items) copyValue(item)]);
       case CosString string:
-        return CosString(Uint8List.fromList(string.bytes), isHex: string.isHex);
+        return string; // CosString bytes are immutable
       default:
         return value; // names, numbers, booleans, null are immutable
     }
@@ -199,8 +199,8 @@ class _GraphCopier {
     var payload = stream.rawBytes;
     var addFlate = false;
     if (_recompressStreams && _isUnfiltered(srcDict)) {
-      final deflated = Uint8List.fromList(
-          const ZLibEncoder().encodeBytes(payload, level: _deflateLevel));
+      final deflated =
+          const ZLibEncoder().encodeBytes(payload, level: _deflateLevel);
       if (deflated.length < payload.length) {
         payload = deflated;
         addFlate = true;

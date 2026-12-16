@@ -1,5 +1,18 @@
 # Changelog
 
+## 16.5.2
+
+- Fix blank pages after fast scrolling reaches the end of a document. Fix mouse drags for plain and cloud polygons, and reduce redundant clipping during rendering.
+
+## 16.4.0
+
+- On Windows and Linux, pixels read back from engine-decoded images (image post-processing, vector-print image lowering, sharing a reflow image) now come off a raster-thread copy. Impeller's OpenGLES backend otherwise reads those images back on the IO thread while frames are presenting, which on Windows overlaps ANGLE's Direct3D 11 immediate context (flutter/flutter#196618; see #1353, #1368, #1369). The bytes are unchanged. Build Windows apps with Flutter 3.50.2 or later, which adds the engine's own Direct3D multithread protection.
+- `CanvasPdfDevice` draws a hairline stroke made only of two-point subpaths (a merged run from `PdfInterpreter.coalesceHairlineStrokes`) with one `drawRawPoints(PointMode.lines)` call. That paints what one `drawLine` per subpath did, without building a `ui.Path` one verb at a time. On the web, each of those verbs is a call into WASM.
+- The compression worker carries `convertScannedLineArt`, `lineArtConverted` and `unconvertedLineArtStrokes`. Its protocol version is now 2, so a cached older web worker fails clearly instead of dropping the option. Rebuild the bundled worker.
+- The **Reduce file size** dialog is now the `dart_pdf_optimizer` package.
+
+- **BREAKING:** `SecureIdentityStore` and `SecureFormSecretStore` moved to the new companion package `dart_pdf_editor_secure_storage`, and `dart_pdf_editor` no longer depends on `flutter_secure_storage`. A view-only app no longer ships its native plugins; on Linux that removes the `libsecret` build and runtime dependency. Apps that use either store add `dart_pdf_editor_secure_storage` and import `package:dart_pdf_editor_secure_storage/dart_pdf_editor_secure_storage.dart`; the constructors are unchanged. `PdfIdentityStore`, `PdfFormSecretStore` and the in-memory stores stay in `dart_pdf_editor`.
+
 ## 16.3.0
 
 - Add `PdfEditorView.pageThumbnailOverlayBuilder` (also on `PdfReader`, `PdfThumbnailSidebar` and `PdfThumbnailView`) so a host can stack its own widgets over each page thumbnail in the strip and the grid, such as per-page status badges. Called per tile with its page index; return `Positioned` widgets to place them.

@@ -31,8 +31,10 @@ PACKAGES=(
   "dart_pdf_cli:packages/dart_pdf_cli"
   "dart_pdf_printing:packages/dart_pdf_printing"
   "dart_pdf_tabs:packages/dart_pdf_tabs"
+  "dart_pdf_optimizer:packages/dart_pdf_optimizer"
   "dart_pdf_editor_flutter_gpu:packages/dart_pdf_editor_flutter_gpu"
   "dart_pdf_editor_assets:packages/dart_pdf_editor_assets"
+  "dart_pdf_editor_secure_storage:packages/dart_pdf_editor_secure_storage"
   "pdf_ocr_vlm:packages/pdf_ocr_vlm"
   "pdf_ocr_ondevice:packages/pdf_ocr_ondevice"
 )

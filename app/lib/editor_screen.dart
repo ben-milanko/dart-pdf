@@ -2,7 +2,11 @@ import 'dart:async';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
+import 'package:dart_pdf_editor/compression_worker.dart'
+    show PdfLineArtSurveyTask;
 import 'package:dart_pdf_editor/dart_pdf_editor.dart';
+import 'package:dart_pdf_optimizer/dart_pdf_optimizer.dart'
+    show PdfOptimizerRunner, PdfOptimizerSaveOutcome, showPdfOptimizerDialog;
 import 'package:dart_pdf_printing/dart_pdf_printing.dart';
 import 'package:dart_pdf_tabs/dart_pdf_tabs.dart';
 import 'package:desktop_drop/desktop_drop.dart';
@@ -43,7 +47,6 @@ import 'open_error.dart';
 import 'pdf_cache.dart';
 import 'recent_thumbnails.dart';
 import 'recents.dart';
-import 'reduce_file_size.dart';
 import 'rename_document.dart';
 import 'session_store.dart';
 import 'window_sessions.dart';
@@ -61,6 +64,7 @@ import 'web_launch.dart';
 import 'welcome_screen.dart';
 import 'whats_new.dart';
 import 'window_support.dart';
+import 'windows_activity.dart';
 import 'native_window_drop_target.dart';
 
 /// Height of the AppBar's browser-style tab strip.
@@ -135,6 +139,7 @@ class EditorScreen extends StatefulWidget {
     this.readDocumentUri,
     this.shareDocuments,
     this.compressDocument,
+    this.surveyLineArt,
     this.snapshotClipboardWriter,
     this.pdfClipboardReader,
     this.imageClipboardWriter,
@@ -241,7 +246,12 @@ class EditorScreen extends StatefulWidget {
 
   /// Overrides the optimizer worker for tests or a host-provided executor.
   /// Results are offered as a copy through [saveDocumentAs].
-  final PdfCompressionRunner? compressDocument;
+  final PdfOptimizerRunner? compressDocument;
+
+  /// Overrides the background scanned line-art survey (default
+  /// [PdfLineArtSurveyTask]) that decides whether to suggest **Reduce file
+  /// size** for a newly opened document. Returns the stroke count.
+  final Future<int> Function(Uint8List bytes)? surveyLineArt;
 
   /// Override for writing a captured snapshot to the system clipboard. Tests
   /// inject a fake to assert the Snapshot tool's clipboard wiring without the
@@ -455,6 +465,7 @@ class _EditorScreenState extends State<EditorScreen>
           : _materializeDeferred(tab);
     } else if (tab.session != null) {
       _maybeAutoOcr(tab);
+      _maybeSuggestLineArt(tab);
     }
   }
 
@@ -816,6 +827,8 @@ class _EditorScreenState extends State<EditorScreen>
 
   @override
   void dispose() {
+    _lineArtSurveyTimer?.cancel();
+    _lineArtSurveyTask?.cancel();
     _library.dispose();
     _devToolsOpen.dispose();
     PdfAnnotationSnapshotClipboard.instance
@@ -1179,17 +1192,25 @@ class _EditorScreenState extends State<EditorScreen>
 
   // --- opening -------------------------------------------------------------
 
-  /// Opens [bytes] in a brand-new tab and makes it active, recording a recent.
-  void _openBytes(Uint8List bytes, String title,
-      {String? originPath, String? originBookmark}) {
-    _addTab(DocumentTab.document(
+  /// Opens [bytes] in a brand-new tab and makes it active - or, as a
+  /// [background] tab, leaves the document on screen where it is (see
+  /// [_addTab]) - recording a recent.
+  DocumentTab _openBytes(Uint8List bytes, String title,
+      {String? originPath,
+      String? originBookmark,
+      bool background = false,
+      WindowsActivity activity = WindowsActivity.openDocument}) {
+    WindowsActivityJournal.record(activity);
+    final tab = DocumentTab.document(
       title: title,
       bytes: bytes,
       preferences: _prefs,
       originPath: originPath,
       originBookmark: originBookmark,
-    ));
+    );
+    _addTab(tab, background: background);
     _recents.add(title: title, path: originPath, bookmark: originBookmark);
+    return tab;
   }
 
   void _openError(String title, String error) {
@@ -1345,11 +1366,14 @@ class _EditorScreenState extends State<EditorScreen>
   }
 
   /// Adds [tab] to the strip and makes it active - or, from startup restore
-  /// ([restored]), to the restored block (see [DocumentTabs.add]).
-  void _addTab(DocumentTab tab, {bool restored = false}) {
+  /// ([restored]), to the restored block; or, for something that finished on
+  /// its own ([background]), at the end without taking focus (see
+  /// [DocumentTabs.add]).
+  void _addTab(DocumentTab tab,
+      {bool restored = false, bool background = false}) {
     // A new tab shrinks the others to fit; drop any close-streak width hold.
     _tabStrip.clearHold();
-    _tabsModel.add(tab, restored: restored);
+    _tabsModel.add(tab, restored: restored, background: background);
   }
 
   DocumentTab _openLoading(String title,
@@ -1359,6 +1383,7 @@ class _EditorScreenState extends State<EditorScreen>
       String? originUri,
       String? cachePath,
       bool restored = false}) {
+    WindowsActivityJournal.record(WindowsActivity.openDocument);
     final tab = DocumentTab.loading(
         title: title,
         originPath: originPath,
@@ -2867,15 +2892,20 @@ class _EditorScreenState extends State<EditorScreen>
         onToast: (message) {
           if (mounted) _toast(message);
         },
+        // A job the last run left unfinished completes on its own, often
+        // after the user has opened something - by double-clicking a file to
+        // launch the app, say. Its result must not pull them off that file.
         onComplete: (result, title) {
-          if (mounted) unawaited(_openOcrResult(result, title));
+          if (mounted) {
+            unawaited(_openOcrResult(result, title, background: true));
+          }
         });
   }
 
-  Future<void> _openOcrResult(Uint8List result, String title) async {
-    _openBytes(result, ocrResultTitle(appL10n(context), title));
-    final tab = _active;
-    if (tab == null) return;
+  Future<void> _openOcrResult(Uint8List result, String title,
+      {bool background = false}) async {
+    final tab = _openBytes(result, ocrResultTitle(appL10n(context), title),
+        background: background, activity: WindowsActivity.openOcrResult);
     await _library.snapshot(tab, result);
     await _library.persist();
     // Never discard a completed job just because its tab was displayed. The
@@ -2892,6 +2922,7 @@ class _EditorScreenState extends State<EditorScreen>
     }
     // Snapshot the title now - the source tab may be closed before OCR ends.
     final title = tab.title;
+    WindowsActivityJournal.record(WindowsActivity.manualOcr);
     await _ocr.start(
       context,
       // A session byte view may be overwritten by undo + a later edit while
@@ -2907,6 +2938,95 @@ class _EditorScreenState extends State<EditorScreen>
         }
       },
     );
+  }
+
+  /// How long a newly shown tab waits before the line-art survey starts, so
+  /// the worker never competes with the document's first paint.
+  static const _lineArtSurveyDelay = Duration(seconds: 3);
+
+  /// Documents smaller than this are not surveyed: a scan worth suggesting
+  /// ([_lineArtSuggestionMinStrokes]) needs several hundred KB of content.
+  static const _lineArtSurveyMinBytes = 256 * 1024;
+
+  /// The fewest scanned strokes worth an unprompted suggestion. The reported
+  /// drawings carried 299k and 514k; a few thousand save too little to
+  /// interrupt for (the Reduce file size dialog still offers to convert any).
+  static const _lineArtSuggestionMinStrokes = 50000;
+
+  Timer? _lineArtSurveyTimer;
+  PdfLineArtSurveyTask? _lineArtSurveyTask;
+
+  /// Suggests **Reduce file size** once per tab when its document stores
+  /// scanned drawings as vector strokes (raster-to-vector scan output: slow
+  /// to draw and much larger than the image it spells out). The survey
+  /// parses every large content stream, so it runs on the optimiser's worker
+  /// a few seconds after the tab is first shown, never on the UI thread.
+  void _maybeSuggestLineArt(DocumentTab tab) {
+    final controller = tab.session;
+    if (tab.lineArtChecked || controller == null) return;
+    tab.lineArtChecked = true;
+    final cos = controller.document.cos;
+    if (controller.bytes.length < _lineArtSurveyMinBytes ||
+        cos.isEncrypted ||
+        cos.populatedRanges != null) {
+      return;
+    }
+    _lineArtSurveyTimer?.cancel();
+    _lineArtSurveyTimer = Timer(_lineArtSurveyDelay, () async {
+      _lineArtSurveyTimer = null;
+      if (!mounted || !_tabs.contains(tab) || tab.session != controller) {
+        return;
+      }
+      if (!identical(_active, tab)) {
+        // Shown again later: survey it then.
+        tab.lineArtChecked = false;
+        return;
+      }
+      final bytes = Uint8List.fromList(controller.bytes);
+      final int strokes;
+      try {
+        final survey = widget.surveyLineArt;
+        if (survey != null) {
+          strokes = await survey(bytes);
+        } else {
+          _lineArtSurveyTask?.cancel();
+          final task = _lineArtSurveyTask = PdfLineArtSurveyTask.start(bytes);
+          try {
+            strokes = await task.result;
+          } finally {
+            if (identical(_lineArtSurveyTask, task)) _lineArtSurveyTask = null;
+          }
+        }
+      } catch (error) {
+        AppDevTools.instance.addLog('line-art survey failed: $error');
+        return;
+      }
+      AppDevTools.instance
+          .addLog('line-art survey: "${tab.title}" $strokes strokes');
+      if (strokes < _lineArtSuggestionMinStrokes) return;
+      if (!mounted || !identical(_active, tab) || tab.session != controller) {
+        return;
+      }
+      final l10n = appL10n(context);
+      ScaffoldMessenger.of(context)
+        ..clearSnackBars()
+        ..showSnackBar(SnackBar(
+          key: const ValueKey('line-art-suggestion'),
+          content: Text(l10n.lineArtSuggestion),
+          behavior: SnackBarBehavior.floating,
+          margin: pdfFloatingToastMargin(context),
+          duration: const Duration(seconds: 10),
+          action: SnackBarAction(
+            key: const ValueKey('line-art-suggestion-action'),
+            label: l10n.lineArtSuggestionAction,
+            onPressed: () {
+              if (_tabs.contains(tab)) {
+                unawaited(_reduceFileSize(tab, convertLineArt: true));
+              }
+            },
+          ),
+        ));
+    });
   }
 
   /// Automatic OCR: the first time an editable tab is shown, a scanned
@@ -2943,6 +3063,7 @@ class _EditorScreenState extends State<EditorScreen>
       DocumentTab tab, PdfEditingController controller) async {
     final snapshot = OcrSessionSnapshot.of(controller);
     AppDevTools.instance.addLog('auto OCR: "${tab.title}" looks scanned');
+    WindowsActivityJournal.record(WindowsActivity.automaticOcr);
     await _ocr.start(
       context,
       // A copy: after an undo, the next edit overwrites the session buffer
@@ -3193,6 +3314,7 @@ class _EditorScreenState extends State<EditorScreen>
   /// to save-as.
   Future<void> _save(DocumentTab tab, {bool saveAs = false}) async {
     if (!_savingTabs.add(tab)) return;
+    WindowsActivityJournal.record(WindowsActivity.saveDocument);
     try {
       FocusManager.instance.primaryFocus?.unfocus();
       FocusManager.instance.applyFocusChangesIfNeeded();
@@ -3457,7 +3579,10 @@ class _EditorScreenState extends State<EditorScreen>
 
   // --- printing ------------------------------------------------------------
 
-  Future<void> _reduceFileSize(DocumentTab tab) async {
+  /// [convertLineArt] opens the dialog with scanned line-art conversion on
+  /// (from [_maybeSuggestLineArt]'s suggestion).
+  Future<void> _reduceFileSize(DocumentTab tab,
+      {bool convertLineArt = false}) async {
     final session = tab.session;
     if (session == null) return;
     final l10n = appL10n(context);
@@ -3469,6 +3594,7 @@ class _EditorScreenState extends State<EditorScreen>
       _toast(l10n.reduceSizeIncomplete);
       return;
     }
+    WindowsActivityJournal.record(WindowsActivity.reduceFileSize);
     // A copy must include what is on the page now, including ink that is
     // waiting for its auto-commit timer and the inline editor's current text.
     FocusManager.instance.primaryFocus?.unfocus();
@@ -3476,13 +3602,21 @@ class _EditorScreenState extends State<EditorScreen>
     if (!mounted || !identical(tab.session, session)) return;
     session.finishInk();
     final bytes = Uint8List.fromList(session.bytes);
-    await showReduceFileSizeDialog(
+    await showPdfOptimizerDialog(
       context,
       bytes: bytes,
       title: tab.title,
       hasSignatures: PdfSignature.of(session.document).isNotEmpty,
+      convertScannedLineArt: convertLineArt,
       runner: widget.compressDocument,
-      saveCopy: _saveAsDocument,
+      saveCopy: (context, bytes, name) async {
+        final saved = await _saveAsDocument(context, bytes, name);
+        if (saved.succeeded) return const PdfOptimizerSaveOutcome.saved();
+        final message = saved.message;
+        return message == null
+            ? const PdfOptimizerSaveOutcome.cancelled()
+            : PdfOptimizerSaveOutcome.failed(message);
+      },
     );
   }
 
@@ -3508,6 +3642,7 @@ class _EditorScreenState extends State<EditorScreen>
       {SignaturePlacement? placement}) async {
     final session = tab.session;
     if (session == null || _digitallySigning) return;
+    WindowsActivityJournal.record(WindowsActivity.signDocument);
     setState(() => _digitallySigning = true);
     try {
       final tokenProvider = widget.oidcTokenProvider;
@@ -3636,6 +3771,7 @@ class _EditorScreenState extends State<EditorScreen>
       FocusManager.instance.primaryFocus?.unfocus();
       FocusManager.instance.applyFocusChangesIfNeeded();
       session.finishInk();
+      WindowsActivityJournal.record(WindowsActivity.printPreview);
       final job = await showPrintPreviewDialog(
         context,
         document: session.document,
@@ -3645,6 +3781,7 @@ class _EditorScreenState extends State<EditorScreen>
         addFiles: _pickPrintFiles,
       );
       if (job == null || !mounted || !_tabs.contains(tab)) return;
+      WindowsActivityJournal.record(WindowsActivity.print);
       final bytes = preparePrintDocument(job.document, job.settings,
           twoSided: job.destination != null &&
               job.destination!.duplex != PrintDuplex.simplex);
@@ -3714,6 +3851,7 @@ class _EditorScreenState extends State<EditorScreen>
     final pageIndex =
         viewer.currentPage.clamp(0, session.document.pageCount - 1);
     try {
+      WindowsActivityJournal.record(WindowsActivity.exportImage);
       final bytes = await PdfPageExport.exportPage(
         session.document.page(pageIndex),
         format: options.format.rasterFormat,
@@ -5031,6 +5169,8 @@ class _EditorScreenState extends State<EditorScreen>
       pageRasterCachePolicy: pageRasterCachePolicy,
       pageRasterWarmPolicy: pageRasterWarmPolicy,
       tileRasterBackend: tileRasterBackend,
+      onDocumentChanged: (_) =>
+          WindowsActivityJournal.record(WindowsActivity.editDocument),
       onSave: (_) => unawaited(_save(tab)),
       onSaveAs: (_) => unawaited(_save(tab, saveAs: true)),
       headerBuilder: header,

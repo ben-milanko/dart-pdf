@@ -375,15 +375,16 @@ class PdfShading {
     if (sHi > 1) addBand(1, sHi, 14);
     if (sList.length < 2) return null;
 
-    const angular = 96;
+    const angular = _radialConeAngular;
+    final cosTable = _radialConeCos;
+    final sinTable = _radialConeSin;
     final vertices = <PdfMeshVertex>[];
     for (final s in sList) {
       final cx = x0 + s * dx, cy = y0 + s * dy;
       final rad = r0 + s * dr;
       final color = colorAt(s);
       for (var j = 0; j <= angular; j++) {
-        final a = 2 * math.pi * j / angular;
-        final px = cx + rad * math.cos(a), py = cy + rad * math.sin(a);
+        final px = cx + rad * cosTable[j], py = cy + rad * sinTable[j];
         vertices.add(PdfMeshVertex(
             transform.transformX(px, py), transform.transformY(px, py), color));
       }
@@ -434,6 +435,16 @@ class PdfShading {
       },
     );
   }
+
+  static const int _radialConeAngular = 96;
+  static final Float64List _radialConeCos = Float64List.fromList([
+    for (var j = 0; j <= _radialConeAngular; j++)
+      math.cos(2 * math.pi * j / _radialConeAngular),
+  ]);
+  static final Float64List _radialConeSin = Float64List.fromList([
+    for (var j = 0; j <= _radialConeAngular; j++)
+      math.sin(2 * math.pi * j / _radialConeAngular),
+  ]);
 
   static List<double> _numbers(CosDocument cos, CosObject? object) {
     final v = cos.resolve(object);

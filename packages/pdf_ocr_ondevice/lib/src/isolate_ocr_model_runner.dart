@@ -17,7 +17,11 @@ import 'ocr_model_runner.dart';
 ///
 /// The supplied [runner] must not have been loaded yet, and its configuration
 /// fields must be isolate-sendable. [OnnxOcrModelRunner] satisfies both rules.
-class IsolateOcrModelRunner implements OcrModelRunner {
+///
+/// [cancel] fails the in-flight [recognize] calls at once and, when [runner]
+/// is a [CancellableOcrModelRunner], stops the worker's page at its next model
+/// call so the isolate is free for the next request (or [dispose]).
+class IsolateOcrModelRunner implements CancellableOcrModelRunner {
   IsolateOcrModelRunner(this.runner, {this.debugName = 'pdf-ocr-worker'});
 
   /// The unloaded runner configuration copied into the worker at [load].
@@ -39,6 +43,7 @@ class IsolateOcrModelRunner implements OcrModelRunner {
   final Map<int, Completer<List<RecognizedTextLine>>> _pending = {};
   Future<void>? _loadFuture;
   var _nextRequest = 0;
+  var _cancelEpoch = 0;
   var _disposed = false;
   var _expectedExit = false;
 
@@ -85,7 +90,9 @@ class IsolateOcrModelRunner implements OcrModelRunner {
     if (_disposed) {
       throw StateError('IsolateOcrModelRunner.recognize() after dispose()');
     }
+    final epoch = _cancelEpoch;
     await load();
+    if (epoch != _cancelEpoch) throw const OcrRecognitionCancelled();
     final commands = _commands;
     if (commands == null) throw StateError('OCR worker did not start');
     final id = _nextRequest++;
@@ -99,6 +106,21 @@ class IsolateOcrModelRunner implements OcrModelRunner {
       TransferableTypedData.fromList([image.rgba]),
     ]);
     return result.future;
+  }
+
+  @override
+  void cancel() {
+    _cancelEpoch++;
+    // Everything below this id is abandoned: the worker skips any it has not
+    // started and stops the one it is on.
+    _commands?.send(['cancel', _nextRequest]);
+    final abandoned = _pending.values.toList();
+    _pending.clear();
+    for (final request in abandoned) {
+      if (!request.isCompleted) {
+        request.completeError(const OcrRecognitionCancelled());
+      }
+    }
   }
 
   void _onResponse(Object? raw) {
@@ -239,41 +261,66 @@ Future<void> _runOcrWorker((SendPort, OcrModelRunner) bootstrap) async {
     await runner.load();
     runnerLoaded = true;
     responses.send(['ready', commands.sendPort]);
-    await for (final raw in commands) {
-      if (raw is! List || raw.isEmpty) continue;
-      if (raw[0] == 'dispose') {
-        await runner.dispose();
-        runnerLoaded = false;
-        responses.send(const ['disposed']);
-        break;
+    // Requests run one at a time, in order - except a cancel, which has to
+    // reach the page in flight rather than queue up behind it.
+    var cancelledBelow = 0;
+    var queue = Future<void>.value();
+    final disposed = Completer<void>();
+    commands.listen((raw) {
+      if (raw is! List || raw.isEmpty) return;
+      if (raw[0] == 'cancel') {
+        if (raw.length > 1 && raw[1] is int && raw[1] as int > cancelledBelow) {
+          cancelledBelow = raw[1] as int;
+        }
+        if (runner case final CancellableOcrModelRunner cancellable) {
+          cancellable.cancel();
+        }
+        return;
       }
-      if (raw[0] != 'recognize' || raw.length < 5) continue;
-      final id = raw[1] as int;
-      try {
-        final bytes =
-            (raw[4] as TransferableTypedData).materialize().asUint8List();
-        final lines = await runner.recognize(
-          OcrImage(rgba: bytes, width: raw[2] as int, height: raw[3] as int),
-        );
-        responses.send([
-          'result',
-          id,
-          [
-            for (final line in lines)
-              [
-                line.text,
-                line.pixelBounds.left,
-                line.pixelBounds.top,
-                line.pixelBounds.right,
-                line.pixelBounds.bottom,
-                line.confidence,
-              ],
-          ],
-        ]);
-      } catch (error, stack) {
-        responses.send(['error', id, '$error', '$stack']);
-      }
-    }
+      queue = queue.then((_) async {
+        if (disposed.isCompleted) return;
+        if (raw[0] == 'dispose') {
+          try {
+            await runner.dispose();
+            runnerLoaded = false;
+            responses.send(const ['disposed']);
+            disposed.complete();
+          } catch (error, stack) {
+            disposed.completeError(error, stack);
+          }
+          return;
+        }
+        if (raw[0] != 'recognize' || raw.length < 5) return;
+        final id = raw[1] as int;
+        // The caller already gave up on it (and failed its future).
+        if (id < cancelledBelow) return;
+        try {
+          final bytes =
+              (raw[4] as TransferableTypedData).materialize().asUint8List();
+          final lines = await runner.recognize(
+            OcrImage(rgba: bytes, width: raw[2] as int, height: raw[3] as int),
+          );
+          responses.send([
+            'result',
+            id,
+            [
+              for (final line in lines)
+                [
+                  line.text,
+                  line.pixelBounds.left,
+                  line.pixelBounds.top,
+                  line.pixelBounds.right,
+                  line.pixelBounds.bottom,
+                  line.confidence,
+                ],
+            ],
+          ]);
+        } catch (error, stack) {
+          responses.send(['error', id, '$error', '$stack']);
+        }
+      });
+    });
+    await disposed.future;
   } catch (error, stack) {
     responses.send(['fatal', '$error', '$stack']);
   } finally {

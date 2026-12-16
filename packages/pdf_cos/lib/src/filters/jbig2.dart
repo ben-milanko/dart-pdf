@@ -516,15 +516,19 @@ class Jbig2Decoder {
     int h,
     int template,
     List<(int, int)> at,
-    bool tpgdon,
-  ) {
+    bool tpgdon, {
+    List<(int, int)>? sortedPixels,
+    _GenericWindow? window,
+    bool windowResolved = false,
+  }) {
     // the bit order is the combined template sorted by row then column,
     // most significant first (how every encoder builds its contexts)
-    final pixels = [..._templates[template], ...at]
-      ..sort((a, b) => a.$2 != b.$2 ? a.$2 - b.$2 : a.$1 - b.$1);
+    final pixels = sortedPixels ??
+        ([..._templates[template], ...at]
+          ..sort((a, b) => a.$2 != b.$2 ? a.$2 - b.$2 : a.$1 - b.$1));
 
     final bitmap = _Bitmap(w, h, fill: 0);
-    final window = _GenericWindow.of(pixels);
+    final win = windowResolved ? window : _GenericWindow.of(pixels);
     final data = bitmap.data;
     var ltp = 0;
     for (var y = 0; y < h; y++) {
@@ -537,8 +541,8 @@ class Jbig2Decoder {
           continue;
         }
       }
-      if (window != null) {
-        window.decodeRow(decoder, contexts, indexes, bitmap, y);
+      if (win != null) {
+        win.decodeRow(decoder, contexts, indexes, bitmap, y);
         continue;
       }
       for (var x = 0; x < w; x++) {
@@ -662,6 +666,10 @@ class Jbig2Decoder {
     final iadw = MqIntContext();
     final iaex = MqIntContext();
 
+    final sortedPixels = [..._templates[template], ...at]
+      ..sort((a, b) => a.$2 != b.$2 ? a.$2 - b.$2 : a.$1 - b.$1);
+    final symbolWindow = _GenericWindow.of(sortedPixels);
+
     final newSymbols = <_Bitmap>[];
     var heightClass = 0;
     while (newSymbols.length < newCount) {
@@ -676,8 +684,19 @@ class Jbig2Decoder {
           throw const FormatException('too many symbols');
         }
         symbolWidth += dw;
-        newSymbols.add(_decodeGeneric(decoder, contexts, indexes, symbolWidth,
-            heightClass, template, at, false));
+        newSymbols.add(_decodeGeneric(
+          decoder,
+          contexts,
+          indexes,
+          symbolWidth,
+          heightClass,
+          template,
+          at,
+          false,
+          sortedPixels: sortedPixels,
+          window: symbolWindow,
+          windowResolved: true,
+        ));
       }
     }
 
@@ -1183,9 +1202,14 @@ class _HuffmanTable {
       counts[line.prefixLength] = (counts[line.prefixLength] ?? 0) + 1;
       if (line.prefixLength > maxLength) maxLength = line.prefixLength;
     }
+    _firstCode = Int32List(maxLength + 1);
+    _count = Int32List(maxLength + 1);
+    _startIndex = Int32List(maxLength + 1);
     var firstCode = 0;
     for (var length = 1; length <= maxLength; length++) {
       firstCode = (firstCode + (counts[length - 1] ?? 0)) << 1;
+      _firstCode[length] = firstCode;
+      _startIndex[length] = _entries.length;
       var code = firstCode;
       for (var i = 0; i < lines.length; i++) {
         final line = lines[i];
@@ -1201,18 +1225,23 @@ class _HuffmanTable {
           isOob: isOob,
         ));
       }
+      _count[length] = code - firstCode;
     }
   }
 
   final bool htoob;
   var maxLength = 0;
   final _entries = <_HuffmanEntry>[];
+  late final Int32List _firstCode;
+  late final Int32List _count;
+  late final Int32List _startIndex;
 
   _HuffmanEntry? entry(int length, int code) {
-    for (final entry in _entries) {
-      if (entry.prefixLength == length && entry.code == code) return entry;
-    }
-    return null;
+    final count = _count[length];
+    if (count == 0) return null;
+    final offset = code - _firstCode[length];
+    if (offset < 0 || offset >= count) return null;
+    return _entries[_startIndex[length] + offset];
   }
 }
 
@@ -1380,12 +1409,6 @@ class _GenericWindow {
     final h = bitmap.height;
     final data = bitmap.data;
     final count = rowOffsets.length;
-    // -1 marks a template row above the bitmap: it reads as white.
-    final bases = List<int>.filled(count, -1);
-    for (var r = 0; r < count; r++) {
-      final ry = y + rowOffsets[r];
-      if (ry >= 0 && ry < h) bases[r] = ry * w;
-    }
     var context = 0;
     for (var r = 0; r < count; r++) {
       for (var dx = firstColumns[r]; dx <= lastColumns[r]; dx++) {
@@ -1398,17 +1421,29 @@ class _GenericWindow {
     // above read from zero-padded copies, which need no bounds checks: the
     // nominal shapes (rows -2/-1/0 or -1/0, the AT pixels a few columns out)
     // are all of them.
-    final rows = rowOffsets.length;
-    if ((rows == 3 && rowOffsets[0] == -2 || rows == 2) &&
-        rowOffsets[rows - 2] == -1) {
-      final above =
-          _rowAbove(bitmap, y - 1, _above1 ??= Uint8List(w + 2 * _pad));
+    if ((count == 3 && rowOffsets[0] == -2 || count == 2) &&
+        rowOffsets[count - 2] == -1) {
+      final needed = w + 2 * _pad;
+      var buf1 = _above1;
+      if (buf1 == null || buf1.length < needed) {
+        buf1 = _above1 = Uint8List(needed);
+      } else if (w < _prevW1) {
+        buf1.fillRange(_pad + w, _pad + _prevW1, 0);
+      }
+      _prevW1 = w;
+      final above = _rowAbove(bitmap, y - 1, buf1);
       final keep = keepMask;
-      final s1 = shifts[rows - 2];
-      final o1 = _pad + 1 + lastColumns[rows - 2];
-      if (rows == 3) {
-        final twoAbove =
-            _rowAbove(bitmap, y - 2, _above2 ??= Uint8List(w + 2 * _pad));
+      final s1 = shifts[count - 2];
+      final o1 = _pad + 1 + lastColumns[count - 2];
+      if (count == 3) {
+        var buf2 = _above2;
+        if (buf2 == null || buf2.length < needed) {
+          buf2 = _above2 = Uint8List(needed);
+        } else if (w < _prevW2) {
+          buf2.fillRange(_pad + w, _pad + _prevW2, 0);
+        }
+        _prevW2 = w;
+        final twoAbove = _rowAbove(bitmap, y - 2, buf2);
         final s2 = shifts[0];
         final o2 = _pad + 1 + lastColumns[0];
         for (var x = 0; x < w; x++) {
@@ -1427,6 +1462,12 @@ class _GenericWindow {
         }
       }
       return;
+    }
+    // -1 marks a template row above the bitmap: it reads as white.
+    final bases = _bases ??= Int32List(count);
+    for (var r = 0; r < count; r++) {
+      final ry = y + rowOffsets[r];
+      bases[r] = (ry >= 0 && ry < h) ? ry * w : -1;
     }
     for (var x = 0; x < w; x++) {
       final bit = decoder.decode(contexts, indexes, context);
@@ -1449,6 +1490,9 @@ class _GenericWindow {
   /// Scratch copies of the rows one and two above the row being decoded.
   Uint8List? _above1;
   Uint8List? _above2;
+  int _prevW1 = 0;
+  int _prevW2 = 0;
+  Int32List? _bases;
 
   /// Copies row [y] of [bitmap] into [buffer] at offset [_pad], or zeroes it
   /// when [y] is above the bitmap (those pixels read as white).
@@ -1501,23 +1545,71 @@ class _Bitmap {
   /// Composites [source] at ([x], [y]) with a JBIG2 combination
   /// operator: 0 OR, 1 AND, 2 XOR, 3 XNOR, else REPLACE.
   void compose(_Bitmap source, int x, int y, int op) {
-    for (var sy = 0; sy < source.height; sy++) {
-      final ty = y + sy;
-      if (ty < 0 || ty >= height) continue;
-      for (var sx = 0; sx < source.width; sx++) {
-        final tx = x + sx;
-        if (tx < 0 || tx >= width) continue;
-        final s = source.data[sy * source.width + sx];
-        final index = ty * width + tx;
-        final d = data[index];
-        data[index] = switch (op) {
-          0 => d | s,
-          1 => d & s,
-          2 => d ^ s,
-          3 => 1 - (d ^ s),
-          _ => s,
-        };
-      }
+    final sw = source.width;
+    final sh = source.height;
+    final syStart = y < 0 ? -y : 0;
+    final syEnd = y + sh > height ? height - y : sh;
+    final sxStart = x < 0 ? -x : 0;
+    final sxEnd = x + sw > width ? width - x : sw;
+    final copyW = sxEnd - sxStart;
+    if (copyW <= 0 || syStart >= syEnd) return;
+
+    final src = source.data;
+    final dst = data;
+    final dstW = width;
+    final txStart = x + sxStart;
+
+    switch (op) {
+      case 0: // OR (overwhelming common case for text regions)
+        for (var sy = syStart; sy < syEnd; sy++) {
+          var sIdx = sy * sw + sxStart;
+          var dIdx = (y + sy) * dstW + txStart;
+          final sEnd = sIdx + copyW;
+          while (sIdx < sEnd) {
+            if (src[sIdx] != 0) dst[dIdx] = 1;
+            sIdx++;
+            dIdx++;
+          }
+        }
+      case 1: // AND
+        for (var sy = syStart; sy < syEnd; sy++) {
+          var sIdx = sy * sw + sxStart;
+          var dIdx = (y + sy) * dstW + txStart;
+          final sEnd = sIdx + copyW;
+          while (sIdx < sEnd) {
+            dst[dIdx] &= src[sIdx];
+            sIdx++;
+            dIdx++;
+          }
+        }
+      case 2: // XOR
+        for (var sy = syStart; sy < syEnd; sy++) {
+          var sIdx = sy * sw + sxStart;
+          var dIdx = (y + sy) * dstW + txStart;
+          final sEnd = sIdx + copyW;
+          while (sIdx < sEnd) {
+            dst[dIdx] ^= src[sIdx];
+            sIdx++;
+            dIdx++;
+          }
+        }
+      case 3: // XNOR
+        for (var sy = syStart; sy < syEnd; sy++) {
+          var sIdx = sy * sw + sxStart;
+          var dIdx = (y + sy) * dstW + txStart;
+          final sEnd = sIdx + copyW;
+          while (sIdx < sEnd) {
+            dst[dIdx] = 1 - (dst[dIdx] ^ src[sIdx]);
+            sIdx++;
+            dIdx++;
+          }
+        }
+      default: // REPLACE
+        for (var sy = syStart; sy < syEnd; sy++) {
+          final sRow = sy * sw + sxStart;
+          final dRow = (y + sy) * dstW + txStart;
+          dst.setRange(dRow, dRow + copyW, src, sRow);
+        }
     }
   }
 }

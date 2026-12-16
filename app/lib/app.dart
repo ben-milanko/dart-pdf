@@ -23,6 +23,7 @@ import 'trackpad_signature.dart';
 import 'web_safe_area.dart';
 import 'window_sessions.dart';
 import 'window_support.dart';
+import 'windows_activity.dart';
 
 /// The DartPDF application. Owns the device-local UI preferences so
 /// the MaterialApp can follow the persisted light/dark choice and every
@@ -62,6 +63,7 @@ class _DartPdfEditorAppState extends State<DartPdfEditorApp> {
   @override
   void initState() {
     super.initState();
+    WindowsActivityJournal.start(widget.launchArgs);
     // Register the optional bundled editor fonts + web render worker so the app
     // keeps the full-featured editor. A viewer-only app would drop the
     // dart_pdf_editor_assets dependency and this call to save the ~1.7 MB.

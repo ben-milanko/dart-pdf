@@ -252,7 +252,10 @@ class PdfPageRenderer {
     _applyPageTransform(canvas, page, size, box, rotation: plan.rotation);
 
     final painting = PdfInterpreter(
-        cos: cos, device: CanvasPdfDevice(canvas, images: images))
+        cos: cos,
+        device: ClipCompactingPdfDevice.wrap(
+            CanvasPdfDevice(canvas, images: images),
+            cropBox: box))
       ..drawPageOperations(page, pageOps);
     if (plan.annotations) {
       painting.drawAnnotations(page,
@@ -316,7 +319,9 @@ class PdfPageRenderer {
     // discovers every image (the recording device's drawImage calls), so the
     // separate scan-only collect pass [renderPicture] runs is unnecessary here.
     final recorder = RecordingPdfDevice();
-    final recording = PdfInterpreter(cos: cos, device: recorder)
+    final recording = PdfInterpreter(
+        cos: cos,
+        device: ClipCompactingPdfDevice.wrap(recorder, cropBox: page.cropBox))
       ..drawPageContent(page, page.contentBytes());
     if (plan.annotations) {
       recording.drawAnnotations(page,
@@ -747,23 +752,98 @@ class PdfPageRenderer {
   static PdfRenderDeviceMode deviceMode = PdfRenderDeviceMode.canvas;
 
   /// Renders [page] to a bitmap using a pre-computed display [plan].
+  ///
+  /// Set [cacheImages] to false for a one-off pass over a separate document
+  /// snapshot. Its image textures then live only as long as the render and
+  /// do not displace images from the viewer's shared cache.
   static Future<ui.Image> renderImageWithPlan(PdfPage page,
       {required PdfPageRenderPlan plan,
       double pixelRatio = 1,
-      bool recorded = true}) async {
+      bool recorded = true,
+      bool cacheImages = true,
+      double imageDecodeHeadroom = 2}) async {
+    final cache = cacheImages ? PdfImageCache.instance : null;
     // Strips is its own device axis (opt-in via [deviceMode], only the
     // benchmark/parity harnesses set it) - independent of the recorded/two-walk
     // choice, so it engages whenever selected regardless of [recorded].
     if (deviceMode == PdfRenderDeviceMode.strips) {
-      return _renderImageStrips(page, plan, pixelRatio);
+      return _renderImageStrips(page, plan, pixelRatio, cache);
     }
-    final picture = recorded
-        ? await renderPictureRecordedWithPlan(page, plan,
-            maxImagePixelRatio: pixelRatio)
-        : await renderPictureWithPlan(page, plan,
-            maxImagePixelRatio: pixelRatio);
+    // Record a single flat picture with [pixelRatio] baked in rather than
+    // nesting a 1:1 picture inside a second scaled PictureRecorder (nested
+    // drawPicture re-records the display list on Skia/Impeller).
+    final cos = page.document.cos;
+    final box = page.cropBox;
+    final size = plan.pageSize(page);
+    final width = (size.width * pixelRatio).ceil().clamp(1, 1 << 14);
+    final height = (size.height * pixelRatio).ceil().clamp(1, 1 << 14);
+
+    if (recorded) {
+      final recorder = RecordingPdfDevice();
+      final recording = PdfInterpreter(
+          cos: cos,
+          device: ClipCompactingPdfDevice.wrap(recorder, cropBox: box))
+        ..drawPageContent(page, page.contentBytes());
+      if (plan.annotations) {
+        recording.drawAnnotations(page,
+            skipSubtypes: plan.hiddenAnnotationSubtypes);
+      }
+      final images = await decodeImages(cos, recorder.imageRequests,
+          cache: cache,
+          maxImagePixelRatio: pixelRatio,
+          imageDecodeHeadroom: imageDecodeHeadroom);
+      final uiRecorder = ui.PictureRecorder();
+      final canvas = Canvas(uiRecorder)..scale(pixelRatio);
+      if (plan.paper) _paintBackground(canvas, size, plan.pageColor);
+      _applyPageTransform(canvas, page, size, box, rotation: plan.rotation);
+      replayCommands(
+        recorder.commands,
+        CanvasPdfDevice(canvas, images: images),
+      );
+      final picture = uiRecorder.endRecording();
+      for (final image in images.values) {
+        disposePdfDecodedImage(image);
+      }
+      try {
+        return await picture.toImage(width, height);
+      } finally {
+        picture.dispose();
+      }
+    }
+
+    final pageOps = ContentStreamParser.parse(page.contentBytes());
+    final collector = ImageCollector();
+    final collecting =
+        PdfInterpreter(cos: cos, device: collector, scanImagesOnly: true)
+          ..drawPageOperations(page, pageOps);
+    if (plan.annotations) {
+      collecting.drawAnnotations(page,
+          skipSubtypes: plan.hiddenAnnotationSubtypes);
+    }
+    final images = await decodeImages(cos, collector.streams,
+        cache: cache,
+        maxImagePixelRatio: pixelRatio,
+        imageDecodeHeadroom: imageDecodeHeadroom);
+    final uiRecorder = ui.PictureRecorder();
+    final canvas = Canvas(uiRecorder)..scale(pixelRatio);
+    if (plan.paper) _paintBackground(canvas, size, plan.pageColor);
+    _applyPageTransform(canvas, page, size, box, rotation: plan.rotation);
+    final painting = PdfInterpreter(
+      cos: cos,
+      device: ClipCompactingPdfDevice.wrap(
+          CanvasPdfDevice(canvas, images: images),
+          cropBox: box),
+    )..drawPageOperations(page, pageOps);
+    if (plan.annotations) {
+      painting.drawAnnotations(page,
+          skipSubtypes: plan.hiddenAnnotationSubtypes);
+    }
+    final picture = uiRecorder.endRecording();
+    for (final image in images.values) {
+      disposePdfDecodedImage(image);
+    }
     try {
-      return await rasterize(picture, plan.pageSize(page), pixelRatio);
+      return await picture.toImage(width, height);
     } finally {
       picture.dispose();
     }
@@ -781,8 +861,8 @@ class PdfPageRenderer {
   /// rasterize. The picture is recorded with [pixelRatio] baked in so the
   /// strip quads are device-pixel-aligned - matching [rasterize]'s output
   /// geometry for the same ratio.
-  static Future<ui.Image> _renderImageStrips(
-      PdfPage page, PdfPageRenderPlan plan, double pixelRatio) async {
+  static Future<ui.Image> _renderImageStrips(PdfPage page,
+      PdfPageRenderPlan plan, double pixelRatio, PdfImageCache? cache) async {
     final cos = page.document.cos;
     final pageOps = ContentStreamParser.parse(page.contentBytes());
 
@@ -798,7 +878,7 @@ class PdfPageRenderer {
     // ([renderImageWithPlan]), so the two devices stay pixel-parity on scaled
     // images instead of one decoding sharper than the other.
     final images = await decodeImages(cos, collector.streams,
-        cache: PdfImageCache.instance, maxImagePixelRatio: pixelRatio);
+        cache: cache, maxImagePixelRatio: pixelRatio);
 
     final box = page.cropBox;
     final size = plan.pageSize(page);
@@ -821,7 +901,8 @@ class PdfPageRenderer {
       images: images,
     );
     final sw = Stopwatch()..start();
-    final painting = PdfInterpreter(cos: cos, device: device)
+    final painting = PdfInterpreter(
+        cos: cos, device: ClipCompactingPdfDevice.wrap(device, cropBox: box))
       ..drawPageOperations(page, pageOps);
     if (plan.annotations) {
       painting.drawAnnotations(page,

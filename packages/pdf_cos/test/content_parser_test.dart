@@ -305,4 +305,19 @@ void main() {
     final cm = ContentStreamParser.parse(bytes).first;
     expect((cm.operands.first as CosReal).value, closeTo(0.0000004, 1e-12));
   });
+
+  test('deeply nested operands are a parse error, not a stack overflow', () {
+    final deep = '${'[' * 100000}(x)${']' * 100000} TJ';
+    expect(() => ContentStreamParser.parse(ascii(deep)),
+        throwsA(isA<CosParseException>()));
+    final dict = '/P ${'<< /A ' * 100000}1${' >>' * 100000} BDC EMC';
+    expect(() => ContentStreamParser.parse(ascii(dict)),
+        throwsA(isA<CosParseException>()));
+  });
+
+  test('ordinary nesting in operands still parses', () {
+    final ops = ContentStreamParser.parse(
+        ascii('/P << /A [1 [2 << /B [3] >>]] >> BDC [(a) -250 (b)] TJ EMC'));
+    expect(ops.map((op) => op.operator), ['BDC', 'TJ', 'EMC']);
+  });
 }

@@ -1,4 +1,5 @@
 import 'package:dart_pdf_editor/dart_pdf_editor.dart';
+import 'package:dart_pdf_editor_secure_storage/dart_pdf_editor_secure_storage.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 
 /// Where the app keeps password-field values instead of the PDF (#931).

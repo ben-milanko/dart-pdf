@@ -6,6 +6,7 @@ import 'package:flutter/widgets.dart';
 import 'package:pdf_document/pdf_document.dart';
 
 import 'print_composer.dart';
+import 'print_job.dart';
 import 'print_preview_dialog.dart';
 import 'print_progress_dialog.dart';
 import 'print_printer.dart';
@@ -55,9 +56,18 @@ Future<PrintDialogResult> printPdfWithPreview(
 }
 
 /// Prints a PDF with a progress dialog while desktop pages are prepared.
-/// Whole-PDF backends and jobs of at most two pages skip this extra dialog.
+/// Whole-PDF backends skip this extra dialog. Short direct jobs show it
+/// only if they take long enough that the user may want to cancel.
 /// Set [useDocumentPageSize] for sheets produced by [preparePrintDocument].
 /// Returns how the system print dialog ended; see [printPdfBytes].
+///
+/// The dialog's Cancel button stops the job and returns
+/// [PrintDialogResult.cancelled]. A direct job ([destination] set) keeps the
+/// dialog up until the backend has sent every sheet to the queue, with a
+/// "Sending page n of N" stage and a not-responding notice when the driver
+/// stops making progress, so a slow or stuck spool is visible and can be
+/// abandoned (#1377). A job that goes through the system print dialog closes
+/// it before that dialog opens.
 Future<PrintDialogResult> printPdfWithProgress(
   BuildContext context, {
   required Uint8List bytes,
@@ -66,49 +76,81 @@ Future<PrintDialogResult> printPdfWithProgress(
   PrintDestination? destination,
 }) async {
   final progress = ValueNotifier<(int, int)?>(null);
+  final spool = ValueNotifier<PrintSpoolProgress?>(null);
+  final cancellation = PrintJobCancellation();
   final navigator = Navigator.of(context, rootNavigator: true);
   _ProgressRoute? progressRoute;
+  Future<void>? dialogGone;
+  var closed = false;
+  void show() {
+    if (closed || progressRoute != null) return;
+    if (!context.mounted || !navigator.mounted) return;
+    final route = _ProgressRoute();
+    progressRoute = route;
+    // showPdfDialog keeps the dialog in this view (no native-window
+    // promotion) and carries the host's themes and editor scope.
+    dialogGone = showPdfDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (dialogContext) {
+        route.attach(navigator, ModalRoute.of(dialogContext));
+        return PopScope(
+          canPop: false,
+          child: PrintProgressDialog(
+            progress: progress,
+            spool: spool,
+            onCancel: cancellation.cancel,
+          ),
+        );
+      },
+    );
+  }
+
   void dismiss() {
+    closed = true;
     final route = progressRoute;
     progressRoute = null;
     route?.close(navigator);
   }
 
+  // A single slow sheet (even the first) must be cancellable too.
+  final slowJob =
+      destination == null ? null : Timer(const Duration(seconds: 2), show);
   try {
     return await printPdfBytes(
       bytes: bytes,
       title: title,
       useDocumentPageSize: useDocumentPageSize,
       destination: destination,
+      cancellation: cancellation,
       onProgress: (rendered, total) {
         progress.value = (rendered, total);
-        if (total > 2 &&
-            rendered < total &&
-            progressRoute == null &&
-            context.mounted &&
-            navigator.mounted) {
-          final route = _ProgressRoute();
-          progressRoute = route;
-          // showPdfDialog keeps the dialog in this view (no native-window
-          // promotion) and carries the host's themes and editor scope.
-          unawaited(showPdfDialog<void>(
-            context: context,
-            barrierDismissible: false,
-            builder: (dialogContext) {
-              route.attach(navigator, ModalRoute.of(dialogContext));
-              return PopScope(
-                canPop: false,
-                child: PrintProgressDialog(progress: progress),
-              );
-            },
-          ));
-        }
-        if (rendered >= total) dismiss();
+        if (total > 2 && rendered < total) show();
+      },
+      onSending: (sending) {
+        // The system print dialog opens next; don't sit behind it.
+        if (destination == null) return dismiss();
+        spool.value = sending;
+        if (sending.total > 2) show();
       },
     );
   } finally {
+    slowJob?.cancel();
     dismiss();
-    progress.dispose();
+    void release() {
+      progress.dispose();
+      spool.dispose();
+    }
+
+    // A dialog shown just before the job ended may not have built yet; its
+    // route is removed after that first frame, so release the notifiers it
+    // listens to only once the route is gone.
+    final gone = dialogGone;
+    if (gone == null) {
+      release();
+    } else {
+      unawaited(gone.whenComplete(release));
+    }
   }
 }
 

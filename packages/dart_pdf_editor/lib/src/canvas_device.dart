@@ -100,6 +100,24 @@ class CanvasPdfDevice
     return width * pixelRatio < 1 ? 0 : width;
   }
 
+  /// The engine cap for PDF line cap [cap] (§8.4.3.3) on a stroke painted
+  /// [paintedWidth] wide - the width after [strokeWidthFor].
+  ///
+  /// A round cap on a hairline (painted width 0) becomes a square cap.
+  /// Impeller paints **nothing** for a zero-width round-capped stroke once the
+  /// canvas scale passes about 5x (butt and square are unaffected at every
+  /// scale), and [strokeWidthFor] turns every sub-pixel stroke into exactly
+  /// that hairline. So a CAD table ruled in 0.36 pt `1 J` lines lost every
+  /// line in its deep-zoom tiles while the closed rectangles around it, which
+  /// have no caps, still drew. On a one-pixel hairline the two caps reach the
+  /// same half pixel past each end, so this changes nothing visible elsewhere.
+  @visibleForTesting
+  static StrokeCap strokeCapFor(int cap, double paintedWidth) => switch (cap) {
+        1 => paintedWidth <= 0 ? StrokeCap.square : StrokeCap.round,
+        2 => StrokeCap.square,
+        _ => StrokeCap.butt,
+      };
+
   /// Darkens small glyph fills so their stems read as ink rather than haze
   /// (#912). **Off by default** - a deliberate deviation from exact coverage.
   ///
@@ -275,6 +293,10 @@ class CanvasPdfDevice
   /// outline cache), so it needs no bound and frees with the font.
   static final _glyphPaths = Expando<ui.Path>('glyphUiPaths');
 
+  /// A hairline run's segments as `PointMode.lines` pairs, keyed by its path
+  /// ([_hairlineSegments]); an empty list marks a path that is not one.
+  static final _hairlinePairs = Expando<Float32List>('hairlinePairs');
+
   /// Drops every cached text layout (memory pressure / tests). The
   /// decoded-image cache ([PdfImageCache]) is separate.
   static void clearTextLayoutCache() {
@@ -354,6 +376,9 @@ class CanvasPdfDevice
   PdfStroke? _strokeStyle;
   double _strokeAlpha = -1;
   BlendMode? _strokeBlend;
+  Paint? _thinRectPaint;
+  PdfColor? _thinRectColor;
+  BlendMode? _thinRectBlend;
 
   /// One entry per open transparency group: true while that group is a
   /// knockout group (§11.4.5). q/Q (save/restore) don't push here, so the
@@ -735,6 +760,20 @@ class CanvasPdfDevice
     final rects =
         pdfThinRectFill(path, pdfThinRectFillMaxThickness / pixelRatio);
     if (rects == null) return;
+    if (rects.length == 4) {
+      final l = rects[0], b = rects[1], r = rects[2], t = rects[3];
+      final w = r - l, h = t - b;
+      if (!pdfRectIsRule(w, h)) return;
+      final paint = _hairlinePaint(color, alpha, blend);
+      if (w > h) {
+        final y = (b + t) / 2;
+        canvas.drawLine(Offset(l, y), Offset(r, y), paint);
+      } else {
+        final x = (l + r) / 2;
+        canvas.drawLine(Offset(x, b), Offset(x, t), paint);
+      }
+      return;
+    }
     final lines = ui.Path();
     var any = false;
     for (var i = 0; i < rects.length; i += 4) {
@@ -755,13 +794,21 @@ class CanvasPdfDevice
       }
     }
     if (!any) return;
-    canvas.drawPath(
-        lines,
-        Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 0
-          ..color = _toColor(color, alpha)
-          ..blendMode = blend);
+    canvas.drawPath(lines, _hairlinePaint(color, alpha, blend));
+  }
+
+  Paint _hairlinePaint(PdfColor color, double alpha, BlendMode blend) {
+    final cached = _thinRectPaint;
+    if (cached != null && _thinRectColor == color && _thinRectBlend == blend) {
+      return cached;
+    }
+    _thinRectColor = color;
+    _thinRectBlend = blend;
+    return _thinRectPaint = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 0
+      ..color = _toColor(color, alpha)
+      ..blendMode = blend;
   }
 
   @override
@@ -820,8 +867,12 @@ class CanvasPdfDevice
     }
     // BlendMode.dst keeps the vertex colors (paint is the src side of
     // this mode); the paint still carries the PDF blend mode
-    canvas.drawVertices(
-        vertices, BlendMode.dst, Paint()..blendMode = _fillElementBlend);
+    try {
+      canvas.drawVertices(
+          vertices, BlendMode.dst, Paint()..blendMode = _fillElementBlend);
+    } finally {
+      vertices.dispose();
+    }
   }
 
   @override
@@ -840,6 +891,17 @@ class CanvasPdfDevice
         }
       }
     }
+    if (debugDrawSimpleLines &&
+        path.segmentCount > 2 &&
+        stroke.dashArray.isEmpty &&
+        strokeWidthFor(stroke.width) == 0) {
+      final points = _hairlineSegments(path);
+      if (points != null) {
+        canvas.drawRawPoints(ui.PointMode.lines, points,
+            _solidStrokePaint(color, stroke, alpha));
+        return;
+      }
+    }
     var uiPath = _cachedUiPath(path, PdfFillRule.nonzero);
     if (stroke.dashArray.any((d) => d > 0)) {
       uiPath = _dashPath(uiPath, stroke.dashArray, stroke.dashPhase);
@@ -848,6 +910,41 @@ class CanvasPdfDevice
       uiPath,
       _solidStrokePaint(color, stroke, alpha),
     );
+  }
+
+  /// The endpoints of a path made only of two-point subpaths (`m l`, `m l`,
+  /// ...), as `PointMode.lines` pairs - the shape of a merged hairline run
+  /// (`PdfInterpreter.coalesceHairlineStrokes`). Null for any other path.
+  ///
+  /// Skia's `drawLine` is `drawPoints(lines)` with one pair, so one call with
+  /// every pair paints exactly what one `drawLine` per subpath did. It is one
+  /// engine call where building a `ui.Path` is one per verb - on the web each
+  /// of those crosses into WASM.
+  static Float32List? _hairlineSegments(PdfPath path) {
+    final cached = _hairlinePairs[path];
+    if (cached != null) return cached.isEmpty ? null : cached;
+    final count = path.segmentCount;
+    Float32List? points;
+    if (count.isEven) {
+      final pairs = Float32List(count * 2);
+      final cursor = path.cursor();
+      var i = 0;
+      var ok = true;
+      while (cursor.moveNext()) {
+        // Even points open a subpath, odd points end it.
+        final expected =
+            (i >> 1).isEven ? PdfPathVerb.moveTo : PdfPathVerb.lineTo;
+        if (cursor.verb != expected) {
+          ok = false;
+          break;
+        }
+        pairs[i++] = cursor.x1;
+        pairs[i++] = cursor.y1;
+      }
+      if (ok) points = pairs;
+    }
+    _hairlinePairs[path] = points ?? Float32List(0);
+    return points;
   }
 
   Paint _solidFillPaint(PdfColor color, double alpha) {
@@ -881,11 +978,7 @@ class CanvasPdfDevice
         ..style = PaintingStyle.stroke
         ..color = _toColor(color, alpha)
         ..strokeWidth = strokeWidthFor(stroke.width)
-        ..strokeCap = switch (stroke.cap) {
-          1 => StrokeCap.round,
-          2 => StrokeCap.square,
-          _ => StrokeCap.butt,
-        }
+        ..strokeCap = strokeCapFor(stroke.cap, strokeWidthFor(stroke.width))
         ..strokeJoin = switch (stroke.join) {
           1 => StrokeJoin.round,
           2 => StrokeJoin.bevel,
@@ -915,11 +1008,7 @@ class CanvasPdfDevice
       ..style = PaintingStyle.stroke
       ..color = _toColor(color, alpha)
       ..strokeWidth = strokeWidthFor(stroke.width)
-      ..strokeCap = switch (stroke.cap) {
-        1 => StrokeCap.round,
-        2 => StrokeCap.square,
-        _ => StrokeCap.butt,
-      }
+      ..strokeCap = strokeCapFor(stroke.cap, strokeWidthFor(stroke.width))
       ..strokeJoin = switch (stroke.join) {
         1 => StrokeJoin.round,
         2 => StrokeJoin.bevel,
@@ -1004,41 +1093,77 @@ class CanvasPdfDevice
   /// The path as a single axis-aligned rectangle, or null. The four
   /// points must be exactly the corners of their bounding box.
   static ui.Rect? _rectOf(PdfPath path) {
-    final points = <ui.Offset>[];
+    if (path.segmentCount < 4) return null;
+    var x0 = 0.0, y0 = 0.0;
+    var x1 = 0.0, y1 = 0.0;
+    var x2 = 0.0, y2 = 0.0;
+    var x3 = 0.0, y3 = 0.0;
+    var x4 = 0.0, y4 = 0.0;
+    var n = 0;
     final cursor = path.cursor();
     while (cursor.moveNext()) {
       switch (cursor.verb) {
         case PdfPathVerb.moveTo:
-          if (points.isNotEmpty) return null;
-          points.add(ui.Offset(cursor.x1, cursor.y1));
+          if (n != 0) return null;
+          x0 = cursor.x1;
+          y0 = cursor.y1;
+          n = 1;
         case PdfPathVerb.lineTo:
-          if (points.isEmpty) return null;
-          points.add(ui.Offset(cursor.x1, cursor.y1));
+          if (n == 0 || n == 5) return null;
+          switch (n) {
+            case 1:
+              x1 = cursor.x1;
+              y1 = cursor.y1;
+            case 2:
+              x2 = cursor.x1;
+              y2 = cursor.y1;
+            case 3:
+              x3 = cursor.x1;
+              y3 = cursor.y1;
+            default:
+              x4 = cursor.x1;
+              y4 = cursor.y1;
+          }
+          n++;
         case PdfPathVerb.close:
           break;
         case PdfPathVerb.cubicTo:
           return null;
       }
     }
-    if (points.length == 5 && points.last == points.first) {
-      points.removeLast();
+    if (n == 5) {
+      if (x4 != x0 || y4 != y0) return null;
+      n = 4;
     }
-    if (points.length != 4) return null;
-    final xs = points.map((p) => p.dx).toSet();
-    final ys = points.map((p) => p.dy).toSet();
-    if (xs.length != 2 || ys.length != 2) return null;
-    for (final corner in [
-      for (final x in xs)
-        for (final y in ys) ui.Offset(x, y),
-    ]) {
-      if (!points.contains(corner)) return null;
-    }
-    return ui.Rect.fromLTRB(
-      xs.reduce((a, b) => a < b ? a : b),
-      ys.reduce((a, b) => a < b ? a : b),
-      xs.reduce((a, b) => a > b ? a : b),
-      ys.reduce((a, b) => a > b ? a : b),
-    );
+    if (n != 4) return null;
+    var minX = x0, maxX = x0;
+    if (x1 < minX) minX = x1;
+    if (x1 > maxX) maxX = x1;
+    if (x2 < minX) minX = x2;
+    if (x2 > maxX) maxX = x2;
+    if (x3 < minX) minX = x3;
+    if (x3 > maxX) maxX = x3;
+    if (minX == maxX) return null;
+    var minY = y0, maxY = y0;
+    if (y1 < minY) minY = y1;
+    if (y1 > maxY) maxY = y1;
+    if (y2 < minY) minY = y2;
+    if (y2 > maxY) maxY = y2;
+    if (y3 < minY) minY = y3;
+    if (y3 > maxY) maxY = y3;
+    if (minY == maxY) return null;
+
+    var mask = 0;
+    if ((x0 != minX && x0 != maxX) || (y0 != minY && y0 != maxY)) return null;
+    mask |= 1 << ((x0 == maxX ? 1 : 0) | (y0 == maxY ? 2 : 0));
+    if ((x1 != minX && x1 != maxX) || (y1 != minY && y1 != maxY)) return null;
+    mask |= 1 << ((x1 == maxX ? 1 : 0) | (y1 == maxY ? 2 : 0));
+    if ((x2 != minX && x2 != maxX) || (y2 != minY && y2 != maxY)) return null;
+    mask |= 1 << ((x2 == maxX ? 1 : 0) | (y2 == maxY ? 2 : 0));
+    if ((x3 != minX && x3 != maxX) || (y3 != minY && y3 != maxY)) return null;
+    mask |= 1 << ((x3 == maxX ? 1 : 0) | (y3 == maxY ? 2 : 0));
+    if (mask != 0xF) return null;
+    return ui.Rect.fromLTRB(minX, minY, maxX, maxY);
   }
 
   @override
@@ -1192,16 +1317,22 @@ class CanvasPdfDevice
     }
 
     canvas.scale(scaleX / renderSize, -1 / renderSize);
-    if (paintRun.fill) {
-      if (gradientFill != null) {
-        gradientFill.paint(canvas, Offset(0, -layout.baseline));
-      } else {
-        layout.paint(canvas, Offset(0, -layout.baseline));
+    try {
+      if (paintRun.fill) {
+        if (gradientFill != null) {
+          gradientFill.paint(canvas, Offset(0, -layout.baseline));
+        } else {
+          layout.paint(canvas, Offset(0, -layout.baseline));
+        }
+        darkenPainter?.paint(canvas, Offset(0, -layout.baseline));
       }
-      darkenPainter?.paint(canvas, Offset(0, -layout.baseline));
+      strokePainter?.paint(canvas, Offset(0, -layout.baseline));
+    } finally {
+      gradientFill?.dispose();
+      darkenPainter?.dispose();
+      strokePainter?.dispose();
+      canvas.restore();
     }
-    strokePainter?.paint(canvas, Offset(0, -layout.baseline));
-    canvas.restore();
   }
 
   @override
@@ -1929,16 +2060,16 @@ class CanvasPdfDevice
     final path = ui.Path();
     _appendGlyphOutlines(path, run);
     if (run.fill) {
-      final paint = Paint()..blendMode = _fillElementBlend;
       final gradient = run.gradient;
+      final Paint paint;
       if (gradient != null) {
-        paint.shader = _shaderFor(gradient);
+        paint = Paint()
+          ..blendMode = _fillElementBlend
+          ..shader = _shaderFor(gradient)
+          ..color = const Color(0xFFFFFFFF)
+              .withValues(alpha: run.fillAlpha.clamp(0, 1));
       } else {
-        paint.color = _toColor(run.color, run.fillAlpha);
-      }
-      if (gradient != null) {
-        paint.color = const Color(0xFFFFFFFF)
-            .withValues(alpha: run.fillAlpha.clamp(0, 1));
+        paint = _solidFillPaint(run.color, run.fillAlpha);
       }
       canvas.drawPath(path, paint);
       // Stem darkening (#912): composite the same shape again so partially
@@ -1969,24 +2100,25 @@ class CanvasPdfDevice
     }
   }
 
+  static final Float64List _glyphMatrixScratch = Float64List(16)
+    ..[10] = 1
+    ..[15] = 1;
+
   /// Appends an embedded run's glyph contours directly through their
   /// glyph-to-page transforms. Passing the matrix to [ui.Path.addPath] avoids
   /// allocating one transformed path per glyph (and gives batched replay one
   /// destination for many adjacent runs).
   static void _appendGlyphOutlines(ui.Path path, PdfTextRun run) {
     final transform = run.transform;
-    // This is per text-show run and dense plans can contain thousands of
-    // short labels. Fill the typed matrix directly instead of first allocating
-    // a growable/list-literal copy for Float64List.fromList.
-    final matrix = Float64List(16)
+    // Reuse one scratch matrix per isolate on native (Path.addPath copies it
+    // immediately across FFI); web takes a snapshot per deferred command below.
+    final matrix = _glyphMatrixScratch
       ..[0] = transform.a
       ..[1] = transform.b
       ..[4] = transform.c
       ..[5] = transform.d
-      ..[10] = 1
       ..[12] = transform.e
-      ..[13] = transform.f
-      ..[15] = 1;
+      ..[13] = transform.f;
     for (final glyph in run.glyphs!) {
       final outline = glyph.outline;
       if (outline == null) continue;

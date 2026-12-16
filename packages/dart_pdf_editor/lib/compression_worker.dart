@@ -33,6 +33,23 @@ abstract class PdfCompressionTask {
   void cancel();
 }
 
+/// Counts a document's scanned line art
+/// ([PdfCompressor.countScannedLineArtStrokes]) on the same worker
+/// [PdfCompressionTask] uses, so a host can suggest **Reduce file size**
+/// without parsing every content stream on the UI thread. The source bytes
+/// remain owned by the caller.
+abstract class PdfLineArtSurveyTask {
+  static PdfLineArtSurveyTask start(Uint8List bytes) =>
+      startLineArtSurveyTask(bytes);
+
+  /// The stroke count; zero when the document has no scanned line art.
+  Future<int> get result;
+
+  /// Terminates the worker and completes [result] with
+  /// [PdfCompressionCancelledException]. Harmless after completion.
+  void cancel();
+}
+
 class PdfCompressionCancelledException implements Exception {
   const PdfCompressionCancelledException();
 

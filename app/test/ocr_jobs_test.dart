@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
@@ -151,6 +152,50 @@ void main() {
     await jobs.delete(job.id);
     expect(await jobs.list(), isEmpty);
     expect(await storage.keys(), isEmpty);
+  });
+
+  test('a cancellation abandons the page in flight instead of finishing it',
+      () async {
+    final job =
+        await jobs.create(buildMultiPagePdf(1), 'scan', automatic: false);
+    final cancellation = OcrCancellation();
+    // A page that would never finish on its own - a long page of a drawing.
+    final page = Completer<List<PdfOcrSpan>>();
+    final started = Completer<void>();
+    final run = jobs.run(job,
+        cancellation: cancellation,
+        recognize: (i) {
+          started.complete();
+          return page.future;
+        },
+        finish: (_) async => fail('cancelled job must not finish'));
+    await started.future;
+    cancellation.cancel();
+    await run.timeout(const Duration(seconds: 5));
+    expect((await jobs.read(job.id))!.state, OcrJobState.cancelled);
+    expect(await jobs.page(job.id, 0), isNull);
+    expect(await jobs.result(job.id), isNull);
+    // The abandoned page finishing (or failing) later changes nothing.
+    page.completeError(StateError('engine stopped'));
+    await Future<void>.delayed(Duration.zero);
+    expect((await jobs.read(job.id))!.state, OcrJobState.cancelled);
+  });
+
+  test('a page that fails because it was cancelled is a cancel, not a failure',
+      () async {
+    final job =
+        await jobs.create(buildMultiPagePdf(2), 'scan', automatic: false);
+    final cancellation = OcrCancellation();
+    await jobs.run(job,
+        cancellation: cancellation,
+        recognize: (i) async {
+          cancellation.cancel();
+          throw StateError('recognition aborted');
+        },
+        finish: (_) async => fail('cancelled job must not finish'));
+    final saved = (await jobs.read(job.id))!;
+    expect(saved.state, OcrJobState.cancelled);
+    expect(saved.error, isNull);
   });
 
   test('same snapshot and OCR mode resume, changed bytes get a separate job',
