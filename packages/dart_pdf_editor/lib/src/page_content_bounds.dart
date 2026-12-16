@@ -13,8 +13,11 @@ import 'renderer.dart';
 /// PDF annotation appearances. The resulting bounds are in original PDF
 /// points: an actual crop can keep all vector content and editable markups.
 /// Near-white pixels and annotation rectangles are included conservatively.
-/// Blank pages, failed readbacks, partial files and pages too large to sample
-/// at a safe density yield null. This is a best-effort preview, not redaction.
+/// Large pages are sampled below one pixel per point, down to a quarter: a
+/// sub-pixel mark still leaves partial coverage there, and the padding grows
+/// with the sample size. Blank pages, failed readbacks, partial files and
+/// pages too large even for that yield null. This is a best-effort preview,
+/// not redaction.
 Future<PdfRect?> detectPdfPageContentBounds(
   PdfPage page, {
   double paddingPoints = 6,
@@ -32,9 +35,13 @@ Future<PdfRect?> detectPdfPageContentBounds(
   }
 
   // Keep one bounded RGBA render at a time, and do not downsample pages
-  // enough to risk silently dropping small marks on very large plots.
+  // enough to risk silently dropping small marks on very large plots: at a
+  // quarter pixel per point a 0.1pt line still darkens its pixels by ~6
+  // levels, above the 2-level threshold below. That covers sheets up to
+  // about 11 m on an edge, so long plots (the reason to crop) are in range.
   const maxPixels = 8 * 1024 * 1024;
   const maxEdge = 8192;
+  const minScale = 0.25;
   final scale = math.min(
     2.0,
     math.min(
@@ -42,7 +49,7 @@ Future<PdfRect?> detectPdfPageContentBounds(
       maxEdge / math.max(size.width, size.height),
     ),
   );
-  if (scale < 1) return null;
+  if (scale < minScale) return null;
 
   ui.Image? image;
   try {
@@ -97,7 +104,15 @@ Future<PdfRect?> detectPdfPageContentBounds(
     // Keep editable annotation geometry too, especially faint or print-only
     // marks that contribute too few visible pixels to the scan above.
     for (final mark in page.annotations) {
-      if (mark.isHidden) continue;
+      // Only marks that can draw: a closed Popup's rect (Acrobat parks it in
+      // the margin), a Link's hot area and NoView annotations paint nothing,
+      // and anything visible of them is already in the raster scan above.
+      if (mark.isHidden ||
+          mark.isNoView ||
+          mark.subtype == 'Popup' ||
+          mark.subtype == 'Link') {
+        continue;
+      }
       final visible = mark.rect.intersect(crop);
       if (visible.width <= 0 || visible.height <= 0) continue;
       content = PdfRect(

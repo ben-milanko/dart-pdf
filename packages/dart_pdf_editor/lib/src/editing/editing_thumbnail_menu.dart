@@ -3,6 +3,7 @@ import 'dart:typed_data';
 
 import 'package:flutter/scheduler.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:pdf_cos/pdf_cos.dart' show CosInteger, CosReal;
 import 'package:pdf_document/pdf_document.dart';
 
 import '../design/editor_presenter.dart';
@@ -66,6 +67,17 @@ enum _PageTileAction {
 /// flatten, duplicate, clipboard, insert, delete); [onExportPages] gates
 /// Export - each is omitted when unavailable, so a read-only strip with no
 /// export handler never opens a menu at all.
+/// The page's /UserUnit (§14.11.2), physical points per user-space unit;
+/// 1 when absent or unusable.
+double _userUnit(PdfPage page) {
+  final unit = switch (page.document.cos.resolve(page.dict['UserUnit'])) {
+    CosInteger(:final value) => value.toDouble(),
+    CosReal(:final value) => value,
+    _ => 1.0,
+  };
+  return unit.isFinite && unit > 0 ? unit : 1.0;
+}
+
 Future<void> showPageTileMenu({
   required BuildContext context,
   required Offset position,
@@ -200,11 +212,16 @@ Future<void> showPageTileMenu({
       // seeded with the right-clicked page's size as displayed
       final page = controller.document.page(pageIndex);
       final size = PdfPageRenderer.pageSize(page, rotation: page.rotation);
+      // The dialog speaks physical points. normalizePageDimension takes them
+      // as such (scaling each page by its own /UserUnit); resizePages works in
+      // user space, so its size is converted back through this page's unit.
+      // At unit 1 - nearly every page - the two are the same.
+      final unit = _userUnit(page);
       if (!context.mounted) return;
       final request = await showPdfPageSizeToolDialog(
         context,
-        width: size.width,
-        height: size.height,
+        width: size.width * unit,
+        height: size.height * unit,
         pageCount: targets.length,
       );
       if (request == null || !context.mounted) return;
@@ -222,7 +239,8 @@ Future<void> showPageTileMenu({
           );
         }
       } else {
-        controller.resizePages(targets, request.width, request.height,
+        controller.resizePages(
+            targets, request.width / unit, request.height / unit,
             mode: request.mode);
       }
     case _PageTileAction.cropContent:

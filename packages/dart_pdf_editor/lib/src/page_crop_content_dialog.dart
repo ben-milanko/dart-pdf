@@ -42,8 +42,14 @@ class _CropToContentDialogState extends State<_CropToContentDialog> {
   Future<void> _scan() async {
     final bounds = <int, PdfRect>{};
     for (final index in widget.indices) {
-      final result =
-          await detectPdfPageContentBounds(widget.document.page(index));
+      PdfRect? result;
+      try {
+        result = await detectPdfPageContentBounds(widget.document.page(index));
+      } catch (_) {
+        // A page that fails to render or read back is left uncropped, rather
+        // than leaving the dialog scanning forever.
+        result = null;
+      }
       if (!mounted) return;
       if (result != null) bounds[index] = result;
       setState(() => _scanned++);

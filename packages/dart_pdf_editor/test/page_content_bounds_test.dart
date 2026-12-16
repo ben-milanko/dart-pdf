@@ -10,7 +10,11 @@ CosArray _box(int l, int b, int r, int t) =>
     CosArray([CosInteger(l), CosInteger(b), CosInteger(r), CosInteger(t)]);
 
 PdfDocument _page(String content,
-    {int rotation = 0, int width = 600, int height = 800, bool scan = false}) {
+    {int rotation = 0,
+    int width = 600,
+    int height = 800,
+    bool scan = false,
+    List<CosDictionary> annots = const []}) {
   final objects = CosDocumentBuilder();
   final pageTree = CosDictionary({'Type': const CosName('Pages')});
   final tree = objects.add(pageTree);
@@ -48,6 +52,8 @@ PdfDocument _page(String content,
     'Rotate': CosInteger(rotation),
     'Resources': resources,
     'Contents': stream,
+    if (annots.isNotEmpty)
+      'Annots': CosArray([for (final a in annots) objects.add(a)]),
   }));
   pageTree['Kids'] = CosArray([page]);
   pageTree['Count'] = const CosInteger(1);
@@ -121,8 +127,43 @@ void main() {
       (tester) async {
     await tester.runAsync(() async {
       expect(await detectPdfPageContentBounds(_page('').page(0)), isNull);
-      final longPlot = _page('0 g 40 40 8 8 re f', width: 12000);
-      expect(await detectPdfPageContentBounds(longPlot.page(0)), isNull);
+      // Past 32768pt (8192 px at a quarter pixel per point) on an edge.
+      final huge = _page('0 g 40 40 8 8 re f', width: 40000);
+      expect(await detectPdfPageContentBounds(huge.page(0)), isNull);
+    });
+  });
+
+  testWidgets('samples a long plot below one pixel per point', (tester) async {
+    await tester.runAsync(() async {
+      // A 0.1pt rule near the far end must survive the coarser sampling.
+      final longPlot =
+          _page('0 g 40 40 8 8 re f 11000 700 300 0.1 re f', width: 12000);
+      final bounds = (await detectPdfPageContentBounds(longPlot.page(0)))!;
+      expect(bounds.left, inInclusiveRange(25, 40));
+      expect(bounds.bottom, inInclusiveRange(25, 40));
+      expect(bounds.right, inInclusiveRange(11300, 11315));
+      expect(bounds.top, inInclusiveRange(700.1, 715));
+    });
+  });
+
+  testWidgets('a closed popup or link in the margin does not block the crop',
+      (tester) async {
+    await tester.runAsync(() async {
+      CosDictionary annot(String subtype, PdfRect r) => CosDictionary({
+            'Type': const CosName('Annot'),
+            'Subtype': CosName(subtype),
+            'Rect': _box(r.left.toInt(), r.bottom.toInt(), r.right.toInt(),
+                r.top.toInt()),
+          });
+      final page = _page('0 g 200 300 100 100 re f', annots: [
+        annot('Popup', const PdfRect(560, 700, 600, 790)),
+        annot('Link', const PdfRect(10, 10, 60, 30)),
+      ]);
+      final bounds = (await detectPdfPageContentBounds(page.page(0)))!;
+      expect(bounds.left, greaterThan(180));
+      expect(bounds.bottom, greaterThan(280));
+      expect(bounds.right, lessThan(320));
+      expect(bounds.top, lessThan(420));
     });
   });
 }

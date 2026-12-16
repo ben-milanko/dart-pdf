@@ -2,6 +2,7 @@ import 'package:flutter/gestures.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:pdf_cos/pdf_cos.dart';
 import 'package:pdf_document/pdf_document.dart';
 import 'package:dart_pdf_editor/dart_pdf_editor.dart';
 import 'package:pdf_test_fixtures/pdf_test_fixtures.dart';
@@ -1074,6 +1075,7 @@ void main() {
     Future<PdfEditingController> pumpStrip(
       WidgetTester tester, {
       int count = 4,
+      Uint8List? bytes,
       bool allowPageEditing = true,
       void Function(Uint8List bytes)? onExportPages,
       PdfPageMenuActionsBuilder? pageMenuActionsBuilder,
@@ -1083,7 +1085,7 @@ void main() {
       tester.view.devicePixelRatio = 1.0;
       addTearDown(tester.view.reset);
 
-      final editing = PdfEditingController(buildMultiPagePdf(count));
+      final editing = PdfEditingController(bytes ?? buildMultiPagePdf(count));
       final viewer = PdfViewerController();
       addTearDown(editing.dispose);
       addTearDown(viewer.dispose);
@@ -1290,6 +1292,52 @@ void main() {
       expect(editing.document.page(0).mediaBox.width, 612);
       expect(editing.document.page(1).rotation, 90);
       expect(editing.document.page(1).mediaBox.height, 792);
+      await tester.pump(const Duration(seconds: 2));
+    });
+
+    testWidgets('accepting a UserUnit page\'s own size changes nothing',
+        (tester) async {
+      // One Letter-sized page in user space at /UserUnit 2: 17 x 22 in.
+      final builder = CosDocumentBuilder();
+      final pages = CosDictionary({'Type': const CosName('Pages')});
+      final parent = builder.add(pages);
+      final content = Uint8List.fromList('0 g 100 100 50 50 re f'.codeUnits);
+      pages['Kids'] = CosArray([
+        builder.add(CosDictionary({
+          'Type': const CosName('Page'),
+          'Parent': parent,
+          'MediaBox': CosArray([
+            for (final n in [0, 0, 612, 792]) CosInteger(n)
+          ]),
+          'UserUnit': const CosInteger(2),
+          'Contents': builder.add(CosStream(
+              CosDictionary({'Length': CosInteger(content.length)}), content)),
+          'Resources': CosDictionary(),
+        })),
+      ]);
+      pages['Count'] = const CosInteger(1);
+      final root = builder.add(
+          CosDictionary({'Type': const CosName('Catalog'), 'Pages': parent}));
+      final editing = await pumpStrip(tester, bytes: builder.build(root: root));
+      final before = editing.revisionId;
+
+      for (final dimension in ['Width', 'Height', null]) {
+        await rightClickTile(tester, 'Page 1');
+        await tester
+            .tap(find.byKey(const ValueKey('pdf-thumbnail-menu-resize')));
+        await tester.pumpAndSettle();
+        if (dimension != null) {
+          final mode = find.byKey(const ValueKey('pdf-page-resize-dimension'));
+          await tester
+              .tap(find.descendant(of: mode, matching: find.text(dimension)));
+          await tester.pumpAndSettle();
+        }
+        await tester.tap(find.byKey(const ValueKey('pdf-page-resize-confirm')));
+        await tester.pumpAndSettle();
+        expect(editing.revisionId, before, reason: '$dimension');
+        expect(
+            editing.document.page(0).mediaBox, const PdfRect(0, 0, 612, 792));
+      }
       await tester.pump(const Duration(seconds: 2));
     });
 
