@@ -16,6 +16,8 @@ import 'render_command.dart';
 import 'shading.dart';
 import 'translating_device.dart';
 
+part 'bidi_supplement.dart';
+
 final _bidiFormattingControls =
     RegExp(r'[\u061C\u200E\u200F\u202A-\u202E\u2066-\u2069]');
 
@@ -1450,18 +1452,46 @@ class _BidiLine {
   final bool rightToLeft;
 }
 
+// bidi 2 lacks supplementary classes and eight BMP bracket entries.
+// Prefer bidi 3's own tables whenever available.
+final _needsSupplement =
+    bidi.getCharacterType(0x1EE00) == bidi.CharacterType.ltr;
+
+bidi.CharacterType _characterType(int rune) {
+  if (!_needsSupplement) return bidi.getCharacterType(rune);
+  if (rune <= 0xFFFF) {
+    if (rune >= 0x2E55 && rune <= 0x2E5C) {
+      return bidi.CharacterType.otherNeutrals;
+    }
+    return bidi.getCharacterType(rune);
+  }
+  var low = 0;
+  var high = _supplement.length;
+  while (low < high) {
+    final mid = (low + high) ~/ 2;
+    final (first, last, type) = _supplement[mid];
+    if (rune < first) {
+      high = mid;
+    } else if (rune > last) {
+      low = mid + 1;
+    } else {
+      return type;
+    }
+  }
+  return bidi.CharacterType.ltr;
+}
+
 /// Directional class used by the visual-to-logical PDF text pass. Numbers
 /// stay left-to-right inside an RTL line; non-spacing marks inherit the
 /// preceding visual character per UAX #9 rule W1, so reversing the RTL run
 /// restores them after their logical base character.
 _BidiKind _bidiKind(int rune, _BidiKind? previous) {
-  // The bidi package's compact table covers the BMP. Preserve the strong RTL
-  // class for supplementary-plane RTL scripts that otherwise default to LTR.
+  // Preserve the extractor's strong RTL treatment of these script blocks.
   if ((rune >= 0x10800 && rune <= 0x10FFF) ||
       (rune >= 0x1E800 && rune <= 0x1EDFF)) {
     return _BidiKind.rtl;
   }
-  return switch (bidi.getCharacterType(rune)) {
+  return switch (_characterType(rune)) {
     bidi.CharacterType.rtl ||
     bidi.CharacterType.al ||
     bidi.CharacterType.rle ||
@@ -1487,7 +1517,7 @@ _BidiKind? _strongBidiKind(int rune) {
       (rune >= 0x1E800 && rune <= 0x1EDFF)) {
     return _BidiKind.rtl;
   }
-  return switch (bidi.getCharacterType(rune)) {
+  return switch (_characterType(rune)) {
     bidi.CharacterType.rtl || bidi.CharacterType.al => _BidiKind.rtl,
     bidi.CharacterType.ltr => _BidiKind.ltr,
     _ => null,
