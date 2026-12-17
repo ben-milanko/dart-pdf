@@ -359,5 +359,12 @@
   "editorMenuFormData": "Données de formulaire et commentaires",
   "paletteTermsReduceFileSize": "compresser;réduire;réduire la taille;compresser PDF",
   "paletteTermsAddText": "ajouter du texte;saisir du texte;zone de texte",
-  "paletteTermsSignature": "signer;dessiner une signature;signature manuscrite"
+  "paletteTermsSignature": "signer;dessiner une signature;signature manuscrite",
+  "tiledPdfTitle": "Exporter le PDF en mosaïque",
+  "tiledPdfMargin": "Marges (mm)",
+  "tiledPdfOverlap": "Chevauchement (mm)",
+  "tiledPdfSheets": "Feuilles : {count}",
+  "tiledPdfFlattened": "Les annotations visibles sont incorporées à la copie. L’original reste modifiable.",
+  "tiledPdfInvalid": "Vérifiez l’échelle, les marges et le chevauchement. Un plan peut occuper jusqu’à 999 feuilles.",
+  "tiledPdfSourceUnsupported": "Le PDF doit être entièrement chargé et non chiffré pour être découpé en feuilles."
 }

@@ -2,6 +2,7 @@ import 'package:flutter/gestures.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:pdf_cos/pdf_cos.dart';
 import 'package:pdf_document/pdf_document.dart';
 import 'package:dart_pdf_editor/dart_pdf_editor.dart';
 import 'package:pdf_test_fixtures/pdf_test_fixtures.dart';
@@ -1074,6 +1075,7 @@ void main() {
     Future<PdfEditingController> pumpStrip(
       WidgetTester tester, {
       int count = 4,
+      Uint8List? bytes,
       bool allowPageEditing = true,
       void Function(Uint8List bytes)? onExportPages,
       PdfPageMenuActionsBuilder? pageMenuActionsBuilder,
@@ -1083,7 +1085,7 @@ void main() {
       tester.view.devicePixelRatio = 1.0;
       addTearDown(tester.view.reset);
 
-      final editing = PdfEditingController(buildMultiPagePdf(count));
+      final editing = PdfEditingController(bytes ?? buildMultiPagePdf(count));
       final viewer = PdfViewerController();
       addTearDown(editing.dispose);
       addTearDown(viewer.dispose);
@@ -1255,6 +1257,126 @@ void main() {
       expect(editing.document.page(2).mediaBox, const PdfRect(0, 0, 612, 792));
       // a resize shifts no indices: the selection survives
       expect(editing.selectedPages, [0, 1]);
+      await tester.pump(const Duration(seconds: 2));
+    });
+
+    testWidgets('matches selected widths in one undo without distortion',
+        (tester) async {
+      final editing = await pumpStrip(tester, count: 3);
+      editing.rotatePages([1], 90);
+      editing.selectPage(0);
+      editing.selectPageRange(1);
+
+      await rightClickTile(tester, 'Page 1');
+      await tester.tap(find.byKey(const ValueKey('pdf-thumbnail-menu-resize')));
+      await tester.pumpAndSettle();
+      final mode = find.byKey(const ValueKey('pdf-page-resize-dimension'));
+      await tester.tap(find.descendant(of: mode, matching: find.text('Width')));
+      await tester.pumpAndSettle();
+      expect(
+          find.byKey(const ValueKey('pdf-page-resize-height')), findsNothing);
+      await tester.enterText(
+          find.byKey(const ValueKey('pdf-page-resize-width')), '6');
+      await tester.tap(find.byKey(const ValueKey('pdf-page-resize-confirm')));
+      await tester.pumpAndSettle();
+
+      final a = editing.document.page(0);
+      final b = editing.document.page(1);
+      expect(a.mediaBox.width, 432);
+      expect(a.mediaBox.height, closeTo(432 * 792 / 612, 0.001));
+      expect(b.rotation, 90);
+      expect(b.mediaBox.height, 432);
+      expect(b.mediaBox.width, closeTo(432 * 612 / 792, 0.001));
+      expect(editing.document.page(2).mediaBox.width, 612);
+      editing.undo();
+      expect(editing.document.page(0).mediaBox.width, 612);
+      expect(editing.document.page(1).rotation, 90);
+      expect(editing.document.page(1).mediaBox.height, 792);
+      await tester.pump(const Duration(seconds: 2));
+    });
+
+    testWidgets('accepting a UserUnit page\'s own size changes nothing',
+        (tester) async {
+      // One Letter-sized page in user space at /UserUnit 2: 17 x 22 in.
+      final builder = CosDocumentBuilder();
+      final pages = CosDictionary({'Type': const CosName('Pages')});
+      final parent = builder.add(pages);
+      final content = Uint8List.fromList('0 g 100 100 50 50 re f'.codeUnits);
+      pages['Kids'] = CosArray([
+        builder.add(CosDictionary({
+          'Type': const CosName('Page'),
+          'Parent': parent,
+          'MediaBox': CosArray([
+            for (final n in [0, 0, 612, 792]) CosInteger(n)
+          ]),
+          'UserUnit': const CosInteger(2),
+          'Contents': builder.add(CosStream(
+              CosDictionary({'Length': CosInteger(content.length)}), content)),
+          'Resources': CosDictionary(),
+        })),
+      ]);
+      pages['Count'] = const CosInteger(1);
+      final root = builder.add(
+          CosDictionary({'Type': const CosName('Catalog'), 'Pages': parent}));
+      final editing = await pumpStrip(tester, bytes: builder.build(root: root));
+      final before = editing.revisionId;
+
+      for (final dimension in ['Width', 'Height', null]) {
+        await rightClickTile(tester, 'Page 1');
+        await tester
+            .tap(find.byKey(const ValueKey('pdf-thumbnail-menu-resize')));
+        await tester.pumpAndSettle();
+        if (dimension != null) {
+          final mode = find.byKey(const ValueKey('pdf-page-resize-dimension'));
+          await tester
+              .tap(find.descendant(of: mode, matching: find.text(dimension)));
+          await tester.pumpAndSettle();
+        }
+        await tester.tap(find.byKey(const ValueKey('pdf-page-resize-confirm')));
+        await tester.pumpAndSettle();
+        expect(editing.revisionId, before, reason: '$dimension');
+        expect(
+            editing.document.page(0).mediaBox, const PdfRect(0, 0, 612, 792));
+      }
+      await tester.pump(const Duration(seconds: 2));
+    });
+
+    testWidgets('crop to content waits for confirmation and retains a stamp',
+        (tester) async {
+      final editing = await pumpStrip(tester, count: 2);
+      const stamp = PdfRect(300, 405, 440, 470);
+      editing.apply((editor) => editor.addStamp(0, stamp, 'CORRELATION COPY'));
+      final before = editing.revisionId;
+      final initialMedia = editing.document.page(0).mediaBox;
+      await rightClickTile(tester, 'Page 1');
+      await tester.runAsync(() async {
+        await tester
+            .tap(find.byKey(const ValueKey('pdf-thumbnail-menu-crop-content')));
+        await tester.pumpAndSettle();
+        for (var i = 0; i < 100; i++) {
+          final found = find.byKey(const ValueKey('pdf-page-crop-confirm'));
+          if (found.evaluate().isNotEmpty &&
+              tester.widget<FilledButton>(found).onPressed != null) {
+            break;
+          }
+          await Future<void>.delayed(const Duration(milliseconds: 10));
+          await tester.pump();
+        }
+      });
+      expect(editing.revisionId, before);
+      final confirm = find.byKey(const ValueKey('pdf-page-crop-confirm'));
+      expect(tester.widget<FilledButton>(confirm).onPressed, isNotNull);
+      await tester.tap(confirm);
+      await tester.pumpAndSettle();
+      final page = editing.document.page(0);
+      expect(page.mediaBox, initialMedia);
+      expect(page.cropBox.width, lessThan(initialMedia.width));
+      expect(page.cropBox.height, lessThan(initialMedia.height));
+      expect(stamp.intersect(page.cropBox), stamp);
+      expect(page.annotations.single.subtype, 'Stamp');
+      expect(editing.document.page(1).cropBox.width, 612);
+      editing.undo();
+      expect(editing.document.page(0).cropBox, initialMedia);
       await tester.pump(const Duration(seconds: 2));
     });
 

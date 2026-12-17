@@ -2699,6 +2699,20 @@ class DartPdfEditorLocalizationsId extends DartPdfEditorLocalizations {
   String get pageResizeScaleToFit => 'Skalakan konten agar pas';
 
   @override
+  String get pageCropToContent => 'Pangkas ke konten…';
+
+  @override
+  String get pageCropScanning => 'Memeriksa halaman…';
+
+  @override
+  String get pageCropNothing =>
+      'Tidak ada margin kosong yang dapat dipangkas dengan aman.';
+
+  @override
+  String get pageCropExplanation =>
+      'Pemangkasan menyembunyikan margin kosong tanpa mengubah skala atau menghapus konten.';
+
+  @override
   String get pageResizeKeepSize => 'Pertahankan ukuran konten';
 
   @override

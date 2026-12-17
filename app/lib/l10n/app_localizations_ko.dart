@@ -1376,4 +1376,28 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get paletteTermsSignature => '서명;서명 그리기;손글씨 서명';
+
+  @override
+  String get tiledPdfTitle => '분할된 PDF 내보내기';
+
+  @override
+  String get tiledPdfMargin => '여백(mm)';
+
+  @override
+  String get tiledPdfOverlap => '겹침(mm)';
+
+  @override
+  String tiledPdfSheets(int count) {
+    return '용지: $count장';
+  }
+
+  @override
+  String get tiledPdfFlattened => '표시된 주석은 사본에 병합됩니다. 원본은 계속 편집할 수 있습니다.';
+
+  @override
+  String get tiledPdfInvalid => '배율, 여백, 겹침을 확인하세요. 도면당 최대 999장까지 사용할 수 있습니다.';
+
+  @override
+  String get tiledPdfSourceUnsupported =>
+      '분할하려면 PDF가 완전히 로드되어 있고 암호화되지 않아야 합니다.';
 }

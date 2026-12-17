@@ -6,6 +6,8 @@ import 'package:pdf_document/pdf_document.dart';
 
 import 'print_settings.dart';
 
+part 'plot_tiles.dart';
+
 /// Number of printed sides before duplex pairing and copies are expanded.
 int printSheetCount(PrintSettings settings) {
   final perSheet =
@@ -149,13 +151,14 @@ class _PageArt {
 }
 
 class _PrintComposer {
-  _PrintComposer(this.document, this.settings)
+  _PrintComposer(this.document, this.settings, {this.viewAnnotations = false})
       : builder = CosDocumentBuilder() {
     copier = _ObjectCopier(document.cos, builder);
   }
 
   final PdfDocument document;
   final PrintSettings settings;
+  final bool viewAnnotations;
   final CosDocumentBuilder builder;
   late final _ObjectCopier copier;
   final _art = <int, _PageArt>{};
@@ -273,7 +276,7 @@ class _PrintComposer {
         // Contiguous runs can still share a group for independent dimming.
         for (final annotation in page.annotations) {
           final isDocument = annotation.subtype == 'Widget';
-          if (!_shouldPrintAnnotation(annotation) ||
+          if (!_includeAnnotation(annotation) ||
               (isDocument && settings.content == PrintContent.markupsOnly) ||
               (!isDocument && settings.content == PrintContent.documentOnly)) {
             continue;
@@ -291,7 +294,11 @@ class _PrintComposer {
               includeContent: layer.content,
               annotations: layer.annotations);
           writer.save();
-          _concat(writer, sourceToSheet);
+          if (viewAnnotations) {
+            _tileConcat(writer, sourceToSheet);
+          } else {
+            _concat(writer, sourceToSheet);
+          }
           if (layer.document ? settings.dimPageContent : settings.dimMarkups) {
             writer.extGState('Dim');
           }
@@ -312,9 +319,9 @@ class _PrintComposer {
         return _PageArt(builder.add(normalized), width, height);
       });
 
-  bool _shouldPrintAnnotation(PdfAnnotation annotation) =>
+  bool _includeAnnotation(PdfAnnotation annotation) =>
       !annotation.isHidden &&
-      annotation.isPrint &&
+      (viewAnnotations ? !annotation.isNoView : annotation.isPrint) &&
       annotation.subtype != 'Popup' &&
       !annotation.isReply &&
       !annotation.isStateAnnotation &&
@@ -655,22 +662,22 @@ class _PrintComposer {
     ]);
     pages['Count'] = CosInteger(sheets.length);
     return builder.build(
+        preserveRealPrecision: viewAnnotations,
         root: builder.add(CosDictionary({
-      'Type': const CosName('Catalog'),
-      'Pages': parent,
-      if (_printOptionalContent() case final properties?)
-        'OCProperties': properties,
-      if (document.catalog['OutputIntents'] case final intents?)
-        'OutputIntents': copier.copy(intents),
-      'ViewerPreferences':
-          CosDictionary({'PrintScaling': const CosName('None')}),
-    })));
+          'Type': const CosName('Catalog'),
+          'Pages': parent,
+          if (_outputOptionalContent() case final properties?)
+            'OCProperties': properties,
+          if (document.catalog['OutputIntents'] case final intents?)
+            'OutputIntents': copier.copy(intents),
+          'ViewerPreferences':
+              CosDictionary({'PrintScaling': const CosName('None')}),
+        })));
   }
 
-  /// Resolve print usage once, then freeze that state for both the app's
-  /// screen preview and the native print engine. Leaving /AS in the new
-  /// catalog would let native printing switch layers after previewing them.
-  CosObject? _printOptionalContent() {
+  /// Freeze the source view state for tiles, or the print usage for printing.
+  /// The output must not switch layers when it is subsequently printed.
+  CosObject? _outputOptionalContent() {
     final cos = document.cos;
     final properties = cos.resolve(document.catalog['OCProperties']);
     if (properties is! CosDictionary) return null;
@@ -698,7 +705,7 @@ class _PrintComposer {
       states[group] = false;
     }
     final applications = cos.resolve(config['AS']);
-    if (applications is CosArray) {
+    if (!viewAnnotations && applications is CosArray) {
       for (final application in applications.items) {
         final setting = cos.resolve(application);
         if (setting is! CosDictionary ||
@@ -728,7 +735,7 @@ class _PrintComposer {
     return CosDictionary({
       'OCGs': CosArray([for (final group in states.keys) copier.copy(group)]),
       'D': CosDictionary({
-        'Name': CosString.fromText('Print'),
+        'Name': CosString.fromText(viewAnnotations ? 'Tiled plot' : 'Print'),
         'BaseState': const CosName('OFF'),
         'ON': CosArray([
           for (final entry in states.entries)

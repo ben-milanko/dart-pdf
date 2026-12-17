@@ -359,5 +359,12 @@
   "editorMenuFormData": "Dữ liệu biểu mẫu và nhận xét",
   "paletteTermsReduceFileSize": "nén;thu nhỏ;giảm kích thước;nén PDF",
   "paletteTermsAddText": "thêm văn bản;nhập văn bản;hộp văn bản",
-  "paletteTermsSignature": "ký;vẽ chữ ký;chữ ký viết tay"
+  "paletteTermsSignature": "ký;vẽ chữ ký;chữ ký viết tay",
+  "tiledPdfTitle": "Xuất PDF chia ô",
+  "tiledPdfMargin": "Lề (mm)",
+  "tiledPdfOverlap": "Phần chồng lấn (mm)",
+  "tiledPdfSheets": "Số tờ: {count}",
+  "tiledPdfFlattened": "Các chú thích hiển thị được gộp vào bản sao. Bản gốc vẫn chỉnh sửa được.",
+  "tiledPdfInvalid": "Kiểm tra tỷ lệ, lề và phần chồng lấn. Một bản vẽ có thể dùng tối đa 999 tờ.",
+  "tiledPdfSourceUnsupported": "Chỉ có thể chia ô PDF đã tải đầy đủ và không mã hóa."
 }

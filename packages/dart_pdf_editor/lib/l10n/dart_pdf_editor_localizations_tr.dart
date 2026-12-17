@@ -2695,6 +2695,19 @@ class DartPdfEditorLocalizationsTr extends DartPdfEditorLocalizations {
   String get pageResizeScaleToFit => 'İçeriği sığacak şekilde ölçekle';
 
   @override
+  String get pageCropToContent => 'İçeriğe göre kırp…';
+
+  @override
+  String get pageCropScanning => 'Sayfalar kontrol ediliyor…';
+
+  @override
+  String get pageCropNothing => 'Güvenle kırpılabilecek boş kenar bulunamadı.';
+
+  @override
+  String get pageCropExplanation =>
+      'Bu işlem ölçeği değiştirmeden veya içeriği silmeden boş kenarları gizler.';
+
+  @override
   String get pageResizeKeepSize => 'İçerik boyutunu koru';
 
   @override

@@ -2668,6 +2668,19 @@ class DartPdfEditorLocalizationsTh extends DartPdfEditorLocalizations {
   String get pageResizeScaleToFit => 'ปรับขนาดเนื้อหาให้พอดี';
 
   @override
+  String get pageCropToContent => 'ครอบตัดให้พอดีกับเนื้อหา…';
+
+  @override
+  String get pageCropScanning => 'กำลังตรวจสอบหน้า…';
+
+  @override
+  String get pageCropNothing => 'ไม่พบขอบว่างที่สามารถครอบตัดได้อย่างปลอดภัย';
+
+  @override
+  String get pageCropExplanation =>
+      'การครอบตัดจะซ่อนขอบว่างโดยไม่เปลี่ยนมาตราส่วนหรือลบเนื้อหา';
+
+  @override
   String get pageResizeKeepSize => 'คงขนาดเนื้อหาไว้';
 
   @override

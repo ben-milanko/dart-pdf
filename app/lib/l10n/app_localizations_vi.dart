@@ -1410,4 +1410,30 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get paletteTermsSignature => 'ký;vẽ chữ ký;chữ ký viết tay';
+
+  @override
+  String get tiledPdfTitle => 'Xuất PDF chia ô';
+
+  @override
+  String get tiledPdfMargin => 'Lề (mm)';
+
+  @override
+  String get tiledPdfOverlap => 'Phần chồng lấn (mm)';
+
+  @override
+  String tiledPdfSheets(int count) {
+    return 'Số tờ: $count';
+  }
+
+  @override
+  String get tiledPdfFlattened =>
+      'Các chú thích hiển thị được gộp vào bản sao. Bản gốc vẫn chỉnh sửa được.';
+
+  @override
+  String get tiledPdfInvalid =>
+      'Kiểm tra tỷ lệ, lề và phần chồng lấn. Một bản vẽ có thể dùng tối đa 999 tờ.';
+
+  @override
+  String get tiledPdfSourceUnsupported =>
+      'Chỉ có thể chia ô PDF đã tải đầy đủ và không mã hóa.';
 }

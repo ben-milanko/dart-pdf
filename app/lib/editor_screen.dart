@@ -54,6 +54,7 @@ import 'settings_screen.dart';
 import 'page_drag.dart';
 import 'paced_read.dart';
 import 'tab_drag.dart';
+import 'tiled_pdf_export.dart';
 import 'unsaved_changes.dart';
 import 'unsaved_changes_store.dart';
 import 'update.dart';
@@ -3848,6 +3849,60 @@ class _EditorScreenState extends State<EditorScreen>
     if (tab?.session != null) unawaited(_print(tab!));
   }
 
+  /// Exports the user's current page as a new tiled copy, never to a printer.
+  Future<void> _exportTiledPdf(DocumentTab tab) async {
+    final session = tab.session;
+    if (session == null || session.document.pageCount == 0) return;
+    final l = appL10n(context);
+    if (session.document.cos.isEncrypted ||
+        session.document.cos.populatedRanges != null) {
+      _toast(l.tiledPdfSourceUnsupported);
+      return;
+    }
+    final pageIndex =
+        (tab.viewer?.currentPage ?? 0).clamp(0, session.document.pageCount - 1);
+    FocusManager.instance.primaryFocus?.unfocus();
+    FocusManager.instance.applyFocusChangesIfNeeded();
+    session.finishInk();
+    final source = session.document;
+    final sourceBytes = session.bytes;
+    final title = tab.title;
+
+    try {
+      final settings = await showTiledPdfExportDialog(
+        context,
+        document: source,
+        pageIndex: pageIndex,
+      );
+      if (settings == null || !mounted || !_tabs.contains(tab)) return;
+
+      final bytes = await buildTiledPdfExport(sourceBytes, pageIndex, settings);
+      if (!mounted || !_tabs.contains(tab)) return;
+      final name = tiledPdfExportName(title, pageIndex + 1);
+      final result = await _saveAsDocument(context, bytes, name);
+      if (!mounted) return;
+      if (result.succeeded) {
+        final path = result.path;
+        final bookmark =
+            path == null ? null : await securityBookmarkForPath(path);
+        if (!mounted) return;
+        _openBytes(
+          bytes,
+          path == null ? name : path.split(RegExp(r'[/\\]')).last,
+          originPath: path,
+          originBookmark: bookmark,
+        );
+      }
+      if (result.message != null) _toast(result.message!);
+    } catch (error) {
+      AppDevTools.instance.addLog(
+        'tiled PDF export failed: $error',
+        level: DevLogLevel.error,
+      );
+      if (mounted) _toast(l.editorCouldNotExport(title));
+    }
+  }
+
   // --- image export --------------------------------------------------------
 
   /// Renders the page the viewer is currently on to a PNG/JPEG and saves it
@@ -4404,6 +4459,17 @@ class _EditorScreenState extends State<EditorScreen>
         run: () {
           final tab = _active;
           if (tab != null) unawaited(_print(tab));
+        },
+      ),
+      _MenuAction(
+        id: 'export-tiled-pdf',
+        requiresDocument: true,
+        sheet: _SheetPlacement.export,
+        icon: Icons.grid_view_outlined,
+        title: '${l.tiledPdfTitle}…',
+        run: () {
+          final tab = _active;
+          if (tab != null) unawaited(_exportTiledPdf(tab));
         },
       ),
       _MenuAction(

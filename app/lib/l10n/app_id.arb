@@ -359,5 +359,12 @@
   "editorMenuFormData": "Data formulir dan komentar",
   "paletteTermsReduceFileSize": "kompres;perkecil;kurangi ukuran;kompres PDF",
   "paletteTermsAddText": "tambah teks;ketik teks;kotak teks",
-  "paletteTermsSignature": "tanda tangan;gambar tanda tangan;tanda tangan tulisan tangan"
+  "paletteTermsSignature": "tanda tangan;gambar tanda tangan;tanda tangan tulisan tangan",
+  "tiledPdfTitle": "Ekspor PDF dalam ubin",
+  "tiledPdfMargin": "Margin (mm)",
+  "tiledPdfOverlap": "Tumpang tindih (mm)",
+  "tiledPdfSheets": "Lembar: {count}",
+  "tiledPdfFlattened": "Anotasi yang terlihat menyatu dengan salinan. Dokumen asli tetap dapat diedit.",
+  "tiledPdfInvalid": "Periksa skala, margin, dan tumpang tindih. Satu gambar dapat memakai hingga 999 lembar.",
+  "tiledPdfSourceUnsupported": "Untuk membagi halaman, PDF harus sudah dimuat sepenuhnya dan tidak dienkripsi."
 }

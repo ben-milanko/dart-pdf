@@ -359,5 +359,12 @@
   "editorMenuFormData": "Dados de formulário e comentários",
   "paletteTermsReduceFileSize": "comprimir;reduzir;diminuir tamanho;comprimir PDF",
   "paletteTermsAddText": "adicionar texto;digitar texto;caixa de texto",
-  "paletteTermsSignature": "assinar;desenhar assinatura;assinatura manuscrita"
+  "paletteTermsSignature": "assinar;desenhar assinatura;assinatura manuscrita",
+  "tiledPdfTitle": "Exportar PDF dividido em folhas",
+  "tiledPdfMargin": "Margens (mm)",
+  "tiledPdfOverlap": "Sobreposição (mm)",
+  "tiledPdfSheets": "Folhas: {count}",
+  "tiledPdfFlattened": "As anotações visíveis são incorporadas à cópia. O original continua editável.",
+  "tiledPdfInvalid": "Confira a escala, as margens e a sobreposição. Um desenho pode ocupar até 999 folhas.",
+  "tiledPdfSourceUnsupported": "Para dividir o desenho, o PDF deve estar totalmente carregado e sem criptografia."
 }
