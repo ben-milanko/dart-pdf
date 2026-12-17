@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:dart_pdf_editor/dart_pdf_editor.dart';
 import 'package:dart_pdf_editor_app/editor_screen.dart';
 import 'package:dart_pdf_editor_app/file_io.dart';
+import 'package:dart_pdf_editor_app/tiled_pdf_export.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:pdf_graphics/pdf_graphics.dart';
@@ -184,6 +185,12 @@ void main() {
     // (the width limits it: 2 x 277mm less one 10mm overlap, over 8.5in, is
     // 252%).
     expect(find.text('Sheets: 4 (2 across × 2 down) at 252%'), findsOneWidget);
+    // The preview draws the same plan the summary describes.
+    final preview = find.byKey(const ValueKey('tiled-pdf-preview'));
+    expect(preview, findsOneWidget);
+    final plan = tester.widget<TiledPdfPreview>(preview).plan!;
+    expect((plan.columns, plan.rows), (2, 2));
+    expect(tester.getSize(preview).height, lessThanOrEqualTo(220));
 
     final sheets = find.byKey(const ValueKey('tiled-pdf-sheets'));
     await tester.ensureVisible(sheets);

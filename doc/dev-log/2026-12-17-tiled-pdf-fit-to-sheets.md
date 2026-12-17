@@ -45,3 +45,26 @@ Tests: `print_composer_test.dart` ("plot tiles fit the largest print onto a
 sheet budget", "automatic orientation in scale mode needs the fewest
 sheets", and extra rejects) and `app/test/tiled_pdf_export_test.dart` (fit
 mode end to end).
+
+## Layout preview
+
+The dialog also previews the layout: `TiledPdfPreview` in
+`app/lib/tiled_pdf_export.dart` draws the page at the plan's scale, with
+each sheet's printable area outlined and numbered in print order (numbers
+are left off above 60 sheets). The overlap bands are shaded, and paper the
+plot leaves blank is grey. Invalid settings show the page without a grid.
+
+- Geometry comes from `PlotTilePlan.plotWidth`/`plotHeight`/`overlap` and
+  `sheetOffset(row, column)`, the same arithmetic as `_placement` in
+  assembled-poster coordinates. The print_composer test checks the two
+  against each other on every sheet of a real export.
+- The page is rendered **once** per dialog, at most 1200 px on its long
+  side or 4 MP. Off the web it is recorded on a throwaway
+  `PdfRenderWorker.startUncached`, as print preview does, and rasterised
+  here. Changing a setting only repaints the overlay.
+  `TiledPdfPreview.debugRenderWorkerEnabled` is turned off in
+  `app/test/flutter_test_config.dart`, like the print preview's flag.
+- The box's height follows the layout's aspect, up to 220pt, through
+  `ConstrainedBox` + `AspectRatio`. Don't use a `LayoutBuilder` there:
+  `AlertDialog` measures its content with `IntrinsicWidth`, and
+  `LayoutBuilder` throws on intrinsics.

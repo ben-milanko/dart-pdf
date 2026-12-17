@@ -43,9 +43,11 @@ class PlotTilePlan {
     required this.printableHeight,
     required this.scale,
     required this.landscape,
+    required double sourceWidth,
     required double sourceHeight,
     required PlotTileSettings settings,
-  })  : _sourceHeight = sourceHeight,
+  })  : _sourceWidth = sourceWidth,
+        _sourceHeight = sourceHeight,
         _settings = settings;
 
   final int columns;
@@ -56,10 +58,34 @@ class PlotTilePlan {
   final double printableHeight;
   final double scale;
   final bool landscape;
+  final double _sourceWidth;
   final double _sourceHeight;
   final PlotTileSettings _settings;
 
   int get pageCount => columns * rows;
+
+  /// The plot's printed width, in points: its displayed width at [scale].
+  double get plotWidth => _sourceWidth * scale;
+
+  /// The plot's printed height, in points.
+  double get plotHeight => _sourceHeight * scale;
+
+  /// How far neighbouring sheets repeat each other's edge, in points.
+  double get overlap => _settings.overlap;
+
+  /// Where sheet ([row], [column])'s printable area sits once the sheets are
+  /// assembled: its top-left corner in points from the plot's top-left, y
+  /// down. Each area is [printableWidth] x [printableHeight]; neighbours
+  /// share an [overlap]-wide band. For previews - [_placement] is the same
+  /// arithmetic in sheet coordinates.
+  ({double left, double top}) sheetOffset(int row, int column) {
+    RangeError.checkValidIndex(row, null, 'row', rows);
+    RangeError.checkValidIndex(column, null, 'column', columns);
+    return (
+      left: column * (printableWidth - overlap),
+      top: row * (printableHeight - overlap),
+    );
+  }
 
   PdfMatrix _placement(int row, int column) {
     final margin = _settings.margin;
@@ -153,6 +179,7 @@ PlotTilePlan planPlotTiles(
       printableHeight: height,
       scale: scale,
       landscape: landscape,
+      sourceWidth: source.width,
       sourceHeight: source.height,
       settings: settings,
     ));

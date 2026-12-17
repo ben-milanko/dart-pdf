@@ -433,6 +433,17 @@ void main() {
     }
     expect(positions[3].$2 - positions[0].$2,
         closeTo(plan.printableHeight - overlap, 1e-8));
+    // The preview geometry agrees with what each sheet actually draws: the
+    // plot's top-left lands sheetOffset() up and left of the clip corner.
+    expect((plan.plotWidth, plan.plotHeight), (1300, 1000));
+    expect(plan.overlap, overlap);
+    for (var i = 0; i < output.pageCount; i++) {
+      final offset = plan.sheetOffset(i ~/ plan.columns, i % plan.columns);
+      expect(positions[i].$1, closeTo(margin - offset.left, 1e-8));
+      expect(positions[i].$2 + 1000,
+          closeTo(plan.paperHeight - margin + offset.top, 1e-8));
+    }
+    expect(() => plan.sheetOffset(2, 0), throwsRangeError);
     expect(source.pageCount, 1);
     expect(source.page(0).mediaBox, const PdfRect(0, 0, 1300, 1000));
   });
