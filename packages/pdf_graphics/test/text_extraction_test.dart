@@ -570,6 +570,24 @@ void main() {
     expect(page.positionNear(313, 720), 4);
   });
 
+  test('Arabic mathematical symbols keep RTL order and glyph direction', () {
+    const visual = '\u{1EE00}\u{1EE01}';
+    final page = _textFromRuns([_glyphRun(visual, 100, 1.2)]);
+    expect(page.text, '\u{1EE01}\u{1EE00}');
+    expect(page.runs.map((run) => run.isRightToLeft), [true, true]);
+  });
+
+  test('mixed scripts retain bracket boundaries and neutral punctuation', () {
+    PdfPageText extract(String visual) =>
+        _textFromRuns([_glyphRun(visual, 100, visual.runes.length * 0.6)]);
+    expect(extract('abc [גבא] 123').text, 'abc [אבג] 123');
+    // U+2E55..U+2E5C are neutral, even with the older bidi tables.
+    for (var c = 0x2E55; c <= 0x2E5C; c++) {
+      final text = '${String.fromCharCode(c)}אבג ABC';
+      expect(pdfBidiIsolateForCopy(text), '\u2067$text\u2069');
+    }
+  });
+
   group('left-to-right fast path', () {
     // `_bidiLine` skips its per-glyph pass when no code unit on the line
     // could be right-to-left. These pin the one sub-U+0590 way a line turns
