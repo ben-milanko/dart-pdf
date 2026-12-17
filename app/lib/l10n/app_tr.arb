@@ -363,7 +363,12 @@
   "tiledPdfTitle": "Döşenmiş PDF’yi dışa aktar",
   "tiledPdfMargin": "Kenar boşlukları (mm)",
   "tiledPdfOverlap": "Bindirme (mm)",
-  "tiledPdfSheets": "Sayfa: {count}",
+  "tiledPdfSizeBy": "Boyut",
+  "tiledPdfSizeByScale": "Ölçek belirle",
+  "tiledPdfSizeBySheets": "Sayfa sayısına sığdır",
+  "tiledPdfSheetCount": "Sayfa sayısı",
+  "tiledPdfOrientationAuto": "En uygun",
+  "tiledPdfLayout": "Sayfa: {count} (yatayda {columns} × dikeyde {rows}), %{scale} ölçek",
   "tiledPdfFlattened": "Görünür işaretlemeler kopyaya gömülür. Asıl belge düzenlenebilir kalır.",
   "tiledPdfInvalid": "Ölçeği, kenar boşluklarını ve bindirmeyi kontrol edin. Bir çizim en fazla 999 sayfa olabilir.",
   "tiledPdfSourceUnsupported": "Döşeme için PDF tamamen yüklenmiş ve şifrelenmemiş olmalıdır."

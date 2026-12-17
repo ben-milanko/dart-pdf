@@ -2,6 +2,7 @@ import 'package:dart_pdf_editor/dart_pdf_editor.dart';
 import 'package:dart_pdf_printing/dart_pdf_printing.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
+import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'l10n/app_l10n.dart';
@@ -20,6 +21,8 @@ Future<PlotTileSettings?> showTiledPdfExportDialog(
       ),
     );
 
+enum _Orientation { auto, portrait, landscape }
+
 class _TiledPdfExportDialog extends StatefulWidget {
   const _TiledPdfExportDialog({
     required this.document,
@@ -36,8 +39,10 @@ class _TiledPdfExportDialog extends StatefulWidget {
 class _TiledPdfExportDialogState extends State<_TiledPdfExportDialog> {
   static const _pointsPerMm = 72 / 25.4;
   PrintPaperSize _paper = PrintPaperSize.a3;
-  bool _landscape = true;
+  _Orientation _orientation = _Orientation.auto;
+  bool _fitSheets = false;
   String _scale = '100';
+  String _sheets = '4';
   String _margin = '10';
   String _overlap = '10';
 
@@ -49,15 +54,29 @@ class _TiledPdfExportDialogState extends State<_TiledPdfExportDialog> {
     final l = appL10n(context);
     final print = DartPdfPrintingLocalizations.of(context) ??
         lookupDartPdfPrintingLocalizations(const Locale('en'));
-    final scale = _number(_scale);
+    final percent = NumberFormat.decimalPattern(
+      Localizations.localeOf(context).toString(),
+    )..maximumFractionDigits = 1;
+    // A sheet budget overrides the scale, so only the active field counts.
+    final scale = _fitSheets ? 100.0 : _number(_scale);
+    final sheets = _fitSheets ? int.tryParse(_sheets.trim()) : null;
     final margin = _number(_margin);
     final overlap = _number(_overlap);
-    final options = scale == null || margin == null || overlap == null
+    final options = scale == null ||
+            margin == null ||
+            overlap == null ||
+            (_fitSheets && sheets == null)
         ? null
         : PlotTileSettings(
             paperSize: _paper,
-            landscape: _landscape,
+            landscape: switch (_orientation) {
+              // The plan picks whichever orientation suits the plot.
+              _Orientation.auto => null,
+              _Orientation.portrait => false,
+              _Orientation.landscape => true,
+            },
             scale: scale / 100,
+            sheets: sheets,
             margin: margin * _pointsPerMm,
             overlap: overlap * _pointsPerMm,
           );
@@ -75,14 +94,16 @@ class _TiledPdfExportDialogState extends State<_TiledPdfExportDialog> {
       String key,
       String label,
       String value,
-      ValueChanged<String> update,
-    ) =>
+      ValueChanged<String> update, {
+      bool decimal = true,
+    }) =>
         TextFormField(
           key: ValueKey(key),
           initialValue: value,
-          keyboardType: const TextInputType.numberWithOptions(decimal: true),
+          keyboardType: TextInputType.numberWithOptions(decimal: decimal),
           inputFormatters: [
-            FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]')),
+            FilteringTextInputFormatter.allow(
+                decimal ? RegExp(r'[0-9.,]') : RegExp('[0-9]')),
           ],
           contextMenuBuilder: pdfTextContextMenu,
           decoration: InputDecoration(labelText: label, isDense: true),
@@ -101,6 +122,25 @@ class _TiledPdfExportDialogState extends State<_TiledPdfExportDialog> {
           children: [
             Text(l.editorPageNumber(widget.pageIndex + 1)),
             const SizedBox(height: 12),
+            PdfDropdown<bool>(
+              key: const ValueKey('tiled-pdf-size-mode'),
+              value: _fitSheets,
+              isExpanded: true,
+              decoration: InputDecoration(labelText: l.tiledPdfSizeBy),
+              items: [
+                PdfDropdownItem(value: false, label: l.tiledPdfSizeByScale),
+                PdfDropdownItem(value: true, label: l.tiledPdfSizeBySheets),
+              ],
+              onChanged: (value) => setState(() => _fitSheets = value),
+            ),
+            const SizedBox(height: 12),
+            if (_fitSheets)
+              numberField('tiled-pdf-sheets', l.tiledPdfSheetCount, _sheets,
+                  (value) => _sheets = value, decimal: false)
+            else
+              numberField('tiled-pdf-scale', print.printOptionsScalePercent,
+                  _scale, (value) => _scale = value),
+            const SizedBox(height: 12),
             PdfDropdown<PrintPaperSize>(
               key: const ValueKey('tiled-pdf-paper'),
               value: _paper,
@@ -114,24 +154,25 @@ class _TiledPdfExportDialogState extends State<_TiledPdfExportDialog> {
               onChanged: (value) => setState(() => _paper = value),
             ),
             const SizedBox(height: 12),
-            PdfDropdown<bool>(
+            PdfDropdown<_Orientation>(
               key: const ValueKey('tiled-pdf-orientation'),
-              value: _landscape,
+              value: _orientation,
               isExpanded: true,
               decoration: InputDecoration(
                 labelText: print.printOptionsOrientation,
               ),
               items: [
                 PdfDropdownItem(
-                    value: false, label: print.printOptionsPortrait),
+                    value: _Orientation.auto, label: l.tiledPdfOrientationAuto),
                 PdfDropdownItem(
-                    value: true, label: print.printOptionsLandscape),
+                    value: _Orientation.portrait,
+                    label: print.printOptionsPortrait),
+                PdfDropdownItem(
+                    value: _Orientation.landscape,
+                    label: print.printOptionsLandscape),
               ],
-              onChanged: (value) => setState(() => _landscape = value),
+              onChanged: (value) => setState(() => _orientation = value),
             ),
-            const SizedBox(height: 12),
-            numberField('tiled-pdf-scale', print.printOptionsScalePercent,
-                _scale, (value) => _scale = value),
             const SizedBox(height: 12),
             numberField('tiled-pdf-margin', l.tiledPdfMargin, _margin,
                 (value) => _margin = value),
@@ -144,7 +185,12 @@ class _TiledPdfExportDialogState extends State<_TiledPdfExportDialog> {
               child: Text(
                 plan == null
                     ? l.tiledPdfInvalid
-                    : l.tiledPdfSheets(plan.pageCount),
+                    : l.tiledPdfLayout(
+                        plan.pageCount,
+                        plan.columns,
+                        plan.rows,
+                        percent.format(plan.scale * 100),
+                      ),
                 key: const ValueKey('tiled-pdf-sheet-count'),
               ),
             ),

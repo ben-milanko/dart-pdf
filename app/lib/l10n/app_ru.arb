@@ -363,7 +363,12 @@
   "tiledPdfTitle": "Экспортировать PDF по листам",
   "tiledPdfMargin": "Поля (мм)",
   "tiledPdfOverlap": "Перекрытие (мм)",
-  "tiledPdfSheets": "Листов: {count}",
+  "tiledPdfSizeBy": "Размер",
+  "tiledPdfSizeByScale": "Задать масштаб",
+  "tiledPdfSizeBySheets": "Уместить на заданное число листов",
+  "tiledPdfSheetCount": "Число листов",
+  "tiledPdfOrientationAuto": "Автоматически",
+  "tiledPdfLayout": "Листов: {count} ({columns} по ширине × {rows} по высоте), масштаб {scale}%",
   "tiledPdfFlattened": "Видимые пометки встраиваются в копию. Оригинал остаётся доступным для редактирования.",
   "tiledPdfInvalid": "Проверьте масштаб, поля и перекрытие. Чертёж может занимать не более 999 листов.",
   "tiledPdfSourceUnsupported": "Для разбиения нужен полностью загруженный и незашифрованный PDF."

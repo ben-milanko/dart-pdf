@@ -363,7 +363,12 @@
   "tiledPdfTitle": "Ekspor PDF dalam ubin",
   "tiledPdfMargin": "Margin (mm)",
   "tiledPdfOverlap": "Tumpang tindih (mm)",
-  "tiledPdfSheets": "Lembar: {count}",
+  "tiledPdfSizeBy": "Ukuran",
+  "tiledPdfSizeByScale": "Tetapkan skala",
+  "tiledPdfSizeBySheets": "Sesuaikan dengan jumlah lembar",
+  "tiledPdfSheetCount": "Jumlah lembar",
+  "tiledPdfOrientationAuto": "Paling pas",
+  "tiledPdfLayout": "Lembar: {count} ({columns} melintang × {rows} menurun) pada {scale}%",
   "tiledPdfFlattened": "Anotasi yang terlihat menyatu dengan salinan. Dokumen asli tetap dapat diedit.",
   "tiledPdfInvalid": "Periksa skala, margin, dan tumpang tindih. Satu gambar dapat memakai hingga 999 lembar.",
   "tiledPdfSourceUnsupported": "Untuk membagi halaman, PDF harus sudah dimuat sepenuhnya dan tidak dienkripsi."

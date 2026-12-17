@@ -1445,8 +1445,23 @@ class AppLocalizationsRu extends AppLocalizations {
   String get tiledPdfOverlap => 'Перекрытие (мм)';
 
   @override
-  String tiledPdfSheets(int count) {
-    return 'Листов: $count';
+  String get tiledPdfSizeBy => 'Размер';
+
+  @override
+  String get tiledPdfSizeByScale => 'Задать масштаб';
+
+  @override
+  String get tiledPdfSizeBySheets => 'Уместить на заданное число листов';
+
+  @override
+  String get tiledPdfSheetCount => 'Число листов';
+
+  @override
+  String get tiledPdfOrientationAuto => 'Автоматически';
+
+  @override
+  String tiledPdfLayout(int count, int columns, int rows, String scale) {
+    return 'Листов: $count ($columns по ширине × $rows по высоте), масштаб $scale%';
   }
 
   @override

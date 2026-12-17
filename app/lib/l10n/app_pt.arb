@@ -363,7 +363,12 @@
   "tiledPdfTitle": "Exportar PDF dividido em folhas",
   "tiledPdfMargin": "Margens (mm)",
   "tiledPdfOverlap": "Sobreposição (mm)",
-  "tiledPdfSheets": "Folhas: {count}",
+  "tiledPdfSizeBy": "Tamanho",
+  "tiledPdfSizeByScale": "Definir uma escala",
+  "tiledPdfSizeBySheets": "Ajustar a um número de folhas",
+  "tiledPdfSheetCount": "Número de folhas",
+  "tiledPdfOrientationAuto": "Melhor ajuste",
+  "tiledPdfLayout": "Folhas: {count} ({columns} na largura × {rows} na altura) a {scale}%",
   "tiledPdfFlattened": "As anotações visíveis são incorporadas à cópia. O original continua editável.",
   "tiledPdfInvalid": "Confira a escala, as margens e a sobreposição. Um desenho pode ocupar até 999 folhas.",
   "tiledPdfSourceUnsupported": "Para dividir o desenho, o PDF deve estar totalmente carregado e sem criptografia."

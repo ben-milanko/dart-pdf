@@ -363,7 +363,12 @@
   "tiledPdfTitle": "टाइलों वाला PDF निर्यात करें",
   "tiledPdfMargin": "हाशिये (मिमी)",
   "tiledPdfOverlap": "ओवरलैप (मिमी)",
-  "tiledPdfSheets": "शीटें: {count}",
+  "tiledPdfSizeBy": "आकार",
+  "tiledPdfSizeByScale": "स्केल तय करें",
+  "tiledPdfSizeBySheets": "शीटों की संख्या में फ़िट करें",
+  "tiledPdfSheetCount": "शीटों की संख्या",
+  "tiledPdfOrientationAuto": "सबसे उपयुक्त",
+  "tiledPdfLayout": "शीटें: {count} ({columns} चौड़ाई में × {rows} ऊँचाई में), {scale}% पर",
   "tiledPdfFlattened": "दिखाई देने वाले चिह्न कॉपी में स्थायी रूप से जुड़ जाते हैं। मूल फ़ाइल संपादन योग्य रहती है।",
   "tiledPdfInvalid": "स्केल, हाशिये और ओवरलैप जाँचें। एक प्लॉट में अधिकतम 999 शीटें हो सकती हैं।",
   "tiledPdfSourceUnsupported": "टाइलों में बाँटने के लिए PDF पूरी तरह लोड और एन्क्रिप्शन से मुक्त होनी चाहिए।"

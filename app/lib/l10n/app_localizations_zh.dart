@@ -1377,8 +1377,23 @@ class AppLocalizationsZh extends AppLocalizations {
   String get tiledPdfOverlap => '重叠（毫米）';
 
   @override
-  String tiledPdfSheets(int count) {
-    return '张数：$count';
+  String get tiledPdfSizeBy => '大小';
+
+  @override
+  String get tiledPdfSizeByScale => '设置比例';
+
+  @override
+  String get tiledPdfSizeBySheets => '适合指定张数';
+
+  @override
+  String get tiledPdfSheetCount => '张数';
+
+  @override
+  String get tiledPdfOrientationAuto => '自动';
+
+  @override
+  String tiledPdfLayout(int count, int columns, int rows, String scale) {
+    return '张数：$count（横 $columns × 纵 $rows），比例 $scale%';
   }
 
   @override
@@ -2763,8 +2778,23 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get tiledPdfOverlap => '重疊（毫米）';
 
   @override
-  String tiledPdfSheets(int count) {
-    return '張數：$count';
+  String get tiledPdfSizeBy => '大小';
+
+  @override
+  String get tiledPdfSizeByScale => '設定比例';
+
+  @override
+  String get tiledPdfSizeBySheets => '符合指定張數';
+
+  @override
+  String get tiledPdfSheetCount => '張數';
+
+  @override
+  String get tiledPdfOrientationAuto => '自動';
+
+  @override
+  String tiledPdfLayout(int count, int columns, int rows, String scale) {
+    return '張數：$count（橫 $columns × 縱 $rows），比例 $scale%';
   }
 
   @override

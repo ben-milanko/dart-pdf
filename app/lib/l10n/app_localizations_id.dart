@@ -1424,8 +1424,23 @@ class AppLocalizationsId extends AppLocalizations {
   String get tiledPdfOverlap => 'Tumpang tindih (mm)';
 
   @override
-  String tiledPdfSheets(int count) {
-    return 'Lembar: $count';
+  String get tiledPdfSizeBy => 'Ukuran';
+
+  @override
+  String get tiledPdfSizeByScale => 'Tetapkan skala';
+
+  @override
+  String get tiledPdfSizeBySheets => 'Sesuaikan dengan jumlah lembar';
+
+  @override
+  String get tiledPdfSheetCount => 'Jumlah lembar';
+
+  @override
+  String get tiledPdfOrientationAuto => 'Paling pas';
+
+  @override
+  String tiledPdfLayout(int count, int columns, int rows, String scale) {
+    return 'Lembar: $count ($columns melintang × $rows menurun) pada $scale%';
   }
 
   @override

@@ -363,7 +363,12 @@
   "tiledPdfTitle": "ส่งออก PDF แบบแบ่งแผ่น",
   "tiledPdfMargin": "ระยะขอบ (มม.)",
   "tiledPdfOverlap": "ระยะซ้อนทับ (มม.)",
-  "tiledPdfSheets": "จำนวนแผ่น: {count}",
+  "tiledPdfSizeBy": "ขนาด",
+  "tiledPdfSizeByScale": "กำหนดมาตราส่วน",
+  "tiledPdfSizeBySheets": "พอดีกับจำนวนแผ่น",
+  "tiledPdfSheetCount": "จำนวนแผ่น",
+  "tiledPdfOrientationAuto": "พอดีที่สุด",
+  "tiledPdfLayout": "จำนวนแผ่น: {count} (แนวนอน {columns} × แนวตั้ง {rows}) ที่ {scale}%",
   "tiledPdfFlattened": "คำอธิบายประกอบที่มองเห็นจะถูกรวมเข้ากับสำเนา ต้นฉบับยังแก้ไขได้",
   "tiledPdfInvalid": "ตรวจสอบมาตราส่วน ระยะขอบ และระยะซ้อนทับ แบบหนึ่งใช้ได้สูงสุด 999 แผ่น",
   "tiledPdfSourceUnsupported": "การแบ่งแผ่นต้องใช้ PDF ที่โหลดเสร็จแล้วและไม่ได้เข้ารหัส"

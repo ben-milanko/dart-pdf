@@ -1443,8 +1443,23 @@ class AppLocalizationsAr extends AppLocalizations {
   String get tiledPdfOverlap => 'التداخل (مم)';
 
   @override
-  String tiledPdfSheets(int count) {
-    return 'الأوراق: $count';
+  String get tiledPdfSizeBy => 'الحجم';
+
+  @override
+  String get tiledPdfSizeByScale => 'تحديد مقياس';
+
+  @override
+  String get tiledPdfSizeBySheets => 'ملاءمة لعدد من الأوراق';
+
+  @override
+  String get tiledPdfSheetCount => 'عدد الأوراق';
+
+  @override
+  String get tiledPdfOrientationAuto => 'الأنسب';
+
+  @override
+  String tiledPdfLayout(int count, int columns, int rows, String scale) {
+    return 'الأوراق: $count ($columns عرضًا × $rows طولًا) بمقياس $scale%';
   }
 
   @override

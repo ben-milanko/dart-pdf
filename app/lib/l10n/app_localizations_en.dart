@@ -1417,8 +1417,23 @@ class AppLocalizationsEn extends AppLocalizations {
   String get tiledPdfOverlap => 'Overlap (mm)';
 
   @override
-  String tiledPdfSheets(int count) {
-    return 'Sheets: $count';
+  String get tiledPdfSizeBy => 'Size';
+
+  @override
+  String get tiledPdfSizeByScale => 'Set a scale';
+
+  @override
+  String get tiledPdfSizeBySheets => 'Fit to a number of sheets';
+
+  @override
+  String get tiledPdfSheetCount => 'Number of sheets';
+
+  @override
+  String get tiledPdfOrientationAuto => 'Best fit';
+
+  @override
+  String tiledPdfLayout(int count, int columns, int rows, String scale) {
+    return 'Sheets: $count ($columns across × $rows down) at $scale%';
   }
 
   @override
@@ -2845,8 +2860,23 @@ class AppLocalizationsEnAu extends AppLocalizationsEn {
   String get tiledPdfOverlap => 'Overlap (mm)';
 
   @override
-  String tiledPdfSheets(int count) {
-    return 'Sheets: $count';
+  String get tiledPdfSizeBy => 'Size';
+
+  @override
+  String get tiledPdfSizeByScale => 'Set a scale';
+
+  @override
+  String get tiledPdfSizeBySheets => 'Fit to a number of sheets';
+
+  @override
+  String get tiledPdfSheetCount => 'Number of sheets';
+
+  @override
+  String get tiledPdfOrientationAuto => 'Best fit';
+
+  @override
+  String tiledPdfLayout(int count, int columns, int rows, String scale) {
+    return 'Sheets: $count ($columns across × $rows down) at $scale%';
   }
 
   @override
@@ -4273,8 +4303,23 @@ class AppLocalizationsEnGb extends AppLocalizationsEn {
   String get tiledPdfOverlap => 'Overlap (mm)';
 
   @override
-  String tiledPdfSheets(int count) {
-    return 'Sheets: $count';
+  String get tiledPdfSizeBy => 'Size';
+
+  @override
+  String get tiledPdfSizeByScale => 'Set a scale';
+
+  @override
+  String get tiledPdfSizeBySheets => 'Fit to a number of sheets';
+
+  @override
+  String get tiledPdfSheetCount => 'Number of sheets';
+
+  @override
+  String get tiledPdfOrientationAuto => 'Best fit';
+
+  @override
+  String tiledPdfLayout(int count, int columns, int rows, String scale) {
+    return 'Sheets: $count ($columns across × $rows down) at $scale%';
   }
 
   @override

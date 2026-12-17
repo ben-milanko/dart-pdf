@@ -2311,11 +2311,41 @@ abstract class AppLocalizations {
   /// **'Overlap (mm)'**
   String get tiledPdfOverlap;
 
-  /// Live number of output sheets for the selected tiled PDF settings.
+  /// Label for choosing how the tiled plot is sized: by a scale, or by fitting it to a number of sheets.
   ///
   /// In en, this message translates to:
-  /// **'Sheets: {count}'**
-  String tiledPdfSheets(int count);
+  /// **'Size'**
+  String get tiledPdfSizeBy;
+
+  /// Sizing option: the user types a scale percentage.
+  ///
+  /// In en, this message translates to:
+  /// **'Set a scale'**
+  String get tiledPdfSizeByScale;
+
+  /// Sizing option: the plot is enlarged or reduced to fill at most the given number of sheets.
+  ///
+  /// In en, this message translates to:
+  /// **'Fit to a number of sheets'**
+  String get tiledPdfSizeBySheets;
+
+  /// Field for the most sheets the tiled plot may use.
+  ///
+  /// In en, this message translates to:
+  /// **'Number of sheets'**
+  String get tiledPdfSheetCount;
+
+  /// Orientation option that lets the app choose portrait or landscape, whichever prints the plot larger or on fewer sheets.
+  ///
+  /// In en, this message translates to:
+  /// **'Best fit'**
+  String get tiledPdfOrientationAuto;
+
+  /// Live summary of the tiled PDF layout: total sheets, the grid of sheets across and down, and the resulting scale percentage (already formatted).
+  ///
+  /// In en, this message translates to:
+  /// **'Sheets: {count} ({columns} across × {rows} down) at {scale}%'**
+  String tiledPdfLayout(int count, int columns, int rows, String scale);
 
   /// Warning that visible markup becomes ordinary content in the copy, with the editable source retained.
   ///
