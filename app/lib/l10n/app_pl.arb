@@ -363,7 +363,12 @@
   "tiledPdfTitle": "Eksportuj PDF podzielony na arkusze",
   "tiledPdfMargin": "Marginesy (mm)",
   "tiledPdfOverlap": "Zakładka (mm)",
-  "tiledPdfSheets": "Arkusze: {count}",
+  "tiledPdfSizeBy": "Rozmiar",
+  "tiledPdfSizeByScale": "Ustaw skalę",
+  "tiledPdfSizeBySheets": "Dopasuj do liczby arkuszy",
+  "tiledPdfSheetCount": "Liczba arkuszy",
+  "tiledPdfOrientationAuto": "Najlepsze dopasowanie",
+  "tiledPdfLayout": "Arkusze: {count} ({columns} w poziomie × {rows} w pionie), skala {scale}%",
   "tiledPdfFlattened": "Widoczne adnotacje zostaną wtopione w kopię. Oryginał pozostanie edytowalny.",
   "tiledPdfInvalid": "Sprawdź skalę, marginesy i zakładkę. Rysunek może zajmować najwyżej 999 arkuszy.",
   "tiledPdfSourceUnsupported": "Do podziału potrzebny jest w pełni wczytany, niezaszyfrowany PDF."

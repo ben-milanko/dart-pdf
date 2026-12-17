@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:dart_pdf_editor/dart_pdf_editor.dart';
 import 'package:dart_pdf_editor_app/editor_screen.dart';
 import 'package:dart_pdf_editor_app/file_io.dart';
+import 'package:dart_pdf_editor_app/tiled_pdf_export.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:pdf_graphics/pdf_graphics.dart';
@@ -23,6 +24,12 @@ Future<void> _openTool(WidgetTester tester) async {
   await tester.tap(find.byTooltip('DartPDF menu'));
   await tester.pumpAndSettle();
   await _tapKey(tester, 'menu-export-tiled-pdf');
+}
+
+Future<void> _pick(WidgetTester tester, String key, String label) async {
+  await _tapKey(tester, key);
+  await tester.tap(find.text(label).last);
+  await tester.pumpAndSettle();
 }
 
 PdfEditorView _active(WidgetTester tester) =>
@@ -51,23 +58,22 @@ void main() {
     ));
     await tester.pumpAndSettle();
     await _openTool(tester);
-    expect(find.text('Sheets: 2'), findsOneWidget);
+    // Best fit picks portrait: a letter page fits one A3 sheet at 100%.
+    expect(find.text('Sheets: 1 (1 across × 1 down) at 100%'), findsOneWidget);
     expect(
         find.textContaining('Visible markups are flattened'), findsOneWidget);
 
-    await _tapKey(tester, 'tiled-pdf-paper');
-    await tester.tap(find.text('A4').last);
-    await tester.pumpAndSettle();
-    expect(find.text('Sheets: 2'), findsOneWidget);
-    await _tapKey(tester, 'tiled-pdf-orientation');
-    await tester.tap(find.text('Portrait').last);
-    await tester.pumpAndSettle();
-    expect(find.text('Sheets: 4'), findsOneWidget);
+    await _pick(tester, 'tiled-pdf-orientation', 'Landscape');
+    expect(find.text('Sheets: 2 (1 across × 2 down) at 100%'), findsOneWidget);
+    await _pick(tester, 'tiled-pdf-paper', 'A4');
+    expect(find.text('Sheets: 2 (1 across × 2 down) at 100%'), findsOneWidget);
+    await _pick(tester, 'tiled-pdf-orientation', 'Portrait');
+    expect(find.text('Sheets: 4 (2 across × 2 down) at 100%'), findsOneWidget);
     final scale = find.byKey(const ValueKey('tiled-pdf-scale'));
     await tester.ensureVisible(scale);
     await tester.enterText(scale, '50');
     await tester.pumpAndSettle();
-    expect(find.text('Sheets: 1'), findsOneWidget);
+    expect(find.text('Sheets: 1 (1 across × 1 down) at 50%'), findsOneWidget);
     final overlap = find.byKey(const ValueKey('tiled-pdf-overlap'));
     await tester.ensureVisible(overlap);
     await tester.enterText(overlap, '999');
@@ -156,5 +162,61 @@ void main() {
     expect(_tab('Plot.pdf'), findsOneWidget);
     expect(_tab('Tiled.pdf'), findsOneWidget);
     expect(_active(tester).documentId, savedPath);
+  });
+
+  testWidgets('fit to sheets sizes the plot to the sheet budget and exports it',
+      (tester) async {
+    final saved = Completer<PdfDocument>();
+    await tester.pumpWidget(MaterialApp(
+      home: EditorScreen(
+        prefs: prefs,
+        initialDocument: (bytes: buildMultiPagePdf(1), title: 'Plot.pdf'),
+        saveDocumentAs: (_, bytes, suggestedName) async {
+          saved.complete(PdfDocument.open(bytes));
+          return SaveResult.saved('/tmp/$suggestedName');
+        },
+      ),
+    ));
+    await tester.pumpAndSettle();
+    await _openTool(tester);
+    await _pick(tester, 'tiled-pdf-size-mode', 'Fit to a number of sheets');
+    expect(find.byKey(const ValueKey('tiled-pdf-scale')), findsNothing);
+    // Four A3 sheets: a portrait 2 x 2 grid prints a letter page largest
+    // (the width limits it: 2 x 277mm less one 10mm overlap, over 8.5in, is
+    // 252%).
+    expect(find.text('Sheets: 4 (2 across × 2 down) at 252%'), findsOneWidget);
+    // The preview draws the same plan the summary describes.
+    final preview = find.byKey(const ValueKey('tiled-pdf-preview'));
+    expect(preview, findsOneWidget);
+    final plan = tester.widget<TiledPdfPreview>(preview).plan!;
+    expect((plan.columns, plan.rows), (2, 2));
+    expect(tester.getSize(preview).height, lessThanOrEqualTo(220));
+
+    final sheets = find.byKey(const ValueKey('tiled-pdf-sheets'));
+    await tester.ensureVisible(sheets);
+    await tester.enterText(sheets, '2');
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Sheets: 2 ('), findsOneWidget);
+    await tester.enterText(sheets, '0');
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Check the scale'), findsOneWidget);
+    await tester.enterText(sheets, '2');
+    await tester.pumpAndSettle();
+
+    final confirm = find.byKey(const ValueKey('tiled-pdf-export-confirm'));
+    await tester.ensureVisible(confirm);
+    await tester.pumpAndSettle();
+    await tester.tap(confirm);
+    for (var i = 0; i < 80 && !saved.isCompleted; i++) {
+      await tester.pump();
+      await tester.runAsync(() => Future<void>.delayed(
+            const Duration(milliseconds: 25),
+          ));
+    }
+    expect(saved.isCompleted, isTrue);
+    final output = await saved.future;
+    await tester.pumpAndSettle();
+    expect(output.pageCount, 2);
+    expect(PdfTextExtractor.extract(output, 0).text, contains('Page'));
   });
 }

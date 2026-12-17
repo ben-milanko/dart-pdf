@@ -433,6 +433,17 @@ void main() {
     }
     expect(positions[3].$2 - positions[0].$2,
         closeTo(plan.printableHeight - overlap, 1e-8));
+    // The preview geometry agrees with what each sheet actually draws: the
+    // plot's top-left lands sheetOffset() up and left of the clip corner.
+    expect((plan.plotWidth, plan.plotHeight), (1300, 1000));
+    expect(plan.overlap, overlap);
+    for (var i = 0; i < output.pageCount; i++) {
+      final offset = plan.sheetOffset(i ~/ plan.columns, i % plan.columns);
+      expect(positions[i].$1, closeTo(margin - offset.left, 1e-8));
+      expect(positions[i].$2 + 1000,
+          closeTo(plan.paperHeight - margin + offset.top, 1e-8));
+    }
+    expect(() => plan.sheetOffset(2, 0), throwsRangeError);
     expect(source.pageCount, 1);
     expect(source.page(0).mediaBox, const PdfRect(0, 0, 1300, 1000));
   });
@@ -487,6 +498,74 @@ void main() {
     expect(printed, contains('Print only'));
   });
 
+  test('plot tiles fit the largest print onto a sheet budget', () {
+    // A3 is 841.89 x 1190.55 pt; with no margin or overlap a landscape
+    // sheet is 1190.55 wide.
+    const a3Long = 420 * 72 / 25.4;
+    const a3Short = 297 * 72 / 25.4;
+    final square = _fixture(box: const PdfRect(0, 0, 1000, 1000));
+    final four = planPlotTiles(
+        square, 0, const PlotTileSettings(sheets: 4, landscape: null));
+    expect(four.pageCount, 4);
+    expect((four.columns, four.rows), (2, 2));
+    // 2 x 2 portrait is 1683.8 x 2381.1, so the square is 1683.8 wide;
+    // landscape gives the same 2381.1 x 1683.8 bound - the tie keeps
+    // landscape, the default.
+    expect(four.scale, closeTo(2 * a3Short / 1000, 1e-6));
+    expect(four.landscape, isTrue);
+
+    // A long strip: four sheets in a row beat any grid, and the automatic
+    // orientation picks landscape because its long side runs along the plot.
+    final strip = _fixture(box: const PdfRect(0, 0, 4000, 500));
+    final row = planPlotTiles(
+        strip, 0, const PlotTileSettings(sheets: 4, landscape: null));
+    expect((row.columns, row.rows, row.landscape), (4, 1, true));
+    expect(row.scale, closeTo(4 * a3Long / 4000, 1e-6));
+    final portrait = planPlotTiles(
+        strip, 0, const PlotTileSettings(sheets: 4, landscape: false));
+    expect((portrait.columns, portrait.rows), (4, 1));
+    expect(portrait.scale, lessThan(row.scale));
+
+    // Overlap and margins come out of each sheet before the fit.
+    const margin = 10.0;
+    const overlap = 20.0;
+    final overlapped = planPlotTiles(strip, 0,
+        const PlotTileSettings(sheets: 4, margin: margin, overlap: overlap));
+    final usable = a3Long - 2 * margin;
+    expect(overlapped.columns, 4);
+    expect(overlapped.scale, closeTo((4 * usable - 3 * overlap) / 4000, 1e-6));
+
+    // A budget that the plot does not need is not spent: a 3-sheet budget
+    // on a square only uses a single row or column's worth.
+    final three = planPlotTiles(
+        square, 0, const PlotTileSettings(sheets: 3, landscape: null));
+    expect(three.pageCount, lessThanOrEqualTo(3));
+    expect(three.scale, greaterThan(a3Short / 1000));
+
+    // Fitting scales down too, and the output really lands on the sheets.
+    final big = _fixture(box: const PdfRect(0, 0, 9000, 3000));
+    const settings = PlotTileSettings(sheets: 2, landscape: null);
+    final plan = planPlotTiles(big, 0, settings);
+    expect(plan.pageCount, 2);
+    expect(plan.scale, lessThan(1));
+    final output = PdfDocument.open(prepareTiledPlotPdf(big, 0, settings));
+    expect(output.pageCount, 2);
+    expect(output.page(0).mediaBox.width, closeTo(a3Long, 1e-8));
+    final cm = String.fromCharCodes(output.page(0).contentBytes())
+        .split('\n')
+        .singleWhere((line) => line.endsWith(' cm'));
+    expect(double.parse(cm.split(' ').first), closeTo(plan.scale, 1e-9));
+  });
+
+  test('automatic orientation in scale mode needs the fewest sheets', () {
+    final tall = _fixture(box: const PdfRect(0, 0, 800, 1150));
+    final landscape = planPlotTiles(tall, 0, const PlotTileSettings());
+    expect(landscape.pageCount, 2);
+    final auto =
+        planPlotTiles(tall, 0, const PlotTileSettings(landscape: null));
+    expect((auto.pageCount, auto.landscape, auto.scale), (1, false, 1));
+  });
+
   test('plot planning rejects unreasonable inputs before reading artwork', () {
     final source = _fixture();
     for (final options in [
@@ -497,6 +576,9 @@ void main() {
       const PlotTileSettings(scale: 0),
       const PlotTileSettings(scale: double.nan),
       const PlotTileSettings(scale: 1000),
+      const PlotTileSettings(sheets: 0),
+      const PlotTileSettings(sheets: 1000),
+      const PlotTileSettings(sheets: 4, overlap: 999, landscape: null),
     ]) {
       expect(() => planPlotTiles(source, 0, options), throwsArgumentError);
     }

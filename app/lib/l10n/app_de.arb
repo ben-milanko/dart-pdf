@@ -363,7 +363,12 @@
   "tiledPdfTitle": "Gekachelte PDF exportieren",
   "tiledPdfMargin": "Ränder (mm)",
   "tiledPdfOverlap": "Überlappung (mm)",
-  "tiledPdfSheets": "Blätter: {count}",
+  "tiledPdfSizeBy": "Größe",
+  "tiledPdfSizeByScale": "Maßstab festlegen",
+  "tiledPdfSizeBySheets": "An Blattanzahl anpassen",
+  "tiledPdfSheetCount": "Anzahl der Blätter",
+  "tiledPdfOrientationAuto": "Automatisch",
+  "tiledPdfLayout": "Blätter: {count} ({columns} nebeneinander × {rows} untereinander) bei {scale} %",
   "tiledPdfFlattened": "Sichtbare Markierungen werden in die Kopie eingebettet. Das Original bleibt bearbeitbar.",
   "tiledPdfInvalid": "Prüfen Sie Maßstab, Ränder und Überlappung. Eine Zeichnung darf höchstens 999 Blätter belegen.",
   "tiledPdfSourceUnsupported": "Zum Kacheln muss die PDF vollständig geladen und unverschlüsselt sein."

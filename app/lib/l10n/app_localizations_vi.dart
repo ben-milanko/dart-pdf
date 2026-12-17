@@ -1421,8 +1421,23 @@ class AppLocalizationsVi extends AppLocalizations {
   String get tiledPdfOverlap => 'Phần chồng lấn (mm)';
 
   @override
-  String tiledPdfSheets(int count) {
-    return 'Số tờ: $count';
+  String get tiledPdfSizeBy => 'Kích thước';
+
+  @override
+  String get tiledPdfSizeByScale => 'Đặt tỷ lệ';
+
+  @override
+  String get tiledPdfSizeBySheets => 'Vừa với số tờ';
+
+  @override
+  String get tiledPdfSheetCount => 'Số tờ';
+
+  @override
+  String get tiledPdfOrientationAuto => 'Phù hợp nhất';
+
+  @override
+  String tiledPdfLayout(int count, int columns, int rows, String scale) {
+    return 'Số tờ: $count ($columns ngang × $rows dọc) ở $scale%';
   }
 
   @override

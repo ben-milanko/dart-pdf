@@ -1435,8 +1435,23 @@ class AppLocalizationsNl extends AppLocalizations {
   String get tiledPdfOverlap => 'Overlap (mm)';
 
   @override
-  String tiledPdfSheets(int count) {
-    return 'Vellen: $count';
+  String get tiledPdfSizeBy => 'Grootte';
+
+  @override
+  String get tiledPdfSizeByScale => 'Schaal instellen';
+
+  @override
+  String get tiledPdfSizeBySheets => 'Passend maken op aantal vellen';
+
+  @override
+  String get tiledPdfSheetCount => 'Aantal vellen';
+
+  @override
+  String get tiledPdfOrientationAuto => 'Beste pasvorm';
+
+  @override
+  String tiledPdfLayout(int count, int columns, int rows, String scale) {
+    return 'Vellen: $count ($columns breed × $rows hoog) op $scale%';
   }
 
   @override

@@ -363,7 +363,12 @@
   "tiledPdfTitle": "Експортувати PDF по аркушах",
   "tiledPdfMargin": "Поля (мм)",
   "tiledPdfOverlap": "Перекриття (мм)",
-  "tiledPdfSheets": "Аркушів: {count}",
+  "tiledPdfSizeBy": "Розмір",
+  "tiledPdfSizeByScale": "Задати масштаб",
+  "tiledPdfSizeBySheets": "Умістити на задану кількість аркушів",
+  "tiledPdfSheetCount": "Кількість аркушів",
+  "tiledPdfOrientationAuto": "Автоматично",
+  "tiledPdfLayout": "Аркушів: {count} ({columns} по ширині × {rows} по висоті), масштаб {scale}%",
   "tiledPdfFlattened": "Видимі позначки вбудовуються в копію. Оригінал можна й надалі редагувати.",
   "tiledPdfInvalid": "Перевірте масштаб, поля й перекриття. Креслення може займати не більш як 999 аркушів.",
   "tiledPdfSourceUnsupported": "Для поділу потрібен повністю завантажений і незашифрований PDF."

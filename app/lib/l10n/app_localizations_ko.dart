@@ -1387,8 +1387,23 @@ class AppLocalizationsKo extends AppLocalizations {
   String get tiledPdfOverlap => '겹침(mm)';
 
   @override
-  String tiledPdfSheets(int count) {
-    return '용지: $count장';
+  String get tiledPdfSizeBy => '크기';
+
+  @override
+  String get tiledPdfSizeByScale => '배율 지정';
+
+  @override
+  String get tiledPdfSizeBySheets => '용지 수에 맞추기';
+
+  @override
+  String get tiledPdfSheetCount => '용지 수';
+
+  @override
+  String get tiledPdfOrientationAuto => '자동';
+
+  @override
+  String tiledPdfLayout(int count, int columns, int rows, String scale) {
+    return '용지: $count장 (가로 $columns × 세로 $rows), 배율 $scale%';
   }
 
   @override

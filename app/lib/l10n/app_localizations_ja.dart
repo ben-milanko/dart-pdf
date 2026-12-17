@@ -1389,8 +1389,23 @@ class AppLocalizationsJa extends AppLocalizations {
   String get tiledPdfOverlap => '重なり (mm)';
 
   @override
-  String tiledPdfSheets(int count) {
-    return '用紙枚数: $count';
+  String get tiledPdfSizeBy => 'サイズ';
+
+  @override
+  String get tiledPdfSizeByScale => '倍率を指定';
+
+  @override
+  String get tiledPdfSizeBySheets => '用紙枚数に合わせる';
+
+  @override
+  String get tiledPdfSheetCount => '用紙枚数';
+
+  @override
+  String get tiledPdfOrientationAuto => '自動';
+
+  @override
+  String tiledPdfLayout(int count, int columns, int rows, String scale) {
+    return '用紙枚数: $count（横 $columns × 縦 $rows）、倍率 $scale%';
   }
 
   @override
