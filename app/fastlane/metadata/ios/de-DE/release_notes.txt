@@ -1,3 +1,3 @@
-DartPDF 16.5.2
+DartPDF 16.6.0
 
-Verbesserte Darstellung von Ausschnitten und geraden Linien in komplexen PDFs. Behebt leere Seiten nach schnellem Scrollen.
+Schneiden Sie Seiten auf ihren Inhalt zu, gleichen Sie Seitengrößen an und verteilen Sie große Zeichnungen auf mehrere Blätter. Wir haben die Textposition beim Drucken korrigiert und den hochauflösenden PNG-Export breiter Seiten verbessert.

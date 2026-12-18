@@ -1,0 +1,3 @@
+DartPDF 16.6.0
+
+Pangkas halaman sesuai isinya, samakan ukuran halaman, dan bagi gambar besar ke beberapa lembar. Kami juga memperbaiki posisi teks saat mencetak dan meningkatkan ekspor PNG beresolusi tinggi untuk halaman lebar.

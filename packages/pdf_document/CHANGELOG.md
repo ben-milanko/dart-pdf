@@ -1,5 +1,9 @@
 # Changelog
 
+## 16.6.0
+
+- Crop pages to their content, match page dimensions and process wide rounded scans in bounded tiles.
+
 ## 16.5.2
 
 - Convert scan-line drawings on extra-wide pages and preserve the remaining vector content.

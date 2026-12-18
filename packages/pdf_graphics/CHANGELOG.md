@@ -1,6 +1,10 @@
 # Changelog
 
-## Unreleased
+## 16.6.0
+
+- Improve rendering of dense strokes and correct text placement in vector print output.
+
+## 16.5.3
 
 - Support bidi 2.0.13 alongside bidi 3 while preserving Unicode 15.1 character classification for text extraction.
 

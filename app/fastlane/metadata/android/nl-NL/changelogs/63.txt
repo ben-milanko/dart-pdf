@@ -1,0 +1,3 @@
+DartPDF 16.6.0
+
+Snijd pagina’s bij tot de inhoud, maak pagina’s even groot en verdeel een grote tekening over meerdere vellen. We hebben de tekstpositie bij het afdrukken gecorrigeerd en de PNG-export van brede pagina’s in hoge resolutie verbeterd.
