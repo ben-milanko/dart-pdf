@@ -4810,6 +4810,30 @@ abstract class DartPdfEditorLocalizations {
   /// **'Scale content to fit'**
   String get pageResizeScaleToFit;
 
+  /// No description provided for @pageCropToContent.
+  ///
+  /// In en, this message translates to:
+  /// **'Crop to content…'**
+  String get pageCropToContent;
+
+  /// No description provided for @pageCropScanning.
+  ///
+  /// In en, this message translates to:
+  /// **'Checking pages…'**
+  String get pageCropScanning;
+
+  /// No description provided for @pageCropNothing.
+  ///
+  /// In en, this message translates to:
+  /// **'No blank margins could be safely trimmed.'**
+  String get pageCropNothing;
+
+  /// No description provided for @pageCropExplanation.
+  ///
+  /// In en, this message translates to:
+  /// **'This hides blank margins without changing scale or deleting content.'**
+  String get pageCropExplanation;
+
   /// Resize-page dialog option: keep the content at its current size, centered on the new page.
   ///
   /// In en, this message translates to:

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.14.2
+
+- Batch disjoint draws and improve GPU rendering of strokes, glyphs and dense hairlines.
+
 ## 0.14.1
 
 - Render eligible straight strokes with a simpler GPU path.

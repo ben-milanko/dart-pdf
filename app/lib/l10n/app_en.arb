@@ -1794,5 +1794,67 @@
   "paletteTermsSignature": "sign;draw signature;handwritten signature",
   "@paletteTermsSignature": {
     "description": "Semicolon-separated command search aliases for placing a handwritten signature, distinct from certificate-based digital signing. Translate task words; keep semicolons."
+  },
+  "tiledPdfTitle": "Export tiled PDF",
+  "@tiledPdfTitle": {
+    "description": "Title and app menu action for exporting one long drawing onto multiple overlapping PDF sheets."
+  },
+  "tiledPdfMargin": "Margins (mm)",
+  "@tiledPdfMargin": {
+    "description": "Margin on each output sheet, in millimetres."
+  },
+  "tiledPdfOverlap": "Overlap (mm)",
+  "@tiledPdfOverlap": {
+    "description": "Overlap between adjacent output sheets, in millimetres."
+  },
+  "tiledPdfSizeBy": "Size",
+  "@tiledPdfSizeBy": {
+    "description": "Label for choosing how the tiled plot is sized: by a scale, or by fitting it to a number of sheets."
+  },
+  "tiledPdfSizeByScale": "Set a scale",
+  "@tiledPdfSizeByScale": {
+    "description": "Sizing option: the user types a scale percentage."
+  },
+  "tiledPdfSizeBySheets": "Fit to a number of sheets",
+  "@tiledPdfSizeBySheets": {
+    "description": "Sizing option: the plot is enlarged or reduced to fill at most the given number of sheets."
+  },
+  "tiledPdfSheetCount": "Number of sheets",
+  "@tiledPdfSheetCount": {
+    "description": "Field for the most sheets the tiled plot may use."
+  },
+  "tiledPdfOrientationAuto": "Best fit",
+  "@tiledPdfOrientationAuto": {
+    "description": "Orientation option that lets the app choose portrait or landscape, whichever prints the plot larger or on fewer sheets."
+  },
+  "tiledPdfLayout": "Sheets: {count} ({columns} across × {rows} down) at {scale}%",
+  "@tiledPdfLayout": {
+    "description": "Live summary of the tiled PDF layout: total sheets, the grid of sheets across and down, and the resulting scale percentage (already formatted).",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "columns": {
+        "type": "int"
+      },
+      "rows": {
+        "type": "int"
+      },
+      "scale": {
+        "type": "String"
+      }
+    }
+  },
+  "tiledPdfFlattened": "Visible markups are flattened into the copy. The original stays editable.",
+  "@tiledPdfFlattened": {
+    "description": "Warning that visible markup becomes ordinary content in the copy, with the editable source retained."
+  },
+  "tiledPdfInvalid": "Check the scale, margins and overlap. A plot can use at most 999 sheets.",
+  "@tiledPdfInvalid": {
+    "description": "Validation message for tile settings or an excessively large sheet count."
+  },
+  "tiledPdfSourceUnsupported": "Tiling requires a fully loaded, unencrypted PDF.",
+  "@tiledPdfSourceUnsupported": {
+    "description": "Message when the source PDF is not yet fully loaded or is encrypted."
   }
 }

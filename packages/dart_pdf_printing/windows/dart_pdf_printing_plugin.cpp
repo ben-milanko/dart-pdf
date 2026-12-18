@@ -332,6 +332,8 @@ void DartPdfPrintingPlugin::HandleMethodCall(
     result->Success(flutter::EncodableValue(flutter::EncodableMap{
         {flutter::EncodableValue("dpi"), flutter::EncodableValue(300)},
         {flutter::EncodableValue("vector"), flutter::EncodableValue(true)},
+        {flutter::EncodableValue("positionedGdiText"),
+         flutter::EncodableValue(true)},
         // endJob spools on a worker and answers jobProgress meanwhile.
         {flutter::EncodableValue("spoolProgress"),
          flutter::EncodableValue(true)},
@@ -346,7 +348,11 @@ void DartPdfPrintingPlugin::HandleMethodCall(
       result->Error("bad_args", "printPage expects image bytes");
       return;
     }
-    result->Success(flutter::EncodableValue(native_printer_.AddPage(*image)));
+    if (!native_printer_.AddPage(*image)) {
+      result->Error("print_failed", native_printer_.error());
+      return;
+    }
+    result->Success(flutter::EncodableValue(true));
   } else if (call.method_name() == "printPageVector") {
     const flutter::EncodableValue* page_value =
         args == nullptr ? nullptr : Lookup(*args, "page");
@@ -357,8 +363,11 @@ void DartPdfPrintingPlugin::HandleMethodCall(
       result->Error("bad_args", "printPageVector expects a byte stream");
       return;
     }
-    result->Success(
-        flutter::EncodableValue(native_printer_.AddVectorPage(*page)));
+    if (!native_printer_.AddVectorPage(*page)) {
+      result->Error("print_failed", native_printer_.error());
+      return;
+    }
+    result->Success(flutter::EncodableValue(true));
   } else if (call.method_name() == "endJob") {
     // Answers when the job leaves the spool, from the worker thread that ran
     // it: the reply is thread-safe (see RunPrinterQueryAsync). Until then

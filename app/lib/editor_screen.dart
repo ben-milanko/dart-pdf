@@ -54,6 +54,7 @@ import 'settings_screen.dart';
 import 'page_drag.dart';
 import 'paced_read.dart';
 import 'tab_drag.dart';
+import 'tiled_pdf_export.dart';
 import 'unsaved_changes.dart';
 import 'unsaved_changes_store.dart';
 import 'update.dart';
@@ -2906,11 +2907,11 @@ class _EditorScreenState extends State<EditorScreen>
       {bool background = false}) async {
     final tab = _openBytes(result, ocrResultTitle(appL10n(context), title),
         background: background, activity: WindowsActivity.openOcrResult);
-    await _library.snapshot(tab, result);
-    await _library.persist();
-    // Never discard a completed job just because its tab was displayed. The
-    // result stays recoverable until the replacement snapshot is saved.
-    if (mounted && tab.cachePath != null) await _ocr.acknowledgeResult(result);
+    // Transfer the finished job to the document library before acknowledging
+    // delivery. Thereafter, normal session restore respects tab closure.
+    if (await _library.retainOcrResult(tab, result) && mounted) {
+      await _ocr.acknowledgeResult(result);
+    }
   }
 
   Future<void> _runOcr() async {
@@ -3483,22 +3484,28 @@ class _EditorScreenState extends State<EditorScreen>
     final result = await _saveAsDocument(context, bytes, tab.title);
     if (!mounted) return;
     if (result.succeeded) {
-      final path = result.path;
-      final bookmark =
-          path == null ? null : await securityBookmarkForPath(path);
+      await _openSavedCopy(bytes, tab.title, result.path);
       if (!mounted) return;
-      _openBytes(
-        bytes,
-        path == null
-            ? ensurePdfName(tab.title)
-            : path.split(RegExp(r'[/\\]')).last,
-        originPath: path,
-        originBookmark: bookmark,
-      );
     }
     // Up to here the export said nothing at all, so a write that failed
     // (a full disk, a folder gone read-only) passed in silence.
     if (result.message != null) _toast(result.message!);
+  }
+
+  /// Opens the exact bytes that were saved. Native destinations can be
+  /// saved back in place; downloads and shares open without a file origin.
+  Future<void> _openSavedCopy(
+      Uint8List bytes, String suggestedName, String? path) async {
+    final bookmark = path == null ? null : await securityBookmarkForPath(path);
+    if (!mounted) return;
+    _openBytes(
+      bytes,
+      path == null
+          ? ensurePdfName(suggestedName)
+          : path.split(RegExp(r'[/\\]')).last,
+      originPath: path,
+      originBookmark: bookmark,
+    );
   }
 
   /// Shares [tabs] in one go (the tabs overview's selection): one share sheet
@@ -3602,6 +3609,7 @@ class _EditorScreenState extends State<EditorScreen>
     if (!mounted || !identical(tab.session, session)) return;
     session.finishInk();
     final bytes = Uint8List.fromList(session.bytes);
+    ({Uint8List bytes, String name, String? path})? savedCopy;
     await showPdfOptimizerDialog(
       context,
       bytes: bytes,
@@ -3611,13 +3619,20 @@ class _EditorScreenState extends State<EditorScreen>
       runner: widget.compressDocument,
       saveCopy: (context, bytes, name) async {
         final saved = await _saveAsDocument(context, bytes, name);
-        if (saved.succeeded) return const PdfOptimizerSaveOutcome.saved();
+        if (saved.succeeded) {
+          savedCopy = (bytes: bytes, name: name, path: saved.path);
+          return const PdfOptimizerSaveOutcome.saved();
+        }
         final message = saved.message;
         return message == null
             ? const PdfOptimizerSaveOutcome.cancelled()
             : PdfOptimizerSaveOutcome.failed(message);
       },
     );
+    if (!mounted) return;
+    if (savedCopy case final copy?) {
+      await _openSavedCopy(copy.bytes, copy.name, copy.path);
+    }
   }
 
   /// Reuses a keyless (Sigstore/Fulcio) identity across signatures while its
@@ -3832,6 +3847,60 @@ class _EditorScreenState extends State<EditorScreen>
   void _printActive() {
     final tab = _active;
     if (tab?.session != null) unawaited(_print(tab!));
+  }
+
+  /// Exports the user's current page as a new tiled copy, never to a printer.
+  Future<void> _exportTiledPdf(DocumentTab tab) async {
+    final session = tab.session;
+    if (session == null || session.document.pageCount == 0) return;
+    final l = appL10n(context);
+    if (session.document.cos.isEncrypted ||
+        session.document.cos.populatedRanges != null) {
+      _toast(l.tiledPdfSourceUnsupported);
+      return;
+    }
+    final pageIndex =
+        (tab.viewer?.currentPage ?? 0).clamp(0, session.document.pageCount - 1);
+    FocusManager.instance.primaryFocus?.unfocus();
+    FocusManager.instance.applyFocusChangesIfNeeded();
+    session.finishInk();
+    final source = session.document;
+    final sourceBytes = session.bytes;
+    final title = tab.title;
+
+    try {
+      final settings = await showTiledPdfExportDialog(
+        context,
+        document: source,
+        pageIndex: pageIndex,
+      );
+      if (settings == null || !mounted || !_tabs.contains(tab)) return;
+
+      final bytes = await buildTiledPdfExport(sourceBytes, pageIndex, settings);
+      if (!mounted || !_tabs.contains(tab)) return;
+      final name = tiledPdfExportName(title, pageIndex + 1);
+      final result = await _saveAsDocument(context, bytes, name);
+      if (!mounted) return;
+      if (result.succeeded) {
+        final path = result.path;
+        final bookmark =
+            path == null ? null : await securityBookmarkForPath(path);
+        if (!mounted) return;
+        _openBytes(
+          bytes,
+          path == null ? name : path.split(RegExp(r'[/\\]')).last,
+          originPath: path,
+          originBookmark: bookmark,
+        );
+      }
+      if (result.message != null) _toast(result.message!);
+    } catch (error) {
+      AppDevTools.instance.addLog(
+        'tiled PDF export failed: $error',
+        level: DevLogLevel.error,
+      );
+      if (mounted) _toast(l.editorCouldNotExport(title));
+    }
   }
 
   // --- image export --------------------------------------------------------
@@ -4390,6 +4459,17 @@ class _EditorScreenState extends State<EditorScreen>
         run: () {
           final tab = _active;
           if (tab != null) unawaited(_print(tab));
+        },
+      ),
+      _MenuAction(
+        id: 'export-tiled-pdf',
+        requiresDocument: true,
+        sheet: _SheetPlacement.export,
+        icon: Icons.grid_view_outlined,
+        title: '${l.tiledPdfTitle}…',
+        run: () {
+          final tab = _active;
+          if (tab != null) unawaited(_exportTiledPdf(tab));
         },
       ),
       _MenuAction(

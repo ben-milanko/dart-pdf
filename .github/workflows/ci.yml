@@ -898,6 +898,16 @@ jobs:
           g++ -std=c++17 -Wall -Wextra -Werror -fsanitize=address,undefined \
             app/windows/test/long_paths_test.cc -o "$RUNNER_TEMP/long_paths_test"
           "$RUNNER_TEMP/long_paths_test"
+      - name: Test Windows print buffering and text runs (host-portable C++)
+        run: |
+          g++ -std=c++17 -Wall -Wextra -Werror -fsanitize=address,undefined \
+            packages/dart_pdf_printing/windows/test/print_page_buffer_test.cpp \
+            -o "$RUNNER_TEMP/print_page_buffer_test"
+          "$RUNNER_TEMP/print_page_buffer_test"
+          g++ -std=c++17 -Wall -Wextra -Werror -fsanitize=address,undefined \
+            packages/dart_pdf_printing/windows/test/text_run_batch_test.cpp \
+            -o "$RUNNER_TEMP/text_run_batch_test"
+          "$RUNNER_TEMP/text_run_batch_test"
       - uses: subosito/flutter-action@v2
         with:
           flutter-version: 3.50.3

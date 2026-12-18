@@ -30,14 +30,21 @@ Future<Uint8List> rasterizePdfForPrinting(
   double dpi = 200,
   int jpegQuality = 85,
 }) async {
+  // One resolution for the whole document: each page is sized from its
+  // image at [dpi] below, so a large-format sheet that can't be rastered at
+  // the asked resolution lowers it for every page rather than shrinking.
+  var fitted = dpi;
+  for (var i = 0; i < document.pageCount; i++) {
+    fitted = PdfPageExport.fitDpi(document.page(i), fitted);
+  }
   final pages = await PdfPageExport.exportPages(
     document,
     format: PdfRasterFormat.jpeg,
-    dpi: dpi,
+    dpi: fitted,
     pageColor: const Color(0xFFFFFFFF),
     jpegQuality: jpegQuality,
   );
   // Size each page to its image at the same dpi, so the raster lands back at
   // the source page's physical dimensions (one image pixel = 72/dpi points).
-  return PdfImageDocument.fromImageBytes(pages, dpi: dpi);
+  return PdfImageDocument.fromImageBytes(pages, dpi: fitted);
 }

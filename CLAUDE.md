@@ -496,6 +496,13 @@ scan-vectorizer output - one hairline `m l S` per pixel run - as 1-bit
 `/ImageMask`s, splicing the stream via `ContentOperationCursor.offset`; see
 doc/dev-log/2026-12-04-scanned-line-art-optimizer-package.md. A drawing too
 big for one image is written as abutting tiles (`pdfLineArtMaxTilePixels`).
+The pass never holds a whole-drawing bitmap: detection works on merged pixel
+runs (`_Runs`), and only inked tiles are rasterized, one at a time under
+`maxRasterBytes` (measured: `PdfLineArtStats.peakRasterBytes`, 0 for a
+survey). There is no area cap; `maxInkPixels` bounds work and is reported in
+`PdfLineArtStats.skipped`. Pixels must be square, and coarse six-digit print
+rounding (to 0.75 px) is undone only band by band against the finely printed
+grid - see doc/dev-log/2026-12-18-line-art-bounded-tiles-1435.md.
 The app suggests the pass unprompted: `EditorScreen._maybeSuggestLineArt`
 surveys each newly shown tab on the worker (`PdfLineArtSurveyTask`,
 `PdfCompressor.countScannedLineArtStrokes`) and toasts above 50k strokes;

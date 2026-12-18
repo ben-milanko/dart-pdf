@@ -50,12 +50,24 @@ class CanvasPdfDevice
         PdfTiledCellSink,
         PdfTextBatchSink,
         PdfTransparencyGroupDevice {
-  CanvasPdfDevice(this.canvas,
-      {this.images = const {}, this.pixelRatio = 1, this.pathCache});
+  CanvasPdfDevice(
+    this.canvas, {
+    this.images = const {},
+    this.pixelRatio = 1,
+    this.pathCache,
+    this.cullBounds,
+  });
 
   /// Reuses native path geometry when replaying an immutable retained scene.
   /// Direct interpretation leaves this null because its paths are one-shot.
   final PdfCanvasPathCache? pathCache;
+
+  /// Optional page-space (y-up) culling rectangle for region replay.
+  ///
+  /// When set, large disjoint hairline runs (`PdfInterpreter.coalesceHairlineStrokes`)
+  /// filter out segments completely outside [cullBounds] before drawing, so a
+  /// tile on an ultra-wide sheet only submits the segments that overlap it.
+  final PdfRect? cullBounds;
 
   final Canvas canvas;
 
@@ -897,9 +909,26 @@ class CanvasPdfDevice
         strokeWidthFor(stroke.width) == 0) {
       final points = _hairlineSegments(path);
       if (points != null) {
-        canvas.drawRawPoints(ui.PointMode.lines, points,
-            _solidStrokePaint(color, stroke, alpha));
-        return;
+        final cull = cullBounds;
+        final useRawPoints = kIsWeb || !ui.ImageFilter.isShaderFilterSupported;
+        if (cull != null && path.segmentCount > 256) {
+          _drawCulledHairlineSegments(
+            points,
+            cull,
+            _solidStrokePaint(color, stroke, alpha),
+            useRawPoints: useRawPoints,
+          );
+          return;
+        }
+        // Skia and Web benefit from one drawRawPoints(PointMode.lines) call,
+        // avoiding per-verb Path construction / WASM crossings. On Impeller,
+        // drawRawPoints hits a dramatically slower, higher-memory PointsGeometry
+        // path than drawPath, so Impeller falls through to the cached ui.Path.
+        if (useRawPoints) {
+          canvas.drawRawPoints(ui.PointMode.lines, points,
+              _solidStrokePaint(color, stroke, alpha));
+          return;
+        }
       }
     }
     var uiPath = _cachedUiPath(path, PdfFillRule.nonzero);
@@ -910,6 +939,72 @@ class CanvasPdfDevice
       uiPath,
       _solidStrokePaint(color, stroke, alpha),
     );
+  }
+
+  void _drawCulledHairlineSegments(
+    Float32List points,
+    PdfRect cull,
+    Paint paint, {
+    required bool useRawPoints,
+  }) {
+    final left = cull.left;
+    final bottom = cull.bottom;
+    final right = cull.right;
+    final top = cull.top;
+    if (useRawPoints) {
+      var count = 0;
+      for (var i = 0; i < points.length; i += 4) {
+        final x0 = points[i], y0 = points[i + 1];
+        final x1 = points[i + 2], y1 = points[i + 3];
+        final loX = x0 < x1 ? x0 : x1;
+        final hiX = x0 > x1 ? x0 : x1;
+        if (hiX < left || loX > right) continue;
+        final loY = y0 < y1 ? y0 : y1;
+        final hiY = y0 > y1 ? y0 : y1;
+        if (hiY < bottom || loY > top) continue;
+        count += 4;
+      }
+      if (count == 0) return;
+      if (count == points.length) {
+        canvas.drawRawPoints(ui.PointMode.lines, points, paint);
+        return;
+      }
+      final filtered = Float32List(count);
+      var out = 0;
+      for (var i = 0; i < points.length; i += 4) {
+        final x0 = points[i], y0 = points[i + 1];
+        final x1 = points[i + 2], y1 = points[i + 3];
+        final loX = x0 < x1 ? x0 : x1;
+        final hiX = x0 > x1 ? x0 : x1;
+        if (hiX < left || loX > right) continue;
+        final loY = y0 < y1 ? y0 : y1;
+        final hiY = y0 > y1 ? y0 : y1;
+        if (hiY < bottom || loY > top) continue;
+        filtered[out++] = x0;
+        filtered[out++] = y0;
+        filtered[out++] = x1;
+        filtered[out++] = y1;
+      }
+      canvas.drawRawPoints(ui.PointMode.lines, filtered, paint);
+      return;
+    }
+    ui.Path? culledPath;
+    for (var i = 0; i < points.length; i += 4) {
+      final x0 = points[i], y0 = points[i + 1];
+      final x1 = points[i + 2], y1 = points[i + 3];
+      final loX = x0 < x1 ? x0 : x1;
+      final hiX = x0 > x1 ? x0 : x1;
+      if (hiX < left || loX > right) continue;
+      final loY = y0 < y1 ? y0 : y1;
+      final hiY = y0 > y1 ? y0 : y1;
+      if (hiY < bottom || loY > top) continue;
+      (culledPath ??= ui.Path())
+        ..moveTo(x0, y0)
+        ..lineTo(x1, y1);
+    }
+    if (culledPath != null) {
+      canvas.drawPath(culledPath, paint);
+    }
   }
 
   /// The endpoints of a path made only of two-point subpaths (`m l`, `m l`,

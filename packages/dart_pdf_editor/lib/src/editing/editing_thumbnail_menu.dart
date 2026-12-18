@@ -3,10 +3,13 @@ import 'dart:typed_data';
 
 import 'package:flutter/scheduler.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:pdf_cos/pdf_cos.dart' show CosInteger, CosReal;
+import 'package:pdf_document/pdf_document.dart';
 
 import '../design/editor_presenter.dart';
 import '../l10n/pdf_l10n.dart';
 import '../page_arrange_dialog.dart';
+import '../page_crop_content_dialog.dart';
 import '../page_resize_dialog.dart';
 import '../pdf_viewer.dart';
 import '../renderer.dart';
@@ -35,6 +38,7 @@ enum _PageTileAction {
   rotateRight,
   rotate180,
   resize,
+  cropContent,
   flatten,
   arrange,
   duplicate,
@@ -63,6 +67,17 @@ enum _PageTileAction {
 /// flatten, duplicate, clipboard, insert, delete); [onExportPages] gates
 /// Export - each is omitted when unavailable, so a read-only strip with no
 /// export handler never opens a menu at all.
+/// The page's /UserUnit (§14.11.2), physical points per user-space unit;
+/// 1 when absent or unusable.
+double _userUnit(PdfPage page) {
+  final unit = switch (page.document.cos.resolve(page.dict['UserUnit'])) {
+    CosInteger(:final value) => value.toDouble(),
+    CosReal(:final value) => value,
+    _ => 1.0,
+  };
+  return unit.isFinite && unit > 0 ? unit : 1.0;
+}
+
 Future<void> showPageTileMenu({
   required BuildContext context,
   required Offset position,
@@ -121,6 +136,8 @@ Future<void> showPageTileMenu({
             l10n.thumbRotate180),
         row(_PageTileAction.resize, 'resize', Icons.aspect_ratio,
             l10n.thumbResizePages(count)),
+        row(_PageTileAction.cropContent, 'crop-content', Icons.crop,
+            l10n.pageCropToContent),
         // bakes the pages' annotations and form fields into their content;
         // dims when there is nothing on them to bake
         row(_PageTileAction.flatten, 'flatten', Icons.layers_clear_outlined,
@@ -195,16 +212,57 @@ Future<void> showPageTileMenu({
       // seeded with the right-clicked page's size as displayed
       final page = controller.document.page(pageIndex);
       final size = PdfPageRenderer.pageSize(page, rotation: page.rotation);
+      // The dialog speaks physical points. normalizePageDimension takes them
+      // as such (scaling each page by its own /UserUnit); resizePages works in
+      // user space, so its size is converted back through this page's unit.
+      // At unit 1 - nearly every page - the two are the same.
+      final unit = _userUnit(page);
       if (!context.mounted) return;
-      final request = await showPdfPageResizeDialog(
+      final request = await showPdfPageSizeToolDialog(
         context,
-        width: size.width,
-        height: size.height,
+        width: size.width * unit,
+        height: size.height * unit,
         pageCount: targets.length,
       );
-      if (request == null) return;
-      controller.resizePages(targets, request.width, request.height,
-          mode: request.mode);
+      if (request == null || !context.mounted) return;
+      if (request.dimension case final dimension?) {
+        try {
+          controller.normalizePageDimension(
+              targets,
+              dimension,
+              dimension == PdfPageDimension.width
+                  ? request.width
+                  : request.height);
+        } on ArgumentError {
+          PdfEditorPresenter.of(context).notice(
+            context,
+            PdfEditorNotice(l10n.pageResizeInvalid, kind: PdfNoticeKind.error),
+          );
+        }
+      } else {
+        controller.resizePages(
+            targets, request.width / unit, request.height / unit,
+            mode: request.mode);
+      }
+    case _PageTileAction.cropContent:
+      if (!context.mounted) return;
+      FocusManager.instance.primaryFocus?.unfocus();
+      await Future<void>.delayed(Duration.zero);
+      if (!context.mounted) return;
+      controller.finishInk();
+      final revision = controller.revisionId;
+      final document = controller.document;
+      final bounds = await showPdfCropToContentDialog(
+        context,
+        document: document,
+        indices: targets,
+      );
+      if (bounds != null &&
+          context.mounted &&
+          controller.revisionId == revision &&
+          identical(controller.document, document)) {
+        controller.apply((editor) => editor.cropPagesToBounds(bounds));
+      }
     case _PageTileAction.flatten:
       controller.flattenPages(targets);
     case _PageTileAction.arrange:

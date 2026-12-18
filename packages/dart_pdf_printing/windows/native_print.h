@@ -12,6 +12,8 @@
 #include <string>
 #include <vector>
 
+#include "print_page_buffer.h"
+
 // Prints through GDI, bypassing any PDF rasteriser (the `printing` plugin
 // rendered through a bundled PDFium that crashes on some broken-but-renderable
 // documents). The Dart side streams pages one at a time and End() spools
@@ -191,11 +193,11 @@ class NativePrinter {
   const std::string& error() const { return error_; }
 
   // Appends one page's encoded image bytes (JPEG or PNG - WIC detects the
-  // format at print time). Returns true; pages are decoded lazily in End().
+  // format at print time). Pages are decoded lazily in End().
   bool AddPage(const std::vector<uint8_t>& image);
 
   // Appends one page's vector op stream (the VPR1 format), replayed onto the
-  // printer DC in End(). Returns true.
+  // printer DC in End(). Stored losslessly under a bounded job budget.
   bool AddVectorPage(const std::vector<uint8_t>& stream);
 
   // How a job ended: |printed|, or not with an empty |error| for a
@@ -240,6 +242,9 @@ class NativePrinter {
   struct Page {
     std::vector<uint8_t> bytes;
     bool is_vector = false;
+    PrintPageBuffer packed;
+    double width = 0;
+    double height = 0;
   };
 
   // Everything one submitted job needs, owned by the thread spooling it.
@@ -258,6 +263,9 @@ class NativePrinter {
 
   std::wstring doc_name_;
   std::vector<Page> pages_;
+  size_t buffered_bytes_ = 0;
+  // Set per job by Begin() from the memory available then.
+  size_t budget_bytes_ = PrintPageBuffer::kMaxBufferedBytes;
   bool use_document_page_size_ = false;
   std::wstring printer_;
   std::vector<uint8_t> driver_mode_;

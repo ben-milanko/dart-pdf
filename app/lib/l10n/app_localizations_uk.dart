@@ -1437,4 +1437,45 @@ class AppLocalizationsUk extends AppLocalizations {
   @override
   String get paletteTermsSignature =>
       'підписати;намалювати підпис;рукописний підпис';
+
+  @override
+  String get tiledPdfTitle => 'Експортувати PDF по аркушах';
+
+  @override
+  String get tiledPdfMargin => 'Поля (мм)';
+
+  @override
+  String get tiledPdfOverlap => 'Перекриття (мм)';
+
+  @override
+  String get tiledPdfSizeBy => 'Розмір';
+
+  @override
+  String get tiledPdfSizeByScale => 'Задати масштаб';
+
+  @override
+  String get tiledPdfSizeBySheets => 'Умістити на задану кількість аркушів';
+
+  @override
+  String get tiledPdfSheetCount => 'Кількість аркушів';
+
+  @override
+  String get tiledPdfOrientationAuto => 'Автоматично';
+
+  @override
+  String tiledPdfLayout(int count, int columns, int rows, String scale) {
+    return 'Аркушів: $count ($columns по ширині × $rows по висоті), масштаб $scale%';
+  }
+
+  @override
+  String get tiledPdfFlattened =>
+      'Видимі позначки вбудовуються в копію. Оригінал можна й надалі редагувати.';
+
+  @override
+  String get tiledPdfInvalid =>
+      'Перевірте масштаб, поля й перекриття. Креслення може займати не більш як 999 аркушів.';
+
+  @override
+  String get tiledPdfSourceUnsupported =>
+      'Для поділу потрібен повністю завантажений і незашифрований PDF.';
 }

@@ -43,6 +43,23 @@ void main() {
     expect(await resolveCachedPdfKey('/docs/a.pdf'), isNull);
   });
 
+  test('snapshots named by an earlier key scheme still resolve and prune',
+      () async {
+    final store = Directory('${root.path}/recent_pdfs')
+      ..createSync(recursive: true);
+    final legacy = File('${store.path}/0123456789abcdef.pdf')
+      ..writeAsBytesSync([1, 2, 3]);
+    final orphan = File('${store.path}/fedcba9876543210.pdf')
+      ..writeAsBytesSync([4, 5, 6]);
+
+    expect(await resolveCachedPdfKey(staleKey(legacy.path)), legacy.path);
+
+    await pruneCachedPdfs({staleKey(legacy.path)});
+
+    expect(legacy.existsSync(), isTrue);
+    expect(orphan.existsSync(), isFalse);
+  });
+
   test('pruning keeps snapshots still referenced by a pre-update key',
       () async {
     final kept = (await cacheOpenedPdf(Uint8List.fromList([1])))!;

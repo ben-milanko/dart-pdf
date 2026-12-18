@@ -1,3 +1,7 @@
+## 0.14.0
+
+- Expose print jobs and diagnostics. Improve buffering on Windows and correct text placement when printing PDFs.
+
 ## 0.13.0
 
 - Add named print presets, printer-margin preview and smoother print preview.

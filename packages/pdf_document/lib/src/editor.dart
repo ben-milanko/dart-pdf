@@ -69,6 +69,7 @@ part 'form_styling.dart';
 part 'ocr_editor.dart';
 part 'table_editor.dart';
 part 'pades_editor.dart';
+part 'page_crop.dart';
 part 'page_editor.dart';
 part 'page_arrange.dart';
 part 'page_insert.dart';

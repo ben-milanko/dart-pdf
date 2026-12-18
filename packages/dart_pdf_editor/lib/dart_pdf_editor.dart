@@ -113,6 +113,7 @@ export 'src/page_export.dart';
 export 'src/print_rasterize.dart';
 export 'src/progressive_source.dart';
 export 'src/vector_print_ui.dart';
+export 'src/page_content_bounds.dart';
 export 'src/page_geometry.dart';
 export 'src/page_object_cache.dart';
 export 'src/page_number_field.dart';

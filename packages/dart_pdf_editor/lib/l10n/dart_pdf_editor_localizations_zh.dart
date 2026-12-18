@@ -2641,6 +2641,18 @@ class DartPdfEditorLocalizationsZh extends DartPdfEditorLocalizations {
   String get pageResizeScaleToFit => '缩放内容以适合页面';
 
   @override
+  String get pageCropToContent => '裁剪至内容…';
+
+  @override
+  String get pageCropScanning => '正在检查页面…';
+
+  @override
+  String get pageCropNothing => '未找到可安全裁剪的空白边缘。';
+
+  @override
+  String get pageCropExplanation => '隐藏空白边缘，不改变比例，也不删除内容。';
+
+  @override
   String get pageResizeKeepSize => '保持内容大小';
 
   @override
@@ -5337,6 +5349,18 @@ class DartPdfEditorLocalizationsZhHant extends DartPdfEditorLocalizationsZh {
 
   @override
   String get pageResizeScaleToFit => '縮放內容以符合頁面';
+
+  @override
+  String get pageCropToContent => '裁切至內容…';
+
+  @override
+  String get pageCropScanning => '正在檢查頁面…';
+
+  @override
+  String get pageCropNothing => '找不到可安全裁切的空白邊緣。';
+
+  @override
+  String get pageCropExplanation => '隱藏空白邊緣，不改變比例，也不刪除內容。';
 
   @override
   String get pageResizeKeepSize => '保留內容大小';

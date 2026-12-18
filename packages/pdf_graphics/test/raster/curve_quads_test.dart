@@ -120,8 +120,7 @@ void main() {
   });
 
   group('buildBands', () {
-    test('bands cover each curve\'s y-range, sorted by descending max x',
-        () {
+    test('bands cover each curve\'s y-range, sorted by descending max x', () {
       final quads = outlineToQuads(outlineOf('g'));
       final bands = buildBands(quads, bandCount: 8);
       expect(bands.bandCount, 8);
@@ -138,8 +137,7 @@ void main() {
         for (var i = 0; i < quads.length; i++) {
           final overlaps = quads[i].maxY > y0 && quads[i].minY < y1;
           if (overlaps) {
-            expect(inBand, contains(i),
-                reason: 'band $b must list curve $i');
+            expect(inBand, contains(i), reason: 'band $b must list curve $i');
           }
         }
       }
@@ -162,8 +160,7 @@ void main() {
   });
 
   group('band evaluator', () {
-    test('winding coverage matches the strip fine raster on real glyphs',
-        () {
+    test('winding coverage matches the strip fine raster on real glyphs', () {
       for (final char in ['a', 'g', 'B', 'o']) {
         final outline = outlineOf(char);
         final quads = outlineToQuads(outline);
@@ -222,8 +219,10 @@ void main() {
             const ss = 8;
             for (var sy = 0; sy < ss; sy++) {
               for (var sx = 0; sx < ss; sx++) {
-                final ex = inv.transformX(px + (sx + 0.5) / ss, py + (sy + 0.5) / ss);
-                final ey = inv.transformY(px + (sx + 0.5) / ss, py + (sy + 0.5) / ss);
+                final ex =
+                    inv.transformX(px + (sx + 0.5) / ss, py + (sy + 0.5) / ss);
+                final ey =
+                    inv.transformY(px + (sx + 0.5) / ss, py + (sy + 0.5) / ss);
                 if (glyphWindingAt(quads, bands, ex, ey) != 0) inside++;
               }
             }
@@ -317,6 +316,49 @@ void main() {
             glyphWindingAt(quads, bands, x, y) != 0,
             reason: 'inside/outside at ($x,$y)');
       }
+    });
+
+    test('SlugGlyphData retries 16 bands with 32 curves/band before overflow',
+        () {
+      // 6 small rectangles in y=[0.00, 0.05] (24 curves) plus 6 more in
+      // y=[0.07, 0.12] (24 curves): together all 48 curves land in horizontal
+      // band 0 at bandCount=8 (> 32 -> overflow), while bandCount=16 splits
+      // them across band 0 and band 1 (<= 24 curves per band -> fits cleanly).
+      final segments = <PdfPathSegment>[];
+      for (var i = 0; i < 6; i++) {
+        final x0 = i * 0.14;
+        final x1 = x0 + 0.06;
+        segments
+          ..add(PdfMoveTo(x0, 0.00))
+          ..add(PdfLineTo(x1, 0.00))
+          ..add(PdfLineTo(x1, 0.05))
+          ..add(PdfLineTo(x0, 0.05))
+          ..add(const PdfClosePath());
+      }
+      for (var i = 0; i < 6; i++) {
+        final x0 = i * 0.14 + 0.04;
+        final x1 = x0 + 0.06;
+        segments
+          ..add(PdfMoveTo(x0, 0.07))
+          ..add(PdfLineTo(x1, 0.07))
+          ..add(PdfLineTo(x1, 0.12))
+          ..add(PdfLineTo(x0, 0.12))
+          ..add(const PdfClosePath());
+      }
+      // One small anchor at the top so y spans [0.0, 1.0].
+      segments
+        ..add(const PdfMoveTo(0.0, 0.98))
+        ..add(const PdfLineTo(0.02, 0.98))
+        ..add(const PdfLineTo(0.02, 1.00))
+        ..add(const PdfLineTo(0.0, 1.00))
+        ..add(const PdfClosePath());
+      final dense = PdfPath(segments);
+      final quads = outlineToQuads(dense);
+      expect(buildBands(quads, bandCount: 8).overflow, isTrue);
+      final data = SlugGlyphData.of(dense);
+      expect(data.overflow, isFalse);
+      expect(data.bandCount, 16);
+      expect(data.stream, isNotNull);
     });
 
     test('oversized curve streams throw (caller falls back to strips)', () {

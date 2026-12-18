@@ -359,5 +359,17 @@
   "editorMenuFormData": "Form data and comments",
   "paletteTermsReduceFileSize": "compress;shrink;make smaller;smaller PDF;compress PDF",
   "paletteTermsAddText": "add text;type text;text box;write text",
-  "paletteTermsSignature": "sign;draw signature;handwritten signature"
+  "paletteTermsSignature": "sign;draw signature;handwritten signature",
+  "tiledPdfTitle": "Export tiled PDF",
+  "tiledPdfMargin": "Margins (mm)",
+  "tiledPdfOverlap": "Overlap (mm)",
+  "tiledPdfSizeBy": "Size",
+  "tiledPdfSizeByScale": "Set a scale",
+  "tiledPdfSizeBySheets": "Fit to a number of sheets",
+  "tiledPdfSheetCount": "Number of sheets",
+  "tiledPdfOrientationAuto": "Best fit",
+  "tiledPdfLayout": "Sheets: {count} ({columns} across × {rows} down) at {scale}%",
+  "tiledPdfFlattened": "Visible markups are flattened into the copy. The original stays editable.",
+  "tiledPdfInvalid": "Check the scale, margins and overlap. A plot can use at most 999 sheets.",
+  "tiledPdfSourceUnsupported": "Tiling requires a fully loaded, unencrypted PDF."
 }

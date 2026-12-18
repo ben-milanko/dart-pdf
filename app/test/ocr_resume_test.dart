@@ -11,6 +11,16 @@ import 'package:material_ui/material_ui.dart';
 import 'package:pdf_document/pdf_document.dart';
 import 'package:pdf_test_fixtures/pdf_test_fixtures.dart';
 
+import 'package:dart_pdf_editor/dart_pdf_editor.dart'
+    show PdfEditingPreferences;
+import 'package:dart_pdf_editor_app/document_library.dart';
+import 'package:dart_pdf_editor_app/document_tab.dart';
+import 'package:dart_pdf_editor_app/recents.dart';
+import 'package:dart_pdf_editor_app/session_store.dart';
+import 'package:dart_pdf_tabs/dart_pdf_tabs.dart';
+import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
 void main() {
   late Directory directory;
   late OcrJobs jobs;
@@ -158,6 +168,78 @@ void main() {
         expect(await jobs.storage.read(marker), isNull);
       } finally {
         second.dispose();
+      }
+    });
+  }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
+
+  testWidgets('Windows: closing a recovered OCR result survives restart',
+      (tester) async {
+    await mount(tester);
+    SharedPreferences.setMockInitialValues({});
+    final provider = PathProviderPlatform.instance;
+    PathProviderPlatform.instance = _TempSupport(directory.path);
+    addTearDown(() => PathProviderPlatform.instance = provider);
+    await tester.runAsync(() async {
+      final source = buildMultiPagePdf(2);
+      final job = await jobs.create(source, 'scan.pdf', automatic: false);
+      await jobs.run(job,
+          recognize: (_) async => [
+                PdfOcrSpan(
+                    text: 'Recovered OCR',
+                    bounds: const PdfRect(10, 10, 80, 30)),
+              ],
+          finish: (spans) => assemble(jobs, job, spans));
+
+      final tabs = DocumentTabs<DocumentTab>(afterFrame: (done) => done());
+      final recents = RecentsStore();
+      final library = DocumentLibrary(
+        tabs: tabs,
+        session: SessionStore(),
+        recents: recents,
+      )..sessionLoaded = true;
+      final ocr = OnDeviceOcr(jobs: jobs);
+      try {
+        final delivered = Completer<Uint8List>();
+        await ocr.recover(context,
+            onToast: (_) {},
+            onComplete: (bytes, _) => delivered.complete(bytes));
+        expect(delivered.isCompleted, isTrue);
+        final result = await delivered.future;
+        final tab = DocumentTab.document(
+          title: 'scan (OCR).pdf',
+          bytes: result,
+          preferences: PdfEditingPreferences(),
+        );
+        tabs.add(tab);
+        expect(await library.retainOcrResult(tab, result), isTrue);
+        await ocr.acknowledgeResult(result);
+        expect(await SessionStore().load(), hasLength(1));
+
+        tabs.remove([tab]);
+        await library.persist();
+        expect(await SessionStore().load(), isEmpty);
+
+        final reopened = RecentsStore();
+        await reopened.load();
+        expect(reopened.items, hasLength(1));
+        expect(
+            await File(reopened.items.single.cachePath!).readAsBytes(), result);
+        reopened.dispose();
+        expect(await jobs.list(), isEmpty);
+      } finally {
+        ocr.dispose();
+        library.dispose();
+        tabs.dispose();
+        recents.dispose();
+      }
+
+      final afterRestart = OnDeviceOcr(jobs: jobs);
+      try {
+        await afterRestart.recover(context,
+            onToast: (_) {},
+            onComplete: (_, __) => fail('closed OCR result reopened'));
+      } finally {
+        afterRestart.dispose();
       }
     });
   }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
@@ -398,4 +480,12 @@ void main() {
       }
     });
   });
+}
+
+class _TempSupport extends PathProviderPlatform {
+  _TempSupport(this.path);
+  final String path;
+
+  @override
+  Future<String?> getApplicationSupportPath() async => path;
 }

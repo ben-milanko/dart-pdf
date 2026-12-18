@@ -1413,4 +1413,45 @@ class AppLocalizationsHi extends AppLocalizations {
   @override
   String get paletteTermsSignature =>
       'हस्ताक्षर करें;हस्ताक्षर बनाएँ;हस्तलिखित हस्ताक्षर';
+
+  @override
+  String get tiledPdfTitle => 'टाइलों वाला PDF निर्यात करें';
+
+  @override
+  String get tiledPdfMargin => 'हाशिये (मिमी)';
+
+  @override
+  String get tiledPdfOverlap => 'ओवरलैप (मिमी)';
+
+  @override
+  String get tiledPdfSizeBy => 'आकार';
+
+  @override
+  String get tiledPdfSizeByScale => 'स्केल तय करें';
+
+  @override
+  String get tiledPdfSizeBySheets => 'शीटों की संख्या में फ़िट करें';
+
+  @override
+  String get tiledPdfSheetCount => 'शीटों की संख्या';
+
+  @override
+  String get tiledPdfOrientationAuto => 'सबसे उपयुक्त';
+
+  @override
+  String tiledPdfLayout(int count, int columns, int rows, String scale) {
+    return 'शीटें: $count ($columns चौड़ाई में × $rows ऊँचाई में), $scale% पर';
+  }
+
+  @override
+  String get tiledPdfFlattened =>
+      'दिखाई देने वाले चिह्न कॉपी में स्थायी रूप से जुड़ जाते हैं। मूल फ़ाइल संपादन योग्य रहती है।';
+
+  @override
+  String get tiledPdfInvalid =>
+      'स्केल, हाशिये और ओवरलैप जाँचें। एक प्लॉट में अधिकतम 999 शीटें हो सकती हैं।';
+
+  @override
+  String get tiledPdfSourceUnsupported =>
+      'टाइलों में बाँटने के लिए PDF पूरी तरह लोड और एन्क्रिप्शन से मुक्त होनी चाहिए।';
 }

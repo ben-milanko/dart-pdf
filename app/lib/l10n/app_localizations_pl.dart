@@ -1454,4 +1454,45 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get paletteTermsSignature => 'podpisz;narysuj podpis;podpis odręczny';
+
+  @override
+  String get tiledPdfTitle => 'Eksportuj PDF podzielony na arkusze';
+
+  @override
+  String get tiledPdfMargin => 'Marginesy (mm)';
+
+  @override
+  String get tiledPdfOverlap => 'Zakładka (mm)';
+
+  @override
+  String get tiledPdfSizeBy => 'Rozmiar';
+
+  @override
+  String get tiledPdfSizeByScale => 'Ustaw skalę';
+
+  @override
+  String get tiledPdfSizeBySheets => 'Dopasuj do liczby arkuszy';
+
+  @override
+  String get tiledPdfSheetCount => 'Liczba arkuszy';
+
+  @override
+  String get tiledPdfOrientationAuto => 'Najlepsze dopasowanie';
+
+  @override
+  String tiledPdfLayout(int count, int columns, int rows, String scale) {
+    return 'Arkusze: $count ($columns w poziomie × $rows w pionie), skala $scale%';
+  }
+
+  @override
+  String get tiledPdfFlattened =>
+      'Widoczne adnotacje zostaną wtopione w kopię. Oryginał pozostanie edytowalny.';
+
+  @override
+  String get tiledPdfInvalid =>
+      'Sprawdź skalę, marginesy i zakładkę. Rysunek może zajmować najwyżej 999 arkuszy.';
+
+  @override
+  String get tiledPdfSourceUnsupported =>
+      'Do podziału potrzebny jest w pełni wczytany, niezaszyfrowany PDF.';
 }

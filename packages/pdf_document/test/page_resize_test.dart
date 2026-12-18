@@ -22,6 +22,59 @@ List<double> numbers(PdfDocument doc, CosObject? value) {
 }
 
 void main() {
+  group('normalizePageDimension', () {
+    test('matches A3 displayed widths independently and preserves ratios', () {
+      final doc = PdfDocument.open(buildMultiPagePdf(3));
+      doc.page(1).dict['Rotate'] = const CosInteger(90);
+      doc.page(1).dict['UserUnit'] = const CosInteger(2);
+      final a3 = PdfPageSize.a3.width;
+      final editor = PdfEditor(doc)
+        ..addInk(0, [
+          [(10, 20), (30, 40)],
+        ])
+        ..normalizePageDimension([0, 1, 1], PdfPageDimension.width, a3);
+      final out = reopened(editor);
+      final first = out.page(0);
+      final second = out.page(1);
+      expect(first.cropBox.width, closeTo(a3, 0.001));
+      expect(first.cropBox.height, closeTo(a3 * 792 / 612, 0.001));
+      expect(second.rotation, 90);
+      expect(second.cropBox.height * 2, closeTo(a3, 0.001));
+      expect(second.cropBox.width * 2, closeTo(a3 * 612 / 792, 0.001));
+      expect(out.page(2).cropBox, const PdfRect(0, 0, 612, 792));
+      final ink = first.annotations.single;
+      final strokes = out.cos.resolve(ink.dict['InkList']) as CosArray;
+      final expected =
+          [10, 20, 30, 40].map((v) => closeTo(v * a3 / 612, 0.001));
+      expect(numbers(out, strokes.items.single), orderedEquals(expected));
+    });
+
+    test('matches height without padding or changing the aspect ratio', () {
+      final doc = PdfDocument.open(buildMultiPagePdf(1));
+      final editor = PdfEditor(doc)
+        ..normalizePageDimension([0], PdfPageDimension.height, 396);
+      expect(reopened(editor).page(0).cropBox, const PdfRect(0, 0, 306, 396));
+    });
+
+    test('an invalid second target leaves the first target unchanged', () {
+      final doc = PdfDocument.open(buildMultiPagePdf(2));
+      doc.page(1).dict['UserUnit'] = const CosInteger(0);
+      final editor = PdfEditor(doc);
+      expect(
+          () => editor.normalizePageDimension(
+              [0, 1], PdfPageDimension.width, PdfPageSize.a3.width),
+          throwsArgumentError);
+      expect(editor.hasChanges, isFalse);
+      expect(doc.page(0).cropBox, const PdfRect(0, 0, 612, 792));
+    });
+
+    test('matching the current dimension is a no-op', () {
+      final editor = PdfEditor(PdfDocument.open(buildMultiPagePdf(1)))
+        ..normalizePageDimension([0], PdfPageDimension.width, 612);
+      expect(editor.hasChanges, isFalse);
+    });
+  });
+
   group('resizePages', () {
     test('scales a Letter page to fit A4, centred, content untouched', () {
       final doc = PdfDocument.open(buildMultiPagePdf(2));

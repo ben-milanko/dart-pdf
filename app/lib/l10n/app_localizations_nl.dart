@@ -1424,4 +1424,45 @@ class AppLocalizationsNl extends AppLocalizations {
   @override
   String get paletteTermsSignature =>
       'ondertekenen;handtekening tekenen;handgeschreven handtekening';
+
+  @override
+  String get tiledPdfTitle => 'Getegelde PDF exporteren';
+
+  @override
+  String get tiledPdfMargin => 'Marges (mm)';
+
+  @override
+  String get tiledPdfOverlap => 'Overlap (mm)';
+
+  @override
+  String get tiledPdfSizeBy => 'Grootte';
+
+  @override
+  String get tiledPdfSizeByScale => 'Schaal instellen';
+
+  @override
+  String get tiledPdfSizeBySheets => 'Passend maken op aantal vellen';
+
+  @override
+  String get tiledPdfSheetCount => 'Aantal vellen';
+
+  @override
+  String get tiledPdfOrientationAuto => 'Beste pasvorm';
+
+  @override
+  String tiledPdfLayout(int count, int columns, int rows, String scale) {
+    return 'Vellen: $count ($columns breed × $rows hoog) op $scale%';
+  }
+
+  @override
+  String get tiledPdfFlattened =>
+      'Zichtbare markeringen worden vastgelegd in de kopie. Het origineel blijft bewerkbaar.';
+
+  @override
+  String get tiledPdfInvalid =>
+      'Controleer schaal, marges en overlap. Een tekening mag maximaal 999 vellen beslaan.';
+
+  @override
+  String get tiledPdfSourceUnsupported =>
+      'Voor tegelen moet de PDF volledig geladen en niet-versleuteld zijn.';
 }

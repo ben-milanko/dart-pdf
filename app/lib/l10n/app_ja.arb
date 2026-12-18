@@ -359,5 +359,17 @@
   "editorMenuFormData": "フォームデータと注釈",
   "paletteTermsReduceFileSize": "圧縮;縮小;サイズを小さくする;PDFを圧縮",
   "paletteTermsAddText": "テキストを追加;文字を入力;テキストボックス",
-  "paletteTermsSignature": "署名;署名を描く;手書き署名"
+  "paletteTermsSignature": "署名;署名を描く;手書き署名",
+  "tiledPdfTitle": "分割した PDF を書き出す",
+  "tiledPdfMargin": "余白 (mm)",
+  "tiledPdfOverlap": "重なり (mm)",
+  "tiledPdfSizeBy": "サイズ",
+  "tiledPdfSizeByScale": "倍率を指定",
+  "tiledPdfSizeBySheets": "用紙枚数に合わせる",
+  "tiledPdfSheetCount": "用紙枚数",
+  "tiledPdfOrientationAuto": "自動",
+  "tiledPdfLayout": "用紙枚数: {count}（横 {columns} × 縦 {rows}）、倍率 {scale}%",
+  "tiledPdfFlattened": "表示中の注釈はコピーに統合されます。元の PDF は引き続き編集できます。",
+  "tiledPdfInvalid": "倍率、余白、重なりを確認してください。図面は最大 999 枚に分割できます。",
+  "tiledPdfSourceUnsupported": "PDF を分割するには、読み込みが完了していて、暗号化されていない必要があります。"
 }

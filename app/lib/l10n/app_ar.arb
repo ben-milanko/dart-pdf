@@ -359,5 +359,17 @@
   "editorMenuFormData": "بيانات النموذج والتعليقات",
   "paletteTermsReduceFileSize": "ضغط;تصغير;تقليل الحجم;ضغط PDF",
   "paletteTermsAddText": "إضافة نص;كتابة نص;مربع نص",
-  "paletteTermsSignature": "توقيع;رسم توقيع;توقيع بخط اليد"
+  "paletteTermsSignature": "توقيع;رسم توقيع;توقيع بخط اليد",
+  "tiledPdfTitle": "تصدير PDF مقسّم إلى أوراق",
+  "tiledPdfMargin": "الهوامش (مم)",
+  "tiledPdfOverlap": "التداخل (مم)",
+  "tiledPdfSizeBy": "الحجم",
+  "tiledPdfSizeByScale": "تحديد مقياس",
+  "tiledPdfSizeBySheets": "ملاءمة لعدد من الأوراق",
+  "tiledPdfSheetCount": "عدد الأوراق",
+  "tiledPdfOrientationAuto": "الأنسب",
+  "tiledPdfLayout": "الأوراق: {count} ({columns} عرضًا × {rows} طولًا) بمقياس {scale}%",
+  "tiledPdfFlattened": "تُدمج العلامات الظاهرة في النسخة. ويظل الأصل قابلاً للتحرير.",
+  "tiledPdfInvalid": "تحقّق من المقياس والهوامش والتداخل. الحد الأقصى 999 ورقة لكل مخطط.",
+  "tiledPdfSourceUnsupported": "يلزم ملف PDF غير مشفّر ومحمّل بالكامل لتقسيمه إلى أوراق."
 }

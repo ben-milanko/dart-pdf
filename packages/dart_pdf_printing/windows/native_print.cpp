@@ -1,6 +1,7 @@
 #include "native_print.h"
 
 #include <commdlg.h>
+#include <compressapi.h>
 #include <wincodec.h>
 #include <winspool.h>
 #include <wrl/client.h>
@@ -12,6 +13,8 @@
 #include <system_error>
 #include <thread>
 #include <utility>
+
+#include "text_run_batch.h"
 
 using Microsoft::WRL::ComPtr;
 
@@ -595,7 +598,55 @@ void ReplayClip(StreamReader* r, HDC hdc, const DeviceTransform& t) {
   ::SelectClipPath(hdc, RGN_AND);
 }
 
-void ReplayText(StreamReader* r, HDC hdc, const DeviceTransform& t) {
+// The last font DrawTextRun created. Consecutive runs nearly always want the
+// same face, size and angle: reuse it rather than creating and deleting an
+// HFONT per run. Never left selected into the DC between runs;
+// RenderVectorPage frees it.
+struct TextFontCache {
+  LOGFONTW lf = {};
+  HFONT font = nullptr;
+
+  HFONT Get(const LOGFONTW& wanted) {
+    if (font != nullptr && std::memcmp(&lf, &wanted, sizeof(lf)) == 0) {
+      return font;
+    }
+    Reset();
+    lf = wanted;
+    font = ::CreateFontIndirectW(&lf);
+    return font;
+  }
+
+  void Reset() {
+    if (font != nullptr) ::DeleteObject(font);
+    font = nullptr;
+  }
+
+  ~TextFontCache() { Reset(); }
+};
+
+// Draws one gathered run (text_run_batch.h): ExtTextOutW with per-glyph
+// advances when it came from positioned ops, GDI's own advances otherwise.
+void DrawTextRun(HDC hdc, TextFontCache* fonts, const TextRun& run) {
+  LOGFONTW lf;
+  if (run.style.size() != sizeof(lf)) return;
+  std::memcpy(&lf, run.style.data(), sizeof(lf));
+  HFONT font = fonts->Get(lf);
+  HGDIOBJ old_font = ::SelectObject(hdc, font);
+  const UINT old_align =
+      ::SetTextAlign(hdc, TA_LEFT | TA_BASELINE | TA_NOUPDATECP);
+  ::SetBkMode(hdc, TRANSPARENT);
+  ::SetTextColor(hdc, static_cast<COLORREF>(run.color));
+  ::ExtTextOutW(hdc, static_cast<int>(run.x), static_cast<int>(run.y), 0,
+                nullptr, run.text.c_str(), static_cast<UINT>(run.text.size()),
+                run.dx.empty() ? nullptr : run.dx.data());
+  ::SetTextAlign(hdc, old_align);
+  ::SelectObject(hdc, old_font);
+}
+
+// Reads one text op and hands it to |batch|, which draws through DrawTextRun
+// once the run it belongs to is complete.
+void ReplayText(StreamReader* r, HDC hdc, const DeviceTransform& t,
+                TextFontCache* fonts, TextRunBatcher* batch) {
   uint8_t alpha = 255;
   COLORREF color = ReadRgb(r, &alpha);
   const uint8_t flags = r->U8();
@@ -634,18 +685,15 @@ void ReplayText(StreamReader* r, HDC hdc, const DeviceTransform& t) {
   lf.lfOrientation = tenths;
   lf.lfCharSet = DEFAULT_CHARSET;
   lf.lfOutPrecision = OUT_TT_PRECIS;  // prefer a scalable (TrueType) face
-  wcscpy_s(lf.lfFaceName, L"Arial");
+  // VPR1 flag 0x04 is the explicit Verdana family hint for this GDI path.
+  wcscpy_s(lf.lfFaceName, (flags & 0x04) ? L"Verdana" : L"Arial");
 
-  HFONT font = ::CreateFontIndirectW(&lf);
-  HGDIOBJ old_font = ::SelectObject(hdc, font);
-  const UINT old_align =
-      ::SetTextAlign(hdc, TA_LEFT | TA_BASELINE | TA_NOUPDATECP);
-  ::SetBkMode(hdc, TRANSPARENT);
-  ::SetTextColor(hdc, color);
-  ::TextOutW(hdc, t.X(e), t.Y(f), wide.c_str(), wide_len);
-  ::SetTextAlign(hdc, old_align);
-  ::SelectObject(hdc, old_font);
-  ::DeleteObject(font);
+  // Device origin unrounded: the batcher rounds it exactly as t.X/t.Y do.
+  batch->Add(&lf, sizeof(lf), static_cast<uint32_t>(color),
+             e * t.scale + t.off_x, f * t.scale_y + t.off_y, tenths == 0,
+             wide.c_str(), wide.size(), [&](const TextRun& run) {
+               DrawTextRun(hdc, fonts, run);
+             });
 }
 
 void ReplayImage(StreamReader* r, HDC hdc, const DeviceTransform& t) {
@@ -758,8 +806,16 @@ bool RenderVectorPage(HDC hdc, const std::vector<uint8_t>& stream,
   if (::StartPage(hdc) <= 0) return false;
   journal->Stage(L"drawPage", page);
   ::SetGraphicsMode(hdc, GM_ADVANCED);
+  TextFontCache fonts;
+  TextRunBatcher text;
+  const auto draw_text = [&](const TextRun& run) {
+    DrawTextRun(hdc, &fonts, run);
+  };
   while (r.ok && r.p < r.end) {
     const uint8_t op = r.U8();
+    // Gathered text draws before anything else touches the page or the DC
+    // state, so paint order, clips and SaveDC/RestoreDC stay as recorded.
+    if (op != 0x20) text.Flush(draw_text);
     switch (op) {
       case 0x01:
         ::SaveDC(hdc);
@@ -777,7 +833,7 @@ bool RenderVectorPage(HDC hdc, const std::vector<uint8_t>& stream,
         ReplayClip(&r, hdc, t);
         break;
       case 0x20:
-        ReplayText(&r, hdc, t);
+        ReplayText(&r, hdc, t, &fonts, &text);
         break;
       case 0x30:
         ReplayImage(&r, hdc, t);
@@ -787,6 +843,7 @@ bool RenderVectorPage(HDC hdc, const std::vector<uint8_t>& stream,
         break;
     }
   }
+  text.Flush(draw_text);
   journal->Stage(L"endPage", page);
   const bool page_ok = ::EndPage(hdc) > 0;
   return r.ok && page_ok;
@@ -1130,6 +1187,30 @@ bool NativePrinter::QueryPrintableArea(const Options& options, double width,
   return true;
 }
 
+namespace {
+
+// How much one job may buffer before StartDoc. Never below the fixed
+// PrintPageBuffer floor, so small machines behave as before, but a machine
+// with free memory can still print a large scanned document or many copies
+// in one job: half of the physical memory available when the job begins,
+// capped so a single job can't claim the whole of a very large machine.
+size_t PrintJobBudget() {
+  constexpr size_t kCeiling = size_t{8} << 30;
+  size_t budget = PrintPageBuffer::kMaxBufferedBytes;
+  MEMORYSTATUSEX memory = {};
+  memory.dwLength = sizeof(memory);
+  if (::GlobalMemoryStatusEx(&memory)) {
+    const unsigned long long half = memory.ullAvailPhys / 2;
+    const unsigned long long limit = std::min<unsigned long long>(
+        half, std::min<unsigned long long>(
+                  kCeiling, std::numeric_limits<size_t>::max()));
+    budget = std::max(budget, static_cast<size_t>(limit));
+  }
+  return budget;
+}
+
+}  // namespace
+
 bool NativePrinter::Begin(const std::wstring& document_name,
                           bool use_document_page_size, const Options& options) {
   if (spooling()) {
@@ -1142,6 +1223,7 @@ bool NativePrinter::Begin(const std::wstring& document_name,
   }
   Cancel();
   error_.clear();
+  budget_bytes_ = PrintJobBudget();
   journal_.Start(!options.printer.empty());
   if (!options.printer.empty()) {
     journal_.Stage(L"configurePrinter");
@@ -1167,13 +1249,73 @@ bool NativePrinter::Begin(const std::wstring& document_name,
 }
 
 bool NativePrinter::AddPage(const std::vector<uint8_t>& image) {
-  pages_.push_back(Page{image, false});
+  if (image.empty() ||
+      image.size() > PrintPageBuffer::kMaxSheetBytes ||
+      image.size() + sizeof(Page) > budget_bytes_ - buffered_bytes_) {
+    error_ = "The print job exceeds the memory limit. Print fewer pages at once.";
+    return false;
+  }
+  try {
+    Page page;
+    page.bytes = image;
+    pages_.push_back(std::move(page));
+  } catch (const std::bad_alloc&) {
+    error_ = "Could not buffer the print page. Print fewer pages at once.";
+    return false;
+  }
+  buffered_bytes_ += image.size() + sizeof(Page);
   journal_.Stage(L"receiving", pages_.size());
   return true;
 }
 
 bool NativePrinter::AddVectorPage(const std::vector<uint8_t>& stream) {
-  pages_.push_back(Page{stream, true});
+  Page page;
+  page.is_vector = true;
+  if (!VectorPageSize(stream, &page.width, &page.height)) {
+    error_ = "The prepared print page is invalid.";
+    return false;
+  }
+  if (budget_bytes_ - buffered_bytes_ < sizeof(Page)) {
+    error_ = "The print job exceeds the memory limit. Print fewer pages at once.";
+    return false;
+  }
+  // This runs on the platform thread, so compressing every sheet would stall
+  // the window while a large scan transfers. Keep sheets raw (a block copy)
+  // until the job has buffered kRawBufferedBytes, and only then pay for
+  // compression to fit the rest of the job in its budget.
+  constexpr size_t kRawBufferedBytes = size_t{256} << 20;
+  const bool compress =
+      stream.size() > kRawBufferedBytes - std::min(buffered_bytes_,
+                                                   kRawBufferedBytes);
+  COMPRESSOR_HANDLE compressor = nullptr;
+  // Buffer mode on bounded blocks stores the original sizes safely and avoids
+  // allocating a second uncompressed page while transferring a large scan.
+  if (compress) {
+    ::CreateCompressor(COMPRESS_ALGORITHM_XPRESS_HUFF, nullptr, &compressor);
+  }
+  const bool packed = page.packed.Pack(
+      stream, budget_bytes_ - buffered_bytes_ - sizeof(Page),
+      [&](const uint8_t* input, size_t bytes, uint8_t* output, size_t capacity) {
+        SIZE_T written = 0;
+        return compressor != nullptr &&
+                       ::Compress(compressor, input, bytes, output, capacity,
+                                  &written)
+                   ? static_cast<size_t>(written)
+                   : size_t{0};
+      });
+  if (compressor != nullptr) ::CloseCompressor(compressor);
+  if (!packed) {
+    error_ = "The print job exceeds the memory limit. Print fewer pages at once.";
+    return false;
+  }
+  const size_t bytes = page.packed.retained_bytes() + sizeof(Page);
+  try {
+    pages_.push_back(std::move(page));
+  } catch (const std::bad_alloc&) {
+    error_ = "Could not buffer the print page. Print fewer pages at once.";
+    return false;
+  }
+  buffered_bytes_ += bytes;
   journal_.Stage(L"receiving", pages_.size());
   return true;
 }
@@ -1188,6 +1330,7 @@ void NativePrinter::End(HWND owner, EndCallback done) {
   // below leaves this instance idle for the next one.
   auto job = std::make_shared<Job>();
   job->pages.swap(pages_);
+  buffered_bytes_ = 0;
   job->name = std::move(doc_name_);
   doc_name_.clear();
   job->prepared = use_document_page_size_;
@@ -1273,8 +1416,12 @@ bool NativePrinter::ChooseSystemPrinter(HWND owner, Job* job) {
       }
     }
     double width = 0, height = 0;
+    // A vector page's stream lives packed in |packed|; its sheet size was
+    // read once on arrival.
     if (pd.hDevMode != nullptr && job->pages.front().is_vector &&
-        VectorPageSize(job->pages.front().bytes, &width, &height)) {
+        job->pages.front().width > 0 && job->pages.front().height > 0) {
+      width = job->pages.front().width;
+      height = job->pages.front().height;
       auto* mode = static_cast<DEVMODEW*>(::GlobalLock(pd.hDevMode));
       SetPreparedSheet(mode, width, height);
       if (mode != nullptr) ::GlobalUnlock(pd.hDevMode);
@@ -1361,9 +1508,9 @@ bool NativePrinter::Spool(Job* job, PrintSpoolStatus* status) {
   };
   double configured_width = 0, configured_height = 0;
   if (job->prepared && job->pages.front().is_vector) {
-    if (!VectorPageSize(job->pages.front().bytes, &configured_width,
-                        &configured_height) ||
-        !configure_sheet(configured_width, configured_height)) {
+    configured_width = job->pages.front().width;
+    configured_height = job->pages.front().height;
+    if (!configure_sheet(configured_width, configured_height)) {
       ::DeleteDC(hdc);
       if (job->error.empty()) {
         job->error = "The prepared print page is invalid.";
@@ -1415,7 +1562,7 @@ bool NativePrinter::Spool(Job* job, PrintSpoolStatus* status) {
 
   bool ok = true;
   size_t page_number = 0;
-  for (const auto& page : job->pages) {
+  for (auto& page : job->pages) {
     // Abort between sheets on request: the spooler deletes the partial job,
     // so nothing prints. An empty error reports it as a cancellation.
     if (status->cancel_requested) {
@@ -1425,12 +1572,7 @@ bool NativePrinter::Spool(Job* job, PrintSpoolStatus* status) {
     ++page_number;
     if (page.is_vector) {
       if (job->prepared) {
-        double width = 0, height = 0;
-        if (!VectorPageSize(page.bytes, &width, &height)) {
-          job->error = "The prepared print page is invalid.";
-          ok = false;
-          break;
-        }
+        const double width = page.width, height = page.height;
         if (width != configured_width || height != configured_height) {
           if (!configure_sheet(width, height)) {
             ok = false;
@@ -1459,7 +1601,29 @@ bool NativePrinter::Spool(Job* job, PrintSpoolStatus* status) {
           configured_height = height;
         }
       }
-      if (!RenderVectorPage(hdc, page.bytes, job->prepared, &job->journal,
+      std::vector<uint8_t> sheet;
+      DECOMPRESSOR_HANDLE decompressor = nullptr;
+      ::CreateDecompressor(COMPRESS_ALGORITHM_XPRESS_HUFF, nullptr,
+                          &decompressor);
+      job->journal.Stage(L"decodePage", page_number);
+      const bool unpacked = page.packed.Unpack(
+          &sheet, [&](const uint8_t* input, size_t bytes, uint8_t* output,
+                      size_t capacity) {
+            SIZE_T written = 0;
+            return decompressor != nullptr &&
+                   ::Decompress(decompressor, input, bytes, output, capacity,
+                                &written) &&
+                   written == capacity;
+          });
+      if (decompressor != nullptr) ::CloseDecompressor(decompressor);
+      if (!unpacked) {
+        job->error = "Could not decode a buffered vector print page.";
+        ok = false;
+        break;
+      }
+      // Release the packed page before replaying its image operations.
+      page.packed = PrintPageBuffer();
+      if (!RenderVectorPage(hdc, sheet, job->prepared, &job->journal,
                             page_number)) {
         Fail(&job->error, "Could not print a page");
         ok = false;
@@ -1515,6 +1679,7 @@ void NativePrinter::Cancel() {
   journal_.Finish(L"cancelled");
   doc_name_.clear();
   pages_.clear();
+  buffered_bytes_ = 0;
   use_document_page_size_ = false;
   printer_.clear();
   driver_mode_.clear();

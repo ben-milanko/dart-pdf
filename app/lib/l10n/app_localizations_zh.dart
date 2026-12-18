@@ -1366,6 +1366,44 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get paletteTermsSignature => '签名;绘制签名;手写签名';
+
+  @override
+  String get tiledPdfTitle => '导出分幅 PDF';
+
+  @override
+  String get tiledPdfMargin => '页边距（毫米）';
+
+  @override
+  String get tiledPdfOverlap => '重叠（毫米）';
+
+  @override
+  String get tiledPdfSizeBy => '大小';
+
+  @override
+  String get tiledPdfSizeByScale => '设置比例';
+
+  @override
+  String get tiledPdfSizeBySheets => '适合指定张数';
+
+  @override
+  String get tiledPdfSheetCount => '张数';
+
+  @override
+  String get tiledPdfOrientationAuto => '自动';
+
+  @override
+  String tiledPdfLayout(int count, int columns, int rows, String scale) {
+    return '张数：$count（横 $columns × 纵 $rows），比例 $scale%';
+  }
+
+  @override
+  String get tiledPdfFlattened => '可见批注会合并到副本中，原文件仍可编辑。';
+
+  @override
+  String get tiledPdfInvalid => '请检查缩放比例、页边距和重叠值。每张图纸最多可分为 999 张。';
+
+  @override
+  String get tiledPdfSourceUnsupported => '仅支持对已完全加载且未加密的 PDF 进行分幅。';
 }
 
 /// The translations for Chinese, using the Han script (`zh_Hant`).
@@ -2729,4 +2767,42 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get paletteTermsSignature => '簽名;繪製簽名;手寫簽名';
+
+  @override
+  String get tiledPdfTitle => '匯出分幅 PDF';
+
+  @override
+  String get tiledPdfMargin => '邊界（毫米）';
+
+  @override
+  String get tiledPdfOverlap => '重疊（毫米）';
+
+  @override
+  String get tiledPdfSizeBy => '大小';
+
+  @override
+  String get tiledPdfSizeByScale => '設定比例';
+
+  @override
+  String get tiledPdfSizeBySheets => '符合指定張數';
+
+  @override
+  String get tiledPdfSheetCount => '張數';
+
+  @override
+  String get tiledPdfOrientationAuto => '自動';
+
+  @override
+  String tiledPdfLayout(int count, int columns, int rows, String scale) {
+    return '張數：$count（橫 $columns × 縱 $rows），比例 $scale%';
+  }
+
+  @override
+  String get tiledPdfFlattened => '可見註解會合併到副本中，原始檔仍可編輯。';
+
+  @override
+  String get tiledPdfInvalid => '請檢查縮放比例、邊界和重疊值。每張圖面最多可分為 999 張。';
+
+  @override
+  String get tiledPdfSourceUnsupported => '僅支援對已完整載入且未加密的 PDF 進行分幅。';
 }

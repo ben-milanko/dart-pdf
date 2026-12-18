@@ -84,6 +84,9 @@ const int _segClose = 3;
 const int kVectorPrintFontBold = 0x01;
 const int kVectorPrintFontItalic = 0x02;
 
+/// Ask GDI for Verdana instead of its default Arial substitute.
+const int kVectorPrintFontVerdana = 0x04;
+
 /// Decodes the RGBA pixels of the images a page references, keyed by request.
 ///
 /// The default ([decodeVectorPrintImagesPure]) is pure Dart, so the encoder
@@ -148,6 +151,7 @@ Future<Uint8List> encodeVectorPrintPage(
   PdfPage page, {
   int? rotation,
   bool annotations = true,
+  bool preserveGdiTextPositions = false,
   VectorPrintImageDecoder decodeImages = decodeVectorPrintImagesPure,
 }) async {
   final cos = page.document.cos;
@@ -164,7 +168,8 @@ Future<Uint8List> encodeVectorPrintPage(
     ..magic()
     ..f32(geometry.width)
     ..f32(geometry.height);
-  final device = _EncodingDevice(writer, geometry.matrix, images);
+  final device = _EncodingDevice(
+      writer, geometry.matrix, images, preserveGdiTextPositions);
   replayCommands(recorder.commands, device);
   return writer.take();
 }
@@ -219,10 +224,12 @@ class _PageGeometry {
 /// page space and are transformed by [_toDevice] into device points as they
 /// are written.
 class _EncodingDevice implements PdfDevice {
-  _EncodingDevice(this._w, this._toDevice, this._images);
+  _EncodingDevice(
+      this._w, this._toDevice, this._images, this._preserveGdiTextPositions);
 
   final _VectorPrintWriter _w;
   final PdfMatrix _toDevice;
+  final bool _preserveGdiTextPositions;
   final Map<PdfImageRequest, PdfDecodedPixels> _images;
 
   /// The blend mode the interpreter last set (gs /BM). The op set has no blend
@@ -389,12 +396,44 @@ class _EncodingDevice implements PdfDevice {
     // rather than dropping the text.
     final color = run.fill ? run.color : run.strokeColor!;
     final m = run.transform.concat(_toDevice);
+    var flags = _fontFlags(run.fontName);
+    if (_preserveGdiTextPositions &&
+        (run.fontName ?? '')
+            .toLowerCase()
+            .split('+')
+            .last
+            .startsWith('verdana')) {
+      flags |= kVectorPrintFontVerdana;
+    }
+    final offsets = run.charOffsets;
+    // In GDI, a whole run is re-shaped using the substitute's advances.
+    // Neighboring PDF fragments still begin at their original boundaries:
+    // this opens holes inside words and can even move digits across columns.
+    // Place printable ASCII at the PDF pen origins. Do not split complex
+    // scripts, ligatures represented by non-ASCII, or vertical writing.
+    if (_preserveGdiTextPositions &&
+        offsets != null &&
+        offsets.length == run.text.length + 1 &&
+        offsets.every((v) => v.isFinite) &&
+        run.text.codeUnits.every((c) => c >= 0x20 && c <= 0x7e)) {
+      for (var i = 0; i < run.text.length; i++) {
+        if (run.text.codeUnitAt(i) == 0x20) continue; // no ink
+        _writeText(run, color, flags,
+            PdfMatrix.translation(offsets[i], 0).concat(m), run.text[i]);
+      }
+      return;
+    }
+    _writeText(run, color, flags, m, run.text);
+  }
+
+  void _writeText(
+      PdfTextRun run, PdfColor color, int flags, PdfMatrix m, String text) {
     _w.u8(_opText);
     _w.rgba(color, run.fill ? run.fillAlpha : run.strokeAlpha);
-    _w.u8(_fontFlags(run.fontName));
+    _w.u8(flags);
     _w.matrix(m);
     _w.f32(run.fontSize);
-    _w.utf8(run.text);
+    _w.utf8(text);
   }
 
   void _writeGlyphOutlines(PdfTextRun run) {

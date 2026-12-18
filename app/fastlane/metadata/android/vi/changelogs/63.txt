@@ -1,0 +1,3 @@
+DartPDF 16.6.0
+
+Cắt trang vừa với nội dung, đồng bộ kích thước trang và chia bản vẽ lớn thành nhiều tờ. Chúng tôi đã sửa vị trí văn bản khi in và cải thiện tính năng xuất trang rộng thành ảnh PNG có độ phân giải cao.
