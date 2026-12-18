@@ -7087,6 +7087,83 @@ void main() {
       );
     });
   });
+
+  testWidgets(
+      'coalesced disjoint hairlines compile to spatially bucketed analytic SDF strokes',
+      (tester) async {
+    await tester.runAsync(() async {
+      if (!_gpuAvailable()) {
+        markTestSkipped('run with --enable-impeller --enable-flutter-gpu');
+        return;
+      }
+      // Build a wide 4096x600 sheet with horizontal scanline runs of 0-width
+      // butt-capped hairlines spanning the entire width (the exact CAD scan
+      // pattern that previously hit per-tile CPU contour expansion and zero
+      // X-axis culling).
+      final page =
+          PdfDocument.open(buildMultiPagePdf(1, width: 4096, height: 600))
+              .page(0);
+      final commands = <PdfRenderCommand>[];
+      const stroke = PdfStroke(width: 0, cap: 0, join: 2);
+      const color = PdfColor(0, 0, 0);
+      for (var band = 0; band < 8; band++) {
+        final ops = <PdfPathSegment>[];
+        for (var row = 0; row < 4; row++) {
+          final y = 40.0 + band * 64.0 + row * 8.0;
+          for (var col = 0; col < 128; col++) {
+            final x = 20.0 + col * 31.0;
+            ops
+              ..add(PdfMoveTo(x, y))
+              ..add(PdfLineTo(x + 18.0, y));
+          }
+        }
+        commands.add(PdfStrokePathCommand(PdfPath(ops), color, stroke, 1));
+      }
+      final scene = await PdfRetainedScene.fromCommands(page, commands);
+      addTearDown(scene.dispose);
+
+      final backend = FlutterGpuTileRasterBackend();
+      expect(backend.supportsBaseRaster, isTrue);
+      final session = backend.createSession(scene);
+      expect(session, isNotNull, reason: backend.stats.lastRejection);
+      addTearDown(session!.dispose);
+
+      // A 512x512 zoomed tile in the middle of the 4096pt sheet must match
+      // Canvas, avoid per-tile CPU transient expansion, and spatially cull
+      // away segments outside the tile.
+      const tile = Rect.fromLTWH(1600, 40, 512, 512);
+      final expected = await scene.rasterizeRegion(tile, pixelRatio: 1);
+      final actual = await session.rasterizeRegion(tile, pixelRatio: 1);
+      addTearDown(expected.dispose);
+      addTearDown(actual.dispose);
+
+      final a = await _pixels(expected), b = await _pixels(actual);
+      var difference = 0;
+      for (var i = 0; i < a.length; i++) {
+        difference += (a[i] - b[i]).abs();
+      }
+      expect(difference / a.length, lessThan(2.5),
+          reason: 'analytic SDF hairlines must agree with Canvas');
+      expect(
+        backend.stats.peakTransientTileBytes,
+        lessThan(16 << 10),
+        reason: 'disjoint hairlines must stay retained on GPU with no CPU '
+            'contour expansion per tile',
+      );
+      expect(
+        backend.stats.selectedCommands,
+        lessThanOrEqualTo(4),
+        reason: '2D spatial bucketing should select only cells overlapping '
+            'the 512px tile rather than all 8 full-width bands',
+      );
+      expect(
+        backend.stats.drawCalls,
+        lessThanOrEqualTo(3),
+        reason: 'column-major spatial cells selected by the tile should '
+            'coalesce into minimal analytic stroke draw calls',
+      );
+    });
+  });
 }
 
 /// A solid-colour JPEG with a Flate grayscale /SMask: the shape whose mask the

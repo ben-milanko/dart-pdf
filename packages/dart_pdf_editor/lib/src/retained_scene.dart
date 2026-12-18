@@ -39,6 +39,38 @@ const _overprintRerecordMaxSourceBytes = 64 << 20;
 /// canvas-call construction without [PdfRetainedScene.fromCommands] growing a
 /// second return channel. The caller allocates one only while
 /// [PdfPerfLog.enabled] - an ordinary render never pays for it.
+/// Sums `path.segmentCount` across every path-bearing command in [commands].
+///
+/// When [stopAfter] is provided, returns early as soon as the accumulated count
+/// exceeds it (so threshold checks stay O(1) on giant coalesced sheets).
+int pdfCommandsPathSegmentCount(
+  List<PdfRenderCommand> commands, {
+  int? stopAfter,
+}) {
+  var total = 0;
+  for (final command in commands) {
+    switch (command) {
+      case PdfFillPathCommand(:final path):
+        total += path.segmentCount;
+      case PdfStrokePathCommand(:final path):
+        total += path.segmentCount;
+      case PdfFillPathGradientCommand(:final path):
+        total += path.segmentCount;
+      case PdfClipPathCommand(:final path):
+        total += path.segmentCount;
+      case PdfEndSoftMaskedCommand(:final maskCommands):
+        total += pdfCommandsPathSegmentCount(
+          maskCommands,
+          stopAfter: stopAfter == null ? null : stopAfter - total,
+        );
+      default:
+        break;
+    }
+    if (stopAfter != null && total > stopAfter) return total;
+  }
+  return total;
+}
+
 class PdfSceneBuildTiming {
   /// Wall time of the `decodeImages` await, in milliseconds. Stays 0 when
   /// the buffer carried no images (or `includeImages` was false).
@@ -352,6 +384,16 @@ class PdfRetainedScene {
       _ensureRegionIndex().estimatedBytes;
   bool get debugRegionReplaySupported => _ensureRegionIndex().supported;
   bool get debugHasRegionReplayIndex => _regionIndex != null;
+
+  /// Total path verb count across [commands] (fills, strokes, gradients, clips,
+  /// and nested soft-mask commands).
+  ///
+  /// Coalesced hairline runs (`PdfInterpreter.coalesceHairlineStrokes`) fold
+  /// thousands of line segments into a single command, so command count alone
+  /// understates the real rasterization work of a scanned line-art sheet.
+  int get pathSegmentCount =>
+      _pathSegmentCount ??= pdfCommandsPathSegmentCount(commands);
+  int? _pathSegmentCount;
 
   /// Whether the transcript contains embedded-outline text that can benefit
   /// from the web Slug picture. Base-14/substituted text has no glyph
@@ -699,7 +741,7 @@ class PdfRetainedScene {
     final canvas = Canvas(recorder)
       ..scale(pixelRatio)
       ..translate(-region.left, -region.top);
-    _replayOnto(canvas, rasterRegion: region);
+    _replayOnto(canvas, rasterRegion: region, regionPixelRatio: pixelRatio);
     return recorder.endRecording();
   }
 
@@ -757,13 +799,32 @@ class PdfRetainedScene {
     }
   }
 
-  void _replayOnto(Canvas canvas, {Rect? rasterRegion}) {
+  void _replayOnto(
+    Canvas canvas, {
+    Rect? rasterRegion,
+    double regionPixelRatio = 1,
+  }) {
     PdfPageRenderer.preparePageCanvas(canvas, page, plan);
-    final device = CanvasPdfDevice(canvas,
-        images: _images, pathCache: _pathCache ??= PdfCanvasPathCache());
+    final pageRegion =
+        rasterRegion == null ? null : _pageSpaceRegion(rasterRegion);
+    final cullPad =
+        regionPixelRatio > 0 ? math.max(2.0, 2.0 / regionPixelRatio) : 2.0;
+    final cullBounds = pageRegion == null
+        ? null
+        : PdfRect(
+            pageRegion.left - cullPad,
+            pageRegion.bottom - cullPad,
+            pageRegion.right + cullPad,
+            pageRegion.top + cullPad,
+          );
+    final device = CanvasPdfDevice(
+      canvas,
+      images: _images,
+      pathCache: _pathCache ??= PdfCanvasPathCache(),
+      cullBounds: cullBounds,
+    );
     if (rasterRegion != null && spatialRegionReplay) {
       final index = _ensureRegionIndex();
-      final pageRegion = _pageSpaceRegion(rasterRegion);
       if (index.supported && pageRegion != null) {
         debugLastRegionReplayWasSelective = true;
         debugLastRegionReplayCommandCount =
