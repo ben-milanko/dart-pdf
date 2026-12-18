@@ -265,6 +265,7 @@ class PdfCompressor {
     if (options.convertScannedLineArt) {
       final result =
           convertPdfScannedLineArt(working, deflateLevel: options.deflateLevel);
+      warnings.addAll(result.skipped.map((skip) => '$skip.'));
       if (finishPass(PdfCompressionKind.lineArt,
           changed: result.drawingsConverted > 0)) {
         lineArt = result.drawingsConverted;

@@ -291,6 +291,17 @@ void main() {
     expect(result.unconvertedLineArtStrokes, 0);
   });
 
+  for (final spacing in [3.0, 4.5, 6.0]) {
+    test('hatching spaced $spacing with ends on a finer grid stays vectors',
+        () {
+      // 16.5.2 read these as scans with pixels $spacing x 1.5 wide.
+      final content = _periodicHatch(spacing: spacing);
+      final doc = PdfDocument.open(_pdf(content));
+      expect(convertPdfScannedLineArt(doc).drawingsConverted, 0);
+      expect(latin1.decode(doc.page(0).contentBytes()), content);
+    });
+  }
+
   test('dense CAD linework is not mistaken for a scan', () {
     final input = buildSyntheticCadStrip(ops: 60000, streams: 2);
     final result =
@@ -326,6 +337,9 @@ void main() {
         options: _lineArt);
     expect(result.lineArtConverted, 0);
   });
+
+  _wideRoundedTests();
+  _boundedMemoryTests();
 }
 
 List<double> _maskMatrix(PdfDocument doc) {
@@ -374,7 +388,10 @@ CosStream _image(PdfDocument document, String name) {
   return document.cos.resolve(xobjects[name]) as CosStream;
 }
 
-Uint8List _pdf(String content, {bool annotation = false}) {
+Uint8List _pdf(String content,
+    {bool annotation = false,
+    List<num> mediaBox = const [0, 0, 842, 1191],
+    int? rotate}) {
   final builder = CosDocumentBuilder();
   final stream = builder.add(CosStream(
       CosDictionary({'Length': CosInteger(content.length)}),
@@ -385,11 +402,10 @@ Uint8List _pdf(String content, {bool annotation = false}) {
     'Type': const CosName('Page'),
     'Parent': pages,
     'MediaBox': CosArray([
-      const CosInteger(0),
-      const CosInteger(0),
-      const CosInteger(842),
-      const CosInteger(1191),
+      for (final v in mediaBox)
+        v is int ? CosInteger(v) : CosReal(v.toDouble()),
     ]),
+    if (rotate != null) 'Rotate': CosInteger(rotate),
     'Contents': stream,
     if (annotation)
       'Annots': CosArray([
@@ -566,4 +582,405 @@ class _Scan {
     }
     return out;
   }
+}
+
+/// Prints like C's `%.<digits>g` for the plain-notation magnitudes used here.
+String _sig(double v, int digits) {
+  final text = v.toStringAsPrecision(digits);
+  return text.contains('.') && !text.contains('e')
+      ? text.replaceFirst(RegExp(r'0+$'), '').replaceFirst(RegExp(r'\.$'), '')
+      : text;
+}
+
+/// The ultra-wide plot of issue #1435: 120 rows of a 400 dpi-ish scan grid
+/// (`pitch`) under a 0.878184 CTM, 180 short runs per row spread over
+/// [span] units, printed to [digits] significant digits. Horizontal runs
+/// unless [vertical] (then the wide coordinate is the runs' cross axis).
+/// [drift] shifts the coarsely printed coordinates off the grid (in units)
+/// before printing, which is not exporter rounding.
+({String content, Set<(int, int)> pixels, int strokes}) _widePlot({
+  required int digits,
+  double span = 14000,
+  double pitch = .2049684,
+  bool vertical = false,
+  double drift = 0,
+}) {
+  final out = StringBuffer('q 0.878184 0 0 0.878184 0 0 cm\n0 G 0 w\n');
+  final pixels = <(int, int)>{};
+  final step = (span / pitch / 181).floor();
+  var strokes = 0;
+  String edge(int x) {
+    final v = x * pitch - .03;
+    return _sig(v >= 10000 ? v + drift : v, digits);
+  }
+
+  for (var y = 110; y < 230; y++) {
+    final centre = _sig(y * pitch + .004, digits);
+    for (var k = 0; k < 180; k++) {
+      final x = 2 + k * step + ((y ~/ 8 + k) % 7);
+      final end = x + 8 + k % 7;
+      for (var i = x; i < end; i++) {
+        pixels.add(vertical ? (y, i) : (i, y));
+      }
+      out.write(vertical
+          ? '$centre ${edge(x)} m\n$centre ${edge(end)} l\nS\n'
+          : '${edge(x)} $centre m\n${edge(end)} $centre l\nS\n');
+      strokes++;
+    }
+  }
+  out.write('Q');
+  return (content: '$out', pixels: pixels, strokes: strokes);
+}
+
+/// The issue plot's native grid: pixel (i, j) spans
+/// `[origin + i * pitch, origin + (i + 1) * pitch)` on each axis.
+({double x, double y}) _wideOrigin({bool vertical = false}) {
+  const pitch = .2049684;
+  const edge = -.03, centre = .004 - pitch / 2;
+  return vertical ? (x: centre, y: edge) : (x: edge, y: centre);
+}
+
+typedef _Placed = ({
+  Set<(int, int)> pixels,
+  int tiles,
+  Set<int> columnSeams,
+  Set<int> rowSeams,
+  int largestTileBytes,
+});
+
+/// Paints every line-art tile placed on page 0 back onto the native grid
+/// whose pixel (0, 0) has its lower-left corner at [originX], [originY], and
+/// checks every tile sits on that one grid.
+_Placed _placedPixels(PdfDocument document,
+    {required double originX,
+    required double originY,
+    required double pitchX,
+    required double pitchY}) {
+  final content = latin1.decode(document.page(0).contentBytes());
+  final placements = RegExp(
+          r'([-\d.]+) 0 0 ([-\d.]+) ([-\d.]+) ([-\d.]+) cm\s*/(DartPdfLineArt\d+) Do')
+      .allMatches(content)
+      .toList();
+  final pixels = <(int, int)>{};
+  final columnSeams = <int>{}, rowSeams = <int>{};
+  var largest = 0;
+  var overlaps = 0;
+  int onGrid(double value, double origin, double pitch) {
+    final steps = (value - origin) / pitch;
+    expect((steps - steps.round()).abs(), lessThan(1e-3),
+        reason: 'every tile sits on the one native grid');
+    return steps.round();
+  }
+
+  for (final m in placements) {
+    final image = _image(document, m[5]!);
+    final w = (image.dictionary['Width'] as CosInteger).value;
+    final h = (image.dictionary['Height'] as CosInteger).value;
+    expect(image.dictionary['ImageMask'], const CosBoolean(true));
+    expect(double.parse(m[1]!), closeTo(w * pitchX, 1e-3 * pitchX * w));
+    expect(double.parse(m[2]!), closeTo(h * pitchY, 1e-3 * pitchY * h));
+    final col = onGrid(double.parse(m[3]!), originX, pitchX);
+    final row = onGrid(double.parse(m[4]!), originY, pitchY);
+    columnSeams.add(col);
+    rowSeams.add(row);
+    final samples = document.cos.decodeStreamData(image);
+    final rowBytes = (w + 7) >> 3;
+    expect(samples.length, rowBytes * h);
+    if (samples.length > largest) largest = samples.length;
+    for (var y = 0; y < h; y++) {
+      for (var x = 0; x < w; x++) {
+        if (samples[y * rowBytes + (x >> 3)] & (0x80 >> (x & 7)) == 0 &&
+            !pixels.add((col + x, row + h - 1 - y))) {
+          overlaps++;
+        }
+      }
+    }
+  }
+  expect(overlaps, 0, reason: 'tiles never overlap');
+  return (
+    pixels: pixels,
+    tiles: placements.length,
+    columnSeams: columnSeams,
+    rowSeams: rowSeams,
+    largestTileBytes: largest,
+  );
+}
+
+/// Set equality without the matcher's quadratic deep compare.
+void _expectSamePixels(Set<(int, int)> actual, Set<(int, int)> expected) {
+  expect(actual.difference(expected).take(5), isEmpty,
+      reason: 'painted pixels the drawing does not have');
+  expect(expected.difference(actual).take(5), isEmpty,
+      reason: 'pixels of the drawing left unpainted');
+}
+
+Set<(int, int)> _scanPixels(_Scan scan) => {
+      for (var y = 0; y < scan.height; y++)
+        for (var x = 0; x < scan.width; x++)
+          if (scan.pixels[y][x]) (x, y),
+    };
+
+void _wideRoundedTests() {
+  group('wide plots rounded to six significant digits (#1435)', () {
+    const pitch = .2049684;
+    for (final vertical in [false, true]) {
+      final runs = vertical ? 'vertical' : 'horizontal';
+      test('$runs runs convert exactly on the native grid', () {
+        final rounded = _widePlot(digits: 6, vertical: vertical);
+        final precise = _widePlot(digits: 12, vertical: vertical);
+        final origin = _wideOrigin(vertical: vertical);
+        final results = <_Placed>[];
+        for (final plot in [rounded, precise]) {
+          final doc = PdfDocument.open(
+              _pdf(plot.content, mediaBox: const [0, 0, 12883, 1191]));
+          final survey = convertPdfScannedLineArt(doc, apply: false);
+          expect(survey.drawingsConverted, 1);
+          expect(survey.strokesReplaced, plot.strokes);
+          expect(survey.peakRasterBytes, 0,
+              reason: 'detection holds no raster');
+          final stats = convertPdfScannedLineArt(doc);
+          expect(stats.strokesReplaced, plot.strokes);
+          expect(stats.peakRasterBytes,
+              lessThanOrEqualTo(pdfLineArtMaxRasterBytes));
+          expect(
+              RegExp(r'\bS\b')
+                  .hasMatch(latin1.decode(doc.page(0).contentBytes())),
+              isFalse);
+          final placed = _placedPixels(doc,
+              originX: origin.x,
+              originY: origin.y,
+              pitchX: pitch,
+              pitchY: pitch);
+          _expectSamePixels(placed.pixels, plot.pixels);
+          results.add(placed);
+        }
+        expect(results[0].tiles, results[1].tiles);
+        expect(results[0].tiles, greaterThan(1),
+            reason: '67k pixels long: tiled at the 8192 px edge');
+      });
+    }
+
+    test('the narrow six-digit control converts the same way', () {
+      final plot = _widePlot(digits: 6, span: 4300);
+      final doc = PdfDocument.open(_pdf(plot.content));
+      expect(convertPdfScannedLineArt(doc).strokesReplaced, plot.strokes);
+      final origin = _wideOrigin();
+      _expectSamePixels(
+          _placedPixels(doc,
+                  originX: origin.x,
+                  originY: origin.y,
+                  pitchX: pitch,
+                  pitchY: pitch)
+              .pixels,
+          plot.pixels);
+    });
+
+    test('print steps too coarse to name one pixel edge stay vectors', () {
+      // 0.1-unit steps on a 0.12-unit grid: 0.83 px, ambiguous.
+      final plot = _widePlot(digits: 6, pitch: .12, span: 14000);
+      final doc = PdfDocument.open(
+          _pdf(plot.content, mediaBox: const [0, 0, 12883, 1191]));
+      expect(convertPdfScannedLineArt(doc).drawingsConverted, 0);
+      expect(latin1.decode(doc.page(0).contentBytes()), plot.content);
+    });
+
+    test('coarse coordinates that drift off the grid stay vectors', () {
+      // 0.4 px off before printing: on the decimal grid, but not rounding.
+      final plot = _widePlot(digits: 6, drift: .4 * pitch);
+      final doc = PdfDocument.open(
+          _pdf(plot.content, mediaBox: const [0, 0, 12883, 1191]));
+      expect(convertPdfScannedLineArt(doc).drawingsConverted, 0);
+      expect(latin1.decode(doc.page(0).contentBytes()), plot.content);
+    });
+
+    test('periodic hatching at wide rounded coordinates stays vectors', () {
+      final hatch = StringBuffer('0 w\n');
+      for (var row = 0; row < 40; row++) {
+        final y = _sig(row * 8 * pitch + .004, 6);
+        for (var k = 0; k < 40; k++) {
+          final x = 8000 + k * 150.0;
+          hatch.write('${_sig(x, 6)} $y m ${_sig(x + 8 * pitch, 6)} $y l S\n');
+        }
+      }
+      final doc =
+          PdfDocument.open(_pdf('$hatch', mediaBox: const [0, 0, 14883, 1191]));
+      expect(convertPdfScannedLineArt(doc).drawingsConverted, 0);
+      expect(latin1.decode(doc.page(0).contentBytes()), '$hatch');
+    });
+  });
+}
+
+/// A scan with a one-pixel rule and two 5x7 glyphs: detail that only
+/// survives at the scan's native resolution.
+_Scan _detailedScan() {
+  final scan = _Scan.drawing();
+  for (var x = 10; x < 200; x++) {
+    scan.pixels[3][x] = true; // a fine line, one pixel thick
+  }
+  const glyphs = [
+    ['01110', '10001', '10001', '11111', '10001', '10001', '10001'], // A
+    ['11110', '10001', '11110', '10001', '10001', '10001', '11110'], // B
+  ];
+  for (var g = 0; g < glyphs.length; g++) {
+    for (var row = 0; row < 7; row++) {
+      for (var col = 0; col < 5; col++) {
+        if (glyphs[g][row][col] == '1') {
+          scan.pixels[150 - row][100 + g * 7 + col] = true;
+        }
+      }
+    }
+  }
+  return scan;
+}
+
+/// Neighbouring linework that must stay vectors: CAD-style segments and
+/// periodic hatching, each in its own colour scope.
+const String _neighbourCad = 'q 0.2 0 0.6 RG 0.35 w\n'
+    '512.125 40.5 m 588.75 92.375 l S\n'
+    '588.75 92.375 m 588.75 140.06 l S\n'
+    '600.5 140.06 m 652.031 141.5 l S\n'
+    '620 60 m 640 80 660 60 680 80 c S\n'
+    'Q\n';
+
+/// Evenly spaced hairline hatching whose ends fall on a finer grid than its
+/// spacing. Read as pixels as wide as the spacing, it passes every scan gate
+/// but square pixels, and would come back as a solid block.
+String _periodicHatch({double spacing = 4.5, String colour = '0 0.4 0 RG'}) {
+  final out = StringBuffer('q $colour 0 w\n');
+  for (var i = 0; i < 1500; i++) {
+    final x = (20 + spacing * (i % 150)).toStringAsFixed(3);
+    final y0 = 100 + 1.5 * (i ~/ 150) * 40 + 1.5 * (i % 7);
+    final y1 = y0 + 30 - 1.5 * (i % 5);
+    out.write('$x $y0 m $x $y1 l S\n');
+  }
+  out.write('Q\n');
+  return '$out';
+}
+
+void _boundedMemoryTests() {
+  group('bounded working memory', () {
+    for (final vertical in [true, false]) {
+      final runs = vertical ? 'vertical' : 'horizontal';
+      test('$runs scan past the raster budget converts to bounded tiles', () {
+        final scan = _detailedScan();
+        final drawing = vertical
+            ? scan.verticalRuns()
+            : scan.horizontalRuns(); // transposed onto user space
+        final neighbours = '$_neighbourCad${_periodicHatch()}';
+        final content = 'q 0 w 0 G\n${drawing}Q\n$neighbours';
+        final input = _pdf(content, annotation: true);
+        const budget = 200;
+        final bounds = (vertical ? scan : scan.transposed()).bounds;
+        expect(
+            ((bounds.columns + 7) >> 3) * bounds.rows, greaterThan(budget * 10),
+            reason: 'the full mask is far past the injected budget');
+
+        final survey =
+            convertPdfScannedLineArt(PdfDocument.open(input), apply: false);
+        expect(survey.drawingsConverted, 1);
+        expect(survey.peakRasterBytes, 0);
+
+        final doc = PdfDocument.open(input);
+        final stats = convertPdfScannedLineArt(doc,
+            maxRasterBytes: budget, maxTileEdge: 64);
+        expect(stats.drawingsConverted, 1);
+        expect(stats.strokesReplaced, survey.strokesReplaced);
+        expect(stats.peakRasterBytes, inInclusiveRange(1, budget));
+        expect(stats.skipped, isEmpty);
+
+        final placed = vertical
+            ? _placedPixels(doc,
+                originX: _Scan.x0 - 0.75,
+                originY: _Scan.y0,
+                pitchX: 1.5,
+                pitchY: 1.5)
+            : _placedPixels(doc,
+                originX: _Scan.y0,
+                originY: _Scan.x0 - 0.75,
+                pitchX: 1.5,
+                pitchY: 1.5);
+        expect(placed.columnSeams.length, greaterThan(1),
+            reason: 'tiles meet at vertical seams');
+        expect(placed.rowSeams.length, greaterThan(1),
+            reason: 'tiles meet at horizontal seams');
+        expect(placed.largestTileBytes, lessThanOrEqualTo(budget));
+        // Every pixel, across every seam, and nothing else.
+        _expectSamePixels(placed.pixels,
+            vertical ? _scanPixels(scan) : _scanPixels(scan.transposed()));
+
+        final out = latin1.decode(doc.page(0).contentBytes());
+        expect(out, endsWith(neighbours),
+            reason: 'neighbouring CAD and hatching stay vectors, verbatim');
+        expect(out, startsWith('q 0 w 0 G\n'));
+        expect(doc.page(0).annotations, hasLength(1));
+        expect(doc.page(0).mediaBox.width, 842);
+      });
+    }
+
+    test('a sparse plot past the old 512 MP cap converts tile by tile', () {
+      // 100,300 x 6,000 cells = 602 MP: the 16.5.2 pass refused it before
+      // painting a pixel. Only the two inked corners are ever rasterized.
+      final content = StringBuffer('0 w\n');
+      final pixels = <(int, int)>{};
+      for (final (along0, cross0) in [(0, 0), (100000, 5960)]) {
+        for (var row = 0; row < 40; row++) {
+          for (var k = 0; k < 15; k++) {
+            final a = along0 + k * 20 + (row ~/ 8 + k) % 3;
+            final y = cross0 + row;
+            for (var i = a; i < a + 10; i++) {
+              pixels.add((i, y));
+            }
+            content.write('$a ${y + 0.5} m ${a + 10} ${y + 0.5} l S\n');
+          }
+        }
+      }
+      final input = _pdf('$content', mediaBox: const [0, 0, 100400, 6100]);
+      final survey =
+          convertPdfScannedLineArt(PdfDocument.open(input), apply: false);
+      expect(survey.strokesReplaced, 1200);
+      expect(survey.peakRasterBytes, 0);
+
+      final doc = PdfDocument.open(input);
+      final stats = convertPdfScannedLineArt(doc);
+      expect(stats.drawingsConverted, 1);
+      expect(
+          stats.peakRasterBytes, lessThanOrEqualTo(pdfLineArtMaxRasterBytes));
+      final fullMask = ((100310 + 7) >> 3) * 6000;
+      expect(stats.peakRasterBytes, lessThan(fullMask ~/ 30));
+      final placed =
+          _placedPixels(doc, originX: 0, originY: 0, pitchX: 1, pitchY: 1);
+      expect(placed.tiles, lessThanOrEqualTo(4),
+          reason: 'empty tiles are never built');
+      _expectSamePixels(placed.pixels, pixels);
+    });
+
+    test('a rotated page keeps its geometry and converts exactly', () {
+      final scan = _Scan.drawing();
+      final input = _pdf('q 0 1 -1 0 842 0 cm\n0 w\n${scan.verticalRuns()}Q\n',
+          rotate: 90);
+      final doc = PdfDocument.open(input);
+      expect(convertPdfScannedLineArt(doc).drawingsConverted, 1);
+      final content = latin1.decode(doc.page(0).contentBytes());
+      expect(content, startsWith('q 0 1 -1 0 842 0 cm\n0 w\n'));
+      expect(doc.page(0).rotation, 90);
+      expect(doc.page(0).mediaBox.height, 1191);
+      expect(doc.cos.decodeStreamData(_image(doc, 'DartPdfLineArt0')),
+          scan.expectedMask());
+    });
+
+    test('a drawing past the work limit stays vectors and says why', () {
+      final content = '0 w\n${_Scan.drawing().verticalRuns()}';
+      final input = _pdf(content);
+      final doc = PdfDocument.open(input);
+      final stats = convertPdfScannedLineArt(doc, maxInkPixels: 1000);
+      expect(stats.drawingsConverted, 0);
+      expect(stats.skipped, hasLength(1));
+      final skip = stats.skipped.single;
+      expect(skip.page, 0);
+      expect(skip.strokes, greaterThan(2000));
+      expect('$skip', contains('more than 1000 pixels'));
+      expect('$skip', startsWith('Page 1: a scanned drawing of'));
+      expect(latin1.decode(doc.page(0).contentBytes()), content);
+    });
+  });
 }
