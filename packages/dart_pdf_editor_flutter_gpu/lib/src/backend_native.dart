@@ -210,6 +210,9 @@ class FlutterGpuTileRasterBackend extends PdfTileRasterBackend
   @override
   bool get supportsFullPageRasterWarmUp => _proactiveWarmUpEnabled;
 
+  @override
+  bool get supportsBaseRaster => true;
+
   /// Drops reusable texture ownership. Active compiled scenes retain the
   /// resources they are currently drawing.
   void clearImageCache() => _imageCache.clear(stats);
@@ -3906,15 +3909,48 @@ bool _isClosedTrianglePath(PdfPath path) {
   return area2.isFinite && area2.abs() > 1e-12;
 }
 
+bool _isDisjointStraightSegments(
+  PdfPath path, {
+  required bool allowZeroLength,
+}) {
+  final count = path.segmentCount;
+  if (count < 4 || count.isOdd) return false;
+  final cursor = path.cursor();
+  var expectMove = true;
+  var mx = 0.0, my = 0.0;
+  var nonDegenerate = false;
+  while (cursor.moveNext()) {
+    if (expectMove) {
+      if (cursor.verb != PdfPathVerb.moveTo) return false;
+      mx = cursor.x1;
+      my = cursor.y1;
+      expectMove = false;
+    } else {
+      if (cursor.verb != PdfPathVerb.lineTo) return false;
+      final dx = cursor.x1 - mx, dy = cursor.y1 - my;
+      final len2 = dx * dx + dy * dy;
+      if (!len2.isFinite) return false;
+      if (len2 < 1e-24) {
+        if (!allowZeroLength) return false;
+      } else {
+        nonDegenerate = true;
+      }
+      expectMove = true;
+    }
+  }
+  return expectMove && nonDegenerate;
+}
+
 bool _willCompileAnalyticStroke(
   PdfStrokePathCommand command,
   PdfBlendMode blendMode,
 ) {
   final stroke = command.stroke;
-  if (stroke.width <= 0 || stroke.dashArray.any((value) => value > 0)) {
+  if (stroke.dashArray.any((value) => value > 0)) {
     return false;
   }
-  if (command.path.segmentCount == 2) {
+  final isHairline = stroke.width <= 0;
+  if (!isHairline && command.path.segmentCount == 2) {
     final cursor = command.path.cursor();
     if (cursor.moveNext() &&
         cursor.verb == PdfPathVerb.moveTo &&
@@ -3924,10 +3960,14 @@ bool _willCompileAnalyticStroke(
       return true;
     }
   }
-  return command.alpha >= 1 &&
-      blendMode == PdfBlendMode.normal &&
-      stroke.cap == 1 &&
-      stroke.join == 1;
+  if (command.alpha < 1 || blendMode != PdfBlendMode.normal) return false;
+  if (_isDisjointStraightSegments(
+    command.path,
+    allowZeroLength: stroke.cap == 0,
+  )) {
+    return true;
+  }
+  return !isHairline && stroke.cap == 1 && stroke.join == 1;
 }
 
 int _unitBatchKind(
@@ -4850,8 +4890,77 @@ class _CompiledScene {
         commands,
         hasGlyphAtlas: glyphAtlas != null,
       );
-      for (final unit in scheduledUnits) {
+      final compiledUnits = <_GpuUnit>[];
+      var nextSyntheticId = -1;
+      for (var unitIdx = 0; unitIdx < scheduledUnits.length; unitIdx++) {
+        final unit = scheduledUnits[unitIdx];
         final command = commands[unit.commandIndex];
+        // Spatially partition large contiguous runs of opaque normal-blend
+        // undashed disjoint straight-segment strokes (e.g. wide coalesced
+        // hairline scanline sheets) into tight 512x512pt analytic SDF cells so
+        // zoomed tiles only touch the ~3-5% of segments intersecting the tile
+        // while zoomed-out passes still coalesce adjacent cells into minimal
+        // GPU draw calls.
+        if (_isSpatialDisjointStrokeCandidate(unit, command)) {
+          final firstCmd = command as PdfStrokePathCommand;
+          final firstWidth =
+              firstCmd.stroke.width <= 0 ? 0.0 : firstCmd.stroke.width;
+          final firstCap = firstCmd.stroke.cap;
+          final firstColor = firstCmd.color;
+          var runEnd = unitIdx + 1;
+          var totalVerbs = firstCmd.path.segmentCount;
+          var unionBounds = unit.contentBounds;
+          while (runEnd < scheduledUnits.length) {
+            final nextUnit = scheduledUnits[runEnd];
+            final nextCmd = commands[nextUnit.commandIndex];
+            if (!identical(nextUnit.clip, unit.clip) ||
+                !_isSpatialDisjointStrokeCandidate(nextUnit, nextCmd)) {
+              break;
+            }
+            final nextStroke = nextCmd as PdfStrokePathCommand;
+            final nextWidth =
+                nextStroke.stroke.width <= 0 ? 0.0 : nextStroke.stroke.width;
+            if (nextWidth != firstWidth ||
+                nextStroke.stroke.cap != firstCap ||
+                nextStroke.color != firstColor) {
+              break;
+            }
+            totalVerbs += nextStroke.path.segmentCount;
+            unionBounds = _pdfUnion(unionBounds, nextUnit.contentBounds);
+            runEnd++;
+          }
+          final spanX = unionBounds.right - unionBounds.left;
+          final spanY = unionBounds.top - unionBounds.bottom;
+          if (totalVerbs >= 512 &&
+              (spanX > _spatialStrokeCellSize ||
+                  spanY > _spatialStrokeCellSize)) {
+            for (_GpuClipNode? node = unit.clip.node;
+                node != null;
+                node = node.previous) {
+              final clipNode = node;
+              clipDraws.putIfAbsent(
+                  clipNode, () => _compileClip(geometry, clipNode));
+            }
+            nextSyntheticId = _emitSpatialDisjointStrokeRun(
+              geometry: geometry,
+              commands: commands,
+              scheduledUnits: scheduledUnits,
+              runStart: unitIdx,
+              runEnd: runEnd,
+              clip: unit.clip,
+              color: firstColor,
+              strokeWidth: firstWidth,
+              cap: firstCap,
+              unionBounds: unionBounds,
+              nextSyntheticId: nextSyntheticId,
+              compiledUnits: compiledUnits,
+              draws: draws,
+            );
+            unitIdx = runEnd - 1;
+            continue;
+          }
+        }
+        compiledUnits.add(unit);
         List<_GpuClipState>? offscreenPaintClips;
         final composite = unit.composite;
         if (composite is _GroupPaintSpec && composite.offscreen) {
@@ -5013,7 +5122,7 @@ class _CompiledScene {
       final result = _CompiledScene(
         context: context,
         pageToRaster: pageToRaster,
-        units: scheduledUnits,
+        units: compiledUnits,
         paper: paper,
         draws: draws,
         straightStrokes: straightStrokes,
@@ -7873,7 +7982,7 @@ _GpuDraw? _compileStroke(
   final alpha = (command.alpha * alphaScale).clamp(0.0, 1.0);
   if (alpha <= 0) return null;
   final stroke = command.stroke;
-  if (stroke.width > 0 && !stroke.dashArray.any((value) => value > 0)) {
+  if (!stroke.dashArray.any((value) => value > 0)) {
     final analytic = _tryCompileAnalyticStroke(
       geometry,
       command.path,
@@ -7893,6 +8002,101 @@ _GpuDraw? _compileStroke(
     stroke,
     alpha,
   );
+}
+
+int _writeAnalyticStrokeSegment(
+  Float32List out,
+  int o,
+  double x0,
+  double y0,
+  double x1,
+  double y1,
+  double hw,
+  double capStyle,
+  double r,
+  double g,
+  double b,
+  double a,
+) {
+  // (-1, -1)
+  out[o] = x0;
+  out[o + 1] = y0;
+  out[o + 2] = x1;
+  out[o + 3] = y1;
+  out[o + 4] = -1.0;
+  out[o + 5] = -1.0;
+  out[o + 6] = hw;
+  out[o + 7] = capStyle;
+  out[o + 8] = r;
+  out[o + 9] = g;
+  out[o + 10] = b;
+  out[o + 11] = a;
+  // (1, -1)
+  out[o + 12] = x0;
+  out[o + 13] = y0;
+  out[o + 14] = x1;
+  out[o + 15] = y1;
+  out[o + 16] = 1.0;
+  out[o + 17] = -1.0;
+  out[o + 18] = hw;
+  out[o + 19] = capStyle;
+  out[o + 20] = r;
+  out[o + 21] = g;
+  out[o + 22] = b;
+  out[o + 23] = a;
+  // (1, 1)
+  out[o + 24] = x0;
+  out[o + 25] = y0;
+  out[o + 26] = x1;
+  out[o + 27] = y1;
+  out[o + 28] = 1.0;
+  out[o + 29] = 1.0;
+  out[o + 30] = hw;
+  out[o + 31] = capStyle;
+  out[o + 32] = r;
+  out[o + 33] = g;
+  out[o + 34] = b;
+  out[o + 35] = a;
+  // (-1, -1)
+  out[o + 36] = x0;
+  out[o + 37] = y0;
+  out[o + 38] = x1;
+  out[o + 39] = y1;
+  out[o + 40] = -1.0;
+  out[o + 41] = -1.0;
+  out[o + 42] = hw;
+  out[o + 43] = capStyle;
+  out[o + 44] = r;
+  out[o + 45] = g;
+  out[o + 46] = b;
+  out[o + 47] = a;
+  // (1, 1)
+  out[o + 48] = x0;
+  out[o + 49] = y0;
+  out[o + 50] = x1;
+  out[o + 51] = y1;
+  out[o + 52] = 1.0;
+  out[o + 53] = 1.0;
+  out[o + 54] = hw;
+  out[o + 55] = capStyle;
+  out[o + 56] = r;
+  out[o + 57] = g;
+  out[o + 58] = b;
+  out[o + 59] = a;
+  // (-1, 1)
+  out[o + 60] = x0;
+  out[o + 61] = y0;
+  out[o + 62] = x1;
+  out[o + 63] = y1;
+  out[o + 64] = -1.0;
+  out[o + 65] = 1.0;
+  out[o + 66] = hw;
+  out[o + 67] = capStyle;
+  out[o + 68] = r;
+  out[o + 69] = g;
+  out[o + 70] = b;
+  out[o + 71] = a;
+  return o + 72;
 }
 
 void _appendAnalyticStrokeSegment(
@@ -7922,15 +8126,182 @@ void _appendAnalyticStrokeSegment(
   addCorner(-1, 1);
 }
 
-/// Compiles positive-width undashed strokes into screen-space analytic SDF
-/// quads ([_AnalyticStrokeDraw]):
-/// - Any single straight segment (butt, round, or square cap; any alpha/blend).
-/// - Any opaque, normal-blend round-capped, round-joined polyline or cubic
-///   curve (flattened at 0.02 pt tolerance into chained half-capsules).
+const double _spatialStrokeCellSize = 512.0;
+
+bool _isSpatialDisjointStrokeCandidate(
+  _GpuUnit unit,
+  PdfRenderCommand command,
+) {
+  if (unit.composite != null || unit.blendMode != PdfBlendMode.normal) {
+    return false;
+  }
+  if (command is! PdfStrokePathCommand) return false;
+  if (command.alpha < 1) return false;
+  if (command.stroke.dashArray.any((v) => v > 0)) return false;
+  return _isDisjointStraightSegments(
+    command.path,
+    allowZeroLength: command.stroke.cap == 0,
+  );
+}
+
+final class _SpatialStrokeBucket {
+  _SpatialStrokeBucket(this.cx, this.cy);
+
+  final int cx;
+  final int cy;
+  final FloatBuilder segments = FloatBuilder(256);
+  double minX = double.infinity;
+  double minY = double.infinity;
+  double maxX = double.negativeInfinity;
+  double maxY = double.negativeInfinity;
+
+  void add(double x0, double y0, double x1, double y1) {
+    segments.add4(x0, y0, x1, y1);
+    final loX = x0 < x1 ? x0 : x1;
+    final hiX = x0 > x1 ? x0 : x1;
+    final loY = y0 < y1 ? y0 : y1;
+    final hiY = y0 > y1 ? y0 : y1;
+    if (loX < minX) minX = loX;
+    if (hiX > maxX) maxX = hiX;
+    if (loY < minY) minY = loY;
+    if (hiY > maxY) maxY = hiY;
+  }
+}
+
+int _emitSpatialDisjointStrokeRun({
+  required _GpuGeometryArena geometry,
+  required List<PdfRenderCommand> commands,
+  required List<_GpuUnit> scheduledUnits,
+  required int runStart,
+  required int runEnd,
+  required _GpuClipState clip,
+  required PdfColor color,
+  required double strokeWidth,
+  required int cap,
+  required PdfRect unionBounds,
+  required int nextSyntheticId,
+  required List<_GpuUnit> compiledUnits,
+  required Map<int, _GpuDraw> draws,
+}) {
+  final isHairline = strokeWidth <= 0;
+  final hw = isHairline ? 0.0 : strokeWidth * 0.5;
+  final capStyle = cap == 1 ? 1.0 : (cap == 2 ? 2.0 : 0.0);
+  final rgba = _premul(color, 1.0);
+  final r = rgba[0], g = rgba[1], b = rgba[2], a = rgba[3];
+  final pad = isHairline ? 0.5 : (cap == 2 ? hw * math.sqrt2 : hw);
+
+  final buckets = <int, _SpatialStrokeBucket>{};
+  _SpatialStrokeBucket? longBucket;
+
+  for (var i = runStart; i < runEnd; i++) {
+    final cmd =
+        commands[scheduledUnits[i].commandIndex] as PdfStrokePathCommand;
+    final cursor = cmd.path.cursor();
+    var mx = 0.0, my = 0.0;
+    while (cursor.moveNext()) {
+      if (cursor.verb == PdfPathVerb.moveTo) {
+        mx = cursor.x1;
+        my = cursor.y1;
+      } else if (cursor.verb == PdfPathVerb.lineTo) {
+        final x1 = cursor.x1, y1 = cursor.y1;
+        final dx = x1 - mx, dy = y1 - my;
+        if (dx * dx + dy * dy >= 1e-24) {
+          if (dx.abs() > _spatialStrokeCellSize ||
+              dy.abs() > _spatialStrokeCellSize) {
+            (longBucket ??= _SpatialStrokeBucket(0, 0)).add(mx, my, x1, y1);
+          } else {
+            final cx = (((mx + x1) * 0.5) / _spatialStrokeCellSize).floor();
+            final cy = (((my + y1) * 0.5) / _spatialStrokeCellSize).floor();
+            final key =
+                ((cy + 0x1000000) << 25) | ((cx + 0x1000000) & 0x1FFFFFF);
+            (buckets[key] ??= _SpatialStrokeBucket(cx, cy)).add(mx, my, x1, y1);
+          }
+        }
+        mx = x1;
+        my = y1;
+      }
+    }
+  }
+
+  final ordered = buckets.values.toList(growable: false);
+  final horizontalMajor = (unionBounds.right - unionBounds.left) >=
+      (unionBounds.top - unionBounds.bottom);
+  ordered.sort((a, b) {
+    if (horizontalMajor) {
+      final xc = a.cx - b.cx;
+      return xc != 0 ? xc : a.cy - b.cy;
+    }
+    final yc = a.cy - b.cy;
+    return yc != 0 ? yc : a.cx - b.cx;
+  });
+
+  var syntheticId = nextSyntheticId;
+  void emitBucket(_SpatialStrokeBucket bucket) {
+    final segData = bucket.segments.view;
+    final segCount = segData.length ~/ 4;
+    if (segCount == 0) return;
+    final rawBounds = PdfRect(
+      bucket.minX - pad,
+      bucket.minY - pad,
+      bucket.maxX + pad,
+      bucket.maxY + pad,
+    );
+    final clipped = clip.scissor == null
+        ? rawBounds
+        : _pdfIntersection(clip.scissor, rawBounds);
+    if (clipped == null) return;
+    final out = Float32List(segCount * 72);
+    var o = 0;
+    for (var s = 0; s < segData.length; s += 4) {
+      final x0 = segData[s];
+      final y0 = segData[s + 1];
+      final x1 = segData[s + 2];
+      final y1 = segData[s + 3];
+      o = _writeAnalyticStrokeSegment(
+          out, o, x0, y0, x1, y1, hw, capStyle, r, g, b, a);
+    }
+    final id = syntheticId--;
+    draws[id] = _AnalyticStrokeDraw(
+      geometry.add(ByteData.sublistView(out), segCount * 6),
+    );
+    compiledUnits.add(_GpuUnit(
+      commandIndex: id,
+      endCommandIndex: id,
+      contentBounds: clipped,
+      bounds: _inflatePdf(clipped, 2),
+      clip: clip,
+      blendMode: PdfBlendMode.normal,
+      fillOverprint: false,
+      strokeOverprint: false,
+      darken: false,
+      hairline: isHairline,
+      minimumPositiveStrokeWidth: null,
+    ));
+  }
+
+  for (final bucket in ordered) {
+    emitBucket(bucket);
+  }
+  if (longBucket != null) {
+    emitBucket(longBucket);
+  }
+  return syntheticId;
+}
+
+/// Compiles undashed strokes into screen-space analytic SDF quads
+/// ([_AnalyticStrokeDraw]):
+/// - Any positive-width single straight segment (butt, round, or square cap;
+///   any alpha/blend).
+/// - Any opaque, normal-blend multi-subpath disjoint straight-segment stroke
+///   (butt, round, or square cap; both positive-width and zero-width hairlines).
+/// - Any opaque, normal-blend positive-width round-capped, round-joined
+///   polyline or cubic curve (flattened at 0.05 pt tolerance into chained
+///   half-capsules).
 ///
-/// Analytic coverage stays exact down to subpixel widths (eliminating MSAA
-/// dropout and Canvas fallbacks at fit-page) and collapses consecutive strokes
-/// of arbitrary color/width/cap into one coalesced GPU draw call.
+/// Analytic coverage stays exact down to subpixel widths and zero-width
+/// hairlines (eliminating per-tile CPU contour expansion, MSAA dropout, and
+/// Canvas fallbacks at fit-page) and collapses consecutive strokes of arbitrary
+/// color/width/cap into one coalesced GPU draw call.
 _AnalyticStrokeDraw? _tryCompileAnalyticStroke(
   _GpuGeometryArena geometry,
   PdfPath path,
@@ -7939,12 +8310,14 @@ _AnalyticStrokeDraw? _tryCompileAnalyticStroke(
   double alpha, {
   required PdfBlendMode blendMode,
 }) {
-  final hw = stroke.width * 0.5;
+  final isHairline = stroke.width <= 0;
+  final hw = isHairline ? 0.0 : stroke.width * 0.5;
   final rgba = _premul(color, alpha);
   final r = rgba[0], g = rgba[1], b = rgba[2], a = rgba[3];
 
-  // Fast path: single unclosed straight segment (zero allocation, no flatten).
-  if (path.segmentCount == 2) {
+  // Fast path: positive-width single unclosed straight segment (zero
+  // allocation, no flatten).
+  if (!isHairline && path.segmentCount == 2) {
     final cursor = path.cursor();
     if (cursor.moveNext() && cursor.verb == PdfPathVerb.moveTo) {
       final x0 = cursor.x1, y0 = cursor.y1;
@@ -7965,10 +8338,43 @@ _AnalyticStrokeDraw? _tryCompileAnalyticStroke(
     }
   }
 
-  // Multi-segment / curved opaque round-cap + round-join strokes under Normal
-  // blend: each segment is a chained half-capsule (round cap at the shared
-  // vertex supplies the exact round join).
-  if (alpha < 1 ||
+  // Opaque, normal-blend multi-subpath disjoint straight segments (M L M L ...):
+  // there are no joins, so butt/round/square caps are exact per segment and
+  // zero-width hairlines expand analytically in the vertex shader with zero
+  // per-tile CPU tessellation.
+  if (alpha >= 1 &&
+      blendMode == PdfBlendMode.normal &&
+      _isDisjointStraightSegments(path, allowZeroLength: stroke.cap == 0)) {
+    final capStyle = stroke.cap == 1 ? 1.0 : (stroke.cap == 2 ? 2.0 : 0.0);
+    final vertices = FloatBuilder((path.segmentCount ~/ 2) * 72);
+    var emitted = 0;
+    final cursor = path.cursor();
+    var mx = 0.0, my = 0.0;
+    while (cursor.moveNext()) {
+      if (cursor.verb == PdfPathVerb.moveTo) {
+        mx = cursor.x1;
+        my = cursor.y1;
+      } else {
+        final x1 = cursor.x1, y1 = cursor.y1;
+        final dx = x1 - mx, dy = y1 - my;
+        if (dx * dx + dy * dy >= 1e-24) {
+          _appendAnalyticStrokeSegment(
+              vertices, mx, my, x1, y1, hw, capStyle, r, g, b, a);
+          emitted++;
+        }
+        mx = x1;
+        my = y1;
+      }
+    }
+    if (emitted == 0) return null;
+    return _AnalyticStrokeDraw(geometry.add(vertices.bytes, emitted * 6));
+  }
+
+  // Multi-segment / curved opaque positive-width round-cap + round-join
+  // strokes under Normal blend: each segment is a chained half-capsule (round
+  // cap at the shared vertex supplies the exact round join).
+  if (isHairline ||
+      alpha < 1 ||
       blendMode != PdfBlendMode.normal ||
       stroke.cap != 1 ||
       stroke.join != 1) {
