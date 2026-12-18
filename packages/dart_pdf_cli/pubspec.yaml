@@ -20,9 +20,9 @@ dependencies:
   args: ^2.7.0
   mcp_dart: ^2.4.5
   path: ^1.9.0
-  pdf_cos: ^16.5.2
-  pdf_document: ^16.5.2
-  pdf_graphics: ^16.5.2
+  pdf_cos: ^16.6.0
+  pdf_document: ^16.6.0
+  pdf_graphics: ^16.6.0
 
 dev_dependencies:
   lints: ^6.1.0

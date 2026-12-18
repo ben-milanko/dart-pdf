@@ -1,4 +1,4 @@
-## Unreleased
+## 0.1.1
 
 - `DocumentTabs.add(background: true)` appends a tab without moving the
   selection (it still takes focus when the strip is empty), for documents

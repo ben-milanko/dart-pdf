@@ -1,0 +1,3 @@
+DartPDF 16.6.0
+
+Ritaglia le pagine in base al contenuto, uniformane le dimensioni e suddividi un disegno grande su più fogli. Abbiamo corretto la posizione del testo in stampa e migliorato l’esportazione PNG ad alta risoluzione delle pagine larghe.

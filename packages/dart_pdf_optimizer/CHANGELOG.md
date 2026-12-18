@@ -1,3 +1,7 @@
+## 0.1.1
+
+- Allow hosts to enable scanned line art conversion when opening the optimizer dialog.
+
 ## 0.1.0
 
 - Initial release, extracted from the DartPDF app's **Reduce file size** tool:

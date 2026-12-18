@@ -5,7 +5,7 @@ resolution: workspace
 
 # version is the single source of truth for every platform build; CI passes
 # --build-name / --build-number derived from it (see app/RELEASING.md).
-version: 16.5.2+62
+version: 16.6.0+63
 
 environment:
   sdk: ^3.5.0
@@ -25,25 +25,25 @@ dependencies:
   material_ui: ^1.11.1
 
   # The PDF engine and editing UI live in the workspace packages.
-  dart_pdf_editor: ^16.5.2
+  dart_pdf_editor: ^16.6.0
   # Optional Impeller-backed renderer for the existing deep-zoom tile store.
   # Its web export is an inert capability stub and Canvas remains the fallback.
-  dart_pdf_editor_flutter_gpu: ^0.14.1
+  dart_pdf_editor_flutter_gpu: ^0.14.2
   # The optional editor fonts + web render worker; registered at startup so the
   # app keeps the full-featured editor. A viewer-only app would omit this.
-  dart_pdf_editor_assets: ^16.5.2
+  dart_pdf_editor_assets: ^16.6.0
   # Keychain/Keystore stores for signing identities and password-field values
   # (SecureIdentityStore, SecureFormSecretStore). A viewer-only app would omit
   # this, and with it flutter_secure_storage's libsecret dependency on Linux.
   dart_pdf_editor_secure_storage: ^0.1.0
-  pdf_document: ^16.5.2
-  pdf_cos: ^16.5.2
+  pdf_document: ^16.6.0
+  pdf_cos: ^16.6.0
   # Scan detection for automatic OCR (pdfDocumentLooksScanned).
-  pdf_graphics: ^16.5.2
+  pdf_graphics: ^16.6.0
 
   # On-device, downloadable OCR - adds a selectable text layer over scans
   # without leaving the device (native platforms only).
-  pdf_ocr_ondevice: ^16.5.2
+  pdf_ocr_ondevice: ^16.6.0
 
   # Cross-platform file I/O and OS integration.
   file_selector: ^1.0.3
@@ -54,12 +54,12 @@ dependencies:
   share_plus: ^13.3.1
   url_launcher: ^6.3.3
   # The Reduce file size dialog and background optimiser worker.
-  dart_pdf_optimizer: ^0.1.0
+  dart_pdf_optimizer: ^0.1.1
   # Optional preview, sheet composition and native system printing.
-  dart_pdf_printing: ^0.13.0
+  dart_pdf_printing: ^0.14.0
   # The browser-style tab strip, tabs overview and tab-set model, extracted
   # from this app so other hosts can reuse them.
-  dart_pdf_tabs: ^0.1.0
+  dart_pdf_tabs: ^0.1.1
   shared_preferences: ^2.5.6
   # On-device document scanner (phones/tablets only): Google ML Kit's Document
   # Scanner on Android, VisionKit on iOS. Powers "Scan to new document" and
