@@ -1,5 +1,9 @@
 # Changelog
 
+## 16.5.3
+
+- Support bidi 2.0.13 alongside bidi 3 while preserving Unicode 15.1 character classification for text extraction.
+
 ## 16.5.2
 
 - Coalesce redundant quadrilateral clips and streamline straight-stroke rendering.

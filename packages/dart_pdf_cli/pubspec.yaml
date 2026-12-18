@@ -22,7 +22,7 @@ dependencies:
   path: ^1.9.0
   pdf_cos: ^16.5.2
   pdf_document: ^16.5.2
-  pdf_graphics: ^16.5.2
+  pdf_graphics: ^16.5.3
 
 dev_dependencies:
   lints: ^6.1.0
