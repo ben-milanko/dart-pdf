@@ -40,7 +40,7 @@ dependencies:
   image: ^4.13.1
   pdf_cos: ^16.5.2
   pdf_document: ^16.5.2
-  pdf_graphics: ^16.5.2
+  pdf_graphics: ^16.5.3
   shared_preferences: ^2.5.6
   # Opens hyperlink (/URI) actions the viewer follows itself; see
   # PdfViewer.onLaunchUrl. Web-safe, no dart:io.

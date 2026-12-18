@@ -19,7 +19,7 @@ dependencies:
   intl: ^0.20.2
   material_ui: ^1.11.1
   pdf_document: ^16.5.2
-  pdf_graphics: ^16.5.2
+  pdf_graphics: ^16.5.3
   dart_pdf_editor: ^16.5.2
   dart_pdf_editor_flutter_gpu: ^0.14.1
   # Optional bundled editor fonts + web render worker (registered in main()).

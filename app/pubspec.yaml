@@ -39,7 +39,7 @@ dependencies:
   pdf_document: ^16.5.2
   pdf_cos: ^16.5.2
   # Scan detection for automatic OCR (pdfDocumentLooksScanned).
-  pdf_graphics: ^16.5.2
+  pdf_graphics: ^16.5.3
 
   # On-device, downloadable OCR - adds a selectable text layer over scans
   # without leaving the device (native platforms only).
