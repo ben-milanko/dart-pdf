@@ -14,6 +14,8 @@ class PdfLineArtStats {
     required this.drawingsConverted,
     required this.strokesReplaced,
     required this.pages,
+    this.peakRasterBytes = 0,
+    this.skipped = const [],
   });
 
   /// Runs of strokes rebuilt as one image each (or, for a survey, that
@@ -25,6 +27,33 @@ class PdfLineArtStats {
 
   /// Distinct pages involved.
   final int pages;
+
+  /// The most 1-bit raster the pass held at once, in bytes. Detection works
+  /// on runs, not pixels, so a survey holds none; a conversion holds one tile
+  /// at a time, never more than its `maxRasterBytes`.
+  final int peakRasterBytes;
+
+  /// Drawings that qualified as scans but were left as vectors, and why.
+  final List<PdfLineArtSkip> skipped;
+}
+
+/// A scanned drawing the pass recognised but could not convert.
+class PdfLineArtSkip {
+  const PdfLineArtSkip(
+      {required this.page, required this.strokes, required this.reason});
+
+  /// Zero-based page index.
+  final int page;
+
+  /// Strokes the drawing would have replaced.
+  final int strokes;
+
+  /// Human-readable cause, e.g. a work limit.
+  final String reason;
+
+  @override
+  String toString() => 'Page ${page + 1}: a scanned drawing of $strokes '
+      'strokes was left as vectors: $reason';
 }
 
 /// The fewest lattice strokes worth treating as a scanned drawing. Real
@@ -32,15 +61,28 @@ class PdfLineArtStats {
 /// pixel-quantized, mostly-touching segments.
 const int pdfLineArtMinStrokes = 1000;
 
+/// Coarsest print rounding (as a fraction of a pixel) the pass will undo.
+/// Six significant digits of a 14000-unit coordinate are 0.1-unit steps,
+/// half a pixel of a 0.2-unit scan grid. Each pixel edge still prints to a
+/// distinct decimal while the step is under a pixel; past three quarters
+/// the nearest edge is no longer clear-cut, so the geometry is left alone.
+const double _maxPrintQuantumInPixels = 0.75;
+
+/// Print rounding up to this fraction of a pixel is accepted value by value,
+/// as it always was. Coarser rounding must also be verified as a population.
+const double _trustedPrintQuantumInPixels = 0.26;
+
+/// Fewest coordinates of one print magnitude that can verify coarse
+/// rounding; with a chance hit rate near one half, 95% of 64 is not luck.
+const int _minRoundedBandValues = 64;
+
 /// The shortest a scan stroke can be written: `0 0 m 0 1 l S` plus a
 /// separator.
 const int _minStrokeBytes = 14;
 
 // The translated-path fallback also keeps the placement of untouched paths.
-// Bound its bookkeeping, bitmap, and total pixel visits (including overlap).
+// Bound its bookkeeping.
 const int _maxTranslatedPaths = 250000;
-const int _maxTranslatedPixels = 64 * 1024 * 1024;
-const int _maxTranslatedInk = 2 * _maxTranslatedPixels;
 
 bool _translation(Float64List n, int count) =>
     count == 6 &&
@@ -51,11 +93,17 @@ bool _translation(Float64List n, int count) =>
     n[4].isFinite &&
     n[5].isFinite;
 
-/// Largest bitmap the pass will build (pixels): 64 MB of 1-bit samples, which
-/// covers an A0 sheet scanned at 570 dpi. A drawing this large is written as
-/// several abutting images (see [pdfLineArtMaxTilePixels]), so the total only
-/// bounds the pass's own working memory.
-const int _maxBitmapPixels = 512 * 1024 * 1024;
+/// Most distinct pixels one drawing may paint. This bounds the pass's work,
+/// not its memory: there is no limit on a drawing's extent, since detection
+/// works on runs and output is rasterized one bounded tile at a time. A
+/// solidly black A0 sheet at 1200 dpi paints about 2.2 G pixels; real scans
+/// are mostly paper. A drawing past it stays vectors and is reported in
+/// [PdfLineArtStats.skipped].
+const int pdfLineArtMaxInkPixels = 2147483648;
+
+/// Default for the raster the pass holds at once (bytes): one tile of
+/// [pdfLineArtMaxTilePixels] 1-bit samples.
+const int pdfLineArtMaxRasterBytes = pdfLineArtMaxTilePixels >> 3;
 
 /// Largest single image the pass writes (pixels). A bigger drawing is split
 /// into a grid of abutting tiles, the way scanners write large pages as
@@ -80,13 +128,16 @@ const int pdfLineArtMaxTileEdge = 8192;
 /// A run of paths becomes a candidate only when every one is stroked (`S`)
 /// with no state change in between, so they share one opaque colour and the
 /// order they paint in cannot matter. Within it, axis-aligned two-point
-/// segments are fitted to a pixel lattice: their cross-axis positions must be
-/// pixel centres and their endpoints pixel edges (95% of them, to within a
-/// tenth of a pixel, or within verified six-digit endpoint print rounding),
-/// at least [pdfLineArtMinStrokes] must fit, the stroke
-/// must be no wider than a pixel, and at least half of the painted pixels must
-/// touch a neighbour across the run direction - which is what separates a
-/// scan (solid strokes several pixels thick) from regular vector hatching.
+/// segments are fitted to a square pixel lattice: their cross-axis positions
+/// must be pixel centres and their endpoints pixel edges (95% of them, to
+/// within a tenth of a pixel, or within six-significant-digit print rounding
+/// of large coordinates, under a pixel and verified magnitude by magnitude
+/// against the grid the finely printed coordinates establish), at least
+/// [pdfLineArtMinStrokes] must fit, the stroke must be no wider than a pixel,
+/// and at least half of the painted pixels must touch a neighbour across the
+/// run direction - which is what separates a scan (solid strokes several
+/// pixels thick) from regular vector hatching. Square pixels keep evenly
+/// spaced hatching from passing as a scan whose pixels are its spacing.
 /// Segments off the lattice, curves and the other orientation stay vectors.
 /// The same fit also handles adjacent balanced groups that only translate
 /// before stroking each path; it never absorbs a change of paint or clip.
@@ -104,14 +155,34 @@ const int pdfLineArtMaxTileEdge = 8192;
 /// rewrite is required to persist it.
 ///
 /// A drawing larger than [maxTilePixels] or [maxTileEdge] is written as a grid
-/// of abutting tiles; empty tiles are left out.
+/// of abutting tiles; empty tiles are left out. A drawing has no size limit:
+/// detection works on the runs themselves, and output is rasterized one tile
+/// at a time, each holding at most [maxRasterBytes] of samples (tiles shrink
+/// to fit; the scan is never downsampled). [maxInkPixels] bounds the work of
+/// one drawing; a drawing past it is reported in [PdfLineArtStats.skipped].
 PdfLineArtStats convertPdfScannedLineArt(
   PdfDocument document, {
   bool apply = true,
   int deflateLevel = 9,
   int maxTilePixels = pdfLineArtMaxTilePixels,
   int maxTileEdge = pdfLineArtMaxTileEdge,
+  int maxRasterBytes = pdfLineArtMaxRasterBytes,
+  int maxInkPixels = pdfLineArtMaxInkPixels,
 }) {
+  // Tiles split columns on byte boundaries, so the smallest tile is one row
+  // of eight pixels: one byte of samples.
+  if (maxTilePixels < 8) {
+    throw RangeError.range(maxTilePixels, 8, null, 'maxTilePixels');
+  }
+  if (maxTileEdge < 8) {
+    throw RangeError.range(maxTileEdge, 8, null, 'maxTileEdge');
+  }
+  if (maxRasterBytes < 1) {
+    throw RangeError.range(maxRasterBytes, 1, null, 'maxRasterBytes');
+  }
+  RangeError.checkNotNegative(maxInkPixels, 'maxInkPixels');
+  final meter = _RasterMeter(maxRasterBytes);
+  final skipped = <PdfLineArtSkip>[];
   final cos = document.cos;
   // Content streams referenced by more than one page are left alone: the
   // image name would have to exist in every page's resources.
@@ -134,7 +205,7 @@ PdfLineArtStats convertPdfScannedLineArt(
       continue;
     }
     final page = document.page(i);
-    final scanner = _LineArtScanner(cos, page.resources);
+    final scanner = _LineArtScanner(cos, page.resources, maxInkPixels);
     final edits = <(CosReference, CosStream, Uint8List, List<_Block>)>[];
     try {
       for (final ref in refs) {
@@ -154,6 +225,13 @@ PdfLineArtStats convertPdfScannedLineArt(
       }
     } on Object {
       continue; // undecodable or malformed: preserve the page as it is
+    }
+    for (final count in scanner.overLimit) {
+      skipped.add(PdfLineArtSkip(
+          page: i,
+          strokes: count,
+          reason: 'it would paint more than $maxInkPixels pixels, the '
+              "line-art converter's work limit"));
     }
     if (edits.isEmpty) continue;
     pages++;
@@ -183,7 +261,8 @@ PdfLineArtStats convertPdfScannedLineArt(
           for (final (matrix, image) in block.tiles(
               deflateLevel: deflateLevel,
               maxPixels: maxTilePixels,
-              maxEdge: maxTileEdge))
+              maxEdge: maxTileEdge,
+              meter: meter))
             (freshName(), matrix, image),
         ];
         for (final (name, _, image) in tiles) {
@@ -222,7 +301,34 @@ PdfLineArtStats convertPdfScannedLineArt(
     }
   }
   return PdfLineArtStats(
-      drawingsConverted: drawings, strokesReplaced: strokes, pages: pages);
+      drawingsConverted: drawings,
+      strokesReplaced: strokes,
+      pages: pages,
+      peakRasterBytes: meter.peak,
+      skipped: List.unmodifiable(skipped));
+}
+
+/// Accounts for the 1-bit raster the pass holds, so its peak is measured
+/// rather than inferred from tile sizes, and refuses to exceed the budget.
+class _RasterMeter {
+  _RasterMeter(this.budget);
+
+  final int budget;
+  int _live = 0;
+  int peak = 0;
+
+  /// A fresh, unpainted (all 0xFF) buffer of [bytes].
+  Uint8List take(int bytes) {
+    if (_live + bytes > budget) {
+      throw StateError('line-art raster of ${_live + bytes} bytes exceeds '
+          'the $budget-byte budget');
+    }
+    _live += bytes;
+    if (_live > peak) peak = _live;
+    return Uint8List(bytes)..fillRange(0, bytes, 0xFF);
+  }
+
+  void give(Uint8List buffer) => _live -= buffer.length;
 }
 
 List<CosReference>? _contentRefs(CosDocument cos, CosObject? contents) {
@@ -294,10 +400,15 @@ class _State {
 }
 
 class _LineArtScanner {
-  _LineArtScanner(this.cos, this.resources);
+  _LineArtScanner(this.cos, this.resources, this.maxInkPixels);
 
   final CosDocument cos;
   final CosDictionary resources;
+  final int maxInkPixels;
+
+  /// Strokes of each qualifying block left alone for exceeding
+  /// [maxInkPixels].
+  final List<int> overLimit = [];
   _State _state = _State();
   final List<_State> _stack = [];
   bool _inText = false;
@@ -309,7 +420,7 @@ class _LineArtScanner {
   List<_Block> scan(Uint8List bytes) {
     final found = <_Block>[];
     final cursor = ContentStreamParser.cursor(bytes);
-    final translated = _TranslatedRunScanner(bytes);
+    final translated = _TranslatedRunScanner(maxInkPixels, overLimit);
     var block = _BlockBuilder(_state);
     var lastEnd = 0;
 
@@ -322,7 +433,7 @@ class _LineArtScanner {
     final segments = <double>[];
 
     void flush() {
-      final done = block.finish(bytes);
+      final done = block.finish(maxInkPixels, overLimit);
       if (done != null) found.add(done);
       block = _BlockBuilder(_state);
     }
@@ -617,15 +728,16 @@ class _TranslatedGroup {
 /// Batches consecutive neutral groups into one lattice fit, without crossing
 /// unknown operators, text, mismatched graphics state, or stream boundaries.
 class _TranslatedRunScanner {
-  _TranslatedRunScanner(this.bytes);
+  _TranslatedRunScanner(this.maxInkPixels, this.overLimit);
 
-  final Uint8List bytes;
+  final int maxInkPixels;
+  final List<int> overLimit;
   final blocks = <_Block>[];
   _TranslatedGroup? group;
   _BlockBuilder? batch;
 
   void _flush() {
-    final done = batch?.finish(bytes);
+    final done = batch?.finish(maxInkPixels, overLimit);
     if (done != null) blocks.add(done);
     batch = null;
   }
@@ -705,7 +817,10 @@ class _BlockBuilder {
     segments.addAll(segs);
   }
 
-  _Block? finish(Uint8List bytes) {
+  /// The qualifying drawing as a [_Block], or null. A drawing that qualifies
+  /// but would paint more than [maxInkPixels] is left alone and its stroke
+  /// count added to [overLimit].
+  _Block? finish(int maxInkPixels, List<int> overLimit) {
     if (segments.length < pdfLineArtMinStrokes * 4) return null;
     final paths = pathStarts.length;
     int segEnd(int p) => p + 1 < paths ? segmentStarts[p + 1] : segments.length;
@@ -740,53 +855,16 @@ class _BlockBuilder {
           ..add(segments[i + 2]);
       }
     }
-    final posLattice = _Lattice.fit(pos);
-    if (posLattice == null || posLattice.fraction(pos) < 0.95) return null;
+    final posLattice = _Lattice.fitScan(pos);
+    if (posLattice == null) return null;
     // Run ends can be sparse (a ruled table has few distinct edges), so
-    // their gaps say little about the pitch. Scans have square pixels: try
-    // the cross-axis pitch first, then the edges' own estimate.
-    _Lattice? fittedEdges;
-    _Lattice? squareEdges;
-    for (final hint in [posLattice.pitch, null]) {
-      final fitted = _Lattice.fit(edges, pitchHint: hint);
-      if (hint != null) squareEdges = fitted;
-      if (fitted != null && fitted.fraction(edges) >= 0.95) {
-        fittedEdges = fitted;
-        break;
-      }
-    }
-    // On wide drawings, an exporter printing six significant digits can
-    // round large endpoint coordinates farther than one tenth of a pixel.
-    // Try that rounding model only on an already well-supported square
-    // grid. Preserve the standard 95% gate and every later CAD safeguard.
-    if (fittedEdges == null) {
-      final pitch = posLattice.pitch;
-      // Use the finely printed coordinates first, so coarse samples cannot
-      // skew the estimated pitch. The rounded model must still explain the
-      // whole block, not just those used to estimate it.
-      final fineLimit =
-          math.pow(10, (math.log(pitch * 0.2) / math.ln10).floor() + 6);
-      final fine = edges.where((v) => v.abs() < fineLimit).toList();
-      final refined = fine.length >= pdfLineArtMinStrokes
-          ? _Lattice.fit(fine, pitchHint: pitch)
-          : null;
-      for (final grid in [refined, squareEdges]) {
-        if (grid == null ||
-            (grid.pitch / pitch - 1).abs() > 1e-4 ||
-            grid.fraction(edges) < 0.90) {
-          continue;
-        }
-        final rounded =
-            _Lattice(grid.origin, grid.pitch, roundedEndpoints: true);
-        if (rounded.fraction(edges) >= 0.95) {
-          fittedEdges = rounded;
-          break;
-        }
-      }
-    }
-    if (fittedEdges == null) return null;
-    final edgeLattice = fittedEdges;
-    if (translated && (edgeLattice.pitch / posLattice.pitch - 1).abs() > 1e-4) {
+    // their gaps say little about the pitch: fit them to the cross-axis
+    // pitch. The pixels must be square. Evenly spaced hatching otherwise
+    // passes as a scan whose pixels are as wide as its spacing, with ends on
+    // a finer grid, and would come back as a solid block.
+    final edgeLattice = _Lattice.fitScan(edges, squarePitch: posLattice.pitch);
+    if (edgeLattice == null ||
+        (edgeLattice.pitch / posLattice.pitch - 1).abs() > 1e-4) {
       return null;
     }
     // No wider than a pixel; a capped stroke wider than a hairline would
@@ -803,111 +881,66 @@ class _BlockBuilder {
       return null;
     }
 
-    // Classify paths: lifted into the image, or left as vectors.
+    // Classify paths: lifted into the image, or left as vectors. Lifted
+    // segments are kept as runs of pixel cells - never as a bitmap, so the
+    // memory this takes follows the stroke count, not the drawing's area.
     final lifted = List<bool>.filled(paths, false);
-    var kMin = 1 << 62, kMax = -(1 << 62), jMin = 1 << 62, jMax = -(1 << 62);
-    var liftedSegments = 0;
-    var visits = 0;
+    final runRow = <int>[], runFrom = <int>[], runTo = <int>[];
     for (var p = 0; p < paths; p++) {
       final from = segmentStarts[p], to = segEnd(p);
       if (from == to) continue;
+      final rowStart = runRow.length;
       var ok = true;
-      for (var i = from; i < to && ok; i += 4) {
+      for (var i = from; i < to; i += 4) {
         final v = segments[i] == segments[i + 2];
-        if (v != isVertical) {
+        final c = v != isVertical
+            ? null
+            : posLattice.index(isVertical ? segments[i] : segments[i + 1]);
+        final a = edgeLattice.index(isVertical ? segments[i + 1] : segments[i]);
+        final b =
+            edgeLattice.index(isVertical ? segments[i + 3] : segments[i + 2]);
+        if (c == null || a == null || b == null || a == b) {
           ok = false;
           break;
         }
-        final c = isVertical ? segments[i] : segments[i + 1];
-        final a = isVertical ? segments[i + 1] : segments[i];
-        final b = isVertical ? segments[i + 3] : segments[i + 2];
-        ok = posLattice.index(c) != null &&
-            edgeLattice.index(a) != null &&
-            edgeLattice.index(b) != null &&
-            edgeLattice.index(a) != edgeLattice.index(b);
+        runRow.add(c);
+        runFrom.add(math.min(a, b));
+        runTo.add(math.max(a, b));
       }
-      if (!ok) continue;
-      lifted[p] = true;
-      for (var i = from; i < to; i += 4) {
-        final c = posLattice.index(isVertical ? segments[i] : segments[i + 1])!;
-        final a =
-            edgeLattice.index(isVertical ? segments[i + 1] : segments[i])!;
-        final b =
-            edgeLattice.index(isVertical ? segments[i + 3] : segments[i + 2])!;
-        kMin = math.min(kMin, c);
-        kMax = math.max(kMax, c);
-        jMin = math.min(jMin, math.min(a, b));
-        jMax = math.max(jMax, math.max(a, b));
-        liftedSegments++;
-        if (translated) {
-          visits += (a - b).abs();
-          if (visits > _maxTranslatedInk) return null;
-        }
+      if (ok) {
+        lifted[p] = true;
+      } else {
+        runRow.length = runFrom.length = runTo.length = rowStart;
       }
     }
+    final liftedSegments = runRow.length;
     if (liftedSegments < pdfLineArtMinStrokes) return null;
-    final crossCount = kMax - kMin + 1; // pixel columns across the runs
+    var kMin = runRow[0], kMax = runRow[0];
+    var jMin = runFrom[0], jMax = runTo[0];
+    for (var i = 1; i < liftedSegments; i++) {
+      kMin = math.min(kMin, runRow[i]);
+      kMax = math.max(kMax, runRow[i]);
+      jMin = math.min(jMin, runFrom[i]);
+      jMax = math.max(jMax, runTo[i]);
+    }
+    final crossCount = kMax - kMin + 1; // pixel rows across the runs
     final alongCount = jMax - jMin; // pixel cells along the runs
-    if (crossCount < 16 ||
-        alongCount < 16 ||
-        crossCount * alongCount >
-            (translated ? _maxTranslatedPixels : _maxBitmapPixels)) {
-      return null;
+    if (crossCount < 16 || alongCount < 16) return null;
+    for (var i = 0; i < liftedSegments; i++) {
+      runRow[i] -= kMin;
+      runFrom[i] -= jMin;
+      runTo[i] -= jMin;
     }
+    final runs = _Runs.merge(runRow, runFrom, runTo);
 
-    // Image orientation: vertical runs -> columns are runs; horizontal runs
-    // -> rows are runs. Row 0 of a PDF image is its top.
-    final width_ = isVertical ? crossCount : alongCount;
-    final height = isVertical ? alongCount : crossCount;
-    final rowBytes = (width_ + 7) >> 3;
-    final bitmap = Uint8List(rowBytes * height)
-      ..fillRange(0, rowBytes * height, 0xFF);
-    void paint(int x, int y) =>
-        bitmap[y * rowBytes + (x >> 3)] &= ~(0x80 >> (x & 7));
-    bool painted(int x, int y) =>
-        x >= 0 &&
-        x < width_ &&
-        y >= 0 &&
-        y < height &&
-        bitmap[y * rowBytes + (x >> 3)] & (0x80 >> (x & 7)) == 0;
-
-    void eachCell(void Function(int x, int y) visit) {
-      for (var p = 0; p < paths; p++) {
-        if (!lifted[p]) continue;
-        for (var i = segmentStarts[p]; i < segEnd(p); i += 4) {
-          final c =
-              posLattice.index(isVertical ? segments[i] : segments[i + 1])! -
-                  kMin;
-          final a =
-              edgeLattice.index(isVertical ? segments[i + 1] : segments[i])! -
-                  jMin;
-          final b = edgeLattice
-                  .index(isVertical ? segments[i + 3] : segments[i + 2])! -
-              jMin;
-          for (var j = math.min(a, b); j < math.max(a, b); j++) {
-            if (isVertical) {
-              visit(c, alongCount - 1 - j);
-            } else {
-              visit(j, crossCount - 1 - c);
-            }
-          }
-        }
-      }
-    }
-
-    eachCell(paint);
     // A scan's strokes are several pixels thick, so most painted cells touch
     // a neighbour across the run direction. Regular vector hatching on a
     // grid never does.
-    var cells = 0, touching = 0;
-    eachCell((x, y) {
-      cells++;
-      final touches = isVertical
-          ? painted(x - 1, y) || painted(x + 1, y)
-          : painted(x, y - 1) || painted(x, y + 1);
-      if (touches) touching++;
-    });
-    if (cells == 0 || touching * 2 < cells) return null;
+    if (runs.ink == 0 || runs.touching() * 2 < runs.ink) return null;
+    if (runs.ink > maxInkPixels) {
+      overLimit.add(liftedSegments);
+      return null;
+    }
 
     // Placement: the pixel cells' bounds in user space.
     final crossLow = posLattice.at(kMin) - posLattice.pitch / 2;
@@ -922,9 +955,10 @@ class _BlockBuilder {
       bottom: isVertical ? alongLow : crossLow,
       pitchX: isVertical ? posLattice.pitch : edgeLattice.pitch,
       pitchY: isVertical ? edgeLattice.pitch : posLattice.pitch,
-      width: width_,
-      height: height,
-      bitmap: bitmap,
+      vertical: isVertical,
+      crossCount: crossCount,
+      alongCount: alongCount,
+      runs: runs,
       leftovers: [
         for (var p = 0; p < paths; p++)
           if (!lifted[p])
@@ -932,6 +966,157 @@ class _BlockBuilder {
       ],
     );
   }
+}
+
+/// The pixel cells of a drawing as runs: for each pixel row across the run
+/// direction (ascending), its painted cells as disjoint half-open spans
+/// along it (ascending, merged where they overlap or abut). Proportional to
+/// the strokes, not the drawing's area.
+class _Runs {
+  _Runs._(this.rows, this.rowStart, this.from, this.to, this.ink);
+
+  /// Distinct cross-axis rows, ascending.
+  final List<int> rows;
+
+  /// For row `i`, its spans are `rowStart[i] <= s < rowStart[i + 1]`.
+  final List<int> rowStart;
+  final List<int> from;
+  final List<int> to;
+
+  /// Distinct painted cells.
+  final int ink;
+
+  factory _Runs.merge(List<int> row, List<int> from, List<int> to) {
+    final n = row.length;
+    // Scan exporters write runs in raster order, so this is usually sorted.
+    var sorted = true;
+    for (var i = 1; i < n && sorted; i++) {
+      sorted = row[i - 1] < row[i] ||
+          (row[i - 1] == row[i] && from[i - 1] <= from[i]);
+    }
+    final order = List<int>.generate(n, (i) => i);
+    if (!sorted) {
+      order.sort((x, y) {
+        final d = row[x].compareTo(row[y]);
+        return d != 0 ? d : from[x].compareTo(from[y]);
+      });
+    }
+    final rows = <int>[], rowStart = <int>[];
+    final spanFrom = <int>[], spanTo = <int>[];
+    var ink = 0;
+    for (var k = 0; k < n; k++) {
+      final i = order[k];
+      if (rows.isEmpty || rows.last != row[i]) {
+        rows.add(row[i]);
+        rowStart.add(spanFrom.length);
+      } else if (from[i] <= spanTo.last) {
+        if (to[i] > spanTo.last) {
+          ink += to[i] - spanTo.last;
+          spanTo.last = to[i];
+        }
+        continue;
+      }
+      spanFrom.add(from[i]);
+      spanTo.add(to[i]);
+      ink += to[i] - from[i];
+    }
+    rowStart.add(spanFrom.length);
+    return _Runs._(rows, rowStart, spanFrom, spanTo, ink);
+  }
+
+  /// Index of the first row `>= value`.
+  int rowAtLeast(int value) {
+    var lo = 0, hi = rows.length;
+    while (lo < hi) {
+      final mid = (lo + hi) >> 1;
+      if (rows[mid] < value) {
+        lo = mid + 1;
+      } else {
+        hi = mid;
+      }
+    }
+    return lo;
+  }
+
+  /// Index of row [r]'s first span that ends after [value].
+  int spanEndingAfter(int r, int value) {
+    var lo = rowStart[r], hi = rowStart[r + 1];
+    while (lo < hi) {
+      final mid = (lo + hi) >> 1;
+      if (to[mid] <= value) {
+        lo = mid + 1;
+      } else {
+        hi = mid;
+      }
+    }
+    return lo;
+  }
+
+  /// Painted cells with a painted neighbour in the row before or after.
+  int touching() {
+    var total = 0;
+    final nFrom = <int>[], nTo = <int>[];
+    for (var r = 0; r < rows.length; r++) {
+      final below = r > 0 && rows[r - 1] == rows[r] - 1;
+      final above = r + 1 < rows.length && rows[r + 1] == rows[r] + 1;
+      if (!below && !above) continue;
+      // The neighbours' union, then this row's overlap with it.
+      nFrom.clear();
+      nTo.clear();
+      var i = below ? rowStart[r - 1] : 0, j = above ? rowStart[r + 1] : 0;
+      final iEnd = below ? rowStart[r] : 0, jEnd = above ? rowStart[r + 2] : 0;
+      while (i < iEnd || j < jEnd) {
+        final int lo, hi;
+        if (j >= jEnd || (i < iEnd && from[i] <= from[j])) {
+          lo = from[i];
+          hi = to[i++];
+        } else {
+          lo = from[j];
+          hi = to[j++];
+        }
+        if (nTo.isNotEmpty && lo <= nTo.last) {
+          if (hi > nTo.last) nTo.last = hi;
+        } else {
+          nFrom.add(lo);
+          nTo.add(hi);
+        }
+      }
+      total += _overlap(r, nFrom, nTo);
+    }
+    return total;
+  }
+
+  /// Cells of row [r] inside the disjoint ascending spans [sFrom]/[sTo].
+  int _overlap(int r, List<int> sFrom, List<int> sTo) {
+    var total = 0;
+    var a = rowStart[r], b = 0;
+    final aEnd = rowStart[r + 1];
+    while (a < aEnd && b < sFrom.length) {
+      final lo = math.max(from[a], sFrom[b]), hi = math.min(to[a], sTo[b]);
+      if (hi > lo) total += hi - lo;
+      if (to[a] < sTo[b]) {
+        a++;
+      } else {
+        b++;
+      }
+    }
+    return total;
+  }
+}
+
+/// Clears (paints) bits [x0, x1) of the row starting at byte [row].
+void _paintSpan(Uint8List bits, int row, int x0, int x1) {
+  if (x0 >= x1) return;
+  final first = row + (x0 >> 3), last = row + ((x1 - 1) >> 3);
+  final head = 0xFF >> (x0 & 7);
+  final tail = (0xFF << (7 - ((x1 - 1) & 7))) & 0xFF;
+  if (first == last) {
+    bits[first] &= ~(head & tail) & 0xFF;
+    return;
+  }
+  bits[first] &= ~head & 0xFF;
+  bits.fillRange(first + 1, last, 0);
+  bits[last] &= ~tail & 0xFF;
 }
 
 /// One rewritten block: an image invocation replacing a byte span.
@@ -945,9 +1130,10 @@ class _Block {
     required this.bottom,
     required this.pitchX,
     required this.pitchY,
-    required this.width,
-    required this.height,
-    required this.bitmap,
+    required this.vertical,
+    required this.crossCount,
+    required this.alongCount,
+    required this.runs,
     required this.leftovers,
   });
 
@@ -962,10 +1148,17 @@ class _Block {
   final double pitchX;
   final double pitchY;
 
-  /// Bitmap size in pixels; rows top first, 0 = paint, rows byte-padded.
-  final int width;
-  final int height;
-  final Uint8List bitmap;
+  /// Runs are image columns (vertical) or rows (horizontal). Row 0 of a PDF
+  /// image is its top; run row 0 is the bottom (horizontal) and along cell
+  /// 0 the bottom of a column (vertical).
+  final bool vertical;
+  final int crossCount;
+  final int alongCount;
+  final _Runs runs;
+
+  /// Image size in pixels.
+  int get width => vertical ? crossCount : alongCount;
+  int get height => vertical ? alongCount : crossCount;
 
   /// Byte spans of paths kept as vectors, re-emitted after the image. Every
   /// path in the block paints the same opaque colour, so order is moot.
@@ -988,40 +1181,97 @@ class _Block {
     return Uint8List.fromList(latin1.encode('$out'));
   }
 
-  /// The bitmap as image masks no larger than [maxPixels] / [maxEdge], each
-  /// with the matrix that places it. Tiles abut on pixel edges (the renderer
-  /// draws images without edge antialiasing, so strips leave no seam); tiles
-  /// with nothing painted are dropped.
+  /// The drawing as image masks no larger than [maxPixels] / [maxEdge], each
+  /// with the matrix that places it. Tiles abut on pixel edges of the one
+  /// native grid (the renderer draws images without edge antialiasing, so
+  /// strips leave no seam). Only tiles with something painted are built, one
+  /// at a time from the runs, each within [meter]'s budget, so the raster
+  /// held never depends on the drawing's area.
   List<(List<double>, CosStream)> tiles({
     required int deflateLevel,
     required int maxPixels,
     required int maxEdge,
+    required _RasterMeter meter,
   }) {
-    final rowBytes = (width + 7) >> 3;
-    // Column splits on byte boundaries, so a tile's rows are byte slices.
+    // Columns split on byte boundaries, so tiles sit on the full mask's bytes.
     final columns = (width + maxEdge - 1) ~/ maxEdge;
-    final tileWidth =
+    var tileWidth =
         math.min(width, ((width + columns - 1) ~/ columns + 7) & ~7);
-    final tileRows =
-        math.max(1, math.min(maxEdge, maxPixels ~/ math.max(1, tileWidth)));
-    final out = <(List<double>, CosStream)>[];
-    for (var r0 = 0; r0 < height; r0 += tileRows) {
-      final r1 = math.min(height, r0 + tileRows);
-      for (var c0 = 0; c0 < width; c0 += tileWidth) {
-        final c1 = math.min(width, c0 + tileWidth);
-        final Uint8List samples;
-        if (c0 == 0 && c1 == width) {
-          samples = Uint8List.sublistView(bitmap, r0 * rowBytes, r1 * rowBytes);
+    // A tile row of the budget's width; never wider than maxPixels.
+    final widest = math.max(8, math.min(maxPixels, meter.budget * 8) & ~7);
+    if (tileWidth > widest) tileWidth = widest;
+    final rowBytes = (tileWidth + 7) >> 3;
+    final tileRows = math.max(
+        1,
+        math.min(maxEdge,
+            math.min(maxPixels ~/ tileWidth, meter.budget ~/ rowBytes)));
+
+    // Which tiles hold ink: tile row -> tile columns.
+    final touched = <int, Set<int>>{};
+    void touch(int row, int column) => (touched[row] ??= <int>{}).add(column);
+    for (var r = 0; r < runs.rows.length; r++) {
+      final c = runs.rows[r];
+      for (var s = runs.rowStart[r]; s < runs.rowStart[r + 1]; s++) {
+        final a = runs.from[s], b = runs.to[s];
+        if (vertical) {
+          final column = c ~/ tileWidth;
+          final last = (alongCount - 1 - a) ~/ tileRows;
+          for (var row = (alongCount - b) ~/ tileRows; row <= last; row++) {
+            touch(row, column);
+          }
         } else {
-          final tileBytes = (c1 - c0 + 7) >> 3;
-          samples = Uint8List(tileBytes * (r1 - r0));
-          for (var r = r0; r < r1; r++) {
-            final from = r * rowBytes + (c0 >> 3);
-            samples.setRange(
-                (r - r0) * tileBytes, (r - r0 + 1) * tileBytes, bitmap, from);
+          final row = (crossCount - 1 - c) ~/ tileRows;
+          final last = (b - 1) ~/ tileWidth;
+          for (var column = a ~/ tileWidth; column <= last; column++) {
+            touch(row, column);
           }
         }
-        if (samples.every((b) => b == 0xFF)) continue;
+      }
+    }
+
+    final out = <(List<double>, CosStream)>[];
+    for (final tileRow in touched.keys.toList()..sort()) {
+      final r0 = tileRow * tileRows;
+      final r1 = math.min(height, r0 + tileRows);
+      for (final tileColumn in touched[tileRow]!.toList()..sort()) {
+        final c0 = tileColumn * tileWidth;
+        final c1 = math.min(width, c0 + tileWidth);
+        final bytesPerRow = (c1 - c0 + 7) >> 3;
+        final samples = meter.take(bytesPerRow * (r1 - r0));
+        if (vertical) {
+          // Image columns are run rows; image row y is along cell
+          // alongCount - 1 - y.
+          final jLow = alongCount - r1, jHigh = alongCount - r0;
+          for (var r = runs.rowAtLeast(c0);
+              r < runs.rows.length && runs.rows[r] < c1;
+              r++) {
+            final x = runs.rows[r] - c0;
+            final byte = x >> 3, bit = ~(0x80 >> (x & 7)) & 0xFF;
+            for (var s = runs.spanEndingAfter(r, jLow);
+                s < runs.rowStart[r + 1] && runs.from[s] < jHigh;
+                s++) {
+              final top = math.min(runs.to[s], jHigh);
+              for (var j = math.max(runs.from[s], jLow); j < top; j++) {
+                samples[(alongCount - 1 - j - r0) * bytesPerRow + byte] &= bit;
+              }
+            }
+          }
+        } else {
+          // Image rows are run rows, top first.
+          for (var r = runs.rowAtLeast(crossCount - r1);
+              r < runs.rows.length && runs.rows[r] < crossCount - r0;
+              r++) {
+            final row = (crossCount - 1 - runs.rows[r] - r0) * bytesPerRow;
+            for (var s = runs.spanEndingAfter(r, c0);
+                s < runs.rowStart[r + 1] && runs.from[s] < c1;
+                s++) {
+              _paintSpan(samples, row, math.max(runs.from[s], c0) - c0,
+                  math.min(runs.to[s], c1) - c0);
+            }
+          }
+        }
+        final image = _image(samples, c1 - c0, r1 - r0, deflateLevel);
+        meter.give(samples);
         out.add((
           [
             (c1 - c0) * pitchX,
@@ -1031,7 +1281,7 @@ class _Block {
             left + c0 * pitchX,
             bottom + (height - r1) * pitchY,
           ],
-          _image(samples, c1 - c0, r1 - r0, deflateLevel),
+          image,
         ));
       }
     }
@@ -1067,39 +1317,41 @@ String _number(double value) {
 
 /// A regular grid `origin + k * pitch` fitted to coordinates.
 class _Lattice {
-  _Lattice(this.origin, this.pitch, {this.roundedEndpoints = false});
+  _Lattice(this.origin, this.pitch, {this.maxQuantum = 0});
 
   final double origin;
   final double pitch;
-  final bool roundedEndpoints;
+
+  /// Coarsest six-significant-digit print step a coordinate may have been
+  /// rounded to and still be matched to its grid line (0: no rounding
+  /// model; only the tenth-of-a-pixel gate applies).
+  final double maxQuantum;
 
   double at(int k) => origin + k * pitch;
+
+  /// The step six significant digits print [value] to.
+  static double _quantum(double value) =>
+      math.pow(10, (math.log(value.abs()) / math.ln10).floor() - 5).toDouble();
 
   /// The grid index of [value], or null when it does not fit the grid.
   int? index(double value) {
     final k = ((value - origin) / pitch).round();
     final error = (value - at(k)).abs();
     if (error <= pitch * 0.1) return k;
-    if (!roundedEndpoints || value == 0) return null;
+    if (maxQuantum == 0 || value == 0) return null;
 
     // Six significant digits at 10,000 units mean 0.1-unit increments.
     // Require the actual coordinate to lie on this decimal grid, and allow
-    // only half an increment of rounding. Reject coarse or ambiguous grids.
-    final magnitude = (math.log(value.abs()) / math.ln10).floor();
-    final quantum = math.pow(10, magnitude - 5).toDouble();
-    // A 0.1-unit print increment can be just over a quarter of a pixel
-    // on wide scans (e.g. 0.1 / 0.395). Keep the tolerance bounded to half
-    // an increment and require the same verified decimal grid.
-    const maxPrintQuantumInPixels = 0.26;
-    if (quantum <= pitch * 0.2 || quantum > pitch * maxPrintQuantumInPixels) {
-      return null;
-    }
+    // only half an increment of rounding. Fine increments are covered by
+    // the tenth-of-a-pixel gate above; coarser ones than [maxQuantum] were
+    // not verified for this grid.
+    final quantum = _quantum(value);
+    if (quantum <= pitch * 0.2 || quantum > maxQuantum) return null;
     final decimal = value / quantum;
     if ((decimal - decimal.roundToDouble()).abs() > 1e-8) return null;
     // The inferred lattice is itself estimated from rounded coordinates.
     // Allow at most 1/200 pixel for that fitting error at a half-decimal
-    // boundary. This applies only to the verified decimal-quantized ends;
-    // the normal tenth-pixel and whole-block gates are unchanged.
+    // boundary.
     const gridFitUncertainty = 1 / 200;
     return error <= quantum / 2 + pitch * gridFitUncertainty ? k : null;
   }
@@ -1110,6 +1362,82 @@ class _Lattice {
       if (index(v) != null) on++;
     }
     return values.isEmpty ? 0 : on / values.length;
+  }
+
+  /// This grid, matching coordinates printed to six significant digits.
+  ///
+  /// Print steps up to [_trustedPrintQuantumInPixels] are accepted value by
+  /// value. A coarser step lets a stray coordinate land within half a step
+  /// of some grid line by chance (about half the time at half a pixel), so
+  /// each coarser magnitude must be verified on its own: at least
+  /// [_minRoundedBandValues] of [values] print at that step, and 95% of them
+  /// fall within half a step of this grid. The first magnitude that fails,
+  /// and every coarser one, stays unmatched. Steps past
+  /// [_maxPrintQuantumInPixels] are ambiguous and never matched.
+  _Lattice rounded(List<double> values) {
+    final limit = pitch * _maxPrintQuantumInPixels;
+    final probe = _Lattice(origin, pitch, maxQuantum: limit);
+    final total = <double, int>{}, hits = <double, int>{};
+    for (final v in values) {
+      if (v == 0 || !v.isFinite) continue;
+      final quantum = _quantum(v);
+      if (quantum <= pitch * _trustedPrintQuantumInPixels || quantum > limit) {
+        continue;
+      }
+      total.update(quantum, (n) => n + 1, ifAbsent: () => 1);
+      if (probe.index(v) != null) {
+        hits.update(quantum, (n) => n + 1, ifAbsent: () => 1);
+      }
+    }
+    var verified = pitch * _trustedPrintQuantumInPixels;
+    for (final quantum in total.keys.toList()..sort()) {
+      final n = total[quantum]!;
+      if (n < _minRoundedBandValues || (hits[quantum] ?? 0) < n * 0.95) break;
+      verified = quantum;
+    }
+    return _Lattice(origin, pitch, maxQuantum: verified);
+  }
+
+  /// Fits the scan grid of [values]: pixel centres (no [squarePitch]) or
+  /// pixel edges seeded with the centres' pitch [squarePitch]. 95% of the
+  /// values must fit within a tenth of a pixel, or else within the verified
+  /// six-significant-digit rounding an exporter applies to large
+  /// coordinates. The rounding model is only tried on a grid that the
+  /// finely printed coordinates (or most values) already establish at the
+  /// strict gate.
+  static _Lattice? fitScan(List<double> values, {double? squarePitch}) {
+    final first = fit(values, pitchHint: squarePitch);
+    if (first != null && first.fraction(values) >= 0.95) return first;
+
+    // On wide drawings, an exporter printing six significant digits can
+    // round large coordinates farther than one tenth of a pixel.
+    final pitch = squarePitch ?? first?.pitch;
+    if (pitch == null) return null;
+    // Use the finely printed coordinates first, so coarse samples cannot
+    // skew the estimated grid; they establish it at the strict gate.
+    final fineLimit =
+        math.pow(10, (math.log(pitch * 0.2) / math.ln10).floor() + 6);
+    final fine = [
+      for (final v in values)
+        if (v.abs() < fineLimit) v,
+    ];
+    final refined = fine.length >= pdfLineArtMinStrokes
+        ? fit(fine, pitchHint: pitch)
+        : null;
+    for (final (grid, support) in [
+      (refined, refined == null ? 0.0 : refined.fraction(fine)),
+      (first, first == null ? 0.0 : first.fraction(values)),
+    ]) {
+      if (grid == null) continue;
+      // Square pixels: the edges' grid must match the centres' pitch.
+      if (squarePitch != null && (grid.pitch / squarePitch - 1).abs() > 1e-4) {
+        continue;
+      }
+      if (support < (identical(grid, refined) ? 0.95 : 0.90)) continue;
+      final rounded = grid.rounded(values);
+      if (rounded.fraction(values) >= 0.95) return rounded;
+    }
+    return null;
   }
 
   /// Fits a grid to [values]: [pitchHint] or else the median gap between
