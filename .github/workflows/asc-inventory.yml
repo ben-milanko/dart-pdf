@@ -1,0 +1,30 @@
+name: DartPDF Apple inventory
+on: workflow_dispatch
+permissions:
+  contents: read
+concurrency:
+  group: storeflight-${{ github.repository }}-production
+  cancel-in-progress: false
+jobs:
+  inventory:
+    if: >-
+      github.repository_id == '1264447327' &&
+      github.ref == 'refs/heads/main' && github.ref_protected &&
+      github.event.repository.default_branch == 'main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    environment: storeflight-production
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Check installed JWT provider and test without credentials
+        run: |
+          /usr/bin/python3 -I -c "from jwt.algorithms import get_default_algorithms; get_default_algorithms()['ES256']"
+          /usr/bin/python3 -I -m unittest discover -s tool/storeflight -p 'test_asc_inventory.py'
+      - name: Read DartPDF inventory
+        env:
+          ASC_API_KEY_ID: ${{ secrets.ASC_API_KEY_ID }}
+          ASC_API_ISSUER_ID: ${{ secrets.ASC_API_ISSUER_ID }}
+          ASC_API_KEY_P8: ${{ secrets.ASC_API_KEY_P8 }}
+        run: /usr/bin/python3 -I tool/storeflight/asc_inventory.py
