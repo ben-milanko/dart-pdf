@@ -131,3 +131,66 @@ class InventoryTest(unittest.TestCase):
         self.assertEqual(self.read()['open_reviews'], 1)
         self.overrides = {'errors': []}
         self.assertRaises(ValueError, self.read)
+
+    def assert_blocked(self, phase):
+        import contextlib
+        import io
+        output = io.StringIO()
+        with contextlib.redirect_stdout(output), contextlib.redirect_stderr(output):
+            with self.assertRaises(SystemExit) as blocked:
+                asc.main()
+        self.assertEqual(blocked.exception.code,
+                         f'Apple inventory incomplete ({phase}). No release action taken.')
+        self.assertEqual(output.getvalue(), '')
+
+    def test_http_diagnostics(self):
+        from urllib.error import HTTPError
+        for code in (400, 401, 403, 404, 429, 500, 599, 600, 399, True, '401 private'):
+            with self.subTest(code=code):
+                self.mock.return_value.open.side_effect = HTTPError(
+                    'https://example.org/private', code, 'private', {'X-Test': 'private'}, None)
+                suffix = f', HTTP {code}' if type(code) is int and 400 <= code <= 599 else ''
+                self.assert_blocked('app-request' + suffix)
+
+    def test_auth_and_transport(self):
+        with patch.object(asc, 'token', side_effect=ValueError('private')):
+            self.assert_blocked('auth')
+        self.assertFalse(self.requests)
+        self.mock.return_value.open.side_effect = TimeoutError('private')
+        self.assert_blocked('app-request')
+
+    def test_late_authorization_failure(self):
+        from urllib.error import HTTPError
+
+        def respond(req, timeout):
+            if req.selector.endswith('/build'):
+                raise HTTPError(req.full_url, 403, 'private', {}, None)
+            return self.respond(req, timeout)
+
+        self.mock.return_value.open.side_effect = respond
+        self.assert_blocked('selected-build-request, HTTP 403')
+
+    def test_malformed_resources(self):
+        for relation, phase in [('appInfos', 'app-info'), ('reviewSubmissions', 'reviews'),
+                                ('appStoreVersionExperimentsV2', 'experiments'),
+                                ('appStoreVersions', 'versions')]:
+            with self.subTest(relation=relation):
+                self.data = fixture()
+                self.data[asc.ROOT + '/' + relation + asc.LIMIT][0]['type'] = 'private'
+                self.assert_blocked(phase + '-shape')
+
+    def test_missing_attributes_and_paging(self):
+        version = self.data[asc.ROOT + '/appStoreVersions' + asc.LIMIT][0]['attributes']
+        version['appStoreState'] = version.pop('appVersionState')
+        self.assert_blocked('versions-shape')
+        self.data = fixture()
+        self.data[asc.ROOT + '/reviewSubmissions' + asc.LIMIT][0]['attributes'].clear()
+        self.assert_blocked('reviews-shape')
+        self.overrides = {'links': {'next': 'https://example.org/private'}}
+        self.assert_blocked('app-info-shape')
+
+    def test_unknown_label_does_not_escape(self):
+        diagnostic = asc.Diagnostic()
+        diagnostic.phase = 'private-request'
+        self.assertEqual(diagnostic.failure(Exception('private')),
+                         'Apple inventory incomplete (inventory). No release action taken.')

@@ -6,6 +6,7 @@ from pathlib import Path
 import re
 import sys
 import time
+from urllib.error import HTTPError
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 
 APP = '6780083686'
@@ -47,10 +48,41 @@ def identifier(row):
     return value
 
 
+# Only local labels may reach failure output. Never format a URL, response,
+# exception message, or a field taken from an Apple record.
+RESOURCES = {
+    'apps': 'app',
+    'appInfos': 'app-info',
+    'appStoreVersionExperiments': 'experiments',
+    'reviewSubmissions': 'reviews',
+    'appStoreVersions': 'versions',
+    'builds': 'builds',
+    'preReleaseVersions': 'build-train',
+}
+PHASES = frozenset(('target', 'auth', 'summary', 'inventory')) | {
+    f'{resource}-{step}'
+    for resource in (*RESOURCES.values(), 'selected-build')
+    for step in ('request', 'shape')
+}
+
+
+class Diagnostic:
+    phase = 'target'
+
+    def failure(self, error):
+        phase = self.phase if self.phase in PHASES else 'inventory'
+        if phase.endswith('-request') and isinstance(error, HTTPError):
+            code = error.code
+            if type(code) is int and 400 <= code <= 599:
+                return f'Apple inventory incomplete ({phase}, HTTP {code}). No release action taken.'
+        return f'Apple inventory incomplete ({phase}). No release action taken.'
+
+
 class Reader:
     """Only expand IDs obtained from this app's validated collections."""
 
-    def __init__(self, number):
+    def __init__(self, number, diagnostic=None):
+        self.diagnostic = diagnostic or Diagnostic()
         require(re.fullmatch('[0-9]+', number))
         self.allowed = {ROOT: ('apps', False)}
         self.builds = '/v1/builds?filter%5Bapp%5D=' + APP + '&filter%5Bversion%5D=' + number + '&limit=200'
@@ -58,12 +90,17 @@ class Reader:
     def read(self, path):
         require(path in self.allowed)
         kind, many = self.allowed.pop(path)
+        label = 'selected-build' if kind == 'builds' and not many else RESOURCES[kind]
+        self.diagnostic.phase = 'auth'
+        bearer = token()
+        self.diagnostic.phase = label + '-request'
         req = Request('https://api.appstoreconnect.apple.com' + path,
-                      headers={'Authorization': 'Bearer ' + token()}, method='GET')
+                      headers={'Authorization': 'Bearer ' + bearer}, method='GET')
         with build_opener(NoRedirect()).open(req, timeout=15) as response:
             require(response.status == 200)
             raw = response.read(4_000_001)
             require(len(raw) <= 4_000_000)
+            self.diagnostic.phase = label + '-shape'
             page = json.loads(raw)
         require('errors' not in page and isinstance(page['links'], dict))
         require(all(page['links'].get(key) is None for key in ('next', 'prev')))
@@ -104,8 +141,8 @@ def fingerprint(rows):
     return hashlib.sha256(json.dumps(values, sort_keys=True).encode()).hexdigest()
 
 
-def inventory(version, number):
-    reader = Reader(number)
+def inventory(version, number, diagnostic=None):
+    reader = Reader(number, diagnostic)
     reader.read(ROOT)
     infos = reader.collection('appInfos')
     require(infos)
@@ -114,11 +151,13 @@ def inventory(version, number):
     tests = reader.collection('appStoreVersionExperimentsV2')
     reviews = reader.collection('reviewSubmissions')
     versions = reader.collection('appStoreVersions')
+    reader.diagnostic.phase = 'experiments-shape'
     result = {'version': version, 'build': number, 'app_info_count': len(infos),
               'app_info_rows': info_rows, 'experiment_digest': fingerprint(tests),
               'open_experiments': sum(r['attributes']['state'] not in ('COMPLETED', 'STOPPED')
-                                      for r in tests),
-              'open_reviews': sum(r['attributes']['state'] != 'COMPLETE' for r in reviews)}
+                                      for r in tests)}
+    reader.diagnostic.phase = 'reviews-shape'
+    result['open_reviews'] = sum(r['attributes']['state'] != 'COMPLETE' for r in reviews)
     builds = {}
     for row in reader.read(reader.builds):
         train = reader.read('/v1/builds/' + identifier(row) + '/preReleaseVersion')['attributes']
@@ -127,6 +166,7 @@ def inventory(version, number):
         require(train['version'] == version and row['attributes']['version'] == number)
         builds[platform] = row
     for platform in PLATFORMS:
+        reader.diagnostic.phase = 'versions-shape'
         rows = [r for r in versions if r['attributes']['platform'] == platform]
         live, = [r for r in rows if r['attributes']['appVersionState'] == 'READY_FOR_DISTRIBUTION']
         previous = live['attributes']['versionString']
@@ -137,12 +177,14 @@ def inventory(version, number):
                     ('READY_FOR_DISTRIBUTION', 'REPLACED_WITH_NEW_VERSION') and r not in matches
                     for r in rows)
         build = builds.get(platform)
+        reader.diagnostic.phase = 'builds-shape'
         summary = {'live': previous, 'other_open_versions': other, 'target_exists': bool(matches),
                    'uploaded': bool(build), 'valid': bool(build and
                        build['attributes']['processingState'] == 'VALID' and build['attributes']['expired'] is False)}
         if matches:
             item = matches[0]
             linked = reader.read('/v1/appStoreVersions/' + identifier(item) + '/build')
+            reader.diagnostic.phase = 'versions-shape'
             state = item['attributes']['appVersionState']
             require(re.fullmatch('[A-Z_]{1,64}', state))
             summary.update(state=state, draft=state == 'PREPARE_FOR_SUBMISSION',
@@ -153,11 +195,17 @@ def inventory(version, number):
     return result
 
 
-if __name__ == '__main__':
+def main():
+    diagnostic = Diagnostic()
     try:
-        report = inventory(*target())
+        report = inventory(*target(), diagnostic=diagnostic)
+        diagnostic.phase = 'summary'
         with open(os.environ['GITHUB_STEP_SUMMARY'], 'a') as output:
             print('### Apple inventory (observation only)\n', file=output)
             print('    ' + json.dumps(report, sort_keys=True), file=output)
-    except Exception:
-        sys.exit('Apple inventory incomplete. No release action taken.')
+    except Exception as error:
+        sys.exit(diagnostic.failure(error))
+
+
+if __name__ == '__main__':
+    main()
