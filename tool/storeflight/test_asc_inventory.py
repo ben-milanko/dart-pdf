@@ -147,10 +147,12 @@ class InventoryTest(unittest.TestCase):
         from urllib.error import HTTPError
         for code in (400, 401, 403, 404, 429, 500, 599, 600, 399, True, '401 private'):
             with self.subTest(code=code):
-                self.mock.return_value.open.side_effect = HTTPError(
+                error = HTTPError(
                     'https://example.org/private', code, 'private', {'X-Test': 'private'}, None)
+                self.mock.return_value.open.side_effect = error
                 suffix = f', HTTP {code}' if type(code) is int and 400 <= code <= 599 else ''
                 self.assert_blocked('app-request' + suffix)
+                self.assertTrue(error.closed)
 
     def test_auth_and_transport(self):
         with patch.object(asc, 'token', side_effect=ValueError('private')):

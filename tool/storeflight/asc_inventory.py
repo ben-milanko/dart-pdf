@@ -96,7 +96,13 @@ class Reader:
         self.diagnostic.phase = label + '-request'
         req = Request('https://api.appstoreconnect.apple.com' + path,
                       headers={'Authorization': 'Bearer ' + bearer}, method='GET')
-        with build_opener(NoRedirect()).open(req, timeout=15) as response:
+        try:
+            stream = build_opener(NoRedirect()).open(req, timeout=15)
+        except HTTPError as error:
+            # HTTPError owns a response stream even when open() raises.
+            error.close()
+            raise
+        with stream as response:
             require(response.status == 200)
             raw = response.read(4_000_001)
             require(len(raw) <= 4_000_000)
