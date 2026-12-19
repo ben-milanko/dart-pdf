@@ -359,5 +359,17 @@
   "editorMenuFormData": "表單資料和註解",
   "paletteTermsReduceFileSize": "壓縮;縮小;減小大小;壓縮PDF",
   "paletteTermsAddText": "新增文字;輸入文字;文字方塊",
-  "paletteTermsSignature": "簽名;繪製簽名;手寫簽名"
+  "paletteTermsSignature": "簽名;繪製簽名;手寫簽名",
+  "tiledPdfTitle": "匯出分幅 PDF",
+  "tiledPdfMargin": "邊界（毫米）",
+  "tiledPdfOverlap": "重疊（毫米）",
+  "tiledPdfSizeBy": "大小",
+  "tiledPdfSizeByScale": "設定比例",
+  "tiledPdfSizeBySheets": "符合指定張數",
+  "tiledPdfSheetCount": "張數",
+  "tiledPdfOrientationAuto": "自動",
+  "tiledPdfLayout": "張數：{count}（橫 {columns} × 縱 {rows}），比例 {scale}%",
+  "tiledPdfFlattened": "可見註解會合併到副本中，原始檔仍可編輯。",
+  "tiledPdfInvalid": "請檢查縮放比例、邊界和重疊值。每張圖面最多可分為 999 張。",
+  "tiledPdfSourceUnsupported": "僅支援對已完整載入且未加密的 PDF 進行分幅。"
 }

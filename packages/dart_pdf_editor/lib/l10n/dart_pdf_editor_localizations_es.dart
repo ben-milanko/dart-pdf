@@ -2701,6 +2701,20 @@ class DartPdfEditorLocalizationsEs extends DartPdfEditorLocalizations {
   String get pageResizeScaleToFit => 'Escalar el contenido para ajustarlo';
 
   @override
+  String get pageCropToContent => 'Recortar al contenido…';
+
+  @override
+  String get pageCropScanning => 'Comprobando las páginas…';
+
+  @override
+  String get pageCropNothing =>
+      'No se encontraron márgenes vacíos que se puedan recortar de forma segura.';
+
+  @override
+  String get pageCropExplanation =>
+      'El recorte oculta los márgenes vacíos sin cambiar la escala ni eliminar contenido.';
+
+  @override
   String get pageResizeKeepSize => 'Mantener el tamaño del contenido';
 
   @override

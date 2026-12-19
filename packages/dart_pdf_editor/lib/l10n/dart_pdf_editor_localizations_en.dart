@@ -2687,6 +2687,19 @@ class DartPdfEditorLocalizationsEn extends DartPdfEditorLocalizations {
   String get pageResizeScaleToFit => 'Scale content to fit';
 
   @override
+  String get pageCropToContent => 'Crop to content…';
+
+  @override
+  String get pageCropScanning => 'Checking pages…';
+
+  @override
+  String get pageCropNothing => 'No blank margins could be safely trimmed.';
+
+  @override
+  String get pageCropExplanation =>
+      'This hides blank margins without changing scale or deleting content.';
+
+  @override
   String get pageResizeKeepSize => 'Keep content size';
 
   @override
@@ -5437,6 +5450,19 @@ class DartPdfEditorLocalizationsEnAu extends DartPdfEditorLocalizationsEn {
   String get pageResizeScaleToFit => 'Scale content to fit';
 
   @override
+  String get pageCropToContent => 'Crop to content…';
+
+  @override
+  String get pageCropScanning => 'Checking pages…';
+
+  @override
+  String get pageCropNothing => 'No blank margins could be safely trimmed.';
+
+  @override
+  String get pageCropExplanation =>
+      'This hides blank margins without changing scale or deleting content.';
+
+  @override
   String get pageResizeKeepSize => 'Keep content size';
 
   @override
@@ -8185,6 +8211,19 @@ class DartPdfEditorLocalizationsEnGb extends DartPdfEditorLocalizationsEn {
 
   @override
   String get pageResizeScaleToFit => 'Scale content to fit';
+
+  @override
+  String get pageCropToContent => 'Crop to content…';
+
+  @override
+  String get pageCropScanning => 'Checking pages…';
+
+  @override
+  String get pageCropNothing => 'No blank margins could be safely trimmed.';
+
+  @override
+  String get pageCropExplanation =>
+      'This hides blank margins without changing scale or deleting content.';
 
   @override
   String get pageResizeKeepSize => 'Keep content size';

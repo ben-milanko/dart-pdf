@@ -37,7 +37,7 @@ class _Recents implements RecentsLog {
   final availability = <(Set<String>, Set<String>)>[];
 
   @override
-  Future<void> add(
+  Future<bool> add(
       {required String title,
       String? path,
       String? cachePath,
@@ -52,6 +52,7 @@ class _Recents implements RecentsLog {
             bookmark: bookmark,
             uri: uri,
             openedAt: items.length));
+    return true;
   }
 
   @override
@@ -72,7 +73,7 @@ class _Snapshots implements PdfSnapshotStore {
   final prunes = <Set<String>>[];
 
   @override
-  Future<String?> store(Uint8List bytes) {
+  Future<String?> store(Uint8List bytes, {bool ocrResult = false}) {
     final write = Completer<String?>();
     writes.add(write);
     return write.future;

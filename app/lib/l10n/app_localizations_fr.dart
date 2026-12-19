@@ -1431,4 +1431,45 @@ class AppLocalizationsFr extends AppLocalizations {
   @override
   String get paletteTermsSignature =>
       'signer;dessiner une signature;signature manuscrite';
+
+  @override
+  String get tiledPdfTitle => 'Exporter le PDF en mosaïque';
+
+  @override
+  String get tiledPdfMargin => 'Marges (mm)';
+
+  @override
+  String get tiledPdfOverlap => 'Chevauchement (mm)';
+
+  @override
+  String get tiledPdfSizeBy => 'Taille';
+
+  @override
+  String get tiledPdfSizeByScale => 'Définir une échelle';
+
+  @override
+  String get tiledPdfSizeBySheets => 'Ajuster à un nombre de feuilles';
+
+  @override
+  String get tiledPdfSheetCount => 'Nombre de feuilles';
+
+  @override
+  String get tiledPdfOrientationAuto => 'Ajustement optimal';
+
+  @override
+  String tiledPdfLayout(int count, int columns, int rows, String scale) {
+    return 'Feuilles : $count ($columns en largeur × $rows en hauteur) à $scale %';
+  }
+
+  @override
+  String get tiledPdfFlattened =>
+      'Les annotations visibles sont incorporées à la copie. L’original reste modifiable.';
+
+  @override
+  String get tiledPdfInvalid =>
+      'Vérifiez l’échelle, les marges et le chevauchement. Un plan peut occuper jusqu’à 999 feuilles.';
+
+  @override
+  String get tiledPdfSourceUnsupported =>
+      'Le PDF doit être entièrement chargé et non chiffré pour être découpé en feuilles.';
 }

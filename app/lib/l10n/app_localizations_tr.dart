@@ -1407,4 +1407,45 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get paletteTermsSignature => 'imzala;imza çiz;el yazısı imza';
+
+  @override
+  String get tiledPdfTitle => 'Döşenmiş PDF’yi dışa aktar';
+
+  @override
+  String get tiledPdfMargin => 'Kenar boşlukları (mm)';
+
+  @override
+  String get tiledPdfOverlap => 'Bindirme (mm)';
+
+  @override
+  String get tiledPdfSizeBy => 'Boyut';
+
+  @override
+  String get tiledPdfSizeByScale => 'Ölçek belirle';
+
+  @override
+  String get tiledPdfSizeBySheets => 'Sayfa sayısına sığdır';
+
+  @override
+  String get tiledPdfSheetCount => 'Sayfa sayısı';
+
+  @override
+  String get tiledPdfOrientationAuto => 'En uygun';
+
+  @override
+  String tiledPdfLayout(int count, int columns, int rows, String scale) {
+    return 'Sayfa: $count (yatayda $columns × dikeyde $rows), %$scale ölçek';
+  }
+
+  @override
+  String get tiledPdfFlattened =>
+      'Görünür işaretlemeler kopyaya gömülür. Asıl belge düzenlenebilir kalır.';
+
+  @override
+  String get tiledPdfInvalid =>
+      'Ölçeği, kenar boşluklarını ve bindirmeyi kontrol edin. Bir çizim en fazla 999 sayfa olabilir.';
+
+  @override
+  String get tiledPdfSourceUnsupported =>
+      'Döşeme için PDF tamamen yüklenmiş ve şifrelenmemiş olmalıdır.';
 }

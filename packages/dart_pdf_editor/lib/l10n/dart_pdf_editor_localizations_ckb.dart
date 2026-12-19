@@ -2699,6 +2699,20 @@ class DartPdfEditorLocalizationsCkb extends DartPdfEditorLocalizations {
   String get pageResizeScaleToFit => 'گونجاندنی ناوەڕۆک لەگەڵ قەبارە';
 
   @override
+  String get pageCropToContent => 'بڕین بەپێی ناوەڕۆک…';
+
+  @override
+  String get pageCropScanning => 'پەڕەکان پشکنین دەکرێن…';
+
+  @override
+  String get pageCropNothing =>
+      'هیچ پەراوێزێکی بەتاڵ نەدۆزرایەوە کە بە سەلامەتی بسڕدرێتەوە.';
+
+  @override
+  String get pageCropExplanation =>
+      'بڕین پەراوێزی بەتاڵ لادەبات بەبێ گۆڕینی پێوەر یان سڕینەوەی ناوەڕۆک.';
+
+  @override
   String get pageResizeKeepSize => 'پاراستنی قەبارەی ناوەڕۆک';
 
   @override

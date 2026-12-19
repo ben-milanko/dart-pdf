@@ -2752,6 +2752,20 @@ class DartPdfEditorLocalizationsUk extends DartPdfEditorLocalizations {
   String get pageResizeScaleToFit => 'Масштабувати вміст за розміром';
 
   @override
+  String get pageCropToContent => 'Обрізати за вмістом…';
+
+  @override
+  String get pageCropScanning => 'Перевірка сторінок…';
+
+  @override
+  String get pageCropNothing =>
+      'Не знайдено порожніх полів, які можна безпечно обрізати.';
+
+  @override
+  String get pageCropExplanation =>
+      'Обрізання приховує порожні поля, не змінюючи масштаб і не видаляючи вміст.';
+
+  @override
   String get pageResizeKeepSize => 'Зберегти розмір вмісту';
 
   @override

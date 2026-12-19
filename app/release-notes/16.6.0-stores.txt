@@ -1,0 +1,3 @@
+DartPDF 16.6.0
+
+Crop pages to their content, match page sizes and split a large drawing across several sheets. This update also fixes text placement when printing and improves high-resolution PNG export for wide pages.

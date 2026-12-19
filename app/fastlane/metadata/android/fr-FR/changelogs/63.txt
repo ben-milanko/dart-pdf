@@ -1,0 +1,3 @@
+DartPDF 16.6.0
+
+Recadrez les pages selon leur contenu, harmonisez leurs dimensions et répartissez un grand dessin sur plusieurs feuilles. Nous avons corrigé le positionnement du texte à l’impression et amélioré l’export PNG haute résolution des pages larges.

@@ -85,6 +85,9 @@
   </screenshots>
 
   <releases>
+    <release version="16.6.0" date="2026-12-19">
+      <description><p>Crop pages to their content, match page sizes and split a large drawing across several sheets. This update also fixes text placement when printing and improves high-resolution PNG export for wide pages.</p></description>
+    </release>
     <release version="16.5.2" date="2026-12-15">
       <description><p>Improved how clipping and straight lines are rendered in complex PDFs. Includes the fix for blank pages after fast scrolling.</p></description>
     </release>

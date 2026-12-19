@@ -29,13 +29,54 @@ Future<PdfPageResizeRequest?> showPdfPageResizeDialog(
   required double width,
   required double height,
   int pageCount = 1,
+}) async {
+  final result = await _showResizeDialog(
+    context,
+    width: width,
+    height: height,
+    pageCount: pageCount,
+  );
+  if (result == null) return null;
+  return (width: result.width, height: result.height, mode: result.mode);
+}
+
+/// Also offers matching only one displayed edge, leaving each page's
+/// aspect ratio intact. A null dimension changes both edges as before.
+typedef PdfPageSizeToolRequest = ({
+  double width,
+  double height,
+  PdfPageResizeMode mode,
+  PdfPageDimension? dimension,
+});
+
+Future<PdfPageSizeToolRequest?> showPdfPageSizeToolDialog(
+  BuildContext context, {
+  required double width,
+  required double height,
+  int pageCount = 1,
 }) =>
-    pdfPresentDialog<PdfPageResizeRequest>(
+    _showResizeDialog(
+      context,
+      width: width,
+      height: height,
+      pageCount: pageCount,
+      allowSingleDimension: true,
+    );
+
+Future<PdfPageSizeToolRequest?> _showResizeDialog(
+  BuildContext context, {
+  required double width,
+  required double height,
+  required int pageCount,
+  bool allowSingleDimension = false,
+}) =>
+    pdfPresentDialog<PdfPageSizeToolRequest>(
       context,
       builder: (context) => _PdfPageResizeDialog(
         width: width,
         height: height,
         pageCount: pageCount,
+        allowSingleDimension: allowSingleDimension,
       ),
     );
 
@@ -105,11 +146,13 @@ class _PdfPageResizeDialog extends StatefulWidget {
     required this.width,
     required this.height,
     required this.pageCount,
+    required this.allowSingleDimension,
   });
 
   final double width;
   final double height;
   final int pageCount;
+  final bool allowSingleDimension;
 
   @override
   State<_PdfPageResizeDialog> createState() => _PdfPageResizeDialogState();
@@ -121,6 +164,7 @@ class _PdfPageResizeDialogState extends State<_PdfPageResizeDialog> {
   late bool _landscape = widget.width > widget.height;
   late _PageUnit _unit = _preset.unit ?? _PageUnit.mm;
   var _mode = PdfPageResizeMode.scaleToFit;
+  PdfPageDimension? _dimension;
   late final _widthField =
       TextEditingController(text: _unit.format(widget.width));
   late final _heightField =
@@ -159,7 +203,9 @@ class _PdfPageResizeDialogState extends State<_PdfPageResizeDialog> {
         _preset = _PaperPreset.custom;
         return;
       }
-      _preset = _PaperPreset.matching(width, height);
+      _preset = _dimension == null
+          ? _PaperPreset.matching(width, height)
+          : _PaperPreset.custom;
       if (width != height) _landscape = width > height;
     });
   }
@@ -175,25 +221,25 @@ class _PdfPageResizeDialogState extends State<_PdfPageResizeDialog> {
   }
 
   void _submit() {
-    final width = _parse(_widthField);
-    final height = _parse(_heightField);
-    // 14400pt (200in) is the §C.2 page-size ceiling
-    if (width == null || height == null || width > 14400 || height > 14400) {
+    final size = _preset.size;
+    // A preset uses exact points, not the rounded field text.
+    final exact = _landscape ? size?.landscape : size?.portrait;
+    final width = exact?.width ?? _parse(_widthField);
+    final height = exact?.height ?? _parse(_heightField);
+    // 14400pt (200in) is the §C.2 page-size ceiling.
+    if ((_dimension != PdfPageDimension.height &&
+            (width == null || width > 14400)) ||
+        (_dimension != PdfPageDimension.width &&
+            (height == null || height > 14400))) {
       setState(() => _invalid = true);
       return;
     }
-    // a preset is sized exactly, not as rounded into the fields
-    final size = _preset.size;
-    if (size != null) {
-      final oriented = _landscape ? size.landscape : size.portrait;
-      Navigator.of(context).pop((
-        width: oriented.width,
-        height: oriented.height,
-        mode: _mode,
-      ));
-      return;
-    }
-    Navigator.of(context).pop((width: width, height: height, mode: _mode));
+    Navigator.of(context).pop((
+      width: width ?? widget.width,
+      height: height ?? widget.height,
+      mode: _mode,
+      dimension: _dimension,
+    ));
   }
 
   String _describe(_PaperPreset preset) {
@@ -237,6 +283,31 @@ class _PdfPageResizeDialogState extends State<_PdfPageResizeDialog> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
+            if (widget.allowSingleDimension) ...[
+              SegmentedButton<PdfPageDimension?>(
+                key: const ValueKey('pdf-page-resize-dimension'),
+                segments: [
+                  ButtonSegment(
+                    value: null,
+                    label: Text(l10n.pageResizeSize),
+                  ),
+                  ButtonSegment(
+                    value: PdfPageDimension.width,
+                    label: Text(l10n.pageResizeWidth),
+                  ),
+                  ButtonSegment(
+                    value: PdfPageDimension.height,
+                    label: Text(l10n.pageResizeHeight),
+                  ),
+                ],
+                selected: {_dimension},
+                onSelectionChanged: (value) => setState(() {
+                  _dimension = value.single;
+                  _invalid = false;
+                }),
+              ),
+              const SizedBox(height: 16),
+            ],
             PdfDropdown<_PaperPreset>(
               key: const ValueKey('pdf-page-resize-preset'),
               value: _preset,
@@ -294,11 +365,13 @@ class _PdfPageResizeDialogState extends State<_PdfPageResizeDialog> {
             Row(
               crossAxisAlignment: CrossAxisAlignment.end,
               children: [
-                field(l10n.pageResizeWidth, _widthField,
-                    const ValueKey('pdf-page-resize-width')),
-                const SizedBox(width: 12),
-                field(l10n.pageResizeHeight, _heightField,
-                    const ValueKey('pdf-page-resize-height')),
+                if (_dimension != PdfPageDimension.height)
+                  field(l10n.pageResizeWidth, _widthField,
+                      const ValueKey('pdf-page-resize-width')),
+                if (_dimension == null) const SizedBox(width: 12),
+                if (_dimension != PdfPageDimension.width)
+                  field(l10n.pageResizeHeight, _heightField,
+                      const ValueKey('pdf-page-resize-height')),
                 const SizedBox(width: 12),
                 PdfDropdown<_PageUnit>(
                   key: const ValueKey('pdf-page-resize-unit'),
@@ -325,31 +398,34 @@ class _PdfPageResizeDialogState extends State<_PdfPageResizeDialog> {
               ),
             ],
             const SizedBox(height: 16),
-            RadioGroup<PdfPageResizeMode>(
-              groupValue: _mode,
-              onChanged: (mode) {
-                if (mode != null) setState(() => _mode = mode);
-              },
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  RadioListTile<PdfPageResizeMode>(
-                    key: const ValueKey('pdf-page-resize-scale'),
-                    value: PdfPageResizeMode.scaleToFit,
-                    dense: true,
-                    contentPadding: EdgeInsets.zero,
-                    title: Text(l10n.pageResizeScaleToFit),
-                  ),
-                  RadioListTile<PdfPageResizeMode>(
-                    key: const ValueKey('pdf-page-resize-keep'),
-                    value: PdfPageResizeMode.keepContentSize,
-                    dense: true,
-                    contentPadding: EdgeInsets.zero,
-                    title: Text(l10n.pageResizeKeepSize),
-                  ),
-                ],
+            if (_dimension != null)
+              Text(l10n.pageResizeScaleToFit)
+            else
+              RadioGroup<PdfPageResizeMode>(
+                groupValue: _mode,
+                onChanged: (mode) {
+                  if (mode != null) setState(() => _mode = mode);
+                },
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    RadioListTile<PdfPageResizeMode>(
+                      key: const ValueKey('pdf-page-resize-scale'),
+                      value: PdfPageResizeMode.scaleToFit,
+                      dense: true,
+                      contentPadding: EdgeInsets.zero,
+                      title: Text(l10n.pageResizeScaleToFit),
+                    ),
+                    RadioListTile<PdfPageResizeMode>(
+                      key: const ValueKey('pdf-page-resize-keep'),
+                      value: PdfPageResizeMode.keepContentSize,
+                      dense: true,
+                      contentPadding: EdgeInsets.zero,
+                      title: Text(l10n.pageResizeKeepSize),
+                    ),
+                  ],
+                ),
               ),
-            ),
           ],
         ),
       ),

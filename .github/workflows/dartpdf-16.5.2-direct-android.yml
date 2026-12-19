@@ -1,0 +1,189 @@
+name: Prepare DartPDF 16.5.2 direct Android download
+
+# Artifact preparation only. No store upload, GitHub Release, or publication.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: dartpdf-direct-android-16.5.2
+  cancel-in-progress: false
+
+env:
+  RELEASE_SOURCE: '4205da355d59f0ee555fe0bb1a7a66786c6216af'
+  RELEASE_VERSION: '16.5.2'
+  RELEASE_BUILD: '62'
+  PACKAGE_ID: dev.milanko.dartpdf
+  ANDROID_BUILD_TOOLS: '36.0.0'
+
+jobs:
+  admit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      PROTECTED_REF: ${{ github.ref_protected }}
+    steps:
+      - name: Require protected main in the official repository
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$GITHUB_REPOSITORY" == ben-milanko/dart-pdf ]]
+          [[ "$GITHUB_REF" == refs/heads/main && "$PROTECTED_REF" == true ]]
+
+  android:
+    needs: admit
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    environment: storeflight-production
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ env.RELEASE_SOURCE }}
+          persist-credentials: false
+      - name: Verify the frozen app source and version
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$(git rev-parse HEAD)" == "$RELEASE_SOURCE" ]]
+          [[ "$(ruby -ryaml -e 'puts YAML.load_file("app/pubspec.yaml").fetch("version")')" == "$RELEASE_VERSION+$RELEASE_BUILD" ]]
+          [[ ! -e app/android/key.properties ]]
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.50.3'
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      - name: Patch hosted Android plugin compatibility
+        run: |
+          set -euo pipefail
+
+          patch_gradle() {
+            local gradle_file="$1"
+            local namespace="${2:-}"
+            if [[ -z "$gradle_file" ]]; then
+              echo "No matching hosted Android Gradle file found; skipping patch."
+              return 0
+            fi
+
+            python3 - "$gradle_file" "$namespace" <<'PY'
+          import re
+          import sys
+          from pathlib import Path
+
+          path = Path(sys.argv[1])
+          namespace = sys.argv[2]
+          text = path.read_text()
+          text = re.sub(r'compileSdkVersion\s+\d+', 'compileSdkVersion 36', text)
+          if namespace and 'namespace ' not in text:
+              text = text.replace('android {\n', f'android {{\n    namespace "{namespace}"\n', 1)
+          path.write_text(text)
+          PY
+          }
+
+          # Patch EVERY match, not just the first: `-print -quit` can return a
+          # plugin's example/android/build.gradle instead of its own (find's
+          # order is filesystem-dependent), which leaves the real plugin
+          # unpatched and fails :onnxruntime:checkReleaseAarMetadata.
+          while IFS= read -r f; do patch_gradle "$f"; done < <(find "$HOME/.pub-cache" -path '*/onnxruntime-*/android/build.gradle')
+          while IFS= read -r f; do patch_gradle "$f" dev.irondash.engine_context; done < <(find "$HOME/.pub-cache" -path '*/irondash_engine_context-*/android/build.gradle')
+          super_native_gradle="$(find "$HOME/.pub-cache" -path '*/super_native_extensions-*/android/build.gradle' -print -quit)"
+          while IFS= read -r f; do patch_gradle "$f" com.superlist.super_native_extensions; done < <(find "$HOME/.pub-cache" -path '*/super_native_extensions-*/android/build.gradle')
+
+          if [[ -n "$super_native_gradle" ]]; then
+            cargokit_gradle="$(dirname "$super_native_gradle")/../cargokit/gradle/plugin.gradle"
+          else
+            cargokit_gradle=""
+          fi
+
+          if [[ -n "$cargokit_gradle" && -f "$cargokit_gradle" ]]; then
+            python3 - "$cargokit_gradle" <<'PY'
+          import sys
+          from pathlib import Path
+
+          path = Path(sys.argv[1])
+          text = path.read_text()
+          text = text.replace('for (project in projects) {', 'for (project in projects.values()) {')
+          text = text.replace('project.value.getPlugins()', 'project.getPlugins()')
+          text = text.replace(
+              'return _findFlutterPlugin(project.value.childProjects);',
+              '''def found = _findFlutterPlugin(project.childProjects);
+                      if (found != null) {
+                          return found;
+                      }''',
+          )
+          if 'projects.values()' not in text or 'project.value.getPlugins()' in text:
+              raise SystemExit("CargoKit plugin patch target not found")
+          path.write_text(text)
+          PY
+          else
+            echo "No CargoKit Gradle plugin found; skipping patch."
+          fi
+      - name: Build direct APK without production signing credentials
+        shell: bash
+        working-directory: app
+        run: |
+          set -euo pipefail
+          flutter build apk --release --build-name="$RELEASE_VERSION" --build-number="$RELEASE_BUILD"
+      - name: Locate pinned Android signing and metadata tools
+        shell: bash
+        run: |
+          set -euo pipefail
+          root="${ANDROID_HOME:?Android SDK is required}/build-tools/$ANDROID_BUILD_TOOLS"
+          test -x "$root/apksigner"
+          test -x "$root/aapt2"
+          echo "DARTPDF_ANDROID_TOOLS=$root" >> "$GITHUB_ENV"
+      - name: Re-sign APK with the existing upload key
+        shell: bash
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          umask 077
+          : "${ANDROID_KEYSTORE_BASE64:?Missing existing Android signing keystore}"
+          : "${ANDROID_KEYSTORE_PASSWORD:?Missing Android keystore password}"
+          : "${ANDROID_KEY_ALIAS:?Missing Android key alias}"
+          : "${ANDROID_KEY_PASSWORD:?Missing Android key password}"
+          keystore="$(mktemp "$RUNNER_TEMP/dartpdf-keystore.XXXXXXXX")"
+          trap 'rm -f -- "$keystore"' EXIT
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$keystore"
+          mkdir -p direct-android
+          apk="DartPDF-$RELEASE_VERSION-android-upload-key-signed.apk"
+          "$DARTPDF_ANDROID_TOOLS/apksigner" sign --ks "$keystore" \
+            --ks-key-alias "$ANDROID_KEY_ALIAS" --ks-pass env:ANDROID_KEYSTORE_PASSWORD \
+            --key-pass env:ANDROID_KEY_PASSWORD --out "direct-android/$apk" \
+            app/build/app/outputs/flutter-apk/app-release.apk
+          expected="$(keytool -exportcert -keystore "$keystore" \
+            -alias "$ANDROID_KEY_ALIAS" -storepass:env ANDROID_KEYSTORE_PASSWORD | sha256sum | cut -d ' ' -f1)"
+          [[ "$expected" =~ ^[0-9a-f]{64}$ ]]
+          report="$("$DARTPDF_ANDROID_TOOLS/apksigner" verify --verbose --print-certs "direct-android/$apk")"
+          actual="$(sed -n 's/^Signer #[0-9][0-9]* certificate SHA-256 digest: \([0-9a-fA-F]\{64\}\)$/\1/p' <<< "$report")"
+          [[ "${actual,,}" == "$expected" ]] || { echo 'Unexpected APK signer(s)' >&2; exit 1; }
+          printf 'source=%s\nversion=%s\nbuild=%s\npackage=%s\nsigning_key=android_upload_key\nsigner_sha256=%s\n' \
+            "$RELEASE_SOURCE" "$RELEASE_VERSION" "$RELEASE_BUILD" "$PACKAGE_ID" "$expected" > direct-android/BUILD-INFO.txt
+      - name: Verify package identity and scanner in the signed APK
+        shell: bash
+        run: |
+          set -euo pipefail
+          apk="DartPDF-$RELEASE_VERSION-android-upload-key-signed.apk"
+          package="$("$DARTPDF_ANDROID_TOOLS/aapt2" dump badging "direct-android/$apk" | sed -n '/^package: /p')"
+          [[ "$package" == "package: name='$PACKAGE_ID' versionCode='$RELEASE_BUILD' versionName='$RELEASE_VERSION'"* ]]
+          python3 tool/check_android_scanner.py "direct-android/$apk"
+          (cd direct-android && sha256sum "$apk" > SHA256SUMS)
+      - uses: actions/upload-artifact@v7
+        with:
+          name: dartpdf-16.5.2-direct-android-upload-key-signed
+          path: |
+            direct-android/DartPDF-16.5.2-android-upload-key-signed.apk
+            direct-android/BUILD-INFO.txt
+            direct-android/SHA256SUMS
+          if-no-files-found: error
+          retention-days: 7

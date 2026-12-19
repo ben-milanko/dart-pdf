@@ -1,3 +1,3 @@
-DartPDF 16.5.2
+DartPDF 16.6.0
 
-Usprawniono renderowanie obszarów przycinania i prostych linii w złożonych plikach PDF. Naprawiono puste strony po szybkim przewijaniu.
+Przycinaj strony do zawartości, wyrównuj ich rozmiary i dziel duży rysunek na kilka arkuszy. Poprawiliśmy położenie tekstu na wydruku i eksport szerokich stron do plików PNG w wysokiej rozdzielczości.

@@ -1406,6 +1406,47 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get paletteTermsSignature =>
       'sign;draw signature;handwritten signature';
+
+  @override
+  String get tiledPdfTitle => 'Export tiled PDF';
+
+  @override
+  String get tiledPdfMargin => 'Margins (mm)';
+
+  @override
+  String get tiledPdfOverlap => 'Overlap (mm)';
+
+  @override
+  String get tiledPdfSizeBy => 'Size';
+
+  @override
+  String get tiledPdfSizeByScale => 'Set a scale';
+
+  @override
+  String get tiledPdfSizeBySheets => 'Fit to a number of sheets';
+
+  @override
+  String get tiledPdfSheetCount => 'Number of sheets';
+
+  @override
+  String get tiledPdfOrientationAuto => 'Best fit';
+
+  @override
+  String tiledPdfLayout(int count, int columns, int rows, String scale) {
+    return 'Sheets: $count ($columns across × $rows down) at $scale%';
+  }
+
+  @override
+  String get tiledPdfFlattened =>
+      'Visible markups are flattened into the copy. The original stays editable.';
+
+  @override
+  String get tiledPdfInvalid =>
+      'Check the scale, margins and overlap. A plot can use at most 999 sheets.';
+
+  @override
+  String get tiledPdfSourceUnsupported =>
+      'Tiling requires a fully loaded, unencrypted PDF.';
 }
 
 /// The translations for English, as used in Australia (`en_AU`).
@@ -2808,6 +2849,47 @@ class AppLocalizationsEnAu extends AppLocalizationsEn {
   @override
   String get paletteTermsSignature =>
       'sign;draw signature;handwritten signature';
+
+  @override
+  String get tiledPdfTitle => 'Export tiled PDF';
+
+  @override
+  String get tiledPdfMargin => 'Margins (mm)';
+
+  @override
+  String get tiledPdfOverlap => 'Overlap (mm)';
+
+  @override
+  String get tiledPdfSizeBy => 'Size';
+
+  @override
+  String get tiledPdfSizeByScale => 'Set a scale';
+
+  @override
+  String get tiledPdfSizeBySheets => 'Fit to a number of sheets';
+
+  @override
+  String get tiledPdfSheetCount => 'Number of sheets';
+
+  @override
+  String get tiledPdfOrientationAuto => 'Best fit';
+
+  @override
+  String tiledPdfLayout(int count, int columns, int rows, String scale) {
+    return 'Sheets: $count ($columns across × $rows down) at $scale%';
+  }
+
+  @override
+  String get tiledPdfFlattened =>
+      'Visible markups are flattened into the copy. The original stays editable.';
+
+  @override
+  String get tiledPdfInvalid =>
+      'Check the scale, margins and overlap. A plot can use at most 999 sheets.';
+
+  @override
+  String get tiledPdfSourceUnsupported =>
+      'Tiling requires a fully loaded, unencrypted PDF.';
 }
 
 /// The translations for English, as used in the United Kingdom (`en_GB`).
@@ -4210,4 +4292,45 @@ class AppLocalizationsEnGb extends AppLocalizationsEn {
   @override
   String get paletteTermsSignature =>
       'sign;draw signature;handwritten signature';
+
+  @override
+  String get tiledPdfTitle => 'Export tiled PDF';
+
+  @override
+  String get tiledPdfMargin => 'Margins (mm)';
+
+  @override
+  String get tiledPdfOverlap => 'Overlap (mm)';
+
+  @override
+  String get tiledPdfSizeBy => 'Size';
+
+  @override
+  String get tiledPdfSizeByScale => 'Set a scale';
+
+  @override
+  String get tiledPdfSizeBySheets => 'Fit to a number of sheets';
+
+  @override
+  String get tiledPdfSheetCount => 'Number of sheets';
+
+  @override
+  String get tiledPdfOrientationAuto => 'Best fit';
+
+  @override
+  String tiledPdfLayout(int count, int columns, int rows, String scale) {
+    return 'Sheets: $count ($columns across × $rows down) at $scale%';
+  }
+
+  @override
+  String get tiledPdfFlattened =>
+      'Visible markups are flattened into the copy. The original stays editable.';
+
+  @override
+  String get tiledPdfInvalid =>
+      'Check the scale, margins and overlap. A plot can use at most 999 sheets.';
+
+  @override
+  String get tiledPdfSourceUnsupported =>
+      'Tiling requires a fully loaded, unencrypted PDF.';
 }

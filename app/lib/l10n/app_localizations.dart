@@ -2292,6 +2292,78 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'sign;draw signature;handwritten signature'**
   String get paletteTermsSignature;
+
+  /// Title and app menu action for exporting one long drawing onto multiple overlapping PDF sheets.
+  ///
+  /// In en, this message translates to:
+  /// **'Export tiled PDF'**
+  String get tiledPdfTitle;
+
+  /// Margin on each output sheet, in millimetres.
+  ///
+  /// In en, this message translates to:
+  /// **'Margins (mm)'**
+  String get tiledPdfMargin;
+
+  /// Overlap between adjacent output sheets, in millimetres.
+  ///
+  /// In en, this message translates to:
+  /// **'Overlap (mm)'**
+  String get tiledPdfOverlap;
+
+  /// Label for choosing how the tiled plot is sized: by a scale, or by fitting it to a number of sheets.
+  ///
+  /// In en, this message translates to:
+  /// **'Size'**
+  String get tiledPdfSizeBy;
+
+  /// Sizing option: the user types a scale percentage.
+  ///
+  /// In en, this message translates to:
+  /// **'Set a scale'**
+  String get tiledPdfSizeByScale;
+
+  /// Sizing option: the plot is enlarged or reduced to fill at most the given number of sheets.
+  ///
+  /// In en, this message translates to:
+  /// **'Fit to a number of sheets'**
+  String get tiledPdfSizeBySheets;
+
+  /// Field for the most sheets the tiled plot may use.
+  ///
+  /// In en, this message translates to:
+  /// **'Number of sheets'**
+  String get tiledPdfSheetCount;
+
+  /// Orientation option that lets the app choose portrait or landscape, whichever prints the plot larger or on fewer sheets.
+  ///
+  /// In en, this message translates to:
+  /// **'Best fit'**
+  String get tiledPdfOrientationAuto;
+
+  /// Live summary of the tiled PDF layout: total sheets, the grid of sheets across and down, and the resulting scale percentage (already formatted).
+  ///
+  /// In en, this message translates to:
+  /// **'Sheets: {count} ({columns} across × {rows} down) at {scale}%'**
+  String tiledPdfLayout(int count, int columns, int rows, String scale);
+
+  /// Warning that visible markup becomes ordinary content in the copy, with the editable source retained.
+  ///
+  /// In en, this message translates to:
+  /// **'Visible markups are flattened into the copy. The original stays editable.'**
+  String get tiledPdfFlattened;
+
+  /// Validation message for tile settings or an excessively large sheet count.
+  ///
+  /// In en, this message translates to:
+  /// **'Check the scale, margins and overlap. A plot can use at most 999 sheets.'**
+  String get tiledPdfInvalid;
+
+  /// Message when the source PDF is not yet fully loaded or is encrypted.
+  ///
+  /// In en, this message translates to:
+  /// **'Tiling requires a fully loaded, unencrypted PDF.'**
+  String get tiledPdfSourceUnsupported;
 }
 
 class _AppLocalizationsDelegate

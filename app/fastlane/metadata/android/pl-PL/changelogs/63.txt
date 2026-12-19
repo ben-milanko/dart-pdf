@@ -1,0 +1,3 @@
+DartPDF 16.6.0
+
+Przycinaj strony do zawartości, wyrównuj ich rozmiary i dziel duży rysunek na kilka arkuszy. Poprawiliśmy położenie tekstu na wydruku i eksport szerokich stron do plików PNG w wysokiej rozdzielczości.

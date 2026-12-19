@@ -79,6 +79,16 @@ abstract class PdfTileRasterBackend {
   /// to Canvas for that page.
   bool get supportsFullPageRasterWarmUp => false;
 
+  /// Whether the page view may rasterize a dense full-page base image through
+  /// this backend's scene session instead of replaying through Canvas.
+  ///
+  /// Unlike [supportsFullPageRasterWarmUp] (which controls idle desktop
+  /// background warming), this governs the active foreground base raster on
+  /// dense pages that cannot present a retained `ui.Picture` directly. Keeping
+  /// it false by default preserves the Canvas path for test backends and
+  /// non-accelerated backends.
+  bool get supportsBaseRaster => false;
+
   /// Prepares process- or view-scoped resources before the first tile.
   ///
   /// [PdfViewer] calls this after useful pixels and a quiet window, never while

@@ -2711,6 +2711,20 @@ class DartPdfEditorLocalizationsFr extends DartPdfEditorLocalizations {
   String get pageResizeScaleToFit => 'Mettre le contenu à l\'échelle';
 
   @override
+  String get pageCropToContent => 'Recadrer selon le contenu…';
+
+  @override
+  String get pageCropScanning => 'Vérification des pages…';
+
+  @override
+  String get pageCropNothing =>
+      'Aucune marge vide ne peut être rognée en toute sécurité.';
+
+  @override
+  String get pageCropExplanation =>
+      'Le recadrage masque les marges vides sans modifier l’échelle ni supprimer le contenu.';
+
+  @override
   String get pageResizeKeepSize => 'Conserver la taille du contenu';
 
   @override

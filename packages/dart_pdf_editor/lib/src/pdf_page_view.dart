@@ -491,6 +491,15 @@ class PdfPageView extends StatefulWidget {
   /// [directPicturePresentation].
   static int directPicturePresentationMaxCommands = 5000;
 
+  /// Maximum total path verb count eligible for [directPicturePresentation].
+  ///
+  /// Coalesced hairline runs (`PdfInterpreter.coalesceHairlineStrokes`) can
+  /// pack hundreds of thousands of segments into a few hundred commands.
+  /// Presenting that `ui.Picture` directly forces the compositor to re-raster
+  /// every segment on every frame instead of using cached base rasters and
+  /// deep-zoom tiles.
+  static int directPicturePresentationMaxPathSegments = 24000;
+
   /// Lets ordinary pages render **through** a scroll instead of waiting for it
   /// to settle (the render scheduler's motion-safe lane).
   ///
@@ -2803,7 +2812,12 @@ class _PdfPageViewState extends State<PdfPageView>
   /// how big it is, which fails the comparison - unknown is not small.
   bool _recordAllowsMotionReplay(List<PdfRenderCommand> commands) {
     if (!PdfPageView.motionSafeRenders ||
-        commands.length > PdfPageView.motionSafeMaxCommands) {
+        commands.length > PdfPageView.motionSafeMaxCommands ||
+        pdfCommandsPathSegmentCount(
+              commands,
+              stopAfter: PdfPageView.directPicturePresentationMaxPathSegments,
+            ) >
+            PdfPageView.directPicturePresentationMaxPathSegments) {
       return false;
     }
     final pixels = PdfPageRenderer.imageDrawPixels(commands);
@@ -3602,7 +3616,12 @@ class _PdfPageViewState extends State<PdfPageView>
     }
 
     if (PdfPageView.prioritizeBoundedFinalPicture &&
-        commands.length <= PdfPageView.directPicturePresentationMaxCommands) {
+        commands.length <= PdfPageView.directPicturePresentationMaxCommands &&
+        pdfCommandsPathSegmentCount(
+              commands,
+              stopAfter: PdfPageView.directPicturePresentationMaxPathSegments,
+            ) <=
+            PdfPageView.directPicturePresentationMaxPathSegments) {
       PdfPerfLog.log(
         'vector-first skip-presentation page=$pageIndex '
         'commands=${commands.length} reason=bounded-final-first',
@@ -4121,7 +4140,9 @@ class _PdfPageViewState extends State<PdfPageView>
         retainedScene != null &&
         !_sceneIsTileOnly(retainedScene) &&
         retainedScene.commands.length <=
-            PdfPageView.directPicturePresentationMaxCommands;
+            PdfPageView.directPicturePresentationMaxCommands &&
+        retainedScene.pathSegmentCount <=
+            PdfPageView.directPicturePresentationMaxPathSegments;
     if (canPresentPictureDirectly) {
       setState(() {
         _directPicture = picture;
@@ -4198,6 +4219,21 @@ class _PdfPageViewState extends State<PdfPageView>
         rasterize = () => scene.rasterizeStrips(
               pixelRatio: effective,
               stripPlan: stripPlan,
+            );
+      } else if (scene != null &&
+          !stripScene &&
+          widget.tileRasterBackend.supportsBaseRaster) {
+        // Dense pages that cannot present a retained picture directly still
+        // need a full-page base raster before deep-zoom tiles take over.
+        // Rasterizing through the accelerated scene session compiles the GPU
+        // scene once, avoids a multi-second Impeller Canvas readback on dense
+        // linework, and leaves the session warm for subsequent zoom tiles.
+        // Rejected/failed sessions fall back transparently to Canvas inside
+        // _FallbackTileRasterSession.
+        rasterize = () => _tileRasterSessionFor(scene).rasterizeRegion(
+              Offset.zero & scene.pageSize,
+              pixelRatio: effective,
+              tracePage: pageIndex,
             );
       } else if (scene != null &&
           !stripScene &&

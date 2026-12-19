@@ -1423,4 +1423,45 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String get paletteTermsSignature => 'firmare;disegnare firma;firma autografa';
+
+  @override
+  String get tiledPdfTitle => 'Esporta PDF suddiviso in fogli';
+
+  @override
+  String get tiledPdfMargin => 'Margini (mm)';
+
+  @override
+  String get tiledPdfOverlap => 'Sovrapposizione (mm)';
+
+  @override
+  String get tiledPdfSizeBy => 'Dimensioni';
+
+  @override
+  String get tiledPdfSizeByScale => 'Imposta una scala';
+
+  @override
+  String get tiledPdfSizeBySheets => 'Adatta a un numero di fogli';
+
+  @override
+  String get tiledPdfSheetCount => 'Numero di fogli';
+
+  @override
+  String get tiledPdfOrientationAuto => 'Adattamento ottimale';
+
+  @override
+  String tiledPdfLayout(int count, int columns, int rows, String scale) {
+    return 'Fogli: $count ($columns in larghezza × $rows in altezza) al $scale%';
+  }
+
+  @override
+  String get tiledPdfFlattened =>
+      'Le annotazioni visibili vengono incorporate nella copia. L’originale resta modificabile.';
+
+  @override
+  String get tiledPdfInvalid =>
+      'Controlla scala, margini e sovrapposizione. Un disegno può occupare fino a 999 fogli.';
+
+  @override
+  String get tiledPdfSourceUnsupported =>
+      'Per suddividere il disegno, il PDF deve essere caricato completamente e non cifrato.';
 }

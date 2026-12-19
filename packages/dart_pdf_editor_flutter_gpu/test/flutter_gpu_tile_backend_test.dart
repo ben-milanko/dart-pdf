@@ -876,7 +876,7 @@ void main() {
         markTestSkipped('run with --enable-impeller --enable-flutter-gpu');
         return;
       }
-      const stroke = PdfStroke(width: 8, cap: 1, join: 1);
+      const stroke = PdfStroke(width: 8, cap: 0, join: 0);
       const color = PdfColor(0.08, 0.24, 0.82);
       const first = PdfPath([
         PdfMoveTo(80, 180),
@@ -938,7 +938,7 @@ void main() {
         PdfLineTo(290, 340),
         PdfLineTo(500, 300),
       ]);
-      const stroke = PdfStroke(width: 8, cap: 1, join: 1);
+      const stroke = PdfStroke(width: 8, cap: 0, join: 0);
       const color = PdfColor(0.08, 0.24, 0.82);
       final page = PdfDocument.open(buildClassicPdf()).page(0);
       final scene = await PdfRetainedScene.fromCommands(page, [
@@ -1098,10 +1098,11 @@ void main() {
           PdfStrokePathCommand(
             PdfPath([
               PdfMoveTo(60, index == 127 ? 400 : 240 + index * 0.01),
+              PdfLineTo(300, index == 127 ? 400 : 240 + index * 0.01),
               PdfLineTo(550, index == 127 ? 400 : 240 + index * 0.01),
             ]),
             const PdfColor(0.05, 0.1, 0.2),
-            const PdfStroke(width: 0.24),
+            const PdfStroke(width: 0.24, cap: 0, join: 0),
             1,
           ),
       ]);
@@ -6910,6 +6911,257 @@ void main() {
       expect(backend.stats.stencilCoverDrawCalls, 0);
       expect(backend.stats.coalescedDrawBatches, 1);
       expect(backend.stats.drawCallsSaved, 2);
+    });
+  });
+
+  testWidgets(
+      'analytic GPU strokes render sub-MSAA lines and round-joined curves without Canvas fallback',
+      (tester) async {
+    await tester.runAsync(() async {
+      if (!_gpuAvailable()) {
+        markTestSkipped('run with --enable-impeller --enable-flutter-gpu');
+        return;
+      }
+      final page = PdfDocument.open(buildClassicPdf()).page(0);
+      final commands = <PdfRenderCommand>[
+        for (var index = 0; index < 140; index++)
+          PdfStrokePathCommand(
+            PdfPath([
+              PdfMoveTo(40, 121 + index * 4.0),
+              PdfLineTo(280, 121 + index * 4.0),
+            ]),
+            index.isEven
+                ? const PdfColor(0.05, 0.1, 0.2)
+                : const PdfColor(0.6, 0.1, 0.1),
+            PdfStroke(width: 0.24, cap: index % 3, join: 1),
+            1,
+          ),
+        const PdfStrokePathCommand(
+          PdfPath([
+            PdfMoveTo(320, 200),
+            PdfCubicTo(360, 320, 460, 320, 520, 200),
+            PdfLineTo(520, 420),
+          ]),
+          PdfColor(0.1, 0.45, 0.2),
+          PdfStroke(width: 3, cap: 1, join: 1),
+          1,
+        ),
+      ];
+      final scene = await PdfRetainedScene.fromCommands(page, commands);
+      addTearDown(scene.dispose);
+      final backend = FlutterGpuTileRasterBackend();
+      final session = backend.createSession(scene);
+      expect(session, isNotNull, reason: backend.stats.lastRejection);
+      addTearDown(session!.dispose);
+
+      final region = Offset.zero & scene.pageSize;
+      // Sub-MSAA width (0.24 pt * 0.5 = 0.12 px < 0.25 px) must stay on GPU.
+      final expectedSub = await scene.rasterizeRegion(region, pixelRatio: 0.5);
+      final actualSub = await session.rasterizeRegion(region, pixelRatio: 0.5);
+      addTearDown(expectedSub.dispose);
+      addTearDown(actualSub.dispose);
+      final aSub = await _pixels(expectedSub), bSub = await _pixels(actualSub);
+      var diffSub = 0;
+      for (var i = 0; i < aSub.length; i++) {
+        diffSub += (aSub[i] - bSub[i]).abs();
+      }
+      expect(diffSub / aSub.length, lessThan(3));
+      expect(backend.stats.subpixelStrokeFallbacks, 0);
+      expect(backend.stats.rasterFallbacks, 0);
+      expect(backend.stats.stencilFanDrawCalls, 0);
+      expect(backend.stats.stencilCoverDrawCalls, 0);
+
+      final curveRegion = Rect.fromLTWH(300, 0, 260, scene.pageSize.height);
+      final expected1x =
+          await scene.rasterizeRegion(curveRegion, pixelRatio: 1);
+      final actual1x =
+          await session.rasterizeRegion(curveRegion, pixelRatio: 1);
+      addTearDown(expected1x.dispose);
+      addTearDown(actual1x.dispose);
+      final a1x = await _pixels(expected1x), b1x = await _pixels(actual1x);
+      var diff1x = 0;
+      for (var i = 0; i < a1x.length; i++) {
+        diff1x += (a1x[i] - b1x[i]).abs();
+      }
+      expect(diff1x / a1x.length, lessThan(2));
+    });
+  });
+
+  testWidgets(
+      'reorders disjoint interleaved draws into minimal GPU draw calls while preserving overlapping painter order',
+      (tester) async {
+    await tester.runAsync(() async {
+      if (!_gpuAvailable()) {
+        markTestSkipped('run with --enable-impeller --enable-flutter-gpu');
+        return;
+      }
+      final page = PdfDocument.open(buildClassicPdf()).page(0);
+      PdfPath rectPath(double x, double y, double w, double h) => PdfPath([
+            PdfMoveTo(x, y),
+            PdfLineTo(x + w, y),
+            PdfLineTo(x + w, y + h),
+            PdfLineTo(x, y + h),
+            const PdfClosePath(),
+          ]);
+      final commands = <PdfRenderCommand>[];
+      // 40 disjoint grid cells, each alternating fill rect + analytic stroke
+      // + curved opaque fill (120 interleaved units -> would be 120+ draw calls
+      // without topological disjoint-bounds reordering).
+      for (var row = 0; row < 8; row++) {
+        for (var col = 0; col < 5; col++) {
+          final x = 20.0 + col * 110.0;
+          final y = 30.0 + row * 90.0;
+          commands.add(PdfFillPathCommand(
+            rectPath(x, y, 24, 24),
+            const PdfColor(0.85, 0.2, 0.15),
+            PdfFillRule.nonzero,
+            1,
+          ));
+          commands.add(PdfStrokePathCommand(
+            PdfPath([
+              PdfMoveTo(x + 34, y + 4),
+              PdfLineTo(x + 64, y + 24),
+            ]),
+            const PdfColor(0.1, 0.25, 0.75),
+            const PdfStroke(width: 2.5, cap: 1, join: 1),
+            1,
+          ));
+          commands.add(PdfFillPathCommand(
+            PdfPath([
+              PdfMoveTo(x + 74, y + 12),
+              PdfCubicTo(x + 74, y + 26, x + 98, y + 26, x + 98, y + 12),
+              PdfCubicTo(x + 98, y - 2, x + 74, y - 2, x + 74, y + 12),
+              const PdfClosePath(),
+            ]),
+            const PdfColor(0.15, 0.65, 0.25),
+            PdfFillRule.nonzero,
+            1,
+          ));
+        }
+      }
+      // Explicit overlapping stack on top of cell (0,0): blue rect then red
+      // stroke then green rect; painter order must remain exact.
+      commands.addAll([
+        PdfFillPathCommand(
+          rectPath(20, 30, 60, 60),
+          const PdfColor(0.1, 0.2, 0.9),
+          PdfFillRule.nonzero,
+          1,
+        ),
+        const PdfStrokePathCommand(
+          PdfPath([PdfMoveTo(20, 60), PdfLineTo(80, 60)]),
+          PdfColor(0.95, 0.1, 0.1),
+          PdfStroke(width: 12, cap: 1, join: 1),
+          1,
+        ),
+        PdfFillPathCommand(
+          rectPath(40, 45, 30, 30),
+          const PdfColor(0.1, 0.8, 0.2),
+          PdfFillRule.nonzero,
+          1,
+        ),
+      ]);
+      final scene = await PdfRetainedScene.fromCommands(page, commands);
+      addTearDown(scene.dispose);
+      final backend = FlutterGpuTileRasterBackend();
+      final session = backend.createSession(scene);
+      expect(session, isNotNull, reason: backend.stats.lastRejection);
+      addTearDown(session!.dispose);
+
+      final region = Offset.zero & scene.pageSize;
+      final expected = await scene.rasterizeRegion(region, pixelRatio: 1);
+      final actual = await session.rasterizeRegion(region, pixelRatio: 1);
+      addTearDown(expected.dispose);
+      addTearDown(actual.dispose);
+      final a = await _pixels(expected), b = await _pixels(actual);
+      var difference = 0;
+      for (var i = 0; i < a.length; i++) {
+        difference += (a[i] - b[i]).abs();
+      }
+      expect(difference / a.length, lessThan(2));
+      expect(
+        backend.stats.drawCalls,
+        lessThan(20),
+        reason: '123 interleaved disjoint units should coalesce into a small '
+            'handful of batched GPU draws',
+      );
+    });
+  });
+
+  testWidgets(
+      'coalesced disjoint hairlines compile to spatially bucketed analytic SDF strokes',
+      (tester) async {
+    await tester.runAsync(() async {
+      if (!_gpuAvailable()) {
+        markTestSkipped('run with --enable-impeller --enable-flutter-gpu');
+        return;
+      }
+      // Build a wide 4096x600 sheet with horizontal scanline runs of 0-width
+      // butt-capped hairlines spanning the entire width (the exact CAD scan
+      // pattern that previously hit per-tile CPU contour expansion and zero
+      // X-axis culling).
+      final page =
+          PdfDocument.open(buildMultiPagePdf(1, width: 4096, height: 600))
+              .page(0);
+      final commands = <PdfRenderCommand>[];
+      const stroke = PdfStroke(width: 0, cap: 0, join: 2);
+      const color = PdfColor(0, 0, 0);
+      for (var band = 0; band < 8; band++) {
+        final ops = <PdfPathSegment>[];
+        for (var row = 0; row < 4; row++) {
+          final y = 40.0 + band * 64.0 + row * 8.0;
+          for (var col = 0; col < 128; col++) {
+            final x = 20.0 + col * 31.0;
+            ops
+              ..add(PdfMoveTo(x, y))
+              ..add(PdfLineTo(x + 18.0, y));
+          }
+        }
+        commands.add(PdfStrokePathCommand(PdfPath(ops), color, stroke, 1));
+      }
+      final scene = await PdfRetainedScene.fromCommands(page, commands);
+      addTearDown(scene.dispose);
+
+      final backend = FlutterGpuTileRasterBackend();
+      expect(backend.supportsBaseRaster, isTrue);
+      final session = backend.createSession(scene);
+      expect(session, isNotNull, reason: backend.stats.lastRejection);
+      addTearDown(session!.dispose);
+
+      // A 512x512 zoomed tile in the middle of the 4096pt sheet must match
+      // Canvas, avoid per-tile CPU transient expansion, and spatially cull
+      // away segments outside the tile.
+      const tile = Rect.fromLTWH(1600, 40, 512, 512);
+      final expected = await scene.rasterizeRegion(tile, pixelRatio: 1);
+      final actual = await session.rasterizeRegion(tile, pixelRatio: 1);
+      addTearDown(expected.dispose);
+      addTearDown(actual.dispose);
+
+      final a = await _pixels(expected), b = await _pixels(actual);
+      var difference = 0;
+      for (var i = 0; i < a.length; i++) {
+        difference += (a[i] - b[i]).abs();
+      }
+      expect(difference / a.length, lessThan(2.5),
+          reason: 'analytic SDF hairlines must agree with Canvas');
+      expect(
+        backend.stats.peakTransientTileBytes,
+        lessThan(16 << 10),
+        reason: 'disjoint hairlines must stay retained on GPU with no CPU '
+            'contour expansion per tile',
+      );
+      expect(
+        backend.stats.selectedCommands,
+        lessThanOrEqualTo(4),
+        reason: '2D spatial bucketing should select only cells overlapping '
+            'the 512px tile rather than all 8 full-width bands',
+      );
+      expect(
+        backend.stats.drawCalls,
+        lessThanOrEqualTo(3),
+        reason: 'column-major spatial cells selected by the tile should '
+            'coalesce into minimal analytic stroke draw calls',
+      );
     });
   });
 }

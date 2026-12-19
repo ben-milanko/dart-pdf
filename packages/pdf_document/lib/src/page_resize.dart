@@ -13,6 +13,9 @@ enum PdfPageResizeMode {
   keepContentSize,
 }
 
+/// The displayed page dimension to make consistent across a selection.
+enum PdfPageDimension { width, height }
+
 /// Changing a page's paper size.
 extension PdfPageResizing on PdfEditor {
   /// Resizes the pages at [indices] to [width] × [height] points **as the
@@ -55,6 +58,67 @@ extension PdfPageResizing on PdfEditor {
     final changed = <int>[];
     for (final i in targets) {
       if (_resizePage(i, width, height, mode)) changed.add(i);
+    }
+    if (changed.isEmpty) return;
+    document.invalidatePageCache();
+    _markContent(changed);
+    _markAnnotations(changed);
+  }
+
+  /// Matches one displayed dimension to [points] physical PDF points,
+  /// scaling every selected page uniformly. The other dimension is computed
+  /// from that page's own aspect ratio, not from the first selected page.
+  /// Retains /Rotate and /UserUnit and maps annotations with the content.
+  ///
+  /// Invalid target dimensions or page geometry reject the whole operation
+  /// before modifying any page. This changes printed drawing scale.
+  void normalizePageDimension(
+      Iterable<int> indices, PdfPageDimension dimension, double points) {
+    if (!points.isFinite || points <= 0) {
+      throw ArgumentError.value(
+          points, 'points', 'must be finite and positive');
+    }
+    final targets = <({int index, double width, double height})>[];
+    for (final index in {...indices}) {
+      RangeError.checkValidIndex(index, null, 'indices', document.pageCount);
+      final page = document.page(index);
+      final crop = page.cropBox;
+      final sideways = page.rotation % 180 != 0;
+      final width = sideways ? crop.height : crop.width;
+      final height = sideways ? crop.width : crop.height;
+      final unit = switch (document.cos.resolve(page.dict['UserUnit'])) {
+        CosNull() => 1.0,
+        CosInteger(:final value) => value.toDouble(),
+        CosReal(:final value) => value,
+        _ => double.nan,
+      };
+      if (!(width > 0 && height > 0) ||
+          !width.isFinite ||
+          !height.isFinite ||
+          !unit.isFinite ||
+          unit <= 0 ||
+          unit > 75000) {
+        throw ArgumentError('Invalid page dimensions on page ${index + 1}.');
+      }
+      final current = dimension == PdfPageDimension.width ? width : height;
+      final target = points / unit;
+      if ((current - target).abs() < 1e-3) continue;
+      final scale = target / current;
+      final w = dimension == PdfPageDimension.width ? target : width * scale;
+      final h = dimension == PdfPageDimension.height ? target : height * scale;
+      // PDF's default-coordinate page dimension limit; do not silently
+      // distort a plot to force the user's requested edge to fit.
+      if (!(w >= 0.001 && h >= 0.001 && w <= 14400 && h <= 14400)) {
+        throw ArgumentError('Resized page ${index + 1} is outside PDF limits.');
+      }
+      targets.add((index: index, width: w, height: h));
+    }
+    final changed = <int>[];
+    for (final target in targets) {
+      if (_resizePage(target.index, target.width, target.height,
+          PdfPageResizeMode.scaleToFit)) {
+        changed.add(target.index);
+      }
     }
     if (changed.isEmpty) return;
     document.invalidatePageCache();

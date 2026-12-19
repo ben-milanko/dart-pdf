@@ -1423,4 +1423,45 @@ class AppLocalizationsPt extends AppLocalizations {
   @override
   String get paletteTermsSignature =>
       'assinar;desenhar assinatura;assinatura manuscrita';
+
+  @override
+  String get tiledPdfTitle => 'Exportar PDF dividido em folhas';
+
+  @override
+  String get tiledPdfMargin => 'Margens (mm)';
+
+  @override
+  String get tiledPdfOverlap => 'Sobreposição (mm)';
+
+  @override
+  String get tiledPdfSizeBy => 'Tamanho';
+
+  @override
+  String get tiledPdfSizeByScale => 'Definir uma escala';
+
+  @override
+  String get tiledPdfSizeBySheets => 'Ajustar a um número de folhas';
+
+  @override
+  String get tiledPdfSheetCount => 'Número de folhas';
+
+  @override
+  String get tiledPdfOrientationAuto => 'Melhor ajuste';
+
+  @override
+  String tiledPdfLayout(int count, int columns, int rows, String scale) {
+    return 'Folhas: $count ($columns na largura × $rows na altura) a $scale%';
+  }
+
+  @override
+  String get tiledPdfFlattened =>
+      'As anotações visíveis são incorporadas à cópia. O original continua editável.';
+
+  @override
+  String get tiledPdfInvalid =>
+      'Confira a escala, as margens e a sobreposição. Um desenho pode ocupar até 999 folhas.';
+
+  @override
+  String get tiledPdfSourceUnsupported =>
+      'Para dividir o desenho, o PDF deve estar totalmente carregado e sem criptografia.';
 }

@@ -2688,6 +2688,19 @@ class DartPdfEditorLocalizationsVi extends DartPdfEditorLocalizations {
   String get pageResizeScaleToFit => 'Co giãn nội dung cho vừa';
 
   @override
+  String get pageCropToContent => 'Cắt theo nội dung…';
+
+  @override
+  String get pageCropScanning => 'Đang kiểm tra các trang…';
+
+  @override
+  String get pageCropNothing => 'Không tìm thấy lề trống có thể cắt an toàn.';
+
+  @override
+  String get pageCropExplanation =>
+      'Thao tác này ẩn lề trống mà không đổi tỷ lệ hay xóa nội dung.';
+
+  @override
   String get pageResizeKeepSize => 'Giữ nguyên kích thước nội dung';
 
   @override

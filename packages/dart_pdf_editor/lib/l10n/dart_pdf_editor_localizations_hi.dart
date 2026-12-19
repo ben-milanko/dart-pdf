@@ -2692,6 +2692,20 @@ class DartPdfEditorLocalizationsHi extends DartPdfEditorLocalizations {
   String get pageResizeScaleToFit => 'सामग्री को फ़िट करने के लिए स्केल करें';
 
   @override
+  String get pageCropToContent => 'सामग्री तक काटें…';
+
+  @override
+  String get pageCropScanning => 'पृष्ठों की जाँच हो रही है…';
+
+  @override
+  String get pageCropNothing =>
+      'ऐसे खाली हाशिये नहीं मिले जिन्हें सुरक्षित रूप से काटा जा सके।';
+
+  @override
+  String get pageCropExplanation =>
+      'इससे खाली हाशिये छिपते हैं, लेकिन स्केल नहीं बदलता और सामग्री नहीं मिटती।';
+
+  @override
   String get pageResizeKeepSize => 'सामग्री का आकार बनाए रखें';
 
   @override

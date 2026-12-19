@@ -1,5 +1,9 @@
 # Changelog
 
+## 16.6.0
+
+- Add page cropping and dimension matching. Improve high-resolution PNG export on wide pages, dense line rendering and small image decoding in the web worker.
+
 ## 16.5.2
 
 - Fix blank pages after fast scrolling reaches the end of a document. Fix mouse drags for plain and cloud polygons, and reduce redundant clipping during rendering.

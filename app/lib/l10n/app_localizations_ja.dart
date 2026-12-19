@@ -1378,4 +1378,43 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get paletteTermsSignature => '署名;署名を描く;手書き署名';
+
+  @override
+  String get tiledPdfTitle => '分割した PDF を書き出す';
+
+  @override
+  String get tiledPdfMargin => '余白 (mm)';
+
+  @override
+  String get tiledPdfOverlap => '重なり (mm)';
+
+  @override
+  String get tiledPdfSizeBy => 'サイズ';
+
+  @override
+  String get tiledPdfSizeByScale => '倍率を指定';
+
+  @override
+  String get tiledPdfSizeBySheets => '用紙枚数に合わせる';
+
+  @override
+  String get tiledPdfSheetCount => '用紙枚数';
+
+  @override
+  String get tiledPdfOrientationAuto => '自動';
+
+  @override
+  String tiledPdfLayout(int count, int columns, int rows, String scale) {
+    return '用紙枚数: $count（横 $columns × 縦 $rows）、倍率 $scale%';
+  }
+
+  @override
+  String get tiledPdfFlattened => '表示中の注釈はコピーに統合されます。元の PDF は引き続き編集できます。';
+
+  @override
+  String get tiledPdfInvalid => '倍率、余白、重なりを確認してください。図面は最大 999 枚に分割できます。';
+
+  @override
+  String get tiledPdfSourceUnsupported =>
+      'PDF を分割するには、読み込みが完了していて、暗号化されていない必要があります。';
 }

@@ -1,0 +1,3 @@
+DartPDF 16.6.0
+
+Sayfaları içeriğe göre kırpın, sayfa boyutlarını eşitleyin ve büyük çizimleri birden çok yaprağa bölün. Yazdırırken metnin konumunu düzelttik ve geniş sayfaların yüksek çözünürlüklü PNG olarak dışa aktarımını iyileştirdik.

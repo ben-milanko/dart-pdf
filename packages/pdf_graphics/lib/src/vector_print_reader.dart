@@ -111,11 +111,13 @@ class VpClipPath extends VectorPrintOp {
 }
 
 class VpText extends VectorPrintOp {
-  VpText(this.color, this.bold, this.italic, this.matrix, this.fontSize,
-      this.text);
+  VpText(
+      this.color, this.bold, this.italic, this.matrix, this.fontSize, this.text,
+      {this.verdana = false});
   final VpColor color;
   final bool bold;
   final bool italic;
+  final bool verdana;
 
   /// The 6-element em->device transform [a,b,c,d,e,f].
   final List<double> matrix;
@@ -191,6 +193,7 @@ VectorPrintOp _readOp(_Reader r) {
         matrix,
         fontSize,
         text,
+        verdana: flags & kVectorPrintFontVerdana != 0,
       );
     case 0x30:
       final matrix = [for (var i = 0; i < 6; i++) r.f32()];
@@ -199,7 +202,8 @@ VectorPrintOp _readOp(_Reader r) {
       final rgba = r.take(w * h * 4);
       return VpImage(matrix, w, h, rgba);
     default:
-      throw FormatException('unknown vector-print op 0x${tag.toRadixString(16)}');
+      throw FormatException(
+          'unknown vector-print op 0x${tag.toRadixString(16)}');
   }
 }
 

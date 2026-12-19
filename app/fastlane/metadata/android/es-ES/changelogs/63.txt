@@ -1,0 +1,3 @@
+DartPDF 16.6.0
+
+Recorta las páginas al contenido, iguala sus tamaños y reparte un dibujo grande entre varias hojas. También corregimos la posición del texto al imprimir y mejoramos la exportación de páginas anchas a PNG de alta resolución.

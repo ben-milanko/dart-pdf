@@ -21,7 +21,7 @@
 //   dir 2: (minX, bandWidth)  fixed-point em
 //   dir 3: (sx, sy)           px/em * 16, raw u16
 //
-// SkSL subset: constant-bound loops (MAX_CURVES_PER_BAND = 16) with early
+// SkSL subset: constant-bound loops (MAX_CURVES_PER_BAND = 32) with early
 // break, no bit ops (16-bit LE pairs decode via dot products on the
 // 0..255-scaled channels), no texelFetch (half-texel-centered texture()
 // reads, M0-verified byte-exact).
@@ -90,7 +90,7 @@ void main() {
   float dbgD = 0.0;
   float dbgE0 = 0.0;
   float dbgE1 = 0.0;
-  for (int i = 0; i < 16; i++) {
+  for (int i = 0; i < 32; i++) {
     if (float(i) >= hTable.y) break;
     float curveT = base + readPair(base + hTable.x + float(i)).x;
     vec2 p0 = readEm(curveT);
@@ -140,7 +140,7 @@ void main() {
   float vb = clamp(floor((emX - dir2.x) / dir2.y), 0.0, bandCount - 1.0);
   vec2 vTable = readPair(base + 1.0 + bandCount + vb);
   float covV = 0.0;
-  for (int i = 0; i < 16; i++) {
+  for (int i = 0; i < 32; i++) {
     if (float(i) >= vTable.y) break;
     float curveT = base + readPair(base + vTable.x + float(i)).x;
     vec2 p0 = readEm(curveT);

@@ -359,5 +359,17 @@
   "editorMenuFormData": "Данные формы и комментарии",
   "paletteTermsReduceFileSize": "сжать;уменьшить;уменьшить размер;сжать PDF",
   "paletteTermsAddText": "добавить текст;ввести текст;текстовое поле",
-  "paletteTermsSignature": "подписать;нарисовать подпись;рукописная подпись"
+  "paletteTermsSignature": "подписать;нарисовать подпись;рукописная подпись",
+  "tiledPdfTitle": "Экспортировать PDF по листам",
+  "tiledPdfMargin": "Поля (мм)",
+  "tiledPdfOverlap": "Перекрытие (мм)",
+  "tiledPdfSizeBy": "Размер",
+  "tiledPdfSizeByScale": "Задать масштаб",
+  "tiledPdfSizeBySheets": "Уместить на заданное число листов",
+  "tiledPdfSheetCount": "Число листов",
+  "tiledPdfOrientationAuto": "Автоматически",
+  "tiledPdfLayout": "Листов: {count} ({columns} по ширине × {rows} по высоте), масштаб {scale}%",
+  "tiledPdfFlattened": "Видимые пометки встраиваются в копию. Оригинал остаётся доступным для редактирования.",
+  "tiledPdfInvalid": "Проверьте масштаб, поля и перекрытие. Чертёж может занимать не более 999 листов.",
+  "tiledPdfSourceUnsupported": "Для разбиения нужен полностью загруженный и незашифрованный PDF."
 }
