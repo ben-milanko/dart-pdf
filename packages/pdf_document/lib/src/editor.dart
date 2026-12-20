@@ -1,3 +1,4 @@
+import 'dart:collection';
 import 'dart:convert';
 import 'dart:math' as math;
 import 'dart:typed_data';
@@ -55,6 +56,7 @@ part 'color_processing.dart';
 part 'content_editor_type0.dart';
 part 'content_reflow.dart';
 part 'header_footer.dart';
+part 'image_repair.dart';
 part 'outline_editor.dart';
 part 'page_labels_editor.dart';
 part 'page_annotation_list.dart';

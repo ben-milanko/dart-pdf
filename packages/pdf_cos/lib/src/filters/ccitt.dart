@@ -54,9 +54,30 @@ class CcittDecoder {
 
   final _Bits _reader;
 
+  int _decodedRows = 0;
+  bool _damaged = false;
+
+  /// Rows actually decoded from the data by the last [decode] - not counting
+  /// the padding that fills a short image out to [rows].
+  int get decodedRows => _decodedRows;
+
+  /// Whether the last [decode] had to paper over broken data: a coding error
+  /// cut it short, or a row's runs ran past [columns] (or before 0) and were
+  /// clamped. The returned pixels are still this decoder's best reading, but
+  /// stricter consumers - Adobe's print path among them - refuse such a
+  /// stream outright (see `PdfEditor.repairDamagedImages`).
+  ///
+  /// Running out of data is *not* damage here: a stream may legitimately end
+  /// early when [rows] is 0. Callers that know the image height compare it
+  /// with [decodedRows].
+  bool get damaged => _damaged;
+
   /// Decodes all rows. Lenient: a coding error ends decoding and the
-  /// rows produced so far are returned (padded to [rows] when set).
+  /// rows produced so far are returned (padded to [rows] when set); either
+  /// way [damaged] and [decodedRows] report what happened.
   Uint8List decode() {
+    _damaged = false;
+    _decodedRows = 0;
     final rowBytes = (columns + 7) >> 3;
     final fillByte = blackIs1 ? 0x00 : 0xFF;
     var capacityRows = rows > 0 ? rows : 64;
@@ -93,6 +114,7 @@ class CcittDecoder {
             ? _decodeTwoDRow(reference, current)
             : _decodeOneDRow(current);
       } on _CodingError {
+        _damaged = true;
         break;
       }
       if (!ok) break;
@@ -116,6 +138,7 @@ class CcittDecoder {
       current = swap;
     }
 
+    _decodedRows = decoded;
     if (rows > 0) return out;
     final usedBytes = decoded * rowBytes;
     return usedBytes == out.length
@@ -133,10 +156,14 @@ class CcittDecoder {
     final len = transitions.length;
     for (var i = 0; i < len; i++) {
       var end = transitions[i];
+      // A well-formed row's changing elements stay within [0, columns]; the
+      // clamp keeps broken rows drawable, and is the only place they show.
       if (end < 0) {
         end = 0;
+        _damaged = true;
       } else if (end > columns) {
         end = columns;
+        _damaged = true;
       }
       if (!white) _fillSpan(out, rowOffset, position, end, set: blackIs1);
       position = end;
