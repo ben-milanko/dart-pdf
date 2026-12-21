@@ -298,7 +298,8 @@ class Type0Font {
   }
 
   static CosObject _numberObject(double value) {
-    final rounded = double.parse(value.toStringAsFixed(3));
+    final rounded =
+        double.parse(CosSerializer.finiteReal(value).toStringAsFixed(3));
     return rounded == rounded.roundToDouble()
         ? CosInteger(rounded.toInt())
         : CosReal(rounded);
