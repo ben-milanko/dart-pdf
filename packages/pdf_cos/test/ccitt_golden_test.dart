@@ -52,6 +52,26 @@ void main() {
     expect(corpora.keys, unorderedEquals(_goldens.keys));
   });
 
+  // Encoder-built streams must never read as damaged: the flag decides
+  // whether `PdfEditor.repairDamagedImages` rewrites an image, so a false
+  // positive would re-encode a healthy scan for nothing.
+  for (final name in ['well-formed', 'span-alignment']) {
+    test('$name corpus decodes every row with no damage reported', () {
+      for (final testCase in corpora[name]!) {
+        final decoder = CcittDecoder(
+          data: testCase.data,
+          k: testCase.k,
+          columns: testCase.columns,
+          rows: testCase.rows,
+          blackIs1: testCase.blackIs1,
+          byteAlign: testCase.byteAlign,
+        )..decode();
+        expect(decoder.damaged, isFalse);
+        expect(decoder.decodedRows, testCase.rows);
+      }
+    });
+  }
+
   for (final entry in corpora.entries) {
     final golden = _goldens[entry.key]!;
 
