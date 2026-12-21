@@ -119,7 +119,6 @@ class RecentsStore extends ChangeNotifier implements RecentsLog {
 
   final CachedPdfKeyResolver _resolveCacheKey;
   final List<RecentFile> _items = [];
-  bool _loaded = false;
   bool _disposed = false;
 
   @override
@@ -134,9 +133,16 @@ class RecentsStore extends ChangeNotifier implements RecentsLog {
 
   /// Loads the persisted list. Safe to call more than once; a no-op after the
   /// first successful load.
-  Future<void> load() async {
-    if (_loaded) return;
-    _loaded = true;
+  ///
+  /// A document opened while the load is still reading (a cold launch
+  /// straight into a file) is kept in front of the loaded entries, and no
+  /// write lands until the load has merged: writing first used to replace
+  /// the whole persisted list with that one document.
+  Future<void> load() => _loading ??= _load();
+
+  Future<void>? _loading;
+
+  Future<void> _load() async {
     try {
       final prefs = await SharedPreferences.getInstance();
       final raw = prefs.getString(_key);
@@ -168,12 +174,15 @@ class RecentsStore extends ChangeNotifier implements RecentsLog {
         );
         rebased = true;
       }
-      _items
-        ..clear()
-        ..addAll(loaded);
+      final early = {for (final entry in _items) entry.id};
+      _items.addAll([
+        for (final entry in loaded)
+          if (!early.contains(entry.id)) entry,
+      ]);
       _sort();
+      if (_items.length > _cap) _items.removeRange(_cap, _items.length);
       notifyListeners();
-      if (rebased) await _persist();
+      if (rebased) await _write();
     } catch (e) {
       // No storage (tests) - keep the in-memory list.
       AppDevTools.instance
@@ -264,6 +273,12 @@ class RecentsStore extends ChangeNotifier implements RecentsLog {
   void _sort() => _items.sort((a, b) => b.openedAt.compareTo(a.openedAt));
 
   Future<bool> _persist() async {
+    // Never write over entries the load has not read yet.
+    await _loading;
+    return _write();
+  }
+
+  Future<bool> _write() async {
     try {
       final prefs = await SharedPreferences.getInstance();
       return await prefs.setString(

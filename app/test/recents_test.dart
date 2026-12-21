@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -70,6 +72,28 @@ void main() {
     await b.load();
     expect(b.items.single.path, '/x/keep.pdf');
     expect(b.items.single.bookmark, 'bookmark-data');
+  });
+
+  test('a document opened while the list loads does not wipe it', () async {
+    // A cold launch straight into a file adds before the load has read the
+    // persisted list; that add used to persist a list of one.
+    SharedPreferences.setMockInitialValues({
+      'dart_pdf_editor_app.recents': jsonEncode([
+        {'t': 'Guide.pdf', 'p': '/docs/Guide.pdf', 'o': 1},
+      ]),
+    });
+    final store = RecentsStore();
+    final loading = store.load();
+    final adding = store.add(title: 'Report.pdf', path: '/docs/Report.pdf');
+    await loading;
+    await adding;
+    expect(
+        store.items.map((e) => e.id), ['/docs/Report.pdf', '/docs/Guide.pdf']);
+
+    final reloaded = RecentsStore();
+    await reloaded.load();
+    expect(reloaded.items.map((e) => e.id),
+        ['/docs/Report.pdf', '/docs/Guide.pdf']);
   });
 
   test('clear empties the list', () async {
