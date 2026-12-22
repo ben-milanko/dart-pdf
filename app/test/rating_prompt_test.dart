@@ -3,6 +3,7 @@ import 'package:dart_pdf_editor_app/digital_signature.dart';
 import 'package:dart_pdf_editor_app/editor_screen.dart';
 import 'package:dart_pdf_editor_app/file_io.dart';
 import 'package:dart_pdf_editor_app/rating_prompt.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -26,6 +27,35 @@ void main() {
       requestReview: () async => requests++,
       now: () => now,
     );
+  });
+
+  group('which builds ask', () {
+    const channel = MethodChannel('dev.britannio.in_app_review');
+    // Tests run outside the Mac App Store, so macOS here is the downloaded build.
+    for (final (platform, asks) in [
+      (TargetPlatform.iOS, true),
+      (TargetPlatform.android, true),
+      (TargetPlatform.macOS, false),
+      (TargetPlatform.windows, false),
+      (TargetPlatform.linux, false),
+    ]) {
+      testWidgets('${platform.name}: $asks', (tester) async {
+        final calls = <String>[];
+        final messenger = tester.binding.defaultBinaryMessenger;
+        messenger.setMockMethodCallHandler(channel, (call) async {
+          calls.add(call.method);
+          return call.method == 'isAvailable' ? true : null;
+        });
+        addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+        final storePrompt = RatingPrompt();
+        for (var i = 0; i < RatingPrompt.winsBeforeAsking; i++) {
+          await storePrompt.recordWin(canInterrupt: () => true);
+        }
+        await tester.pump(RatingPrompt.settleDelay);
+        await tester.pump();
+        expect(calls, asks ? ['isAvailable', 'requestReview'] : isEmpty);
+      }, variant: TargetPlatformVariant.only(platform));
+    }
   });
 
   group('when to ask', () {
