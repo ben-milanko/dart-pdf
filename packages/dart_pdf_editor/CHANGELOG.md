@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Restore the Web platform tag on pub.dev: the overprint re-record used by GPU tile backends imported `dart:isolate` directly. It is now behind a conditional import like the other workers. The web build itself always worked; behaviour on native platforms is unchanged.
+
 ## 16.6.0
 
 - Add page cropping and dimension matching. Improve high-resolution PNG export on wide pages, dense line rendering and small image decoding in the web worker.

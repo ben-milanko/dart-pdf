@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Add an example that uses the inspection service from Dart.
+
 ## 0.12.0
 
 See the [migration guide](https://github.com/ben-milanko/dart-pdf/blob/main/doc/MIGRATING-16.0.0.md) for SDK compatibility details.
