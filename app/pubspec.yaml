@@ -22,7 +22,7 @@ dependencies:
   intl: ^0.20.2
   # The Material design library. 7.0 moved off package:flutter/material.dart;
   # see doc/MIGRATING-7.0.0.md.
-  material_ui: ^1.11.1
+  material_ui: ^1.14.0
 
   # The PDF engine and editing UI live in the workspace packages.
   dart_pdf_editor: ^16.6.0
@@ -72,7 +72,7 @@ dependencies:
   flutter_doc_scanner: ^0.0.21
   # Snapshots mobile picks into the app's private store so Recent entries and
   # the last session can be reopened without a fresh pick (see pdf_cache.dart).
-  path_provider: ^2.1.6
+  path_provider: ^2.1.7
   # Content-addresses those snapshots so reopening the same PDF reuses one file.
   crypto: ^3.0.8
   desktop_drop: ^0.8.0

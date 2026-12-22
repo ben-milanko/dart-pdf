@@ -22,7 +22,7 @@ dependencies:
   flutter_localizations:
     sdk: flutter
   intl: ^0.20.2
-  material_ui: ^1.11.1
+  material_ui: ^1.14.0
   dart_pdf_editor: ^16.6.0
   pdf_document: ^16.6.0
 
