@@ -16,6 +16,6 @@ dependencies:
   # composed from cached glyphs and costs several times more to lay out.
   dart_pdf_editor_assets: ^16.6.0
   pdf_document: ^16.6.0
-  material_ui: ^1.11.1
+  material_ui: ^1.14.0
 flutter:
   uses-material-design: true
