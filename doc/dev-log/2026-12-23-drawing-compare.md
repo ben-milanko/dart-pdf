@@ -11,10 +11,15 @@ word changes at once. The drawing pass then renders one page pair at a time,
 the page being read first, and replaces that pair's entries with places on the
 sheet. Only the places are kept; the last two pixel diffs stay cached.
 
-1. **Pairs.** Same page count: by position. Otherwise by the words on each
-   page, so one inserted sheet does not shift the rest (`_usePairs` keeps what
-   is already done for pairs that do not move, and bumps the revision of those
-   that do so their picture is made again). Byte-identical pages are skipped.
+1. **Pairs.** By the words on each page, so one inserted sheet does not shift
+   the rest. Half the score is the words shared, half is how telling they are:
+   sheets of a set share a title block, so a word on every sheet says nothing.
+   With the same page count, position wins unless most of the sheets that would
+   move are clearly the same ones (0.6 alike, and 0.2 more than in place), so
+   scans and sheets that read alike stay put. Byte-identical pages at both ends
+   are matched first and cost no text. `_usePairs` keeps what is already done
+   for pairs that do not move, and bumps the revision of those that do so their
+   picture is made again.
 2. **Line up** (`page_alignment.dart`). Blurred ink maps of at most 1400 px;
    row and column profiles give shift and scale; matched tiles and a trimmed
    least-squares fit give the last fraction and a small turn. The result is
@@ -45,6 +50,16 @@ revision row, replotted at 98.5% and shifted) this gives seven stops.
   ways in without a pointer.
 - `currentChange` is -1 until the first step. Opening shows the whole sheet.
 
+- **Resource names are the author's.** A form XObject can be called `A` or `P`.
+  `pdfPagesAreIdentical` leaves entries out of page and annotation
+  dictionaries only; leaving them out by name everywhere hid real changes.
+- **Switching the view mounts other viewers.** `_keepingPlace` carries the
+  place across, and tells it from the page being read (`_viewportOn`). The page
+  at the upper edge is often a different one, and round an added sheet its
+  partner is somewhere else.
+- `_PdfSyncLink` follows one pane per frame. It used to drop every later event
+  of that frame too, and a jump reports its final position last.
+
 ## Timing
 
 `tool/perf.sh webdiff`, five interleaved runs, software-rendered Chromium on a
@@ -52,16 +67,20 @@ shared machine, so only the ratios mean anything:
 
 | | Before | Now |
 | --- | --- | --- |
-| Side by side: change list shows | 733 ms | 1065 ms |
-| Side by side: longest stop | 1227 ms | 1121 ms |
-| Overlay: first difference picture | 8958 ms | 7825 ms |
-| Overlay: longest stop | 1053 ms | 970 ms |
-| Memory (side by side / overlay) | | -4% / -4% |
+| Side by side: change list shows | 761 ms | 929 ms |
+| Side by side: longest stop | 1146 ms | 990 ms |
+| Overlay: change list shows | 670 ms | 768 ms |
+| Overlay: first difference picture | 8227 ms | 6940 ms |
+| Overlay: longest stop | 927 ms | 782 ms |
+| Memory (side by side / overlay) | | -10% / -3% |
 
-The list shows later although the Dart work up to it takes as long as before
-(about 500 ms in a widget test on both trees). What is left is most likely the
-first paint of the fuller toolbar. A 60-sheet A1 set, every sheet changed, took
-about 4.4 s a sheet in the background there.
+The list shows later than before the change. The changes themselves are known
+about 0.5 s after opening; the rest is the wait for the frame that also paints
+the sheets for the first time. Listing them before that paint starts was tried
+and is slower still (about 0.95 s), because the list then shares its frame with
+both sheets. The longest single frame build is up too (overlay: 143 to 194 ms).
+A 60-sheet A1 set, every sheet changed, took about 4.4 s a sheet in the
+background there.
 
 ## Choices
 
@@ -97,12 +116,40 @@ Compared with Bluebeam: automatic line-up, changes as a list, per-kind filters
 and stepping are here. Bluebeam also turns changes into markups (clouds), lines
 up on three points, and compares many files in a batch.
 
+### Independent review
+
+A second reviewer drove the build with sets of their own and found eight things
+to fix, all confirmed with a failing test first (`comparison_review_test.dart`):
+
+| Found | Now |
+| --- | --- |
+| Sheets that differ only in a form called A or P: "No changes" | listed |
+| Pick two points past the first sheet: both panes jump to page 1 | stays on the sheet; so does every change of view, zoom included |
+| Side by side drifts to the wrong sheet round an added or removed one | follows the sheet being read |
+| One sheet out and one in, same page count: 57 false stops | the two sheets are listed, the rest pair up |
+| Overlay does not say which file is Before | both names over it, each with its colour |
+| No Cancel while lining up | Cancel next to Done |
+| "No changes" after a page failed, or with every kind hidden | a message says which |
+| A mis-pick blew the sheet up to 9,849% and used up memory | refused, with a plain message; the canvas is capped after placing too |
+
+Also from that review: while lining up, the signs next to the names show what
+the two colours stand for and the change filters step aside; a locked or
+damaged file gives a message and leaves no dead tab; swapping keeps the legend
+as it was.
+
 Checked by tests: 200% text, right to left, 360 px wide, 40 px targets.
 
 ## Left
 
-- With equal page counts sheets are paired by position, so a set where one was
-  added and another removed is misread between the two.
+- A set plotted turned without /Rotate is not turned back, and gives false
+  changes. A noisy scan gives false stops.
+- More than 60 changes on one sheet are merged into fewer.
+- A change of line weight alone is not detected.
+- Hiding Changed takes those places off the list, but their ink still shows
+  where it counts as added or removed.
+- Unchanged linework is faint at fit zoom on A0 and A1.
+- Use on all pages replaces other sheets' hand line-ups.
+- The app has no password prompt, so a locked file cannot be compared.
 - The difference picture has 1.5 px per point, so it is soft when zoomed far.
 - Very thin white text on a dark fill is caught by its words, not its pixels.
 - Changes cannot be saved as markups yet.

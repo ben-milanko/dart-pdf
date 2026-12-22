@@ -169,7 +169,8 @@ class PdfComparisonController extends ChangeNotifier {
   void build() {
     if (_work.every((w) => w.textDone) && _pairingSettled) return;
     if (!_pairingSettled) {
-      final ends = _sameEnds();
+      for (final _ in _matchEnds()) {}
+      final ends = _unmatched;
       if (_needsPairing(ends)) {
         _usePairs(_pairByText(
           ends.head,
@@ -197,8 +198,12 @@ class PdfComparisonController extends ChangeNotifier {
     var settled = false;
     try {
       if (!_pairingSettled) {
-        final ends = _sameEnds();
-        if (_needsPairing(ends)) {
+        for (final _ in _matchEnds()) {
+          await pause();
+          if (_disposed || _pairingSettled) break;
+        }
+        final ends = _unmatched;
+        if (!_disposed && !_pairingSettled && _needsPairing(ends)) {
           final mine = <Set<String>>[], theirs = <Set<String>>[];
           final n = ends.before.length, m = ends.after.length;
           for (var i = 0; i < math.max(n, m); i++) {
@@ -720,9 +725,9 @@ class PdfComparisonController extends ChangeNotifier {
       ? 0
       : 2 * a.where(b.contains).length / (a.length + b.length);
 
-  /// The pages left to pair once the byte-identical ones at the start and the
-  /// end of both documents are matched: [head] of them at the start.
-  ({int head, List<int> before, List<int> after}) _sameEnds() {
+  /// Matches the byte-identical pages at the start and the end of both
+  /// documents, a step at a time, and leaves the others in [_unmatched].
+  Iterable<void> _matchEnds() sync* {
     final n = before.pageCount, m = after.pageCount;
     bool same(int i, int j) {
       try {
@@ -736,24 +741,30 @@ class PdfComparisonController extends ChangeNotifier {
     while (head < n && head < m && same(head, head)) {
       _identical.add((head, head));
       head++;
+      yield null;
     }
     while (n - tail > head &&
         m - tail > head &&
         same(n - tail - 1, m - tail - 1)) {
       tail++;
       _identical.add((n - tail, m - tail));
+      yield null;
     }
-    return (
+    _unmatched = (
       head: head,
       before: [for (var i = head; i < n - tail; i++) i],
       after: [for (var j = head; j < m - tail; j++) j],
     );
   }
 
+  /// The pages still to pair, after [head] matched ones at the start.
+  ({int head, List<int> before, List<int> after}) _unmatched =
+      (head: 0, before: const [], after: const []);
+
   /// Pairs of pages already known to be the same, byte for byte.
   final Set<(int, int)> _identical = {};
 
-  /// Whether the text of what [_sameEnds] left can pair it in more than one
+  /// Whether the text of what [_matchEnds] left can pair it in more than one
   /// way.
   static bool _needsPairing(
           ({int head, List<int> before, List<int> after}) left) =>
