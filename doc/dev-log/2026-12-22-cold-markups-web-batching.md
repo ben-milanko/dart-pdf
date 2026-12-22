@@ -42,8 +42,9 @@ each:
 Software raster dominates the seconds, so a real GPU will show a smaller gap in
 time. The number of repaints does not depend on the GPU.
 
-## Still open
+## Follow-up
 
 Every later frame redraws all the markup pictures on the page: moving the pen
 over the same sheet rasters in 22 ms per frame without markups and 66 ms with
-them.
+them. Fixed
+separately: 2026-12-22-flattened-markup-layer.md.

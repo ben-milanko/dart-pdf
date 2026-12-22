@@ -632,15 +632,19 @@ class PdfPageRenderer {
   /// images - which is nearly every markup. Such a caller must not `await`
   /// that case: on the web an `await` lets the engine raster the pending frame
   /// before the continuation runs, so the frame's cost lands in the budget.
+  ///
+  /// [onReadsBackdrop] is called, before this returns, when the appearance
+  /// blends or overprints with what is under it.
   @internal
   static FutureOr<List<ui.Picture>> renderAnnotationPicturesEager(
           PdfPage page, PdfAnnotation annotation,
-          {int? rotation}) =>
+          {int? rotation, void Function()? onReadsBackdrop}) =>
       _renderAnnotationPictures(
         page,
         annotation,
         rotation: rotation,
         splitWrappedHighlight: true,
+        onReadsBackdrop: onReadsBackdrop,
       );
 
   static FutureOr<List<ui.Picture>> _renderAnnotationPictures(
@@ -648,6 +652,7 @@ class PdfPageRenderer {
     PdfAnnotation annotation, {
     required bool splitWrappedHighlight,
     int? rotation,
+    void Function()? onReadsBackdrop,
   }) {
     if (annotation.normalAppearance == null) return const [];
     final cos = page.document.cos;
@@ -655,6 +660,7 @@ class PdfPageRenderer {
     final collector = ImageCollector();
     PdfInterpreter(cos: cos, device: collector, scanImagesOnly: true)
         .drawAnnotation(page, annotation);
+    if (collector.readsBackdrop) onReadsBackdrop?.call();
     List<ui.Picture> record(Map<Object, ui.Image> images) =>
         _recordAnnotationPictures(
           page,
