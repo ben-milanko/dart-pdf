@@ -70,6 +70,7 @@
 //   rasterCacheMb exact full-page raster budget, MB (default 32; 0 disables)
 //   previewWindow pages each side eligible for idle preview warming (default 6)
 //   domSurface    present page rasters in a DOM canvas (default false)
+//   workerRaster  paint rasters and tiles on the web worker (default false)
 //   directPicture present bounded retained pictures without toImage (default true)
 //   finalFirst    skip bounded intermediate vector raster (default true)
 //   outlineBatch  batch adjacent embedded-outline text fills (default true)
@@ -406,6 +407,7 @@ void main() {
   _record('[perf] HARNESS localFirstMax='
       '${PdfPageView.webLocalFirstPaintMaxRawContentBytes}');
   PdfPageView.webDomRasterPresentation = _qBool('domSurface', false);
+  PdfPageView.webWorkerRaster = _qBool('workerRaster', false);
   _record('[perf] HARNESS domSurface='
       '${PdfPageView.webDomRasterPresentation}');
   PdfPageView.directPicturePresentation = _qBool(

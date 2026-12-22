@@ -292,11 +292,16 @@ bool pdfCanvas2dPixelsAreOpaque(PdfDecodedPixels pixels) {
         continue;
       case PdfFillPathCommand() || PdfStrokePathCommand():
         continue;
+      case PdfClipPathCommand(:final path, :final rule):
+        if (pdfCanvas2dClipRects(path, rule) == null) return null;
+      // A region replay restates the ordinary blend mode for every scope, and
+      // producers switch overprint off as often as on. Neither changes a pixel.
+      case PdfSetBlendModeCommand(mode: PdfBlendMode.normal):
+      case PdfSetOverprintCommand(fill: false, stroke: false):
+        continue;
       case PdfDrawTextCommand(:final run):
-        if (run.glyphs != null ||
-            run.gradient != null ||
-            run.strokeColor != null ||
-            !run.fill) {
+        if (run.invisible) continue;
+        if (run.gradient != null || run.strokeColor != null || !run.fill) {
           return null;
         }
       case PdfDrawImageCommand(:final request):
@@ -322,6 +327,20 @@ bool pdfCanvas2dPixelsAreOpaque(PdfDecodedPixels pixels) {
     }
   }
   return (hasImages: hasImages, needsImageDecode: needsImageDecode);
+}
+
+/// The clip [path] as `left, bottom, right, top` rectangles in page space, or
+/// null when the worker painter cannot reproduce it.
+///
+/// Canvas2D always antialiases a clip and the engine painter never does
+/// ([CanvasPdfDevice.clipPath]), so only a clip whose edges can be moved to
+/// whole device pixels is admitted. Under the even-odd rule overlapping
+/// rectangles leave holes, which a union would fill.
+List<double>? pdfCanvas2dClipRects(PdfPath path, PdfFillRule rule) {
+  final rects = pdfPathAxisAlignedRects(path);
+  if (rects == null || rects.isEmpty) return null;
+  if (rule == PdfFillRule.evenOdd && rects.length != 4) return null;
+  return rects;
 }
 
 /// Whether [commands] fit the deliberately narrow worker-owned Canvas2D

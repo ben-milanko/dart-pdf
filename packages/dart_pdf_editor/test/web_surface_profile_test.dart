@@ -655,12 +655,22 @@ void main() {
     );
   });
 
-  test('glyph placement, stroke text, and stroke-only text decline', () {
+  test('embedded outlines fit the profile, gradient and stroked text do not',
+      () {
     expect(
       supportsPdfTextPageSurface([
         PdfDrawTextCommand(
-          _run(glyphs: const [PdfGlyphPlacement(offset: 0)]),
+          _run(glyphs: const [PdfGlyphPlacement(offset: 0, outline: path)]),
         ),
+      ]),
+      isTrue,
+    );
+    expect(
+      supportsPdfTextPageSurface([
+        PdfDrawTextCommand(_run(
+          glyphs: const [PdfGlyphPlacement(offset: 0, outline: path)],
+          strokeColor: PdfColor.black,
+        )),
       ]),
       isFalse,
     );
@@ -672,6 +682,49 @@ void main() {
     );
     expect(
       supportsPdfTextPageSurface([PdfDrawTextCommand(_run(fill: false))]),
+      isFalse,
+    );
+  });
+
+  test('only a clip that can sit on whole pixels fits the profile', () {
+    List<PdfPathSegment> rect(double l, double b, double r, double t) => [
+          PdfMoveTo(l, b),
+          PdfLineTo(r, b),
+          PdfLineTo(r, t),
+          PdfLineTo(l, t),
+          const PdfClosePath(),
+        ];
+    final one = PdfPath(rect(1, 2, 30, 40));
+    final two = PdfPath([...rect(0, 0, 10, 10), ...rect(5, 5, 20, 20)]);
+    expect(pdfCanvas2dClipRects(one, PdfFillRule.nonzero), [1, 2, 30, 40]);
+    expect(pdfCanvas2dClipRects(one, PdfFillRule.evenOdd), [1, 2, 30, 40]);
+    expect(pdfCanvas2dClipRects(two, PdfFillRule.nonzero), hasLength(8));
+    // Even-odd leaves the overlap open; a union of rectangles would not.
+    expect(pdfCanvas2dClipRects(two, PdfFillRule.evenOdd), isNull);
+    expect(pdfCanvas2dClipRects(path, PdfFillRule.nonzero), isNull);
+    expect(
+      supportsPdfTextPageSurface([
+        const PdfSaveCommand(),
+        PdfClipPathCommand(one, PdfFillRule.nonzero),
+        const PdfFillPathCommand(path, PdfColor.black, PdfFillRule.nonzero, 1),
+        const PdfRestoreCommand(),
+      ]),
+      isTrue,
+    );
+  });
+
+  test('state that changes no pixel fits, state that does declines', () {
+    expect(
+      supportsPdfTextPageSurface(const [
+        PdfSetBlendModeCommand(PdfBlendMode.normal),
+        PdfSetOverprintCommand(fill: false, stroke: false, mode: 1),
+      ]),
+      isTrue,
+    );
+    expect(
+      supportsPdfTextPageSurface(const [
+        PdfSetOverprintCommand(fill: true, stroke: false, mode: 1),
+      ]),
       isFalse,
     );
   });

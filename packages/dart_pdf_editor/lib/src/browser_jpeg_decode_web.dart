@@ -73,6 +73,11 @@ Future<ui.Image?> decodeJpegWithBrowser(
   }
 }
 
+/// Hands an `ImageBitmap` a render worker painted to the engine, which takes
+/// ownership of it.
+Future<ui.Image> imageFromWorkerBitmap(Object bitmap) async =>
+    ui_web.createImageFromImageBitmap(bitmap as JSAny);
+
 /// Decodes a grayscale JPEG directly into a one-byte plane through the
 /// browser's 2D canvas.
 ///

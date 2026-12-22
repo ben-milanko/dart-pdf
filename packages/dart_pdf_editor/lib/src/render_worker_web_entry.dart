@@ -655,6 +655,8 @@ void runPdfRenderWorker() {
       if (supplied != null) {
         pageSurfaces[surfaceId] = supplied as web.OffscreenCanvas;
       }
+      final wantsBitmap =
+          (data.getProperty('bitmap'.toJS) as JSBoolean?)?.toDart ?? false;
 
       final token = PdfCancellationToken();
       activeToken = token;
@@ -663,10 +665,13 @@ void runPdfRenderWorker() {
         final timings = collectTimings ? PdfWorkerPhaseTimings() : null;
         final workerClock = collectTimings ? (Stopwatch()..start()) : null;
         var painted = false;
+        web.ImageBitmap? bitmap;
         String? error;
         try {
           final doc = document;
-          final surface = pageSurfaces[surfaceId];
+          final surface = wantsBitmap
+              ? web.OffscreenCanvas(width, height)
+              : pageSurfaces[surfaceId];
           if (doc != null &&
               surface != null &&
               pageIndex >= 0 &&
@@ -711,7 +716,18 @@ void runPdfRenderWorker() {
                   commands,
                   allowUndecodedImages: true,
                 );
-                if (profile != null) {
+                // The browser resamples images its own way. A finished bitmap
+                // stands beside engine-painted ones, so image pages stay with
+                // the engine and look the same at every zoom.
+                if (profile != null && !(wantsBitmap && profile.hasImages)) {
+                  if (wantsBitmap && surfaceRegion != null) {
+                    // Only what reaches this tile, not the whole drawing.
+                    final visible = pdfBrowserSurfacePageRect(
+                        doc.page(pageIndex), surfaceRegion, rotation);
+                    if (visible != null) {
+                      commands = transcript.commandsForDetail(visible);
+                    }
+                  }
                   final substituteFaces = _workerSubstituteFaces(commands);
                   if (substituteFaces.isNotEmpty) {
                     await Future.wait([
@@ -793,7 +809,8 @@ void runPdfRenderWorker() {
                           : 'videoGray=${grayFrames.frames.length}';
                     }
                   }
-                  final cacheable = surfaceRegion == null &&
+                  final cacheable = !wantsBitmap &&
+                      surfaceRegion == null &&
                       width * height <= _pageSurfaceBitmapMaxPixels;
                   final paintCanvas =
                       cacheable ? web.OffscreenCanvas(width, height) : surface;
@@ -811,7 +828,9 @@ void runPdfRenderWorker() {
                           browserImages.isNotEmpty || !profile.needsImageDecode,
                       browserImages: browserImages,
                     );
-                    if (painted && cacheable) {
+                    if (painted && wantsBitmap) {
+                      bitmap = surface.transferToImageBitmap();
+                    } else if (painted && cacheable) {
                       final bitmap = paintCanvas.transferToImageBitmap();
                       pageSurfaceBitmaps
                           .putIfAbsent(
@@ -853,6 +872,7 @@ void runPdfRenderWorker() {
           error,
           timings,
           workerClock?.elapsedMicroseconds,
+          bitmap: bitmap,
         );
       });
       return;
@@ -1201,13 +1221,15 @@ void _postResult(
   Uint8List? out,
   String? error,
   PdfWorkerPhaseTimings? timings,
-  int? workerUs,
-) {
+  int? workerUs, {
+  web.ImageBitmap? bitmap,
+}) {
   final result = JSObject()
     ..setProperty('kind'.toJS, 'result'.toJS)
     ..setProperty('id'.toJS, id.toJS);
   _attachTimings(result, timings, workerUs);
   if (out == null) {
+    bitmap?.close();
     result.setProperty('buffer'.toJS, null);
     if (error != null) result.setProperty('error'.toJS, error.toJS);
     scope.postMessage(result);
@@ -1219,7 +1241,8 @@ void _postResult(
   // defensive slice for any future caller that hands this helper a view.
   final jsBuffer = _tightTransferBuffer(out);
   result.setProperty('buffer'.toJS, jsBuffer);
-  scope.postMessage(result, <JSAny>[jsBuffer].toJS);
+  if (bitmap != null) result.setProperty('bitmap'.toJS, bitmap);
+  scope.postMessage(result, <JSAny>[jsBuffer, if (bitmap != null) bitmap].toJS);
 }
 
 /// Posts one interim progressive linework prefix (#564) for record [id], without

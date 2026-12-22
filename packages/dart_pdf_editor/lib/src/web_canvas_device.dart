@@ -120,11 +120,43 @@ bool paintPdfBrowserPageSurface({
     commands,
     _BrowserCanvasDevice(
       context,
-      scale > 0 ? 1 / scale : 1,
+      matrix,
+      // Just over one device pixel: at one or less, Skia's software canvas
+      // switches to a hairline blitter that covers one pixel per row or column
+      // whatever the angle, so a diagonal comes out up to 30% too light. On a
+      // dense drawing that was 9% less ink than the engine's own raster.
+      scale > 0 ? 1.002 / scale : 1,
       browserImages,
     ),
   );
   return true;
+}
+
+/// The page-space rectangle a surface [region] shows, grown by two device
+/// pixels so strokes that only reach it with their width are kept.
+PdfRect? pdfBrowserSurfacePageRect(
+  PdfPage page,
+  ({
+    double left,
+    double top,
+    double right,
+    double bottom,
+    double pixelRatio
+  }) region,
+  int? rotation,
+) {
+  final inverse =
+      _pageToDeviceAtRatio(page, region.pixelRatio, rotation).inverted();
+  if (inverse == null) return null;
+  final left = region.left * region.pixelRatio - 2;
+  final top = region.top * region.pixelRatio - 2;
+  final right = region.right * region.pixelRatio + 2;
+  final bottom = region.bottom * region.pixelRatio + 2;
+  final x0 = inverse.transformX(left, top), y0 = inverse.transformY(left, top);
+  final x1 = inverse.transformX(right, bottom);
+  final y1 = inverse.transformY(right, bottom);
+  return PdfRect(
+      math.min(x0, x1), math.min(y0, y1), math.max(x0, x1), math.max(y0, y1));
 }
 
 PdfMatrix _pageToDevice(
@@ -168,9 +200,15 @@ PdfMatrix _pageToDeviceAtRatio(
 }
 
 class _BrowserCanvasDevice implements PdfDevice {
-  _BrowserCanvasDevice(this.context, this.hairlineWidth, this.browserImages);
+  _BrowserCanvasDevice(
+    this.context,
+    this.pageToDevice,
+    this.hairlineWidth,
+    this.browserImages,
+  );
 
   final web.OffscreenCanvasRenderingContext2D context;
+  final PdfMatrix pageToDevice;
   final double hairlineWidth;
   final Map<Object, web.CanvasImageSource> browserImages;
   final Map<PdfDecodedPixels, web.OffscreenCanvas> _images = {};
@@ -311,7 +349,12 @@ class _BrowserCanvasDevice implements PdfDevice {
 
   @override
   void drawText(PdfTextRun run) {
-    if (run.invisible || run.text.isEmpty) return;
+    if (run.invisible) return;
+    if (run.glyphs != null) {
+      _fillGlyphOutlines(run);
+      return;
+    }
+    if (run.text.isEmpty) return;
     const renderSize = 100.0;
     final name = run.fontName ?? '';
     final family = pdfCanvas2dSubstituteFamily(name, serif: run.serif);
@@ -379,6 +422,48 @@ class _BrowserCanvasDevice implements PdfDevice {
     context.restore();
   }
 
+  /// Fills an embedded run's own outlines as one path, so overlapping glyphs
+  /// of a translucent run do not darken each other.
+  void _fillGlyphOutlines(PdfTextRun run) {
+    final transform = run.transform;
+    context.beginPath();
+    for (final glyph in run.glyphs!) {
+      final outline = glyph.outline;
+      if (outline == null) continue;
+      final a = transform.a, b = transform.b, c = transform.c, d = transform.d;
+      final e = glyph.offset * a + glyph.offsetY * c + transform.e;
+      final f = glyph.offset * b + glyph.offsetY * d + transform.f;
+      final cursor = outline.cursor();
+      while (cursor.moveNext()) {
+        final x1 = cursor.x1 * a + cursor.y1 * c + e;
+        final y1 = cursor.x1 * b + cursor.y1 * d + f;
+        switch (cursor.verb) {
+          case PdfPathVerb.moveTo:
+            context.moveTo(x1, y1);
+          case PdfPathVerb.lineTo:
+            context.lineTo(x1, y1);
+          case PdfPathVerb.cubicTo:
+            context.bezierCurveTo(
+              x1,
+              y1,
+              cursor.x2 * a + cursor.y2 * c + e,
+              cursor.x2 * b + cursor.y2 * d + f,
+              cursor.x3 * a + cursor.y3 * c + e,
+              cursor.x3 * b + cursor.y3 * d + f,
+            );
+          case PdfPathVerb.close:
+            context.closePath();
+        }
+      }
+    }
+    final fillStyle = _rgbCss(run.color);
+    if (_fillStyle != fillStyle) {
+      context.fillStyle = fillStyle.toJS;
+      _fillStyle = fillStyle;
+    }
+    _paintWithAlpha(run.fillAlpha, () => context.fill('nonzero'.toJS));
+  }
+
   @override
   void fillPathGradient(
           PdfPath path, PdfFillRule rule, PdfGradient gradient, double alpha) =>
@@ -387,8 +472,27 @@ class _BrowserCanvasDevice implements PdfDevice {
   void fillMesh(PdfMesh mesh, double alpha) =>
       throw UnsupportedError('text surface mesh');
   @override
-  void clipPath(PdfPath path, PdfFillRule rule) =>
-      throw UnsupportedError('text surface clip');
+  void clipPath(PdfPath path, PdfFillRule rule) {
+    final rects = pdfCanvas2dClipRects(path, rule);
+    if (rects == null) throw UnsupportedError('text surface clip');
+    // Move every edge to the device pixel an unantialiased clip would cut at,
+    // so abutting clipped pieces meet without a seam.
+    final m = pageToDevice;
+    context
+      ..resetTransform()
+      ..beginPath();
+    for (var i = 0; i < rects.length; i += 4) {
+      final x0 = m.transformX(rects[i], rects[i + 1]).round();
+      final y0 = m.transformY(rects[i], rects[i + 1]).round();
+      final x1 = m.transformX(rects[i + 2], rects[i + 3]).round();
+      final y1 = m.transformY(rects[i + 2], rects[i + 3]).round();
+      context.rect(
+          math.min(x0, x1), math.min(y0, y1), (x1 - x0).abs(), (y1 - y0).abs());
+    }
+    context.clip('nonzero'.toJS);
+    context.setTransform(m.a.toJS, m.b, m.c, m.d, m.e, m.f);
+  }
+
   @override
   void drawImage(PdfImageRequest request) {
     final browserImage = browserImages[request.stream];
@@ -452,12 +556,18 @@ class _BrowserCanvasDevice implements PdfDevice {
   }
 
   @override
-  void setBlendMode(PdfBlendMode mode) =>
+  void setBlendMode(PdfBlendMode mode) {
+    if (mode != PdfBlendMode.normal) {
       throw UnsupportedError('text surface blend');
+    }
+  }
+
   @override
   void setOverprint(
-          {required bool fill, required bool stroke, required int mode}) =>
-      throw UnsupportedError('text surface overprint');
+      {required bool fill, required bool stroke, required int mode}) {
+    if (fill || stroke) throw UnsupportedError('text surface overprint');
+  }
+
   @override
   void beginGroup(double alpha, {bool knockout = false}) =>
       throw UnsupportedError('text surface group');

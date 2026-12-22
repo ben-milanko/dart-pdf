@@ -21,6 +21,7 @@ import 'debug_overlays.dart';
 import 'live_raster_budget.dart';
 import 'perf_log.dart';
 import 'annotation_display_filter.dart';
+import 'browser_jpeg_decode.dart';
 import 'page_render_session.dart';
 import 'performance_policy.dart';
 import 'preview_cache.dart';
@@ -313,6 +314,17 @@ class PdfPageView extends StatefulWidget {
   /// it is not a supported rendering mode until the competitive harness proves
   /// a material win and the visual corpora pass through it.
   static bool webDomRasterPresentation = false;
+
+  /// Lets the web render worker paint page rasters, sharp patches and tiles.
+  ///
+  /// CanvasKit rasterizes on the UI thread, so a dense drawing's base raster
+  /// or tile slab holds a frame for as long as it takes to paint. With this on
+  /// the worker paints the slice with the browser's own 2D canvas and hands
+  /// the finished bitmap over; the UI thread only composites it. Pages using
+  /// anything that painter does not cover are painted here as before.
+  ///
+  /// Off by default and a no-op off the web.
+  static bool webWorkerRaster = false;
 
   /// Quiet window after the last wheel/list scroll event before a worker-owned
   /// DOM surface sharpens its focused page. The ordinary 500 ms window protects
@@ -1323,6 +1335,7 @@ class _PdfPageViewState extends State<PdfPageView>
         oldWidget.contentStamp != widget.contentStamp ||
         oldWidget.destructiveStamp != widget.destructiveStamp) {
       _webSurfaceDeclined = false;
+      _workerRasterDeclined = false;
       _webSurfaceDimensions = null;
       // What a record cost belongs to the page that produced it. A recycled
       // slot, an edit, or a new revision is a different page's answer.
@@ -4279,7 +4292,12 @@ class _PdfPageViewState extends State<PdfPageView>
         'base-full',
         page: pageIndex,
         ratio: effective,
-        rasterize: rasterize,
+        rasterize: () => _workerRasterOr(
+          Offset.zero & _renderPlan.pageSize(widget.page),
+          effective,
+          rasterize,
+          superseded: () => _superseded(generation, pageIndex),
+        ),
       );
       if (_superseded(generation, pageIndex) || _renderPaused) {
         image.dispose();
@@ -4577,9 +4595,14 @@ class _PdfPageViewState extends State<PdfPageView>
         page: widget.previewIndex,
         ratio: ratio,
         region: (width: region.width, height: region.height),
-        rasterize: () => cachedPicture == null
-            ? heldScene.rasterizeRegion(region, pixelRatio: ratio)
-            : PdfPageRenderer.rasterizeRegion(cachedPicture, region, ratio),
+        rasterize: () => _workerRasterOr(
+          region,
+          ratio,
+          () => cachedPicture == null
+              ? heldScene.rasterizeRegion(region, pixelRatio: ratio)
+              : PdfPageRenderer.rasterizeRegion(cachedPicture, region, ratio),
+          superseded: () => !_acceptsForegroundDetail(generation),
+        ),
       );
       if (!_acceptsForegroundDetail(generation)) {
         retainedImage.dispose();
@@ -4635,8 +4658,12 @@ class _PdfPageViewState extends State<PdfPageView>
         page: widget.previewIndex,
         ratio: ratio,
         region: (width: region.width, height: region.height),
-        rasterize: () =>
-            PdfPageRenderer.rasterizeRegion(workerPicture, region, ratio),
+        rasterize: () => _workerRasterOr(
+          region,
+          ratio,
+          () => PdfPageRenderer.rasterizeRegion(workerPicture, region, ratio),
+          superseded: () => !_acceptsForegroundDetail(generation),
+        ),
       );
       workerPicture.dispose();
       if (!_acceptsForegroundDetail(generation)) {
@@ -4740,7 +4767,12 @@ class _PdfPageViewState extends State<PdfPageView>
       page: widget.previewIndex,
       ratio: ratio,
       region: (width: region.width, height: region.height),
-      rasterize: rasterize,
+      rasterize: () => _workerRasterOr(
+        region,
+        ratio,
+        rasterize,
+        superseded: () => !_acceptsForegroundDetail(generation),
+      ),
     );
     if (!_acceptsForegroundDetail(generation)) {
       image.dispose();
@@ -5829,17 +5861,88 @@ class _PdfPageViewState extends State<PdfPageView>
     return disk != null && disk.storesTiles ? disk : null;
   }
 
+  /// Whether the worker declined to paint this page once, so asking again for
+  /// every tile would only add a round trip.
+  bool _workerRasterDeclined = false;
+
+  /// Rasterizes [region] on the render worker when it can paint this page
+  /// ([PdfPageView.webWorkerRaster]), else through [local].
+  ///
+  /// The worker's answer is a wait [local] never had, so the page can move on
+  /// before it arrives. [superseded] is the caller's own check for that: when
+  /// it holds, [local]'s scene or picture may be gone, and a one-pixel image
+  /// is returned for the caller to discard.
+  Future<ui.Image> _workerRasterOr(
+    Rect region,
+    double pixelRatio,
+    Future<ui.Image> Function() local, {
+    required bool Function() superseded,
+  }) async {
+    final worker = widget.renderWorker;
+    if (!PdfPageView.webWorkerRaster ||
+        _workerRasterDeclined ||
+        worker == null ||
+        !worker.isActive ||
+        !worker.supportsRegionRaster) {
+      return local();
+    }
+    final plan = _renderPlan;
+    final page = widget.page;
+    try {
+      final bitmap = await worker.rasterizeRegion(
+        widget.previewIndex,
+        annotations: plan.annotations,
+        hiddenAnnotationSubtypes: plan.hiddenAnnotationSubtypes,
+        region: PdfPageSurfaceRegion(
+          left: region.left,
+          top: region.top,
+          right: region.right,
+          bottom: region.bottom,
+          pixelRatio: pixelRatio,
+        ),
+        pageColor: plan.pageColor.toARGB32(),
+        rotation: plan.rotation,
+        priority: widget.renderPriority,
+      );
+      if (bitmap != null) return await imageFromWorkerBitmap(bitmap);
+    } catch (error) {
+      PdfPerfLog.log(
+          'worker raster failed page=${widget.previewIndex} error=$error');
+    }
+    if (!mounted || superseded()) {
+      final blank = ui.PictureRecorder();
+      Canvas(blank);
+      final picture = blank.endRecording();
+      final image = picture.toImageSync(1, 1);
+      picture.dispose();
+      return image;
+    }
+    if (identical(page, widget.page)) _workerRasterDeclined = true;
+    return local();
+  }
+
   Future<ui.Image> _rasterizeTile(
     PdfRetainedScene scene,
     Rect region,
     double pixelRatio,
   ) async {
+    final page = widget.page;
     try {
-      final image = await _tileRasterSessionFor(scene).rasterizeRegion(
+      final image = await _workerRasterOr(
         region,
-        pixelRatio: pixelRatio,
-        tracePage: widget.previewIndex,
+        pixelRatio,
+        () => _tileRasterSessionFor(scene).rasterizeRegion(
+          region,
+          pixelRatio: pixelRatio,
+          tracePage: widget.previewIndex,
+        ),
+        superseded: () => !identical(page, widget.page),
       );
+      if (!mounted || !identical(page, widget.page)) {
+        // The store keeps whatever a tile request returns.
+        image.dispose();
+        throw StateError('tile raster outlived its page');
+      }
       PdfTileRasterDiagnostics.instance.reportTile(
         cacheNamespace: _effectiveTileCacheNamespace,
         pageIndex: widget.previewIndex,
