@@ -17,10 +17,10 @@ The Windows-only CI path also produces `doc/screenshots/app/windows/`.
 Run **Marketing screenshots** with `windows_only: true` and `source_ref` set
 to the version being submitted (for example, `app-v4.5.0`). Apple and Android
 jobs are skipped. The Windows runner builds that source ref with the current
-screenshot harness, launches the real native app, and captures three scenes:
-the document, the thumbnail workspace, and dark mode.
+screenshot harness, launches the real native app, and captures the same eight
+scenes as the other platforms.
 
-Download the `screenshots-windows` artifact and visually review all three PNGs
+Download the `screenshots-windows` artifact and visually review every PNG
 before replacing the Microsoft Store listing screenshots. These are unframed
 captures of the running Windows app's render surface; do not reuse Apple/Android marketing images
 for this listing. The artifact includes source/harness commits, version,
@@ -35,7 +35,7 @@ captures its real render surface at 2x using `RenderRepaintBoundary.toImage`.
 The OS title bar is outside that surface and is not included or synthesized. The harness uses the app's native window bootstrap, localization
 delegates and bundled fonts. It changes demo data/preferences only, not the
 release's editor UI. Raw Windows images can be uploaded directly, or composed
-with the same branded headlines and ink/highlighter overlays as the other
+with the same branded headlines as the other
 listings. The Microsoft Store versions in `doc/marketing/app/windows/` use
 only these Windows captures, without a synthesized OS frame:
 
@@ -59,9 +59,11 @@ Pop-Location
 
 1. Self-driving entry. Each target has a screenshot build that walks a
    fixed list of showcase scenes, holds each still, and prints a marker line:
-   - `app/tool/screenshots_main.dart` (hero / editor / dark, all on a loaded
-     showcase document; the hero is the clean page, editor + dark add the
-     page-thumbnail panel)
+   - `app/tool/screenshots_main.dart` (eight scenes: free, private, sign, fill,
+     redact, merge, markup, dark). Each opens a made-up document from
+     `app/tool/screenshots_documents.dart` and edits it through the app's own
+     session, so the page shows what the app really draws. No name, address or
+     number in them belongs to anyone.
    - `packages/dart_pdf_editor/example/lib/screenshots_main.dart`
      (document / graphics / annotations / markup / reader)
 
@@ -83,10 +85,8 @@ Pop-Location
 
 3. Marketing compose. `tool/compose_marketing.dart` drops each capture onto
    a brand-gradient canvas with a headline + subtitle, rounded corners, and a
-   soft shadow, rendered to the exact store size with `rsvg-convert`. The
-   standalone-app shots also get a hand-drawn markup flourish (ink squiggle /
-   highlighter swipe / underline) drawn over the capture and deliberately
-   overrunning the device frame into the gradient.
+   soft shadow, rendered to the exact store size with `rsvg-convert`. A line
+   break in a headline applies to the portrait canvases only.
 
 ## Dimensions
 
@@ -94,6 +94,7 @@ Pop-Location
 |----------|-------------|-------------|-----|
 | macOS    | landscape   | 1440 × 900  | Mac App Store; matches a 1× window capture so the frame stays crisp (1280×800 / 2560×1600 / 2880×1800 also valid) |
 | iOS      | portrait    | 1320 × 2868 | App Store 6.9" display (iPhone 16/17 Pro Max) |
+| iPad (`ipad`, opt-in) | portrait | 2064 × 2752 | App Store 13" iPad display |
 | Android  | portrait    | 1320 × 2640 | Play phone screenshot (2:1, within Play's ≤2:1 limit) |
 | iPhone Duo outer | portrait | 1398 × 2034 | App Store iPhone Duo, closed (see below) |
 | iPhone Duo inner | landscape | 2853 × 2007 | App Store iPhone Duo, open (see below) |
@@ -197,15 +198,36 @@ Same App Store Guideline 2.3.10 rule as the listings: `app/*` captions must not
 name another platform, in any language. The store copy these mirror is under
 `app/fastlane/metadata/` (see its README).
 
-The drawn-on markup flourishes live in the `_annotations` map just below
-`_captions` (same key scheme; only `app/*` entries are set). Each builder gets
-the device-frame rect and the orientation and returns SVG via the `_squiggle` /
-`_highlight` / `_underline` helpers; geometry is in frame fractions, so values
-outside `0..1` fall beyond the frame on purpose.
+The framed app sets, localized ones included, are tracked. There are 160 images
+per platform, so shrink them before committing (the difference is not visible, and
+it more than halves the size):
+
+```sh
+find doc/marketing/app -name '*.png' -print0 |
+  xargs -0 -P4 -n8 pngquant --quality 80-98 --speed 1 --ext .png --force --skip-if-larger
+```
+
+The workflow frames the locales named in its `locales` input.
+
+The older 1284 × 2778 iPhone slot reuses the iPhone captures:
+
+```sh
+dart packages/dart_pdf_editor/example/tool/compose_marketing.dart \
+  --in doc/screenshots/app/ios --out doc/marketing/app/ios-6.7 \
+  --orientation portrait --width 1284 --height 2778 --target app
+```
+
+`doc/marketing/app/macos/01-welcome.png`, `02-editor.png` and `03-dark.png` are
+from the previous set. Linux listings published before the new set link to them
+on `main`, so delete them only once a release with the new AppStream file is out.
 
 ## CI
 
 `.github/workflows/screenshots.yml` (manual `workflow_dispatch`) runs iOS + macOS
-on a macOS runner and Android on a KVM-accelerated Linux runner, uploading the
+(plus iPad when `apple_platforms` includes `ipad`) on a macOS runner and Android on a KVM-accelerated Linux runner, uploading the
 `doc/marketing` + `doc/screenshots` trees as artifacts. The macOS window crop
 depends on the runner allowing System Events automation; iOS and Android do not.
+
+The Mac app opens at 800 × 600 and cannot be resized through Accessibility, so
+the workflow edits the window size in `MainMenu.xib` for the capture build. Do the
+same locally (without committing it) for a capture that is not scaled up.

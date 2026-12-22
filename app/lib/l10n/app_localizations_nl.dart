@@ -122,6 +122,10 @@ class AppLocalizationsNl extends AppLocalizations {
   String get appSigKeylessIdentity => 'Sleutelloze identiteit';
 
   @override
+  String get appSigKeylessPublicLogNote =>
+      'Uw e-mailadres wordt opgeslagen in de ondertekende PDF en in het permanente openbare logboek van Sigstore.';
+
+  @override
   String get appSigKeylessSignInExpired =>
       'Uw sleutelloze aanmelding is verlopen. Meld u opnieuw aan.';
 

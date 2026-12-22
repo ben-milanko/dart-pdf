@@ -2,17 +2,37 @@
   "locale": "zh",
   "_comment": "Localized marketing-screenshot captions. Keyed <target>/<basename>, matching the raw capture PNG names. Each entry is the headline and subtitle overlaid on the framed store shot by tool/compose_marketing.dart. Keep headlines short (they set at a large size) and honour the App Store Guideline 2.3.10 rule: no other-platform names in app/* captions.",
   "captions": {
-    "app/01-welcome": {
-      "headline": "私密的 PDF 编辑",
-      "subtitle": "无需账户。不上传。文件留在您的设备上。"
+    "app/01-free": {
+      "headline": "免费 PDF 编辑器。\n无需订阅。",
+      "subtitle": "包含所有工具，没有广告。"
     },
-    "app/02-editor": {
-      "headline": "标记、签名、遮盖",
-      "subtitle": "填写表单、添加便笺、移动页面。"
+    "app/02-private": {
+      "headline": "无需账户，不上传。",
+      "subtitle": "您的文件留在您的设备上。"
     },
-    "app/03-dark": {
-      "headline": "为真实文档而生",
-      "subtitle": "搜索文本、运行 OCR、比较版本，\n打开受保护的文件。"
+    "app/03-sign": {
+      "headline": "签署租约",
+      "subtitle": "签名只需手写一次，\n即可放到签名处。"
+    },
+    "app/04-fill": {
+      "headline": "填写税表",
+      "subtitle": "在栏位中输入，并勾选方框。"
+    },
+    "app/05-redact": {
+      "headline": "遮盖银行对账单",
+      "subtitle": "黑框下的文字\n会从文件中删除。"
+    },
+    "app/06-merge": {
+      "headline": "合并两个文件",
+      "subtitle": "查看所有页面，拖动即可排序。"
+    },
+    "app/07-markup": {
+      "headline": "在平面图上做标记",
+      "subtitle": "高亮、圈注、盖章、添加便笺。"
+    },
+    "app/08-dark": {
+      "headline": "保护眼睛",
+      "subtitle": "深色模式跟随系统设置。"
     },
     "example/01-document": {
       "headline": "打开任意 PDF",

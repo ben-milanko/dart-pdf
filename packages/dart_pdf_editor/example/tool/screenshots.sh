@@ -15,6 +15,7 @@
 #
 #   targets    : app | example          (default: both)
 #   platforms  : ios | macos | android  (default: all three)
+#                ipad (13" iPad Pro, 2064x2752; opt-in only)
 #                ios-duo-outer | ios-duo-inner | duo (= both; opt-in only)
 #                iPhone Duo's two App Store screenshot slots: the outer
 #                display closed (1398x2034) and the inner display open
@@ -28,6 +29,7 @@
 # Env overrides:
 #   FLUTTER        flutter binary (default: fvm flutter, else flutter)
 #   IOS_DEVICE     simulator name or UDID (default: "iPhone 17 Pro Max")
+#   IPAD_DEVICE    simulator name       (default: "iPad Pro 13-inch")
 #   DUO_DEVICE     iPhone Duo simulator name or UDID (default: "iPhone Duo";
 #                  needs Xcode 27.1+ and its iOS 27.1 runtime)
 #   ANDROID_AVD    AVD name             (default: first `emulator -list-avds`)
@@ -59,6 +61,7 @@ else
 fi
 
 IOS_DEVICE="${IOS_DEVICE:-iPhone 17 Pro Max}"
+IPAD_DEVICE="${IPAD_DEVICE:-iPad Pro 13-inch}"
 DUO_DEVICE="${DUO_DEVICE:-iPhone Duo}"
 
 log() { printf '\033[1;34m[screenshots]\033[0m %s\n' "$*"; }
@@ -86,7 +89,7 @@ MODE=capture   # `compose` re-frames existing raw shots without touching devices
 for tok in "$@"; do
   case "$tok" in
     app|example) TARGETS+=("$tok") ;;
-    ios|macos|android|ios-duo-outer|ios-duo-inner) PLATFORMS+=("$tok") ;;
+    ios|ipad|macos|android|ios-duo-outer|ios-duo-inner) PLATFORMS+=("$tok") ;;
     duo) PLATFORMS+=(ios-duo-outer ios-duo-inner) ;;
     compose) MODE=compose ;;
     *) warn "ignoring unknown token '$tok'" ;;
@@ -128,6 +131,7 @@ capture() {
 #                                  canvas would only upscale. 2560x1600 /
 #                                  2880x1800 are also valid given a Retina shot.)
 #   ios      portrait  1320x2868  (App Store 6.9" display)
+#   ipad     portrait  2064x2752  (App Store 13" iPad display)
 #   android  portrait  1320x2640  (Play phone; 2:1, within Play's limits)
 #   ios-duo-outer portrait  1398x2034 (iPhone Duo outer display, closed)
 #   ios-duo-inner landscape 2853x2007 (iPhone Duo inner display, open - the
@@ -135,6 +139,7 @@ capture() {
 platform_geom() { case "$1" in
   macos)   echo "landscape 1440 900" ;;
   ios)     echo "portrait 1320 2868" ;;
+  ipad)    echo "portrait 2064 2752" ;;
   android) echo "portrait 1320 2640" ;;
   ios-duo-outer) echo "portrait 1398 2034" ;;
   ios-duo-inner) echo "landscape 2853 2007" ;;
@@ -193,7 +198,7 @@ fi
 # Each returns "<flutter-device-id>\t<shot-device>" on stdout, or empty to
 # skip. KEEP_BOOTED leaves devices up; otherwise they're shut down at the
 # end of the run.
-IOS_UDID="" DUO_UDID="" ANDROID_SERIAL="" ANDROID_STARTED=0
+IOS_UDID="" IPAD_UDID="" DUO_UDID="" ANDROID_SERIAL="" ANDROID_STARTED=0
 
 boot_ios() {
   command -v xcrun >/dev/null || { warn "xcrun not found; skipping iOS"; return 1; }
@@ -217,6 +222,18 @@ boot_ios() {
   xcrun simctl boot "$IOS_UDID" 2>/dev/null || true
   open -a Simulator
   xcrun simctl bootstatus "$IOS_UDID" -b || true
+  return 0
+}
+
+boot_ipad() {
+  command -v xcrun >/dev/null || { warn "xcrun not found; skipping iPad"; return 1; }
+  IPAD_UDID="$(xcrun simctl list devices available | grep -F "$IPAD_DEVICE" \
+    | head -1 | grep -oE '[0-9A-F-]{36}' | head -1 || true)"
+  [[ -z "$IPAD_UDID" ]] && { warn "no '$IPAD_DEVICE' simulator; skipping iPad"; return 1; }
+  log "booting iPad simulator $IPAD_DEVICE ($IPAD_UDID)"
+  xcrun simctl boot "$IPAD_UDID" 2>/dev/null || true
+  open -a Simulator
+  xcrun simctl bootstatus "$IPAD_UDID" -b || true
   return 0
 }
 
@@ -274,6 +291,7 @@ boot_android() {
 cleanup() {
   [[ "${KEEP_BOOTED:-0}" == "1" ]] && return
   [[ -n "$IOS_UDID" ]] && xcrun simctl shutdown "$IOS_UDID" 2>/dev/null || true
+  [[ -n "$IPAD_UDID" ]] && xcrun simctl shutdown "$IPAD_UDID" 2>/dev/null || true
   [[ -n "$DUO_UDID" ]] && xcrun simctl shutdown "$DUO_UDID" 2>/dev/null || true
   [[ "$ANDROID_STARTED" == "1" && -n "$ANDROID_SERIAL" ]] && \
     "$ANDROID_ADB" -s "$ANDROID_SERIAL" emu kill 2>/dev/null || true
@@ -290,6 +308,10 @@ for platform in "${PLATFORMS[@]}"; do
     ios)
       boot_ios || continue
       for t in "${TARGETS[@]}"; do capture "$t" "$IOS_UDID" ios "$IOS_UDID"; compose "$t" ios; done
+      ;;
+    ipad)
+      boot_ipad || continue
+      for t in "${TARGETS[@]}"; do capture "$t" "$IPAD_UDID" ios "$IPAD_UDID" ipad; compose "$t" ipad; done
       ;;
     ios-duo-outer|ios-duo-inner)
       boot_duo || continue

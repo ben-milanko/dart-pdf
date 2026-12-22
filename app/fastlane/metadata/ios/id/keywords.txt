@@ -1,1 +1,1 @@
-ocr,markup,sorot,catatan,stempel,formulir,gabung,pembaca,sandi,banding,pindai,halaman,tinta,ekspor
+ocr,editor,tanda tangan,ttd,redaksi,markup,sorot,catatan,stempel,formulir,gabung,sandi,pindai

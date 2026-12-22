@@ -28,6 +28,7 @@
   "appSigKeyOrCertUnreadable": "Seçilen anahtar veya sertifika okunamadı.",
   "appSigKeylessDescription": "En kolayı. E-posta ile kimliğinizi doğrular ve güvenilir bir zaman damgasıyla sizin adınıza imzalarız. Kurulacak veya ayarlanacak bir şey yok.",
   "appSigKeylessIdentity": "Anahtarsız kimlik",
+  "appSigKeylessPublicLogNote": "E-posta adresiniz imzalı PDF'ye ve Sigstore'un kalıcı herkese açık günlüğüne kaydedilir.",
   "appSigKeylessSignInExpired": "Anahtarsız oturumunuzun süresi doldu. Lütfen tekrar oturum açın.",
   "appSigKeylessSignInFailed": "Anahtarsız oturum açma başarısız: {failure}",
   "appSigKeylessSubtitle": "Anahtarsız · zaman damgalı · geçerlilik bilinmiyor",

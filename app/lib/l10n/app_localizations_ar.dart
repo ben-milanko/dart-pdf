@@ -123,6 +123,10 @@ class AppLocalizationsAr extends AppLocalizations {
   String get appSigKeylessIdentity => 'هوية بدون مفتاح';
 
   @override
+  String get appSigKeylessPublicLogNote =>
+      'سيُحفظ عنوان بريدك الإلكتروني في ملف PDF الموقّع وفي سجل Sigstore العام الدائم.';
+
+  @override
   String get appSigKeylessSignInExpired =>
       'انتهت صلاحية تسجيل الدخول بدون مفتاح. يرجى تسجيل الدخول مرة أخرى.';
 

@@ -28,6 +28,7 @@
   "appSigKeyOrCertUnreadable": "Impossibile leggere la chiave o il certificato selezionati.",
   "appSigKeylessDescription": "Il più semplice. Confermiamo la tua identità via email e firmiamo per te, con una marca temporale attendibile. Nulla da installare o configurare.",
   "appSigKeylessIdentity": "Identità senza chiave",
+  "appSigKeylessPublicLogNote": "Il tuo indirizzo email verrà salvato nel PDF firmato e nel registro pubblico permanente di Sigstore.",
   "appSigKeylessSignInExpired": "L'accesso senza chiave è scaduto. Accedi di nuovo.",
   "appSigKeylessSignInFailed": "Accesso senza chiave non riuscito: {failure}",
   "appSigKeylessSubtitle": "Senza chiave · con marca temporale · validità sconosciuta",

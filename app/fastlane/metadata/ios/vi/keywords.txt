@@ -1,1 +1,1 @@
-ocr,đánh dấu,tô sáng,ghi chú,dấu,biểu mẫu,ghép,đọc,xem,mật khẩu,so sánh,quét,trang,mực,xuất
+ocr,chỉnh sửa,chữ ký,ký,che thông tin,đánh dấu,tô sáng,ghi chú,dấu,biểu mẫu,ghép,đọc,mật khẩu,quét

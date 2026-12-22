@@ -28,6 +28,7 @@
   "appSigKeyOrCertUnreadable": "Der ausgewählte Schlüssel oder das Zertifikat konnte nicht gelesen werden.",
   "appSigKeylessDescription": "Am einfachsten. Wir bestätigen Ihre Identität per E-Mail und signieren für Sie, mit einem vertrauenswürdigen Zeitstempel. Nichts zu installieren oder einzurichten.",
   "appSigKeylessIdentity": "Schlüssellose Identität",
+  "appSigKeylessPublicLogNote": "Ihre E-Mail-Adresse wird im signierten PDF und im dauerhaften öffentlichen Protokoll von Sigstore gespeichert.",
   "appSigKeylessSignInExpired": "Ihre schlüssellose Anmeldung ist abgelaufen. Bitte melden Sie sich erneut an.",
   "appSigKeylessSignInFailed": "Schlüssellose Anmeldung fehlgeschlagen: {failure}",
   "appSigKeylessSubtitle": "Schlüssellos · mit Zeitstempel · Gültigkeit unbekannt",

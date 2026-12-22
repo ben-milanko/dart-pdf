@@ -2,17 +2,37 @@
   "locale": "en",
   "_comment": "Localized marketing-screenshot captions. Keyed <target>/<basename>, matching the raw capture PNG names. Each entry is the headline and subtitle overlaid on the framed store shot by tool/compose_marketing.dart. Keep headlines short (they set at a large size) and honour the App Store Guideline 2.3.10 rule: no other-platform names in app/* captions.",
   "captions": {
-    "app/01-welcome": {
-      "headline": "Private PDF editing",
-      "subtitle": "No account. No uploads. Files stay on your device."
+    "app/01-free": {
+      "headline": "Free PDF editor.\nNo subscription.",
+      "subtitle": "Every tool included. No ads."
     },
-    "app/02-editor": {
-      "headline": "Mark up, sign, redact",
-      "subtitle": "Fill forms, add notes, and move pages."
+    "app/02-private": {
+      "headline": "No account. No uploads.",
+      "subtitle": "Your files stay on your device."
     },
-    "app/03-dark": {
-      "headline": "Built for real documents",
-      "subtitle": "Search text, run OCR, compare versions,\nand open protected files."
+    "app/03-sign": {
+      "headline": "Sign a lease",
+      "subtitle": "Draw your signature once,\nthen place it on the line."
+    },
+    "app/04-fill": {
+      "headline": "Fill in a tax form",
+      "subtitle": "Type into the fields and tick the boxes."
+    },
+    "app/05-redact": {
+      "headline": "Redact a bank statement",
+      "subtitle": "The text under each box\nis removed from the file."
+    },
+    "app/06-merge": {
+      "headline": "Merge two files",
+      "subtitle": "See every page and drag them into order."
+    },
+    "app/07-markup": {
+      "headline": "Mark up a floor plan",
+      "subtitle": "Highlight, circle, stamp, and add notes."
+    },
+    "app/08-dark": {
+      "headline": "Easy on the eyes",
+      "subtitle": "Dark mode follows your system setting."
     },
     "example/01-document": {
       "headline": "Open any PDF",

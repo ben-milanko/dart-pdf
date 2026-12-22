@@ -119,6 +119,10 @@ class AppLocalizationsKo extends AppLocalizations {
   String get appSigKeylessIdentity => '키리스 ID';
 
   @override
+  String get appSigKeylessPublicLogNote =>
+      '이메일 주소는 서명된 PDF와 Sigstore의 영구 공개 로그에 저장됩니다.';
+
+  @override
   String get appSigKeylessSignInExpired => '키리스 로그인이 만료되었습니다. 다시 로그인하세요.';
 
   @override

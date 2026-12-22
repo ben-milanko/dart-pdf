@@ -28,6 +28,7 @@
   "appSigKeyOrCertUnreadable": "无法读取所选的密钥或证书。",
   "appSigKeylessDescription": "最简单。我们通过电子邮件确认您的身份并为您签名，并附带受信任的时间戳。无需安装或设置。",
   "appSigKeylessIdentity": "无密钥身份",
+  "appSigKeylessPublicLogNote": "您的电子邮件地址将保存在已签名的 PDF 和 Sigstore 的永久公开日志中。",
   "appSigKeylessSignInExpired": "您的无密钥登录已过期。请重新登录。",
   "appSigKeylessSignInFailed": "无密钥登录失败：{failure}",
   "appSigKeylessSubtitle": "无密钥 · 已加时间戳 · 有效性未知",

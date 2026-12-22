@@ -301,6 +301,12 @@ abstract class AppLocalizations {
   /// **'Keyless identity'**
   String get appSigKeylessIdentity;
 
+  /// Notice under the keyless email signing button, shown before signing in. Sigstore is a service name; its log cannot be edited or deleted.
+  ///
+  /// In en, this message translates to:
+  /// **'Your email address will be saved in the signed PDF and in Sigstore\'s permanent public log.'**
+  String get appSigKeylessPublicLogNote;
+
   /// Error shown when a short-lived keyless certificate has expired and re-signing is needed.
   ///
   /// In en, this message translates to:

@@ -1,1 +1,1 @@
-ocr,markup,evidenzia,note,timbri,moduli,unisci,lettore,password,confronta,scan,pagine,inchiostro
+ocr,editor,firma,firmare,oscura,markup,evidenzia,note,timbri,moduli,unisci,lettore,password,scan

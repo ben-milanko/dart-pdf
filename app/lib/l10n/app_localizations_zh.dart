@@ -117,6 +117,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get appSigKeylessIdentity => '无密钥身份';
 
   @override
+  String get appSigKeylessPublicLogNote =>
+      '您的电子邮件地址将保存在已签名的 PDF 和 Sigstore 的永久公开日志中。';
+
+  @override
   String get appSigKeylessSignInExpired => '您的无密钥登录已过期。请重新登录。';
 
   @override
@@ -1515,6 +1519,10 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get appSigKeylessIdentity => '無金鑰身分';
+
+  @override
+  String get appSigKeylessPublicLogNote =>
+      '您的電子郵件地址將儲存在已簽署的 PDF 和 Sigstore 的永久公開記錄中。';
 
   @override
   String get appSigKeylessSignInExpired => '您的無金鑰登入已過期。請重新登入。';

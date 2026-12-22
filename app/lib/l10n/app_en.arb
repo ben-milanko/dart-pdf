@@ -148,6 +148,10 @@
   "@appSigKeylessIdentity": {
     "description": "Fallback title for a keyless identity that has no name."
   },
+  "appSigKeylessPublicLogNote": "Your email address will be saved in the signed PDF and in Sigstore's permanent public log.",
+  "@appSigKeylessPublicLogNote": {
+    "description": "Notice under the keyless email signing button, shown before signing in. Sigstore is a service name; its log cannot be edited or deleted."
+  },
   "appSigKeylessSignInExpired": "Your keyless sign-in expired. Please sign in again.",
   "@appSigKeylessSignInExpired": {
     "description": "Error shown when a short-lived keyless certificate has expired and re-signing is needed."

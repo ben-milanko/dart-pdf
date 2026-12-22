@@ -467,6 +467,12 @@ void main() {
       isSemantics(isEnabled: false),
     );
 
+    // The public log is disclosed before the sign-in starts.
+    expect(
+        find.text('Your email address will be saved in the signed PDF and in '
+            "Sigstore's permanent public log."),
+        findsOneWidget);
+
     await tester
         .ensureVisible(find.byKey(const ValueKey('digital-signature-keyless')));
     await tester.tap(find.byKey(const ValueKey('digital-signature-keyless')));
@@ -708,6 +714,8 @@ void main() {
         find.byKey(const ValueKey('digital-signature-keyless')), findsNothing);
     expect(find.byKey(const ValueKey('digital-signature-keyless-web-note')),
         findsOneWidget);
+    expect(find.byKey(const ValueKey('digital-signature-keyless-log-note')),
+        findsNothing);
   });
 
   testWidgets('keyless option is hidden unless a token provider is wired',

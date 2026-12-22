@@ -2,17 +2,37 @@
   "locale": "pt",
   "_comment": "Localized marketing-screenshot captions. Keyed <target>/<basename>, matching the raw capture PNG names. Each entry is the headline and subtitle overlaid on the framed store shot by tool/compose_marketing.dart. Keep headlines short (they set at a large size) and honour the App Store Guideline 2.3.10 rule: no other-platform names in app/* captions.",
   "captions": {
-    "app/01-welcome": {
-      "headline": "Edição de PDF privada",
-      "subtitle": "Sem conta. Sem uploads. Os arquivos ficam no seu dispositivo."
+    "app/01-free": {
+      "headline": "Editor de PDF gratuito.\nSem assinatura.",
+      "subtitle": "Todas as ferramentas incluídas. Sem anúncios."
     },
-    "app/02-editor": {
-      "headline": "Marque, assine, tarje",
-      "subtitle": "Preencha formulários, adicione notas e mova páginas."
+    "app/02-private": {
+      "headline": "Sem conta. Sem uploads.",
+      "subtitle": "Seus arquivos ficam no seu dispositivo."
     },
-    "app/03-dark": {
-      "headline": "Feito para documentos reais",
-      "subtitle": "Pesquise texto, use OCR, compare versões\ne abra arquivos protegidos."
+    "app/03-sign": {
+      "headline": "Assine um contrato",
+      "subtitle": "Desenhe sua assinatura uma vez\ne coloque na linha."
+    },
+    "app/04-fill": {
+      "headline": "Preencha o formulário fiscal",
+      "subtitle": "Digite nos campos e marque as caixas."
+    },
+    "app/05-redact": {
+      "headline": "Tarje um extrato bancário",
+      "subtitle": "O texto sob cada tarja\né removido do arquivo."
+    },
+    "app/06-merge": {
+      "headline": "Junte dois arquivos",
+      "subtitle": "Veja todas as páginas e arraste para ordenar."
+    },
+    "app/07-markup": {
+      "headline": "Anote uma planta",
+      "subtitle": "Destaque, circule, carimbe e adicione notas."
+    },
+    "app/08-dark": {
+      "headline": "Confortável para os olhos",
+      "subtitle": "O modo escuro segue o ajuste do sistema."
     },
     "example/01-document": {
       "headline": "Abra qualquer PDF",

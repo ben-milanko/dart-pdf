@@ -12,8 +12,16 @@ on:
         description: 'Targets (space-separated): app example'
         default: 'app example'
       apple_platforms:
-        description: 'Apple platforms: ios macos'
+        description: 'Apple platforms: ios ipad macos'
         default: 'ios macos'
+      apple_runner:
+        description: 'Runner for the Apple platforms; Intel is slower but often free when Apple silicon is not'
+        type: choice
+        options: [macos-15, macos-15-intel]
+        default: macos-15
+      locales:
+        description: 'Caption locales to frame (en de ja ...); blank frames English only'
+        default: ''
       windows_only:
         description: 'Capture only the Windows app for Microsoft Store'
         type: boolean
@@ -25,6 +33,10 @@ on:
         description: 'Record only the App Store app preview video (iPhone simulator)'
         type: boolean
         default: false
+      android_only:
+        description: 'Capture only Android (skips the macOS runner)'
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -32,9 +44,9 @@ permissions:
 jobs:
   # iOS (simctl) + macOS (window crop) on a macOS runner with a GUI session.
   apple:
-    if: ${{ !inputs.windows_only && !inputs.app_preview_only }}
-    runs-on: macos-15
-    timeout-minutes: 60
+    if: ${{ !inputs.windows_only && !inputs.app_preview_only && !inputs.android_only }}
+    runs-on: ${{ inputs.apple_runner || 'macos-15' }}
+    timeout-minutes: 120
     steps:
       - uses: actions/checkout@v7
       - uses: subosito/flutter-action@v2
@@ -47,7 +59,17 @@ jobs:
       - name: Enable macOS desktop
         run: flutter config --enable-macos-desktop
       - run: flutter pub get
+      - name: Open the Mac app in a store-shaped window
+        # The app starts at 800x600 and cannot be resized through Accessibility,
+        # so the capture build gets its size from the template window. Every
+        # shot is then taken at 1:1 instead of being scaled up on the canvas.
+        run: |
+          xib=app/macos/Runner/Base.lproj/MainMenu.xib
+          grep -q 'width="800" height="600"' "$xib"
+          sed -i '' 's/width="800" height="600"/width="1280" height="800"/' "$xib"
       - name: Capture + compose (iOS, macOS)
+        env:
+          LOCALES: ${{ inputs.locales || 'en' }}
         # macOS window cropping queries window bounds via System Events; if the
         # runner's automation permission blocks it the capture falls back to a
         # full-display grab (documented in doc/screenshots/README.md). iOS uses
@@ -76,8 +98,14 @@ jobs:
           channel: stable
           cache: true
       - name: Install rsvg-convert (marketing compose)
-        run: sudo apt-get update && sudo apt-get install -y librsvg2-bin
+        run: sudo apt-get update && sudo apt-get install -y librsvg2-bin fonts-noto-core fonts-noto-cjk
       - run: flutter pub get
+      - name: Raise the OCR plugin's compile SDK
+        # onnxruntime 1.4.1 compiles against API 33, which the androidx versions
+        # the app resolves reject. release-app.yml patches it the same way.
+        run: |
+          find "$HOME/.pub-cache" -path '*/onnxruntime-*/android/build.gradle' \
+            -exec sed -i -E 's/compileSdkVersion +[0-9]+/compileSdkVersion 36/' {} +
       - name: Enable KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' \
@@ -86,6 +114,8 @@ jobs:
           sudo udevadm trigger --name-match=kvm
       - name: Capture + compose (Android)
         uses: reactivecircus/android-emulator-runner@v2
+        env:
+          LOCALES: ${{ inputs.locales || 'en' }}
         with:
           api-level: 35
           arch: x86_64
@@ -93,10 +123,10 @@ jobs:
           force-avd-creation: true
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
           disable-animations: true
+          # One command per line: the action runs each line in its own shell.
           script: |
             adb wait-for-device
-            packages/dart_pdf_editor/example/tool/screenshots.sh \
-              ${{ github.event.inputs.targets }} android
+            packages/dart_pdf_editor/example/tool/screenshots.sh ${{ github.event.inputs.targets }} android
       - uses: actions/upload-artifact@v7
         with:
           name: marketing-android
@@ -168,7 +198,7 @@ jobs:
       - name: Prepare capture harness
         shell: pwsh
         run: |
-          Copy-Item app/tool/screenshots_main.dart screenshot-source/app/tool/screenshots_main.dart -Force
+          Copy-Item app/tool/screenshots_*.dart screenshot-source/app/tool/ -Force
       - name: Resolve workspace dependencies
         working-directory: screenshot-source
         run: flutter pub get

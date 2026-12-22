@@ -53,6 +53,9 @@ dependencies:
   file_selector_platform_interface: ^2.7.0
   share_plus: ^13.3.1
   url_launcher: ^6.3.3
+  # The store's own rating dialog, asked for after a completed save
+  # (lib/rating_prompt.dart). Android, iOS and the Mac App Store build only.
+  in_app_review: ^2.0.12
   # The Reduce file size dialog and background optimiser worker.
   dart_pdf_optimizer: ^0.1.1
   # Optional preview, sheet composition and native system printing.
@@ -99,11 +102,6 @@ dev_dependencies:
   # (`dart run msix:create --store`). Windows-only at run time; it is a
   # dev-dependency so `msix_config` below travels with the app.
   msix: ^3.16.8
-  # Only used by tool/screenshots_main.dart (not by lib/) to borrow the
-  # example's feature-showcase document for marketing screenshots.
-  pdf_viewer_example:
-    path: ../packages/dart_pdf_editor/example
-
   # Programmatically-built PDFs for widget tests.
   pdf_test_fixtures: ^16.4.0
 

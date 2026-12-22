@@ -144,7 +144,7 @@ Future<void> main() async {
       .listen(stderr.writeln);
 
   // Bail if the run wedges (build failure, device never settles).
-  final timeout = Future<void>.delayed(const Duration(minutes: 8), () {
+  final timeout = Future<void>.delayed(const Duration(minutes: 15), () {
     if (!done.isCompleted) {
       stderr.writeln('[capture] timed out waiting for scenes.');
       done.complete();

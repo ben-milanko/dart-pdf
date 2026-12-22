@@ -28,6 +28,7 @@
   "appSigKeyOrCertUnreadable": "Não foi possível ler a chave ou o certificado selecionado.",
   "appSigKeylessDescription": "Mais fácil. Confirmamos que é você por e-mail e assinamos por você, com um carimbo de tempo confiável. Nada para instalar ou configurar.",
   "appSigKeylessIdentity": "Identidade sem chave",
+  "appSigKeylessPublicLogNote": "Seu endereço de e-mail será salvo no PDF assinado e no registro público permanente do Sigstore.",
   "appSigKeylessSignInExpired": "Seu login sem chave expirou. Faça login novamente.",
   "appSigKeylessSignInFailed": "Falha no login sem chave: {failure}",
   "appSigKeylessSubtitle": "Sem chave · com carimbo de tempo · validade desconhecida",

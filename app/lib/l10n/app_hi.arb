@@ -28,6 +28,7 @@
   "appSigKeyOrCertUnreadable": "चयनित कुंजी या प्रमाणपत्र नहीं पढ़ा जा सका।",
   "appSigKeylessDescription": "सबसे आसान। हम ईमेल द्वारा पुष्टि करते हैं कि यह आप हैं और एक विश्वसनीय टाइमस्टैम्प के साथ आपके लिए हस्ताक्षर करते हैं। कुछ भी इंस्टॉल या सेट अप करने की ज़रूरत नहीं।",
   "appSigKeylessIdentity": "कुंजी-रहित पहचान",
+  "appSigKeylessPublicLogNote": "आपका ईमेल पता हस्ताक्षरित PDF और Sigstore के स्थायी सार्वजनिक लॉग में सहेजा जाएगा।",
   "appSigKeylessSignInExpired": "आपका कुंजी-रहित साइन-इन समाप्त हो गया। कृपया फिर से साइन इन करें।",
   "appSigKeylessSignInFailed": "कुंजी-रहित साइन-इन विफल: {failure}",
   "appSigKeylessSubtitle": "कुंजी-रहित · टाइमस्टैम्प किया गया · वैधता अज्ञात",
