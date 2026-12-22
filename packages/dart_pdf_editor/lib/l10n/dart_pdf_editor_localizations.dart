@@ -562,6 +562,12 @@ abstract class DartPdfEditorLocalizations {
   /// **'Size {scale}%, moved {distance} mm'**
   String compareAlignDetail(double scale, double distance);
 
+  /// Shown in the comparison view in place of the number of changes when the legend hides every kind there is.
+  ///
+  /// In en, this message translates to:
+  /// **'All changes hidden'**
+  String get compareAllHidden;
+
   /// Label over the pane showing the original document in the comparison view.
   ///
   /// In en, this message translates to:
@@ -694,11 +700,11 @@ abstract class DartPdfEditorLocalizations {
   /// **'Pick two points'**
   String get comparePickPoints;
 
-  /// Shown when the two points picked for lining sheets up are too close together to use.
+  /// Shown when the two points picked for lining sheets up are too close together, or cannot belong to the same two places on both sheets.
   ///
   /// In en, this message translates to:
-  /// **'Those points are too close together. Pick two that are far apart.'**
-  String get comparePointsTooClose;
+  /// **'Those points do not line the sheets up. Pick the same two places on both sheets, far apart.'**
+  String get comparePointsDoNotFit;
 
   /// Tooltip on the button that steps to the previous change in the comparison view.
   ///

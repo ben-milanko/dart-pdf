@@ -252,6 +252,9 @@ class DartPdfEditorLocalizationsCkb extends DartPdfEditorLocalizations {
   }
 
   @override
+  String get compareAllHidden => 'هەموو گۆڕانکارییەکان شاراونەتەوە';
+
+  @override
   String get compareBefore => 'پێشتر';
 
   @override
@@ -349,8 +352,8 @@ class DartPdfEditorLocalizationsCkb extends DartPdfEditorLocalizations {
   String get comparePickPoints => 'دوو خاڵ هەڵبژێرە';
 
   @override
-  String get comparePointsTooClose =>
-      'ئەم خاڵانە زۆر لە یەکەوە نزیکن. دوو خاڵی دوور لە یەک هەڵبژێرە.';
+  String get comparePointsDoNotFit =>
+      'ئەم خاڵانە پەڕەکان ڕێک ناخەن. هەمان دوو شوێن لەسەر هەردوو پەڕەکە هەڵبژێرە، دوور لە یەک.';
 
   @override
   String get comparePreviousChange => 'گۆڕانکاریی پێشوو';

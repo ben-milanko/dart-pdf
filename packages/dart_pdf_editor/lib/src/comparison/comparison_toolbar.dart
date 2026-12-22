@@ -20,35 +20,103 @@ class _LabeledPane extends StatelessWidget {
   final Widget child;
 
   @override
+  Widget build(BuildContext context) => Column(children: [
+        _PaneLabel(label: label, name: name, active: active),
+        Expanded(child: child),
+      ]);
+}
+
+/// Says which of the two documents this is, and what file that is.
+class _PaneLabel extends StatelessWidget {
+  const _PaneLabel({
+    required this.label,
+    required this.name,
+    this.active = false,
+    this.sign,
+  });
+
+  final String label;
+  final String? name;
+  final bool active;
+
+  /// How work that only this document has looks on the page.
+  final Widget? sign;
+
+  @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final style = Theme.of(context)
         .textTheme
         .labelMedium
         ?.copyWith(color: active ? scheme.onPrimary : scheme.onSurfaceVariant);
-    final name = this.name;
-    return Column(children: [
-      Container(
-        width: double.infinity,
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-        color: active ? scheme.primary : scheme.surfaceContainerHighest,
-        child: Row(children: [
-          Text(label, style: style?.copyWith(fontWeight: FontWeight.w700)),
-          if (name != null) ...[
-            const SizedBox(width: 8),
-            Expanded(
-              child: Tooltip(
-                message: name,
-                child: Text(name,
-                    style: style, maxLines: 1, overflow: TextOverflow.ellipsis),
+    final name = this.name, sign = this.sign;
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+      color: active ? scheme.primary : scheme.surfaceContainerHighest,
+      child: Row(children: [
+        if (sign != null) ...[sign, const SizedBox(width: 8)],
+        Text(label, style: style?.copyWith(fontWeight: FontWeight.w700)),
+        if (name != null) ...[
+          const SizedBox(width: 8),
+          Expanded(
+            child: Tooltip(
+              message: name,
+              child: Text(name,
+                  style: style, maxLines: 1, overflow: TextOverflow.ellipsis),
+            ),
+          ),
+        ],
+      ]),
+    );
+  }
+}
+
+/// Up to five of the pages of [failed], a line each.
+String _failures(BuildContext context, List<PdfPagePair> failed) => [
+      for (final pair in failed.take(5))
+        pdfL10n(context)
+            .compareFailedPage((pair.afterIndex ?? pair.beforeIndex ?? 0) + 1)
+    ].join('\n');
+
+/// What keeps the number of changes from being the whole story: pages that
+/// could not be compared, or a legend that hides everything there is.
+class _ComparisonMessage extends StatelessWidget {
+  const _ComparisonMessage({required this.comparison});
+
+  final PdfComparisonController comparison;
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+        listenable: comparison,
+        builder: (context, _) {
+          final failed = comparison.failedPairs;
+          final hidden = comparison.isEverythingHidden;
+          if (failed.isEmpty && !hidden) return const SizedBox.shrink();
+          final scheme = Theme.of(context).colorScheme;
+          return Semantics(
+            liveRegion: true,
+            child: Container(
+              width: double.infinity,
+              color: failed.isEmpty
+                  ? scheme.secondaryContainer
+                  : scheme.errorContainer,
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+              child: Text(
+                [
+                  if (failed.isNotEmpty) _failures(context, failed),
+                  if (hidden) pdfL10n(context).compareAllHidden,
+                ].join('\n'),
+                key: const ValueKey('pdf-compare-message'),
+                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                    color: failed.isEmpty
+                        ? scheme.onSecondaryContainer
+                        : scheme.onErrorContainer),
               ),
             ),
-          ],
-        ]),
-      ),
-      Expanded(child: child),
-    ]);
-  }
+          );
+        },
+      );
 }
 
 class _PdfComparisonToolbar extends StatelessWidget {
@@ -85,7 +153,8 @@ class _PdfComparisonToolbar extends StatelessWidget {
         ),
       ],
       selected: {view._mode},
-      onSelectionChanged: (s) => view._setMode(s.first),
+      // lining up has its own way of showing the sheets
+      onSelectionChanged: view._aligning ? null : (s) => view._setMode(s.first),
     );
     final stepping = ListenableBuilder(
       listenable: comparison,
@@ -98,9 +167,13 @@ class _PdfComparisonToolbar extends StatelessWidget {
               liveRegion: true,
               child: Text(
                 shown.isEmpty
-                    ? comparison.isComplete
-                        ? l10n.compareNoChanges
-                        : l10n.compareComparing
+                    ? !comparison.isComplete
+                        ? l10n.compareComparing
+                        // the message under the toolbar has it
+                        : comparison.isEverythingHidden ||
+                                comparison.failedPairs.isNotEmpty
+                            ? ''
+                            : l10n.compareNoChanges
                     : at < 0
                         ? l10n.compareChangeCount(shown.length)
                         : l10n.compareChangePosition(at + 1, shown.length),
@@ -169,22 +242,26 @@ class _PdfComparisonToolbar extends StatelessWidget {
               ],
             ),
           ]),
-          SizedBox(
-            height: 48,
-            child: ListView(
-              scrollDirection: Axis.horizontal,
-              children: [_Legend(view: view)],
+          if (!view._aligning)
+            SizedBox(
+              height: 48,
+              child: ListView(
+                scrollDirection: Axis.horizontal,
+                children: [_Legend(view: view)],
+              ),
             ),
-          ),
         ]),
       );
     }
     // everything on one row only where it fits
     final oneRow = room >= 1200;
-    final legend = SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
-      child: _Legend(view: view),
-    );
+    // while lining up the colours stand for the two files, not for changes
+    final legend = view._aligning
+        ? const SizedBox.shrink()
+        : SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: _Legend(view: view),
+          );
     void lineUp() =>
         view._aligning ? view._cancelAligning() : view._startAligning();
     return Padding(
@@ -390,6 +467,11 @@ class _AlignBar extends StatelessWidget {
                     selected: view._alignAllPages,
                     onSelected: view._setAlignAllPages,
                   ),
+                TextButton(
+                  key: const ValueKey('pdf-compare-align-cancel'),
+                  onPressed: view._cancelAligning,
+                  child: Text(l10n.cancel),
+                ),
                 Padding(
                   padding:
                       EdgeInsets.only(left: ltr ? 8 : 0, right: ltr ? 0 : 8),

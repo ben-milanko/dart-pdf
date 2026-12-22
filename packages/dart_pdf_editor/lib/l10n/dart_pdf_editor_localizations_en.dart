@@ -251,6 +251,9 @@ class DartPdfEditorLocalizationsEn extends DartPdfEditorLocalizations {
   }
 
   @override
+  String get compareAllHidden => 'All changes hidden';
+
+  @override
   String get compareBefore => 'Before';
 
   @override
@@ -347,8 +350,8 @@ class DartPdfEditorLocalizationsEn extends DartPdfEditorLocalizations {
   String get comparePickPoints => 'Pick two points';
 
   @override
-  String get comparePointsTooClose =>
-      'Those points are too close together. Pick two that are far apart.';
+  String get comparePointsDoNotFit =>
+      'Those points do not line the sheets up. Pick the same two places on both sheets, far apart.';
 
   @override
   String get comparePreviousChange => 'Previous change';
@@ -3101,6 +3104,9 @@ class DartPdfEditorLocalizationsEnAu extends DartPdfEditorLocalizationsEn {
   }
 
   @override
+  String get compareAllHidden => 'All changes hidden';
+
+  @override
   String get compareBefore => 'Before';
 
   @override
@@ -3197,8 +3203,8 @@ class DartPdfEditorLocalizationsEnAu extends DartPdfEditorLocalizationsEn {
   String get comparePickPoints => 'Pick two points';
 
   @override
-  String get comparePointsTooClose =>
-      'Those points are too close together. Pick two that are far apart.';
+  String get comparePointsDoNotFit =>
+      'Those points do not line the sheets up. Pick the same two places on both sheets, far apart.';
 
   @override
   String get comparePreviousChange => 'Previous change';
@@ -5951,6 +5957,9 @@ class DartPdfEditorLocalizationsEnGb extends DartPdfEditorLocalizationsEn {
   }
 
   @override
+  String get compareAllHidden => 'All changes hidden';
+
+  @override
   String get compareBefore => 'Before';
 
   @override
@@ -6047,8 +6056,8 @@ class DartPdfEditorLocalizationsEnGb extends DartPdfEditorLocalizationsEn {
   String get comparePickPoints => 'Pick two points';
 
   @override
-  String get comparePointsTooClose =>
-      'Those points are too close together. Pick two that are far apart.';
+  String get comparePointsDoNotFit =>
+      'Those points do not line the sheets up. Pick the same two places on both sheets, far apart.';
 
   @override
   String get comparePreviousChange => 'Previous change';

@@ -1,6 +1,6 @@
 import 'dart:math' as math;
 import 'dart:typed_data';
-import 'dart:ui' show Offset, Rect;
+import 'dart:ui' show Offset, Rect, Size;
 
 import 'package:flutter/foundation.dart' show immutable;
 import 'package:pdf_graphics/pdf_graphics.dart'
@@ -51,6 +51,25 @@ class PdfPageAlignment {
         b,
         after1.dx - (a * before1.dx - b * before1.dy),
         after1.dy - (b * before1.dx + a * before1.dy));
+  }
+
+  /// Whether a [before] sheet laid on an [after] sheet this way could be meant:
+  /// some of it lands there, at no more than five times the size the two
+  /// sheets themselves suggest.
+  bool isPlausible(Size before, Size after) {
+    if (before.isEmpty || after.isEmpty) return false;
+    final sheets = after.longestSide / before.longestSide;
+    if (scale > 5 * math.max(1, sheets) || scale * 5 < math.min(1, sheets)) {
+      return false;
+    }
+    final placed = applyRect(Offset.zero & before);
+    final shared = placed.intersect(Offset.zero & after);
+    return shared.width > 0 &&
+        shared.height > 0 &&
+        shared.width * shared.height >
+            0.05 *
+                math.min(
+                    placed.width * placed.height, after.width * after.height);
   }
 
   static const PdfPageAlignment identity = PdfPageAlignment.raw(1, 0, 0, 0);

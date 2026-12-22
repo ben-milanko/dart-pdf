@@ -53,12 +53,6 @@ class _PdfDiffNavigatorPanelState extends State<PdfDiffNavigatorPanel> {
         ),
       );
 
-  String _failures(BuildContext context, List<PdfPagePair> failed) => [
-        for (final pair in failed.take(5))
-          pdfL10n(context)
-              .compareFailedPage((pair.afterIndex ?? pair.beforeIndex ?? 0) + 1)
-      ].join('\n');
-
   /// How much of the documents has been compared, along the panel's top.
   Widget _progress(PdfComparisonController controller) => Align(
         alignment: Alignment.topCenter,
@@ -147,6 +141,9 @@ class _PdfDiffNavigatorPanelState extends State<PdfDiffNavigatorPanel> {
                   return failed.isEmpty
                       ? _hint(pdfL10n(context).compareNoDifferences)
                       : _hint(_failures(context, failed));
+                }
+                if (controller.isEverythingHidden) {
+                  return _hint(pdfL10n(context).compareAllHidden);
                 }
                 // Group entries by their display page with headers.
                 final entries = <({int? header, int? change})>[];
@@ -277,18 +274,19 @@ _ChangeStyle _changeStyle(BuildContext context, PdfDiffChangeKind kind) {
 
 /// The sign of a change on its colour, so that colour is never the only clue.
 class _ChangeBadge extends StatelessWidget {
-  const _ChangeBadge({required this.style});
+  const _ChangeBadge({required this.style, this.size = 20});
 
   final _ChangeStyle style;
+  final double size;
 
   @override
   Widget build(BuildContext context) => Container(
-        width: 20,
-        height: 20,
+        width: size,
+        height: size,
         decoration: BoxDecoration(
             color: style.color, borderRadius: BorderRadius.circular(5)),
         child: Icon(style.icon,
-            size: 16,
+            size: size * 0.8,
             color: style.color.computeLuminance() > 0.3
                 ? const Color(0xFF1B1B1B)
                 : const Color(0xFFFFFFFF)),

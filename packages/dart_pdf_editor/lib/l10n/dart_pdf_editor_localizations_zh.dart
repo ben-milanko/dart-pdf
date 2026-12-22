@@ -251,6 +251,9 @@ class DartPdfEditorLocalizationsZh extends DartPdfEditorLocalizations {
   }
 
   @override
+  String get compareAllHidden => '所有更改均已隐藏';
+
+  @override
   String get compareBefore => '之前';
 
   @override
@@ -347,7 +350,7 @@ class DartPdfEditorLocalizationsZh extends DartPdfEditorLocalizations {
   String get comparePickPoints => '选取两个点';
 
   @override
-  String get comparePointsTooClose => '这两个点太近。请选取相距较远的两个点。';
+  String get comparePointsDoNotFit => '这些点无法对齐两张图纸。请在两张图纸上选取相同且相距较远的两个位置。';
 
   @override
   String get comparePreviousChange => '上一处更改';
@@ -3047,6 +3050,9 @@ class DartPdfEditorLocalizationsZhHant extends DartPdfEditorLocalizationsZh {
   }
 
   @override
+  String get compareAllHidden => '所有變更皆已隱藏';
+
+  @override
   String get compareBefore => '之前';
 
   @override
@@ -3143,7 +3149,7 @@ class DartPdfEditorLocalizationsZhHant extends DartPdfEditorLocalizationsZh {
   String get comparePickPoints => '選取兩個點';
 
   @override
-  String get comparePointsTooClose => '這兩個點太近。請選取相距較遠的兩個點。';
+  String get comparePointsDoNotFit => '這些點無法對齊兩張圖紙。請在兩張圖紙上選取相同且相距較遠的兩個位置。';
 
   @override
   String get comparePreviousChange => '上一項變更';

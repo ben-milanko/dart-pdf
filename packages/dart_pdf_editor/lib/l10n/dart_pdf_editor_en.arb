@@ -316,6 +316,10 @@
       }
     }
   },
+  "compareAllHidden": "All changes hidden",
+  "@compareAllHidden": {
+    "description": "Shown in the comparison view in place of the number of changes when the legend hides every kind there is."
+  },
   "compareBefore": "Before",
   "@compareBefore": {
     "description": "Label over the pane showing the original document in the comparison view."
@@ -452,9 +456,9 @@
   "@comparePickPoints": {
     "description": "Button in the comparison line-up bar: line the sheets up by picking the same two points on both."
   },
-  "comparePointsTooClose": "Those points are too close together. Pick two that are far apart.",
-  "@comparePointsTooClose": {
-    "description": "Shown when the two points picked for lining sheets up are too close together to use."
+  "comparePointsDoNotFit": "Those points do not line the sheets up. Pick the same two places on both sheets, far apart.",
+  "@comparePointsDoNotFit": {
+    "description": "Shown when the two points picked for lining sheets up are too close together, or cannot belong to the same two places on both sheets."
   },
   "comparePreviousChange": "Previous change",
   "@comparePreviousChange": {

@@ -251,6 +251,9 @@ class DartPdfEditorLocalizationsDe extends DartPdfEditorLocalizations {
   }
 
   @override
+  String get compareAllHidden => 'Alle Änderungen ausgeblendet';
+
+  @override
   String get compareBefore => 'Vorher';
 
   @override
@@ -348,8 +351,8 @@ class DartPdfEditorLocalizationsDe extends DartPdfEditorLocalizations {
   String get comparePickPoints => 'Zwei Punkte wählen';
 
   @override
-  String get comparePointsTooClose =>
-      'Diese Punkte liegen zu nah beieinander. Wählen Sie zwei weit voneinander entfernte.';
+  String get comparePointsDoNotFit =>
+      'Mit diesen Punkten lassen sich die Blätter nicht ausrichten. Wählen Sie auf beiden Blättern dieselben zwei weit voneinander entfernten Stellen.';
 
   @override
   String get comparePreviousChange => 'Vorherige Änderung';

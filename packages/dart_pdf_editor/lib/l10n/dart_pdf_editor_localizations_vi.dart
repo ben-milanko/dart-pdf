@@ -252,6 +252,9 @@ class DartPdfEditorLocalizationsVi extends DartPdfEditorLocalizations {
   }
 
   @override
+  String get compareAllHidden => 'Mọi thay đổi đang bị ẩn';
+
+  @override
   String get compareBefore => 'Trước';
 
   @override
@@ -348,8 +351,8 @@ class DartPdfEditorLocalizationsVi extends DartPdfEditorLocalizations {
   String get comparePickPoints => 'Chọn hai điểm';
 
   @override
-  String get comparePointsTooClose =>
-      'Hai điểm này quá gần nhau. Hãy chọn hai điểm cách xa nhau.';
+  String get comparePointsDoNotFit =>
+      'Các điểm này không căn khớp hai tờ. Hãy chọn cùng hai vị trí trên cả hai tờ, cách xa nhau.';
 
   @override
   String get comparePreviousChange => 'Thay đổi trước';

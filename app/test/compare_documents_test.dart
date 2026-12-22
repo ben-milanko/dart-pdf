@@ -128,7 +128,24 @@ void main() {
     picker.answers.add(_file('notes.pdf', 'not a pdf'.codeUnits));
     await compare(tester);
     expect(find.byType(PdfComparisonView), findsNothing);
-    expect(find.textContaining('Could not open the second file'), findsWidgets);
+    expect(
+        find.text("Couldn't open notes.pdf. The file may be damaged or "
+            'password-protected.'),
+        findsOneWidget);
+    expect(find.textContaining('Compare failed'), findsNothing,
+        reason: 'no dead tab is left behind');
+    await tester.pumpAndSettle(const Duration(seconds: 5));
+  });
+
+  testWidgets('a file with a password says so in plain words', (tester) async {
+    await open(tester, _revB, 'Plan B.pdf');
+    picker.answers.add(
+        _file('locked.pdf', buildEncryptedPdf(userPassword: 'open sesame')));
+    await compare(tester);
+    expect(find.byType(PdfComparisonView), findsNothing);
+    expect(find.textContaining("Couldn't open locked.pdf"), findsOneWidget);
+    expect(find.textContaining('Exception'), findsNothing);
+    await tester.pumpAndSettle(const Duration(seconds: 5));
   });
 
   group('with another document open', () {

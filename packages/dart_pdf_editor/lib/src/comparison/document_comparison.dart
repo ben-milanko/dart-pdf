@@ -90,9 +90,9 @@ class PdfDiffChange {
 /// exposes the result as an ordered, navigable list - the model behind the
 /// diff navigator panel.
 ///
-/// Pages pair by position while the documents have the same number of them.
-/// Otherwise their text decides, so a sheet inserted in the middle of a set
-/// does not shift every sheet after it.
+/// Pages pair by their text, so a sheet put into or taken out of the middle of
+/// a set does not shift every sheet after it. Documents with the same number
+/// of pages pair by position unless the text clearly says otherwise.
 ///
 /// [build] compares structure and text alone. [buildPaced] goes on to compare
 /// the drawings: each pair is rendered, the before page is laid over the after
@@ -169,10 +169,13 @@ class PdfComparisonController extends ChangeNotifier {
   void build() {
     if (_work.every((w) => w.textDone) && _pairingSettled) return;
     if (!_pairingSettled) {
-      if (before.pageCount != after.pageCount) {
+      final ends = _sameEnds();
+      if (_needsPairing(ends)) {
         _usePairs(_pairByText(
-            [for (var i = 0; i < before.pageCount; i++) _words(before, i)],
-            [for (var i = 0; i < after.pageCount; i++) _words(after, i)]));
+          ends.head,
+          [for (final i in ends.before) _words(before, i, _beforeText)],
+          [for (final i in ends.after) _words(after, i, _afterText)],
+        ));
       }
       _pairingSettled = true;
     }
@@ -194,19 +197,39 @@ class PdfComparisonController extends ChangeNotifier {
     var settled = false;
     try {
       if (!_pairingSettled) {
-        if (before.pageCount != after.pageCount) {
+        final ends = _sameEnds();
+        if (_needsPairing(ends)) {
           final mine = <Set<String>>[], theirs = <Set<String>>[];
-          for (var i = 0; i < before.pageCount && !_disposed; i++) {
-            mine.add(_words(before, i));
+          final n = ends.before.length, m = ends.after.length;
+          for (var i = 0; i < math.max(n, m); i++) {
+            if (i < n) mine.add(_words(before, ends.before[i], _beforeText));
             await pause();
-          }
-          for (var i = 0; i < after.pageCount && !_disposed; i++) {
-            theirs.add(_words(after, i));
+            if (i < m) theirs.add(_words(after, ends.after[i], _afterText));
             await pause();
+            if (_disposed || _pairingSettled) break;
+            // A sheet that is plainly still in its place - next to no words
+            // changed, or it is less like the ones beside it - need not wait
+            // for the rest of a long set to be read.
+            bool stays(int i) {
+              final inPlace = _shared(mine[i], theirs[i]);
+              if (inPlace > 0.97) return true;
+              if (inPlace < 0.5 || i + 1 >= mine.length) return false;
+              return i + 1 < theirs.length &&
+                  inPlace > _shared(mine[i + 1], theirs[i]) + 0.02 &&
+                  inPlace > _shared(mine[i], theirs[i + 1]) + 0.02;
+            }
+
+            for (final at in [i - 1, i]) {
+              if (at < 0 || at >= math.min(n, m)) continue;
+              if (_work[ends.head + at].textDone || !stays(at)) continue;
+              _buildText(ends.head + at);
+              _listChanges();
+              await pause();
+            }
           }
           // [build] may have run in the meantime
           if (!_disposed && !_pairingSettled) {
-            _usePairs(_pairByText(mine, theirs));
+            _usePairs(_pairByText(ends.head, mine, theirs));
           }
         }
         _pairingSettled = true;
@@ -310,6 +333,8 @@ class PdfComparisonController extends ChangeNotifier {
     _disposed = true;
     _running?.token.cancelled = true;
     _pixelCache.clear();
+    _beforeText.clear();
+    _afterText.clear();
     super.dispose();
   }
 
@@ -350,6 +375,10 @@ class PdfComparisonController extends ChangeNotifier {
         for (var i = 0; i < _changes.length; i++)
           if (!_hidden.contains(_changes[i].kind)) i
       ];
+
+  /// Whether there are changes, but none of a kind that shows.
+  bool get isEverythingHidden =>
+      _changes.isNotEmpty && _changes.every((c) => _hidden.contains(c.kind));
 
   /// Counts the times a reader went to a change, so that a view can tell a
   /// step from the list changing around the current one.
@@ -437,7 +466,8 @@ class PdfComparisonController extends ChangeNotifier {
   }
 
   /// The alignment that puts two points of the before page on two points of
-  /// the after page (page space), or null when they are too close together.
+  /// the after page (page space), or null when they are too close together or
+  /// would put the sheet somewhere, or at a size, that cannot be meant.
   /// The drawings settle the last fraction of a point.
   Future<PdfPageAlignment?> alignmentFromPoints(
     int pairIndex, {
@@ -456,7 +486,11 @@ class PdfComparisonController extends ChangeNotifier {
       before2: at(a, before2),
       after2: at(b, after2),
     );
-    if (picked == null) return null;
+    if (picked == null ||
+        !picked.isPlausible(
+            PdfPageRenderer.pageSize(a), PdfPageRenderer.pageSize(b))) {
+      return null;
+    }
     try {
       return await estimatePageAlignment(a, b, from: picked);
     } catch (_) {
@@ -521,16 +555,28 @@ class PdfComparisonController extends ChangeNotifier {
   void _pageFailed(
       int pairIndex, Object error, StackTrace stack, String doing) {
     // one unreadable page does not cost the rest of the list
-    _work[pairIndex]
+    final work = _work[pairIndex];
+    work
       ..textDone = true
       ..drawingDone = true
-      ..failed = true;
+      ..failed = true
+      // places found with another alignment are not where anything is now
+      ..changes = work.textChanges;
     FlutterError.reportError(FlutterErrorDetails(
       exception: error,
       stack: stack,
       library: 'dart_pdf_editor',
       context: ErrorDescription(doing),
     ));
+  }
+
+  /// Makes pair [pairIndex] one that could not be compared.
+  @visibleForTesting
+  void debugFailPair(int pairIndex) {
+    _work[pairIndex]
+      ..changes = const []
+      ..failed = true;
+    _listChanges();
   }
 
   Future<PdfPageDiff> _compare(int pairIndex) {
@@ -653,9 +699,13 @@ class PdfComparisonController extends ChangeNotifier {
     notifyListeners();
   }
 
-  static Set<String> _words(PdfDocument document, int page) {
+  /// Text read to pair the pages up, until the text pass has used it too.
+  final Map<int, PdfPageText> _beforeText = {}, _afterText = {};
+
+  static Set<String> _words(
+      PdfDocument document, int page, Map<int, PdfPageText> texts) {
     try {
-      return PdfTextExtractor.extract(document, page)
+      return (texts[page] = PdfTextExtractor.extract(document, page))
           .text
           .split(RegExp(r'\s+'))
           .where((w) => w.isNotEmpty)
@@ -665,24 +715,96 @@ class PdfComparisonController extends ChangeNotifier {
     }
   }
 
+  /// How much two pages' words have in common, 0 to 1.
+  static double _shared(Set<String> a, Set<String> b) => a.isEmpty || b.isEmpty
+      ? 0
+      : 2 * a.where(b.contains).length / (a.length + b.length);
+
+  /// The pages left to pair once the byte-identical ones at the start and the
+  /// end of both documents are matched: [head] of them at the start.
+  ({int head, List<int> before, List<int> after}) _sameEnds() {
+    final n = before.pageCount, m = after.pageCount;
+    bool same(int i, int j) {
+      try {
+        return pdfPagesAreIdentical(before.page(i), after.page(j));
+      } catch (_) {
+        return false;
+      }
+    }
+
+    var head = 0, tail = 0;
+    while (head < n && head < m && same(head, head)) {
+      _identical.add((head, head));
+      head++;
+    }
+    while (n - tail > head &&
+        m - tail > head &&
+        same(n - tail - 1, m - tail - 1)) {
+      tail++;
+      _identical.add((n - tail, m - tail));
+    }
+    return (
+      head: head,
+      before: [for (var i = head; i < n - tail; i++) i],
+      after: [for (var j = head; j < m - tail; j++) j],
+    );
+  }
+
+  /// Pairs of pages already known to be the same, byte for byte.
+  final Set<(int, int)> _identical = {};
+
+  /// Whether the text of what [_sameEnds] left can pair it in more than one
+  /// way.
+  static bool _needsPairing(
+          ({int head, List<int> before, List<int> after}) left) =>
+      left.before.length != left.after.length || left.before.length > 1;
+
   /// Lines the two page sequences up so that the most text agrees, keeping
-  /// both in order.
+  /// both in order. [mine] and [theirs] are the words of the pages after the
+  /// first [head], which are paired already, as are those that follow.
   List<PdfPagePair> _pairByText(
-      List<Set<String>> mine, List<Set<String>> theirs) {
+      int head, List<Set<String>> mine, List<Set<String>> theirs) {
     final n = mine.length, m = theirs.length;
-    // a pairing is worth having when a third of the words are shared
-    const least = 0.3;
+    // Sheets of a set share a title block and notes. A word says more about
+    // which sheet it is the fewer of them have it.
+    final sheets = <String, int>{};
+    for (final page in mine.followedBy(theirs)) {
+      for (final word in page) {
+        sheets[word] = (sheets[word] ?? 0) + 1;
+      }
+    }
+    double tells(String word) => math.log((n + m) / sheets[word]!);
+    double weight(Set<String> page) =>
+        page.fold(0, (sum, word) => sum + tells(word));
+    final mineWeight = [for (final page in mine) weight(page)];
+    final theirWeight = [for (final page in theirs) weight(page)];
+    // 0 to 1: half for the words shared, half for how telling they are
     double alike(int i, int j) {
       final a = mine[i], b = theirs[j];
       if (a.isEmpty && b.isEmpty) return 0.5;
       if (a.isEmpty || b.isEmpty) return 0;
-      return 2 * a.where(b.contains).length / (a.length + b.length);
+      var shared = 0, told = 0.0;
+      for (final word in a) {
+        if (!b.contains(word)) continue;
+        shared++;
+        told += tells(word);
+      }
+      final plain = 2 * shared / (a.length + b.length);
+      final all = mineWeight[i] + theirWeight[j];
+      return all < 1e-9 ? plain : plain / 2 + told / all;
     }
 
-    final best = [for (var i = 0; i <= n; i++) List<double>.filled(m + 1, 0)];
+    // a pairing is worth having when about a third of the words are shared
+    const least = 0.3;
+    // in a long set, sheets this far from their old place are not looked for
+    final reach = n * m <= 10000 ? n + m : (n - m).abs() + 50;
+    final best = [for (var i = 0; i <= n; i++) Float64List(m + 1)];
     final worth = [
       for (var i = 0; i < n; i++)
-        [for (var j = 0; j < m; j++) alike(i, j) - least]
+        [
+          for (var j = 0; j < m; j++)
+            (i - j).abs() > reach ? -1.0 : alike(i, j) - least
+        ]
     ];
     for (var i = n - 1; i >= 0; i--) {
       for (var j = m - 1; j >= 0; j--) {
@@ -690,21 +812,46 @@ class PdfComparisonController extends ChangeNotifier {
             best[i + 1][j + 1] + worth[i][j]);
       }
     }
-    final out = <PdfPagePair>[];
+    final found = <(int?, int?)>[];
     var i = 0, j = 0;
     while (i < n || j < m) {
       if (i < n &&
           j < m &&
           worth[i][j] > 0 &&
           best[i][j] <= best[i + 1][j + 1] + worth[i][j]) {
-        out.add(PdfPagePair(beforeIndex: i++, afterIndex: j++));
+        found.add((i++, j++));
       } else if (i < n && (j == m || best[i][j] <= best[i + 1][j])) {
-        out.add(PdfPagePair(beforeIndex: i++));
+        found.add((i++, null));
       } else {
-        out.add(PdfPagePair(afterIndex: j++));
+        found.add((null, j++));
       }
     }
-    return out;
+    if (n == m) {
+      // Position is the better guess unless the sheets that would move are
+      // clearly the same ones, and clearly not those in their places now.
+      final moved = [
+        for (final (i, j) in found)
+          if (i != null && j != null && i != j) (i, j)
+      ];
+      final clear = moved.where((p) {
+        final (i, j) = p;
+        return worth[i][j] + least >= 0.6 &&
+            worth[i][j] - math.max(worth[i][i], worth[j][j]) >= 0.2;
+      }).length;
+      if (clear == 0 || clear * 3 < moved.length * 2) {
+        return _pairByPosition();
+      }
+    }
+    final tail = before.pageCount - head - n;
+    return [
+      for (var i = 0; i < head; i++) PdfPagePair(beforeIndex: i, afterIndex: i),
+      for (final (i, j) in found)
+        PdfPagePair(
+            beforeIndex: i == null ? null : head + i,
+            afterIndex: j == null ? null : head + j),
+      for (var i = 0; i < tail; i++)
+        PdfPagePair(beforeIndex: head + n + i, afterIndex: head + m + i),
+    ];
   }
 
   // ----- comparing the text -----
@@ -735,16 +882,17 @@ class PdfComparisonController extends ChangeNotifier {
             ]
             ..drawingDone = true;
         case PdfPagePairKind.matched:
-          final a = before.page(pair.beforeIndex!);
-          final b = after.page(pair.afterIndex!);
-          if (pdfPagesAreIdentical(a, b)) {
+          final i = pair.beforeIndex!, j = pair.afterIndex!;
+          if (_identical.contains((i, j)) ||
+              pdfPagesAreIdentical(before.page(i), after.page(j))) {
             work.drawingDone = true;
           } else {
             final beforeText =
-                PdfTextExtractor.extract(before, pair.beforeIndex!);
-            final afterText = PdfTextExtractor.extract(after, pair.afterIndex!);
+                _beforeText.remove(i) ?? PdfTextExtractor.extract(before, i);
+            final afterText =
+                _afterText.remove(j) ?? PdfTextExtractor.extract(after, j);
             work.hunks = PdfTextDiff.between(beforeText, afterText).hunks;
-            work.changes = [
+            work.changes = work.textChanges = [
               for (final hunk in work.hunks)
                 PdfDiffChange(
                   kind: _textKind(hunk.before, hunk.after),
@@ -774,6 +922,9 @@ class _PairWork {
   /// matched up with its words again.
   List<PdfTextDiffHunk> hunks = const [];
   List<PdfDiffChange> changes = const [];
+
+  /// [changes] as the text alone has them.
+  List<PdfDiffChange> textChanges = const [];
 
   /// Null until worked out, or set by hand.
   PdfPageAlignment? alignment;

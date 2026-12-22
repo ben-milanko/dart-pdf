@@ -2867,8 +2867,9 @@ class _EditorScreenState extends State<EditorScreen>
     final current = tab?.session?.bytes;
     if (tab == null || current == null) return;
     final l10n = appL10n(context);
+    ComparedDocument? other;
     try {
-      final other = await chooseComparedDocument(context, [
+      other = await chooseComparedDocument(context, [
         for (final open in _tabs)
           if (!identical(open, tab))
             if (open.session?.bytes ?? open.deferredBytes case final bytes?)
@@ -2886,6 +2887,12 @@ class _EditorScreenState extends State<EditorScreen>
         overlay: setup.overlay,
       ));
     } catch (e) {
+      if (!mounted) return;
+      if (other != null) {
+        // a damaged or locked file: no tab to be left with, just say so
+        _toast(pdfL10n(context).insertPagesOpenFailed(other.title));
+        return;
+      }
       _openError(l10n.editorCompareFailedTitle,
           l10n.editorCouldNotOpenSecond(openErrorSummary(e)));
     }

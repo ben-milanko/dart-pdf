@@ -223,6 +223,10 @@ class _PdfComparisonViewState extends State<PdfComparisonView> {
         if (was.isAlignedByHand(i)) i: was.alignmentOf(i).inverse
     };
     final pairs = was.pairs;
+    final hidden = [
+      for (final kind in PdfDiffChangeKind.values)
+        if (!was.isKindShown(kind)) kind
+    ];
     setState(() {
       _stop();
       _swapped = !_swapped;
@@ -230,6 +234,9 @@ class _PdfComparisonViewState extends State<PdfComparisonView> {
       _beforeDoc = _afterDoc;
       _afterDoc = older;
       _start();
+      for (final kind in hidden) {
+        _comparison.setKindShown(kind, false);
+      }
     });
     // what was lined up by hand still is, seen from the other side
     byHand.forEach((i, alignment) {
@@ -284,10 +291,116 @@ class _PdfComparisonViewState extends State<PdfComparisonView> {
 
   void _setMode(PdfComparisonMode mode) {
     if (mode == _mode) return;
-    setState(() {
+    _keepingPlace(() {
       _mode = mode;
       _missingPage = null;
     });
+  }
+
+  /// The page of [viewer] that what it shows is about: the one with the
+  /// current change while that is on screen, else the one in the middle.
+  int _readPage(PdfViewerController viewer, {required bool onAfter}) {
+    if (_isStepOnScreen(viewer, onAfter: onAfter)) {
+      final change = _comparison.changes[_comparison.currentChange];
+      return (onAfter ? change.afterPage : change.beforePage)!;
+    }
+    // a last page too short to reach the middle is still what was gone to
+    final at = viewer.scrollMetrics;
+    if (at != null && at.hasOverflow && at.position > 0.999) {
+      final last = at.pageCount - 1;
+      final seen = viewer.visiblePageRegion(last);
+      if (seen != null && seen.height > 0.98) return last;
+    }
+    return viewer.currentPage;
+  }
+
+  bool _isStepOnScreen(PdfViewerController viewer, {required bool onAfter}) {
+    final index = _comparison.currentChange;
+    if (index < 0 || index >= _comparison.changes.length) return false;
+    final change = _comparison.changes[index];
+    final page = onAfter ? change.afterPage : change.beforePage;
+    final seen = page == null ? null : viewer.visiblePageRegion(page);
+    if (seen == null) return false;
+    final bounds = onAfter ? change.afterBounds : change.beforeBounds;
+    if (bounds == null) return true;
+    final paper = (onAfter ? _afterDoc : _beforeDoc).page(page!);
+    final size = PdfPageRenderer.pageSize(paper);
+    final at = PdfPageGeometry(
+            cropBox: paper.cropBox, rotation: paper.rotation, viewSize: size)
+        .toViewRect(bounds)
+        .center;
+    return seen.contains(Offset(at.dx / size.width, at.dy / size.height));
+  }
+
+  /// Runs [change], which may put other viewers up, and takes them to where
+  /// the after document was being read - or to [page] of it, when that was
+  /// somewhere else.
+  void _keepingPlace(VoidCallback change, {int? page}) {
+    final mode = _mode;
+    final shown = _readPage(_afterCtl, onAfter: true);
+    final was =
+        page == null || page == shown ? _viewportOn(_afterCtl, shown) : null;
+    final top = PdfViewport(page: page ?? shown, zoom: was?.zoom ?? 1);
+    // zoomed in, or stepping, it is the middle of the view that is being read
+    final middle = was != null &&
+        (was.zoom > 1.01 || _isStepOnScreen(_afterCtl, onAfter: true));
+    final height = _heightInPoints(_afterCtl, was?.zoom ?? 1);
+    setState(change);
+    if (mode == _mode && page == null) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final now = _heightInPoints(_afterCtl, was?.zoom ?? 1);
+      if (!middle || height == null || now == null) {
+        // a page that began further down goes to the top, or a smaller view
+        // might not reach it
+        _afterCtl.restoreViewport(was == null || was.top < 0 ? top : was);
+        return;
+      }
+      final paper = PdfPageRenderer.pageSize(_afterDoc.page(was.page));
+      _afterCtl.restoreViewport(PdfViewport(
+        page: was.page,
+        top: was.top + (height - now) / 2 / math.max(1, paper.height),
+        left: was.left,
+        zoom: was.zoom,
+      ));
+    });
+  }
+
+  /// How much of a sheet [viewer] shows from top to bottom at [zoom].
+  double? _heightInPoints(PdfViewerController viewer, double zoom) {
+    final seen = viewer.scrollMetrics, now = viewer.captureViewport();
+    if (seen == null || now == null || viewer.zoom <= 0) return null;
+    final pixels = seen.viewportPixels * math.max(1, now.zoom);
+    return pixels / (viewer.zoom / now.zoom * zoom);
+  }
+
+  /// Between pages, in every pane.
+  static const double _pageSpacing = 12;
+
+  /// Where [viewer] is, told from the top left of [page] rather than from the
+  /// page at its upper edge.
+  PdfViewport? _viewportOn(PdfViewerController viewer, int page) {
+    final at = viewer.captureViewport();
+    if (at == null || at.page == page || viewer.zoom <= 0) return at;
+    final document = identical(viewer, _afterCtl) ? _afterDoc : _beforeDoc;
+    Size paper(int i) => PdfPageRenderer.pageSize(document.page(i));
+    final from = paper(at.page), to = paper(page);
+    if (from.isEmpty || to.isEmpty) return at;
+    // the gap keeps its size on the paper as laid out, before magnifying
+    final gap = _pageSpacing * math.max(1, at.zoom) / viewer.zoom;
+    var down = at.top * from.height;
+    for (var i = at.page; i < page; i++) {
+      down -= paper(i).height + gap;
+    }
+    for (var i = page; i < at.page; i++) {
+      down += paper(i).height + gap;
+    }
+    return PdfViewport(
+      page: page,
+      top: down / to.height,
+      left: (at.left * from.width + (to.width - from.width) / 2) / to.width,
+      zoom: at.zoom,
+    );
   }
 
   void _setShowUnchanged(bool shown) => setState(() => _showUnchanged = shown);
@@ -363,13 +476,14 @@ class _PdfComparisonViewState extends State<PdfComparisonView> {
 
   void _startAligning() {
     if (_aligning) return;
-    var pair = _comparison.pairForAfterPage(_afterCtl.currentPage);
+    var pair =
+        _comparison.pairForAfterPage(_readPage(_afterCtl, onAfter: true));
     if (pair < 0 || _comparison.pairs[pair].kind != PdfPagePairKind.matched) {
       pair = _comparison.pairs
           .indexWhere((p) => p.kind == PdfPagePairKind.matched);
     }
     if (pair < 0) return;
-    setState(() {
+    _keepingPlace(page: _comparison.pairs[pair].afterIndex, () {
       _aligning = true;
       _alignPair = pair;
       _alignAllPages = false;
@@ -447,14 +561,15 @@ class _PdfComparisonViewState extends State<PdfComparisonView> {
     });
   }
 
-  void _startPicking() => setState(() {
+  void _startPicking() =>
+      _keepingPlace(page: _comparison.pairs[_alignPair].afterIndex, () {
         _picking = true;
         _picks.clear();
         _alignMessage = null;
         _mode = PdfComparisonMode.sideBySide;
       });
 
-  void _stopPicking() => setState(() {
+  void _stopPicking() => _keepingPlace(() {
         _picking = false;
         _picks.clear();
         _mode = PdfComparisonMode.overlay;
@@ -482,7 +597,7 @@ class _PdfComparisonViewState extends State<PdfComparisonView> {
     setState(() {
       _alignBusy = false;
       if (found == null) {
-        _alignMessage = pdfL10n(context).comparePointsTooClose;
+        _alignMessage = pdfL10n(context).comparePointsDoNotFit;
       } else {
         _draft = found;
         _draftByHand = true;
@@ -516,7 +631,7 @@ class _PdfComparisonViewState extends State<PdfComparisonView> {
       _alignImage = null;
     }
 
-    rebuild ? setState(leave) : leave();
+    rebuild ? _keepingPlace(leave) : leave();
   }
 
   // ----- building -----
@@ -529,11 +644,12 @@ class _PdfComparisonViewState extends State<PdfComparisonView> {
         final narrow = _narrow = constraints.maxWidth < _kNarrow;
         final panes = _mode == PdfComparisonMode.sideBySide
             ? _sideBySide(narrow)
-            : _overlayPane();
+            : _overlayPane(narrow);
         return Column(children: [
           _PdfComparisonToolbar(view: this, width: constraints.maxWidth),
           const Divider(height: 1),
           if (_aligning) _AlignBar(view: this),
+          _ComparisonMessage(comparison: _comparison),
           Expanded(
             child: Stack(children: [
               Row(children: [
@@ -581,6 +697,7 @@ class _PdfComparisonViewState extends State<PdfComparisonView> {
         document: document,
         controller: controller,
         initialFit: PdfViewerFit.width,
+        pageSpacing: _pageSpacing,
         pagePreviewLodPolicy: widget.pagePreviewLodPolicy,
         pageRasterCachePolicy: widget.pageRasterCachePolicy,
         pageRasterWarmPolicy: widget.pageRasterWarmPolicy,
@@ -666,13 +783,36 @@ class _PdfComparisonViewState extends State<PdfComparisonView> {
     ];
   }
 
-  Widget _overlayPane() {
+  Widget _overlayPane(bool narrow) {
     // The overlay pane has no second viewer, so drop the link.
     _link?.dispose();
     _link = null;
     final l10n = pdfL10n(context);
     final missing = _missingPage;
-    return Stack(children: [
+    final theme = PdfViewerTheme.of(context);
+    // What each file's own ink looks like here: while lining up, all of it.
+    Widget sign(PdfDiffChangeKind kind, Color ink) => _aligning
+        ? Container(
+            width: 16,
+            height: 16,
+            decoration: BoxDecoration(
+                color: ink,
+                border: Border.all(color: const Color(0xFFFFFFFF)),
+                borderRadius: BorderRadius.circular(4)))
+        : _ChangeBadge(style: _changeStyle(context, kind), size: 16);
+    final names = [
+      _PaneLabel(
+        label: l10n.compareBefore,
+        name: _beforeName,
+        sign: sign(PdfDiffChangeKind.deleted, theme.diffDeleted),
+      ),
+      _PaneLabel(
+        label: l10n.compareAfter,
+        name: _afterName,
+        sign: sign(PdfDiffChangeKind.inserted, const Color(0xFF000000)),
+      ),
+    ];
+    final pages = Stack(children: [
       _viewer(
         key: const ValueKey('pdf-compare-overlay'),
         document: _afterDoc,
@@ -720,6 +860,14 @@ class _PdfComparisonViewState extends State<PdfComparisonView> {
             ),
           ),
         ),
+    ]);
+    return Column(children: [
+      // on a phone each name gets a line, to be read to its end
+      if (narrow)
+        ...names
+      else
+        Row(children: [for (final name in names) Expanded(child: name)]),
+      Expanded(child: pages),
     ]);
   }
 
@@ -946,44 +1094,74 @@ class _PdfSyncLink {
   }
 
   final _PdfComparisonViewState view;
-  bool _busy = false;
+
+  /// The pane being followed this frame. What the other one reports meanwhile
+  /// is only its following.
+  PdfViewerController? _lead;
 
   void _fromBefore() => _mirror(toAfter: true);
   void _fromAfter() => _mirror(toAfter: false);
 
   void _mirror({required bool toAfter}) {
-    if (_busy) return;
     final from = toAfter ? view._beforeCtl : view._afterCtl;
     final to = toAfter ? view._afterCtl : view._beforeCtl;
-    final viewport = from.captureViewport();
-    if (viewport == null) return;
-    final target = _across(viewport, toAfter);
+    if (_lead != null && !identical(_lead, from)) return;
+    final target = _across(from, toAfter);
     if (target == null) return;
-    _busy = true;
+    _lead = from;
     to.restoreViewport(target);
     // a change of layout lands after the next frame
     SchedulerBinding.instance
-      ..addPostFrameCallback((_) => _busy = false)
+      ..addPostFrameCallback((_) => _lead = null)
       ..ensureVisualUpdate();
   }
 
-  /// Where the other document shows what [from] does, or null when it has no
-  /// such page.
-  PdfViewport? _across(PdfViewport from, bool toAfter) {
+  /// Where the other document shows what [viewer] does. A sheet it does not
+  /// have is passed over for the one next to it.
+  PdfViewport? _across(PdfViewerController viewer, bool toAfter) {
     final comparison = view._comparison;
-    final index = toAfter
-        ? comparison.pairForBeforePage(from.page)
-        : comparison.pairForAfterPage(from.page);
+    final pairs = comparison.pairs;
+    var page = view._readPage(viewer, onAfter: !toAfter);
+    var index = toAfter
+        ? comparison.pairForBeforePage(page)
+        : comparison.pairForAfterPage(page);
     if (index < 0) return null;
-    final pair = comparison.pairs[index];
-    final page = toAfter ? pair.afterIndex : pair.beforeIndex;
-    if (page == null) return null;
+    if (pairs[index].kind != PdfPagePairKind.matched) {
+      int? here(int i) => toAfter ? pairs[i].beforeIndex : pairs[i].afterIndex;
+      bool matched(int i) => pairs[i].kind == PdfPagePairKind.matched;
+      final next = [
+        for (var i = index + 1; i < pairs.length; i++)
+          if (matched(i)) i
+      ].firstOrNull;
+      final last = [
+        for (var i = index - 1; i >= 0; i--)
+          if (matched(i)) i
+      ].firstOrNull;
+      final seen = [next, last]
+          .nonNulls
+          .where((i) => viewer.visiblePageRegion(here(i)!) != null)
+          .firstOrNull;
+      if (seen == null) {
+        final near = next ?? last;
+        if (near == null) return null;
+        return PdfViewport(
+            page: (toAfter ? pairs[near].afterIndex : pairs[near].beforeIndex)!,
+            zoom: viewer.captureViewport()?.zoom ?? 1);
+      }
+      index = seen;
+      page = here(seen)!;
+    }
+    final from = view._viewportOn(viewer, page);
+    if (from == null) return null;
+    page = (toAfter ? pairs[index].afterIndex : pairs[index].beforeIndex)!;
     final mine = PdfPageRenderer.pageSize(
         (toAfter ? comparison.before : comparison.after).page(from.page));
     final theirs = PdfPageRenderer.pageSize(
         (toAfter ? comparison.after : comparison.before).page(page));
     if (mine.isEmpty || theirs.isEmpty) return null;
-    var alignment = comparison.alignmentOf(index);
+    var alignment = view._picking && index == view._alignPair
+        ? view._draft
+        : comparison.alignmentOf(index);
     if (!toAfter) alignment = alignment.inverse;
     if (alignment.isIdentity && mine == theirs) {
       return PdfViewport(

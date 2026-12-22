@@ -309,6 +309,14 @@ class PdfPageComparison {
           alignment = estimate.alignment;
           match = estimate.match;
         }
+        // the sheet laid over may reach further than either page
+        final box =
+            alignment.applyRect(Offset.zero & PdfPageRenderer.pageSize(before));
+        final reach =
+            math.max(widest, box.right) * math.max(tallest, box.bottom);
+        pixelRatio = math.min(pixelRatio, math.sqrt(maxPixels / reach));
+        a.rescale(pixelRatio);
+        b.rescale(pixelRatio);
         a.place(alignment);
       } else {
         alignment = PdfPageAlignment.identity;
@@ -400,12 +408,14 @@ class _PageSide {
     final size = PdfPageRenderer.pageSize(page);
     return _PageSide(
       picture,
-      (size.width * ratio).ceil().clamp(1, 1 << 14),
-      (size.height * ratio).ceil().clamp(1, 1 << 14),
+      _pixels(size.width * ratio),
+      _pixels(size.height * ratio),
       ratio,
       color,
     );
   }
+
+  static int _pixels(double length) => length.ceil().clamp(1, 1 << 14);
 
   final ui.Picture? picture;
 
@@ -413,8 +423,16 @@ class _PageSide {
   int width;
   int height;
   PdfPageAlignment _alignment = PdfPageAlignment.identity;
-  final double ratio;
+  double ratio;
   final Color color;
+
+  /// Changes the pixels per point, before [place].
+  void rescale(double to) {
+    if (to == ratio) return;
+    width = _pixels(width / ratio * to);
+    height = _pixels(height / ratio * to);
+    ratio = to;
+  }
 
   /// Lays the page on the shared canvas by [alignment].
   void place(PdfPageAlignment alignment) {
@@ -422,8 +440,8 @@ class _PageSide {
     _alignment = alignment;
     final box =
         alignment.applyRect(Offset.zero & Size(width / ratio, height / ratio));
-    width = (box.right * ratio).ceil().clamp(1, 1 << 14);
-    height = (box.bottom * ratio).ceil().clamp(1, 1 << 14);
+    width = _pixels(box.right * ratio);
+    height = _pixels(box.bottom * ratio);
   }
 
   /// How dark the page is, at [at] pixels per point.
