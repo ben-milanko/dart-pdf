@@ -2461,9 +2461,17 @@ class PdfShellPanelItem {
 /// addressing each button by key, but the border makes the three loose
 /// toggles read as one "Panels" control.
 class PdfShellPanelSwitch extends StatelessWidget {
-  const PdfShellPanelSwitch({super.key, required this.items});
+  const PdfShellPanelSwitch({
+    super.key,
+    required this.items,
+    this.showLabel = true,
+  });
 
   final List<PdfShellPanelItem> items;
+
+  /// Whether the word "Panels" goes in front. A tight header drops it to
+  /// keep every button on screen; their tooltips still name them.
+  final bool showLabel;
 
   @override
   Widget build(BuildContext context) {
@@ -2472,7 +2480,7 @@ class PdfShellPanelSwitch extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 2),
       child: Row(mainAxisSize: MainAxisSize.min, children: [
-        if (items.length > 1)
+        if (showLabel && items.length > 1)
           Padding(
             padding: const EdgeInsetsDirectional.only(start: 4, end: 6),
             child: Text(

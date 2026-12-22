@@ -1276,6 +1276,7 @@ class _PdfEditorViewState extends State<PdfEditorView> {
     required List<PdfShellControlItem> viewModeControls,
     required PdfShellControlItem viewOptionsControl,
     required bool compact,
+    required bool roomy,
   }) {
     final pageNumber = features.pageNumber && !altView
         ? Padding(
@@ -1314,6 +1315,7 @@ class _PdfEditorViewState extends State<PdfEditorView> {
     final panelSwitch = PdfShellPanelSwitch(
       key: const ValueKey('pdf-shell-panels'),
       items: panelItems,
+      showLabel: roomy,
     );
     final hasSave = widget.onSave != null && widget.showSaveButton;
     // Save sits in the header, not in the floating toolbar - ⌘S/Ctrl+S
@@ -2068,6 +2070,7 @@ class _PdfEditorViewState extends State<PdfEditorView> {
                   viewModeControls: viewModeControls,
                   viewOptionsControl: viewOptionsControl,
                   compact: compact,
+                  roomy: constraints.maxWidth >= 960,
                 )
               : null;
           // Phone chrome steps aside for reading (scroll on to hide, back or
