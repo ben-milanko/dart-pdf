@@ -202,11 +202,5 @@ extension PdfFormStyling on PdfEditor {
   }
 
   /// Formats a /DA number without a trailing `.0` or dangling zeros.
-  String _formatDaNumber(double v) {
-    if (v == v.roundToDouble()) return v.toStringAsFixed(0);
-    return v
-        .toStringAsFixed(3)
-        .replaceFirst(RegExp(r'0+$'), '')
-        .replaceFirst(RegExp(r'\.$'), '');
-  }
+  String _formatDaNumber(double v) => ContentWriter.fmt(v);
 }

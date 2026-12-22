@@ -164,14 +164,9 @@ extension PdfPageResizing on PdfEditor {
     PdfRect mapRect(PdfRect r) =>
         PdfRect(mapX(r.left), mapY(r.bottom), mapX(r.right), mapY(r.top));
 
-    // six decimals: ContentWriter.fmt's three would put a scale factor
-    // ~0.3pt out across a page
-    String f(double v) {
-      if (v == v.roundToDouble() && v.abs() < 1e9) return '${v.toInt()}';
-      var s = v.toStringAsFixed(6).replaceFirst(RegExp(r'0+$'), '');
-      if (s.endsWith('.')) s = s.substring(0, s.length - 1);
-      return s == '-0' ? '0' : s;
-    }
+    // six decimals: ContentWriter.fmt's default three would put a scale
+    // factor ~0.3pt out across a page
+    String f(double v) => ContentWriter.fmt(v, 6);
 
     final dict = page.dict;
     final cos = document.cos;

@@ -980,6 +980,8 @@ PdfRect _boundsOf4(PdfMatrix m, PdfRect rect) {
 }
 
 /// Formats a matrix component for a content stream - integers without a
-/// trailing `.0`.
-String _fmtNum(double v) =>
-    v == v.roundToDouble() ? v.toInt().toString() : v.toString();
+/// trailing `.0`, everything else at full precision but never in exponent
+/// notation (`1e-7`) and never NaN/Infinity ([CosSerializer.formatRealExact]).
+String _fmtNum(double v) => v == v.roundToDouble() && v.abs() < 1e15
+    ? v.toInt().toString()
+    : CosSerializer.formatRealExact(v);

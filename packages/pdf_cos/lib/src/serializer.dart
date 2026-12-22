@@ -144,27 +144,71 @@ class CosSerializer {
     }
   }
 
-  /// PDF reals must not use exponent notation.
+  /// The magnitude an infinite real is written as.
+  ///
+  /// NaN and the infinities have no PDF spelling (§7.3.3 allows only an
+  /// optional sign, digits and one period), so the writers never emit them:
+  /// NaN is written as `0` and ±infinity as ±32767, the conservative real
+  /// limit of the PDF 1.4 implementation limits (Annex C) - a value every
+  /// reader accepts, and far off any page (Acrobat caps a page at 14400
+  /// units). A non-finite number on the way out comes from an upstream
+  /// division gone wrong (a zero-size rect turned into a scale, say), most
+  /// often seeded by a broken input file, so it is clamped rather than
+  /// thrown: lenient on input, strict on output. Finite values are never
+  /// clamped; a coordinate past 32767 is legitimate.
+  static const double infinityLimit = 32767;
+
+  /// [value] if it is finite; otherwise the number the writers put in its
+  /// place - `0` for NaN, ±[infinityLimit] for ±infinity. For callers that
+  /// round or convert a double themselves before it reaches a formatter
+  /// (`Infinity.toInt()` throws).
+  static double finiteReal(double value) {
+    if (value.isFinite) return value;
+    if (value.isNaN) return 0;
+    return value > 0 ? infinityLimit : -infinityLimit;
+  }
+
+  /// A real at six-decimal precision, never in exponent notation, never
+  /// `NaN`/`Infinity` (see [infinityLimit]), never `-0`.
   static String formatReal(double value) {
-    if (value == value.roundToDouble() && value.abs() < 1e15) {
-      return '${value.toInt()}.0';
+    if (value == value.roundToDouble()) {
+      // Integral or infinite - NaN fails the comparison.
+      if (value.abs() < 1e15) return '${value.toInt()}.0';
+      return _formatLargeIntegral(value);
     }
+    if (value.isNaN) return '0.0';
     final s = value.toStringAsFixed(6);
     var end = s.length;
     while (end > 0 && s.codeUnitAt(end - 1) == 0x30) {
       end--;
     }
     if (end > 0 && s.codeUnitAt(end - 1) == 0x2E) end--;
+    // A tiny negative rounds to "-0.000000".
+    if (end == 2 && s.codeUnitAt(0) == 0x2D && s.codeUnitAt(1) == 0x30) {
+      return '0';
+    }
     return end == s.length ? s : s.substring(0, end);
+  }
+
+  /// An integral double at or past 1e15, or an infinity. Kept off the hot
+  /// path: `toStringAsFixed` switches to exponent notation at 1e21, and
+  /// `toInt` throws on an infinity. The trailing `.0` keeps it a real
+  /// token - without it a reader (ours included) lexes an integer, and one
+  /// past int64 does not parse at all.
+  static String _formatLargeIntegral(double value) {
+    if (value.isInfinite) {
+      return value > 0 ? '32767.0' : '-32767.0';
+    }
+    return '${BigInt.from(value)}.0';
   }
 
   /// Round-tripping decimal representation without PDF-illegal exponents.
   /// Small font matrices in particular can carry meaningful digits beyond
   /// six decimal places; rounding those changes every transformed outline.
+  /// Non-finite values are written as [formatReal] writes them.
   static String formatRealExact(double value) {
-    if (!value.isFinite) {
-      throw ArgumentError.value(value, 'value', 'must be finite');
-    }
+    if (!value.isFinite) return formatReal(value);
+    if (value == 0) return '0.0'; // -0.0 too
     final text = value.toString();
     final e = text.indexOf('e');
     if (e < 0) return text;
