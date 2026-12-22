@@ -1404,6 +1404,9 @@ class AppLocalizationsRu extends AppLocalizations {
   String get fileTypeFormData => 'Данные формы (FDF, XFDF, XDP)';
 
   @override
+  String get fileTypeCsv => 'Таблицы CSV';
+
+  @override
   String get fileTypeXdp => 'Пакеты форм XDP';
 
   @override
@@ -1430,6 +1433,10 @@ class AppLocalizationsRu extends AppLocalizations {
   @override
   String get paletteTermsAddText =>
       'добавить текст;ввести текст;текстовое поле';
+
+  @override
+  String get paletteTermsMarkupsList =>
+      'комментарии;проверка;реестр;таблица;фильтр;экспорт CSV;электронная таблица;Excel';
 
   @override
   String get paletteTermsSignature =>

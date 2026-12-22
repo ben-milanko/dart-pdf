@@ -1319,6 +1319,87 @@ class DartPdfEditorLocalizationsJa extends DartPdfEditorLocalizations {
   String get sidebarWriteReplyHint => '返信を入力…';
 
   @override
+  String get markupsTitle => 'マークアップ一覧';
+
+  @override
+  String get markupsSearchHint => 'マークアップを検索';
+
+  @override
+  String get markupsEmpty => 'マークアップはまだありません';
+
+  @override
+  String get markupsNoMatches => '一致するマークアップがありません';
+
+  @override
+  String markupsCount(int shown, int total) {
+    return '$total 件中 $shown 件';
+  }
+
+  @override
+  String get markupsReading => 'マークアップを読み込み中…';
+
+  @override
+  String get markupsSubject => '件名';
+
+  @override
+  String get markupsPageLabel => 'ページラベル';
+
+  @override
+  String get markupsComment => 'コメント';
+
+  @override
+  String get markupsStatus => 'ステータス';
+
+  @override
+  String get markupsMeasurement => '計測値';
+
+  @override
+  String get markupsReplies => '返信';
+
+  @override
+  String get markupsLocked => 'ロック';
+
+  @override
+  String get markupsCreated => '作成日時';
+
+  @override
+  String get markupsModified => '更新日時';
+
+  @override
+  String get markupsValue => '値';
+
+  @override
+  String get markupsUnit => '単位';
+
+  @override
+  String get markupsCurrentPage => '現在のページ';
+
+  @override
+  String get markupsSort => '並べ替え';
+
+  @override
+  String get markupsSortAscending => '昇順';
+
+  @override
+  String get markupsSortDescending => '降順';
+
+  @override
+  String get markupsSetStatus => 'ステータスを設定';
+
+  @override
+  String get markupsExport => 'CSV を書き出す';
+
+  @override
+  String markupsExportShown(int count) {
+    return '表示中のマークアップ（$count）';
+  }
+
+  @override
+  String markupsExportAll(int count) {
+    return 'すべてのマークアップ（$count）';
+  }
+
+  @override
   String get sigTitle => '署名';
 
   @override

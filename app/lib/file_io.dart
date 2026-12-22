@@ -73,6 +73,14 @@ XTypeGroup formDataTypeGroup(String label) => XTypeGroup(
       uniformTypeIdentifiers: const ['public.data'],
     );
 
+/// CSV files for the markups list export's save dialog.
+XTypeGroup csvTypeGroup(String label) => XTypeGroup(
+      label: label,
+      extensions: const ['csv'],
+      mimeTypes: const ['text/csv'],
+      uniformTypeIdentifiers: const ['public.comma-separated-values-text'],
+    );
+
 /// XDP packages for the Open dialog, next to [pdfTypeGroup]. Left out on
 /// Apple platforms (see [openableTypeGroups]).
 XTypeGroup xdpTypeGroup(String label) => XTypeGroup(
@@ -907,18 +915,19 @@ Future<SaveResult> saveJsonAs(
   }
 }
 
-/// Save-as for an exported FDF/XFDF/XDP file ([bytes], typed [mimeType]),
+/// Save-as for an exported data file - FDF/XFDF/XDP or CSV ([bytes], typed
+/// [mimeType] and listed as [typeGroup] in the desktop dialog),
 /// using the same platform behaviour as [saveBytesAs]: a save dialog on
 /// desktop, a browser download on the web, the share sheet on phones. [name]
 /// is the suggested filename, extension included; the desktop dialog's path
 /// gets [extension] back when the user cleared it.
-Future<SaveResult> saveFormDataAs(
+Future<SaveResult> saveDataFileAs(
   BuildContext context,
   Uint8List bytes,
   String name,
   String mimeType, {
   required String extension,
-  required String typeLabel,
+  required XTypeGroup typeGroup,
 }) async {
   final file = XFile.fromData(bytes, mimeType: mimeType, name: name);
 
@@ -941,7 +950,7 @@ Future<SaveResult> saveFormDataAs(
     default:
       final location = await getSaveLocation(
         suggestedName: name,
-        acceptedTypeGroups: [formDataTypeGroup(typeLabel)],
+        acceptedTypeGroups: [typeGroup],
       );
       if (location == null) return SaveResult.cancelled;
       final path = location.path.toLowerCase().endsWith('.$extension')

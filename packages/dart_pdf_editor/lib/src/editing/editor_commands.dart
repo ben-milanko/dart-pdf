@@ -866,6 +866,15 @@ class PdfEditorCommands extends ChangeNotifier {
           () => prefs.showAnnotationSidebar,
           (v) => prefs.showAnnotationSidebar = v));
     }
+    if (features.markupsList) {
+      commands.add(toggle(
+          'panel-markups',
+          PdfDockablePanel.markups.icon,
+          (c) => panelLabel(c, PdfDockablePanel.markups),
+          panel,
+          () => prefs.showMarkupsPanel,
+          (v) => prefs.showMarkupsPanel = v));
+    }
     if (features.annotationLibrary) {
       commands.add(toggle(
           'panel-annotation-library',

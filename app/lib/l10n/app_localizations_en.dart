@@ -1377,6 +1377,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get fileTypeFormData => 'Form data (FDF, XFDF, XDP)';
 
   @override
+  String get fileTypeCsv => 'CSV spreadsheets';
+
+  @override
   String get fileTypeXdp => 'XDP form packages';
 
   @override
@@ -1402,6 +1405,10 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get paletteTermsAddText => 'add text;type text;text box;write text';
+
+  @override
+  String get paletteTermsMarkupsList =>
+      'comments;review;register;schedule;table;filter;export CSV;spreadsheet;Excel';
 
   @override
   String get paletteTermsSignature =>
@@ -2820,6 +2827,9 @@ class AppLocalizationsEnAu extends AppLocalizationsEn {
   String get fileTypeFormData => 'Form data (FDF, XFDF, XDP)';
 
   @override
+  String get fileTypeCsv => 'CSV spreadsheets';
+
+  @override
   String get fileTypeXdp => 'XDP form packages';
 
   @override
@@ -2845,6 +2855,10 @@ class AppLocalizationsEnAu extends AppLocalizationsEn {
 
   @override
   String get paletteTermsAddText => 'add text;type text;text box;write text';
+
+  @override
+  String get paletteTermsMarkupsList =>
+      'comments;review;register;schedule;table;filter;export CSV;spreadsheet;Excel';
 
   @override
   String get paletteTermsSignature =>
@@ -4263,6 +4277,9 @@ class AppLocalizationsEnGb extends AppLocalizationsEn {
   String get fileTypeFormData => 'Form data (FDF, XFDF, XDP)';
 
   @override
+  String get fileTypeCsv => 'CSV spreadsheets';
+
+  @override
   String get fileTypeXdp => 'XDP form packages';
 
   @override
@@ -4288,6 +4305,10 @@ class AppLocalizationsEnGb extends AppLocalizationsEn {
 
   @override
   String get paletteTermsAddText => 'add text;type text;text box;write text';
+
+  @override
+  String get paletteTermsMarkupsList =>
+      'comments;review;register;schedule;table;filter;export CSV;spreadsheet;Excel';
 
   @override
   String get paletteTermsSignature =>

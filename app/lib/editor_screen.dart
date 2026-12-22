@@ -4033,12 +4033,31 @@ class _EditorScreenState extends State<EditorScreen>
             'application/vnd.adobe.xdp+xml',
           ),
       };
-      final result = await saveFormDataAs(
+      final result = await saveDataFileAs(
           context, bytes, '$stem.$extension', mimeType,
-          extension: extension, typeLabel: l10n.fileTypeFormData);
+          extension: extension,
+          typeGroup: formDataTypeGroup(l10n.fileTypeFormData));
       if (mounted && result.message != null) _toast(result.message!);
     } catch (e) {
       AppDevTools.instance.addLog('form data export failed: ${tab.title} - $e',
+          level: DevLogLevel.error);
+      if (mounted) _toast(l10n.editorCouldNotExport(tab.title));
+    }
+  }
+
+  /// Saves the markups list's CSV next to where [tab]'s document would go.
+  Future<void> _exportMarkups(
+      BuildContext exportContext, DocumentTab tab, Uint8List csv) async {
+    final l10n = appL10n(context);
+    final pdfName = ensurePdfName(tab.title);
+    final stem = pdfName.substring(0, pdfName.length - '.pdf'.length);
+    try {
+      final result = await saveDataFileAs(
+          exportContext, csv, '$stem-markups.csv', 'text/csv',
+          extension: 'csv', typeGroup: csvTypeGroup(l10n.fileTypeCsv));
+      if (mounted && result.message != null) _toast(result.message!);
+    } catch (e) {
+      AppDevTools.instance.addLog('markups export failed: ${tab.title} - $e',
           level: DevLogLevel.error);
       if (mounted) _toast(l10n.editorCouldNotExport(tab.title));
     }
@@ -4535,6 +4554,17 @@ class _EditorScreenState extends State<EditorScreen>
           run: () => unawaited(_runOcr()),
         ),
       _MenuAction(
+        id: 'markups-list',
+        requiresDocument: true,
+        sheet: _SheetPlacement.moreTools,
+        icon: PdfDockablePanel.markups.icon,
+        title: PdfDockablePanel.markups.label(context),
+        // it sets statuses, and view mode has no editing panels
+        hiddenWhenReadOnly: true,
+        editorCommand: 'panel-markups',
+        run: () => _prefs.showMarkupsPanel = !_prefs.showMarkupsPanel,
+      ),
+      _MenuAction(
         id: 'compare',
         requiresDocument: true,
         sheet: _SheetPlacement.moreTools,
@@ -4723,6 +4753,9 @@ class _EditorScreenState extends State<EditorScreen>
           'menu-reduce-file-size' => l.paletteTermsReduceFileSize.split(';'),
           'tool-freeText' => l.paletteTermsAddText.split(';'),
           'tool-signature' => l.paletteTermsSignature.split(';'),
+          'panel-markups' ||
+          'menu-markups-list' =>
+            l.paletteTermsMarkupsList.split(';'),
           _ => const [],
         };
 
@@ -4731,6 +4764,7 @@ class _EditorScreenState extends State<EditorScreen>
       ..._documentActions(),
       ..._appActions(),
     ]) {
+      if (action.editorCommand != null && tab?.commands != null) continue;
       final needsDocument = action.requiresDocument && !hasDocument;
       final blockedByReadOnly = action.hiddenWhenReadOnly && _readOnly;
       commands.add(AppCommand(
@@ -5299,6 +5333,7 @@ class _EditorScreenState extends State<EditorScreen>
       onExportSelectedContentImage: (context, image) =>
           _exportSelectedContentImage(context, tab, image),
       onExportCustomStamps: _exportCustomStamps,
+      onExportMarkups: (context, csv) => _exportMarkups(context, tab, csv),
       onImportCustomStamps: _importCustomStamps,
       // The Snapshot tool keeps a vector copy on the in-app clipboard for
       // paste-back; desktop also offers PDF and PNG on the system clipboard.
@@ -6917,6 +6952,7 @@ class _MenuAction {
     this.hiddenWhenReadOnly = false,
     required this.sheet,
     this.sheetTitle,
+    this.editorCommand,
   });
 
   /// Stable identity: also the menu row's key (`menu-<id>`).
@@ -6936,6 +6972,10 @@ class _MenuAction {
 
   /// Edits the document, so it goes away in read-only mode.
   final bool hiddenWhenReadOnly;
+
+  /// The id of the editor command this row repeats. With a document open the
+  /// palette lists that command alone, rather than the same thing twice.
+  final String? editorCommand;
 
   /// Where the phone menu sheet puts it (see app_menu_sheet.dart).
   final _SheetPlacement sheet;

@@ -1350,6 +1350,9 @@ class AppLocalizationsKo extends AppLocalizations {
   String get fileTypeFormData => '양식 데이터(FDF, XFDF, XDP)';
 
   @override
+  String get fileTypeCsv => 'CSV 스프레드시트';
+
+  @override
   String get fileTypeXdp => 'XDP 양식 패키지';
 
   @override
@@ -1373,6 +1376,9 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get paletteTermsAddText => '텍스트 추가;글자 입력;텍스트 상자';
+
+  @override
+  String get paletteTermsMarkupsList => '댓글;검토;대장;표;필터;CSV 내보내기;스프레드시트;Excel';
 
   @override
   String get paletteTermsSignature => '서명;서명 그리기;손글씨 서명';

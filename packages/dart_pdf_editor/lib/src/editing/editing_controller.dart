@@ -1053,6 +1053,13 @@ class PdfEditingController extends ChangeNotifier {
   int pageRenderStamp(int pageIndex) =>
       _renderStampEpoch + (_renderStamps[_pageStampKey(pageIndex)] ?? 0);
 
+  /// A value that changes whenever the page at [pageIndex] may hold different
+  /// annotations: an edit, undo or redo touched them, or moved pages. Unlike
+  /// [pageRenderStamp] it also counts replies and review states, which change
+  /// nothing on the page, and it is safe to key by index.
+  (int, int) pageAnnotationStamp(int pageIndex) =>
+      (pageCurrency.changedAt(pageIndex), _pageStructureEpoch);
+
   /// The identity of the page at [pageIndex]: its indirect reference, which
   /// follows the page through a reorder. [pageRenderStamp] counts changes to
   /// *this* page, so a cache keyed on a stamp must key on this too - two
@@ -7359,6 +7366,27 @@ class PdfEditingController extends ChangeNotifier {
         (e) => e.setReviewState(pageIndex, target, state,
             author: preferences.author),
       );
+
+  /// Records review [state] on the thread of every annotation in [slots], as
+  /// one revision. An annotation written inline in its page is skipped: a
+  /// state reply has no way to point at it. Returns whether it changed.
+  bool setReviewStates(
+    Iterable<(int page, int index)> slots,
+    PdfReviewState state,
+  ) {
+    final targets = [
+      for (final (page, index) in slots)
+        if (annotationAt(page, index) case final annotation?
+            when _document.cos.referenceTo(annotation.dict) != null)
+          (page, annotation),
+    ];
+    if (targets.isEmpty) return false;
+    return apply((e) {
+      for (final (page, annotation) in targets) {
+        e.setReviewState(page, annotation, state, author: preferences.author);
+      }
+    });
+  }
 
   /// Marks [target]'s thread resolved (review state `Completed`).
   bool resolveThread(int pageIndex, PdfAnnotation target) => apply(

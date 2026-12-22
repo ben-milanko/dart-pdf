@@ -1346,6 +1346,87 @@ class DartPdfEditorLocalizationsRu extends DartPdfEditorLocalizations {
   String get sidebarWriteReplyHint => 'Написать ответ…';
 
   @override
+  String get markupsTitle => 'Список пометок';
+
+  @override
+  String get markupsSearchHint => 'Поиск пометок';
+
+  @override
+  String get markupsEmpty => 'Пометок пока нет';
+
+  @override
+  String get markupsNoMatches => 'Нет подходящих пометок';
+
+  @override
+  String markupsCount(int shown, int total) {
+    return '$shown из $total';
+  }
+
+  @override
+  String get markupsReading => 'Чтение пометок…';
+
+  @override
+  String get markupsSubject => 'Тема';
+
+  @override
+  String get markupsPageLabel => 'Метка страницы';
+
+  @override
+  String get markupsComment => 'Комментарий';
+
+  @override
+  String get markupsStatus => 'Статус';
+
+  @override
+  String get markupsMeasurement => 'Измерение';
+
+  @override
+  String get markupsReplies => 'Ответы';
+
+  @override
+  String get markupsLocked => 'Заблокировано';
+
+  @override
+  String get markupsCreated => 'Создано';
+
+  @override
+  String get markupsModified => 'Изменено';
+
+  @override
+  String get markupsValue => 'Значение';
+
+  @override
+  String get markupsUnit => 'Единица';
+
+  @override
+  String get markupsCurrentPage => 'Текущая страница';
+
+  @override
+  String get markupsSort => 'Сортировка';
+
+  @override
+  String get markupsSortAscending => 'По возрастанию';
+
+  @override
+  String get markupsSortDescending => 'По убыванию';
+
+  @override
+  String get markupsSetStatus => 'Задать статус';
+
+  @override
+  String get markupsExport => 'Экспорт в CSV';
+
+  @override
+  String markupsExportShown(int count) {
+    return 'Показанные пометки ($count)';
+  }
+
+  @override
+  String markupsExportAll(int count) {
+    return 'Все пометки ($count)';
+  }
+
+  @override
   String get sigTitle => 'Подпись';
 
   @override

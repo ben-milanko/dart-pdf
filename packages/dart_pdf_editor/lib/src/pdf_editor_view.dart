@@ -11,6 +11,7 @@ import 'editing/editing_bookmarks.dart';
 import 'editing/editing_annotation_library.dart';
 import 'editing/editing_controller.dart';
 import 'editing/editing_interaction.dart';
+import 'editing/editing_markups.dart';
 import 'editing/editing_menu.dart';
 import 'editing/editing_panel.dart';
 import 'editing/editor_panel.dart';
@@ -79,6 +80,7 @@ class PdfEditorFeatures {
     this.pageEditing = true,
     this.annotationSidebar = true,
     this.annotationLibrary = true,
+    this.markupsList = true,
     this.propertiesPanel = true,
     this.toolbar = true,
     this.markup = true,
@@ -144,6 +146,10 @@ class PdfEditorFeatures {
 
   /// The annotation-list sidebar and its toggle.
   final bool annotationSidebar;
+
+  /// The markups list - every markup in the document as a sortable table -
+  /// and its toggle.
+  final bool markupsList;
 
   /// The reusable annotation-library panel and its toggle.
   final bool annotationLibrary;
@@ -282,6 +288,7 @@ class PdfEditorView extends StatefulWidget {
     this.systemTextPasteProvider,
     this.onExportSelectedContentImage,
     this.onExportCustomStamps,
+    this.onExportMarkups,
     this.onImportCustomStamps,
     this.customStamps = const [],
     this.fontPicker,
@@ -394,6 +401,7 @@ class PdfEditorView extends StatefulWidget {
     this.systemTextPasteProvider,
     this.onExportSelectedContentImage,
     this.onExportCustomStamps,
+    this.onExportMarkups,
     this.onImportCustomStamps,
     this.customStamps = const [],
     this.fontPicker,
@@ -665,6 +673,10 @@ class PdfEditorView extends StatefulWidget {
   /// Host-provided export for user-saved custom stamps in the stock Manage
   /// Stamps dialog. When null, the Export button is hidden.
   final PdfStampExportCallback? onExportCustomStamps;
+
+  /// Saves the CSV file the markups list exports. When null, its Export
+  /// button is hidden.
+  final PdfMarkupsExportCallback? onExportMarkups;
 
   /// Host-provided import for user-saved custom stamps in the stock Manage
   /// Stamps dialog. When null, the Import button is hidden.
@@ -1079,6 +1091,7 @@ class _PdfEditorViewState extends State<PdfEditorView> {
         systemTextPasteProvider: widget.systemTextPasteProvider,
         onExportSelectedContentImage: widget.onExportSelectedContentImage,
         onExportCustomStamps: widget.onExportCustomStamps,
+        onExportMarkups: widget.onExportMarkups,
         onImportCustomStamps: widget.onImportCustomStamps,
         customStamps: widget.customStamps,
         fontPicker: widget.fontPicker,
@@ -1133,6 +1146,7 @@ class _PdfEditorViewState extends State<PdfEditorView> {
         bookmarks: f.bookmarks,
         pageEditing: false,
         annotationSidebar: false,
+        markupsList: false,
         propertiesPanel: false,
         toolbar: false,
         markup: false,
@@ -1531,6 +1545,18 @@ class _PdfEditorViewState extends State<PdfEditorView> {
                     ? null
                     : () => prefs.showAnnotationSidebar = false,
               );
+          PdfMarkupsPanel markups({required bool bottomSheet}) =>
+              PdfMarkupsPanel(
+                key: ValueKey(
+                    'pdf-shell-markups-${bottomSheet ? 'sheet' : 'docked'}'),
+                controller: session,
+                viewerController: _viewer,
+                dock: prefs.markupsPanelDock,
+                bottomSheet: bottomSheet,
+                onClose:
+                    bottomSheet ? null : () => prefs.showMarkupsPanel = false,
+                onExport: widget.onExportMarkups,
+              );
           PdfAnnotationPropertiesPanel properties(
                   {required bool bottomSheet}) =>
               PdfAnnotationPropertiesPanel(
@@ -1614,6 +1640,8 @@ class _PdfEditorViewState extends State<PdfEditorView> {
           final showAnnotationsPanel = features.annotationSidebar &&
               prefs.showAnnotationSidebar &&
               !altView;
+          final showMarkupsPanel =
+              features.markupsList && prefs.showMarkupsPanel && !altView;
           final showAnnotationLibraryPanel = features.annotationLibrary &&
               prefs.showAnnotationLibraryPanel &&
               !altView;
@@ -1675,6 +1703,7 @@ class _PdfEditorViewState extends State<PdfEditorView> {
             if (showPropertiesPanel && !useSheets) PdfDockablePanel.properties,
             if (showAnnotationLibraryPanel && !useSheets)
               PdfDockablePanel.annotationLibrary,
+            if (showMarkupsPanel && !useSheets) PdfDockablePanel.markups,
           ];
           Widget standalonePanel(PdfDockablePanel p) => switch (p) {
                 PdfDockablePanel.thumbnails => thumbnails(bottomSheet: false),
@@ -1684,6 +1713,7 @@ class _PdfEditorViewState extends State<PdfEditorView> {
                 PdfDockablePanel.properties => properties(bottomSheet: false),
                 PdfDockablePanel.annotationLibrary =>
                   annotationLibrary(bottomSheet: false),
+                PdfDockablePanel.markups => markups(bottomSheet: false),
               };
           // a chromeless body for use inside a tab group (the group supplies
           // the frame, tab strip, and close buttons); reuses the panels'
@@ -1700,6 +1730,7 @@ class _PdfEditorViewState extends State<PdfEditorView> {
                 PdfDockablePanel.properties => properties(bottomSheet: true),
                 PdfDockablePanel.annotationLibrary =>
                   annotationLibrary(bottomSheet: true),
+                PdfDockablePanel.markups => markups(bottomSheet: true),
               };
           VoidCallback closePanel(PdfDockablePanel p) => switch (p) {
                 PdfDockablePanel.thumbnails => () =>
@@ -1714,6 +1745,8 @@ class _PdfEditorViewState extends State<PdfEditorView> {
                     prefs.showPropertiesPanel = false,
                 PdfDockablePanel.annotationLibrary => () =>
                     prefs.showAnnotationLibraryPanel = false,
+                PdfDockablePanel.markups => () =>
+                    prefs.showMarkupsPanel = false,
               };
           List<Widget> dockedPanels(PdfPanelDock dock) {
             final onDock = [
@@ -1813,6 +1846,14 @@ class _PdfEditorViewState extends State<PdfEditorView> {
                           const ValueKey('pdf-shell-annotations-sheet-close'),
                       onClose: () => prefs.showAnnotationSidebar = false,
                       child: annotations(bottomSheet: true),
+                    ),
+                  if (showMarkupsPanel)
+                    PdfPanelBottomSheet(
+                      key: const ValueKey('pdf-shell-markups-sheet'),
+                      title: pdfL10n(context).markupsTitle,
+                      closeKey: const ValueKey('pdf-shell-markups-sheet-close'),
+                      onClose: () => prefs.showMarkupsPanel = false,
+                      child: markups(bottomSheet: true),
                     ),
                   if (showPropertiesPanel)
                     PdfPanelBottomSheet(
@@ -1974,6 +2015,15 @@ class _PdfEditorViewState extends State<PdfEditorView> {
                 selected: prefs.showAnnotationSidebar,
                 onPressed: () =>
                     prefs.showAnnotationSidebar = !prefs.showAnnotationSidebar,
+              ),
+            if (features.markupsList)
+              PdfShellPanelItem(
+                key: const ValueKey('pdf-shell-markups-toggle'),
+                icon: Icons.table_chart_outlined,
+                tooltip: pdfL10n(context).markupsTitle,
+                selected: prefs.showMarkupsPanel,
+                onPressed: () =>
+                    prefs.showMarkupsPanel = !prefs.showMarkupsPanel,
               ),
             if (features.annotationLibrary)
               PdfShellPanelItem(

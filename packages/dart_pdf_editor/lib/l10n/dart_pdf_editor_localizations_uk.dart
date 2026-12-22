@@ -1346,6 +1346,87 @@ class DartPdfEditorLocalizationsUk extends DartPdfEditorLocalizations {
   String get sidebarWriteReplyHint => 'Напишіть відповідь…';
 
   @override
+  String get markupsTitle => 'Список позначок';
+
+  @override
+  String get markupsSearchHint => 'Пошук позначок';
+
+  @override
+  String get markupsEmpty => 'Позначок ще немає';
+
+  @override
+  String get markupsNoMatches => 'Немає відповідних позначок';
+
+  @override
+  String markupsCount(int shown, int total) {
+    return '$shown з $total';
+  }
+
+  @override
+  String get markupsReading => 'Читання позначок…';
+
+  @override
+  String get markupsSubject => 'Тема';
+
+  @override
+  String get markupsPageLabel => 'Мітка сторінки';
+
+  @override
+  String get markupsComment => 'Коментар';
+
+  @override
+  String get markupsStatus => 'Стан';
+
+  @override
+  String get markupsMeasurement => 'Вимірювання';
+
+  @override
+  String get markupsReplies => 'Відповіді';
+
+  @override
+  String get markupsLocked => 'Заблоковано';
+
+  @override
+  String get markupsCreated => 'Створено';
+
+  @override
+  String get markupsModified => 'Змінено';
+
+  @override
+  String get markupsValue => 'Значення';
+
+  @override
+  String get markupsUnit => 'Одиниця';
+
+  @override
+  String get markupsCurrentPage => 'Поточна сторінка';
+
+  @override
+  String get markupsSort => 'Сортування';
+
+  @override
+  String get markupsSortAscending => 'За зростанням';
+
+  @override
+  String get markupsSortDescending => 'За спаданням';
+
+  @override
+  String get markupsSetStatus => 'Установити стан';
+
+  @override
+  String get markupsExport => 'Експортувати CSV';
+
+  @override
+  String markupsExportShown(int count) {
+    return 'Показані позначки ($count)';
+  }
+
+  @override
+  String markupsExportAll(int count) {
+    return 'Усі позначки ($count)';
+  }
+
+  @override
   String get sigTitle => 'Підпис';
 
   @override

@@ -2470,6 +2470,156 @@ abstract class DartPdfEditorLocalizations {
   /// **'Write a reply…'**
   String get sidebarWriteReplyHint;
 
+  /// Name of the markups list: a sortable, filterable table of every markup in the document, docked under the page. Must read differently from shellPanelAnnotations, the sidebar beside it.
+  ///
+  /// In en, this message translates to:
+  /// **'Markups list'**
+  String get markupsTitle;
+
+  /// Hint in the markups list search field.
+  ///
+  /// In en, this message translates to:
+  /// **'Search markups'**
+  String get markupsSearchHint;
+
+  /// Markups list: shown when the document has no markups.
+  ///
+  /// In en, this message translates to:
+  /// **'No markups yet'**
+  String get markupsEmpty;
+
+  /// Markups list: shown when the search and filters leave nothing.
+  ///
+  /// In en, this message translates to:
+  /// **'No markups match'**
+  String get markupsNoMatches;
+
+  /// Markups list: how many markups the search and filters leave, of all in the document, e.g. "12 of 48".
+  ///
+  /// In en, this message translates to:
+  /// **'{shown} of {total}'**
+  String markupsCount(int shown, int total);
+
+  /// Markups list: shown while a large document is being read.
+  ///
+  /// In en, this message translates to:
+  /// **'Reading markups…'**
+  String get markupsReading;
+
+  /// Markups list column: the markup's subject, a short heading.
+  ///
+  /// In en, this message translates to:
+  /// **'Subject'**
+  String get markupsSubject;
+
+  /// Markups list column: the page's own label, such as a drawing number, beside its page number.
+  ///
+  /// In en, this message translates to:
+  /// **'Page label'**
+  String get markupsPageLabel;
+
+  /// Markups list column: the markup's text.
+  ///
+  /// In en, this message translates to:
+  /// **'Comment'**
+  String get markupsComment;
+
+  /// Markups list column and filter: the review status (Accepted, Rejected...).
+  ///
+  /// In en, this message translates to:
+  /// **'Status'**
+  String get markupsStatus;
+
+  /// Markups list column: the measured length, area or count.
+  ///
+  /// In en, this message translates to:
+  /// **'Measurement'**
+  String get markupsMeasurement;
+
+  /// Markups list column: how many replies the markup has.
+  ///
+  /// In en, this message translates to:
+  /// **'Replies'**
+  String get markupsReplies;
+
+  /// Markups list column: whether the markup is locked.
+  ///
+  /// In en, this message translates to:
+  /// **'Locked'**
+  String get markupsLocked;
+
+  /// Markups list column: when the markup was created.
+  ///
+  /// In en, this message translates to:
+  /// **'Created'**
+  String get markupsCreated;
+
+  /// Markups list column: when the markup was last changed.
+  ///
+  /// In en, this message translates to:
+  /// **'Modified'**
+  String get markupsModified;
+
+  /// CSV heading: the measurement's number on its own.
+  ///
+  /// In en, this message translates to:
+  /// **'Value'**
+  String get markupsValue;
+
+  /// CSV heading: the measurement's unit on its own.
+  ///
+  /// In en, this message translates to:
+  /// **'Unit'**
+  String get markupsUnit;
+
+  /// Markups list page filter: only the page being viewed.
+  ///
+  /// In en, this message translates to:
+  /// **'Current page'**
+  String get markupsCurrentPage;
+
+  /// Markups list: button that opens the sort menu on small screens.
+  ///
+  /// In en, this message translates to:
+  /// **'Sort'**
+  String get markupsSort;
+
+  /// Markups list sort order: smallest, earliest or A first. Also read by screen readers on a column heading.
+  ///
+  /// In en, this message translates to:
+  /// **'Ascending'**
+  String get markupsSortAscending;
+
+  /// Markups list sort order: largest, latest or Z first. Also read by screen readers on a column heading.
+  ///
+  /// In en, this message translates to:
+  /// **'Descending'**
+  String get markupsSortDescending;
+
+  /// Markups list: tooltip on a status, which opens a menu to change it.
+  ///
+  /// In en, this message translates to:
+  /// **'Set status'**
+  String get markupsSetStatus;
+
+  /// Markups list: button that saves the list as a CSV file for a spreadsheet.
+  ///
+  /// In en, this message translates to:
+  /// **'Export CSV'**
+  String get markupsExport;
+
+  /// Markups list export menu: save only the rows the search and filters show.
+  ///
+  /// In en, this message translates to:
+  /// **'Shown markups ({count})'**
+  String markupsExportShown(int count);
+
+  /// Markups list export menu: save every markup in the document.
+  ///
+  /// In en, this message translates to:
+  /// **'All markups ({count})'**
+  String markupsExportAll(int count);
+
   /// Title of the hand-drawn signature pad dialog.
   ///
   /// In en, this message translates to:

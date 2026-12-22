@@ -1395,6 +1395,9 @@ class AppLocalizationsNl extends AppLocalizations {
   String get fileTypeFormData => 'Formuliergegevens (FDF, XFDF, XDP)';
 
   @override
+  String get fileTypeCsv => 'CSV-spreadsheets';
+
+  @override
   String get fileTypeXdp => 'XDP-formulierpakketten';
 
   @override
@@ -1420,6 +1423,10 @@ class AppLocalizationsNl extends AppLocalizations {
 
   @override
   String get paletteTermsAddText => 'tekst toevoegen;tekst typen;tekstvak';
+
+  @override
+  String get paletteTermsMarkupsList =>
+      'opmerkingen;beoordeling;register;tabel;filter;CSV exporteren;spreadsheet;Excel';
 
   @override
   String get paletteTermsSignature =>

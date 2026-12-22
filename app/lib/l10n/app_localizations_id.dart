@@ -1384,6 +1384,9 @@ class AppLocalizationsId extends AppLocalizations {
   String get fileTypeFormData => 'Data formulir (FDF, XFDF, XDP)';
 
   @override
+  String get fileTypeCsv => 'Spreadsheet CSV';
+
+  @override
   String get fileTypeXdp => 'Paket formulir XDP';
 
   @override
@@ -1409,6 +1412,10 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get paletteTermsAddText => 'tambah teks;ketik teks;kotak teks';
+
+  @override
+  String get paletteTermsMarkupsList =>
+      'komentar;tinjauan;daftar;tabel;filter;ekspor CSV;spreadsheet;Excel';
 
   @override
   String get paletteTermsSignature =>

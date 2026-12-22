@@ -1347,6 +1347,87 @@ class DartPdfEditorLocalizationsPl extends DartPdfEditorLocalizations {
   String get sidebarWriteReplyHint => 'Napisz odpowiedź…';
 
   @override
+  String get markupsTitle => 'Lista znaczników';
+
+  @override
+  String get markupsSearchHint => 'Szukaj znaczników';
+
+  @override
+  String get markupsEmpty => 'Nie ma jeszcze znaczników';
+
+  @override
+  String get markupsNoMatches => 'Brak pasujących znaczników';
+
+  @override
+  String markupsCount(int shown, int total) {
+    return '$shown z $total';
+  }
+
+  @override
+  String get markupsReading => 'Odczytywanie znaczników…';
+
+  @override
+  String get markupsSubject => 'Temat';
+
+  @override
+  String get markupsPageLabel => 'Etykieta strony';
+
+  @override
+  String get markupsComment => 'Komentarz';
+
+  @override
+  String get markupsStatus => 'Status';
+
+  @override
+  String get markupsMeasurement => 'Pomiar';
+
+  @override
+  String get markupsReplies => 'Odpowiedzi';
+
+  @override
+  String get markupsLocked => 'Zablokowane';
+
+  @override
+  String get markupsCreated => 'Utworzono';
+
+  @override
+  String get markupsModified => 'Zmieniono';
+
+  @override
+  String get markupsValue => 'Wartość';
+
+  @override
+  String get markupsUnit => 'Jednostka';
+
+  @override
+  String get markupsCurrentPage => 'Bieżąca strona';
+
+  @override
+  String get markupsSort => 'Sortuj';
+
+  @override
+  String get markupsSortAscending => 'Rosnąco';
+
+  @override
+  String get markupsSortDescending => 'Malejąco';
+
+  @override
+  String get markupsSetStatus => 'Ustaw status';
+
+  @override
+  String get markupsExport => 'Eksportuj CSV';
+
+  @override
+  String markupsExportShown(int count) {
+    return 'Wyświetlane znaczniki ($count)';
+  }
+
+  @override
+  String markupsExportAll(int count) {
+    return 'Wszystkie znaczniki ($count)';
+  }
+
+  @override
   String get sigTitle => 'Podpis';
 
   @override

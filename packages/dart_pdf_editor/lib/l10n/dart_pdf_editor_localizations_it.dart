@@ -1330,6 +1330,87 @@ class DartPdfEditorLocalizationsIt extends DartPdfEditorLocalizations {
   String get sidebarWriteReplyHint => 'Scrivi una risposta…';
 
   @override
+  String get markupsTitle => 'Elenco markup';
+
+  @override
+  String get markupsSearchHint => 'Cerca markup';
+
+  @override
+  String get markupsEmpty => 'Ancora nessun markup';
+
+  @override
+  String get markupsNoMatches => 'Nessun markup corrispondente';
+
+  @override
+  String markupsCount(int shown, int total) {
+    return '$shown di $total';
+  }
+
+  @override
+  String get markupsReading => 'Lettura dei markup…';
+
+  @override
+  String get markupsSubject => 'Oggetto';
+
+  @override
+  String get markupsPageLabel => 'Etichetta pagina';
+
+  @override
+  String get markupsComment => 'Commento';
+
+  @override
+  String get markupsStatus => 'Stato';
+
+  @override
+  String get markupsMeasurement => 'Misura';
+
+  @override
+  String get markupsReplies => 'Risposte';
+
+  @override
+  String get markupsLocked => 'Bloccato';
+
+  @override
+  String get markupsCreated => 'Creazione';
+
+  @override
+  String get markupsModified => 'Modifica';
+
+  @override
+  String get markupsValue => 'Valore';
+
+  @override
+  String get markupsUnit => 'Unità';
+
+  @override
+  String get markupsCurrentPage => 'Pagina corrente';
+
+  @override
+  String get markupsSort => 'Ordina';
+
+  @override
+  String get markupsSortAscending => 'Crescente';
+
+  @override
+  String get markupsSortDescending => 'Decrescente';
+
+  @override
+  String get markupsSetStatus => 'Imposta stato';
+
+  @override
+  String get markupsExport => 'Esporta CSV';
+
+  @override
+  String markupsExportShown(int count) {
+    return 'Markup visualizzati ($count)';
+  }
+
+  @override
+  String markupsExportAll(int count) {
+    return 'Tutti i markup ($count)';
+  }
+
+  @override
   String get sigTitle => 'Firma';
 
   @override

@@ -1379,6 +1379,9 @@ class AppLocalizationsTr extends AppLocalizations {
   String get fileTypeFormData => 'Form verileri (FDF, XFDF, XDP)';
 
   @override
+  String get fileTypeCsv => 'CSV e-tabloları';
+
+  @override
   String get fileTypeXdp => 'XDP form paketleri';
 
   @override
@@ -1404,6 +1407,10 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get paletteTermsAddText => 'metin ekle;metin yaz;metin kutusu';
+
+  @override
+  String get paletteTermsMarkupsList =>
+      'yorumlar;inceleme;kayıt;tablo;filtre;CSV dışa aktar;e-tablo;Excel';
 
   @override
   String get paletteTermsSignature => 'imzala;imza çiz;el yazısı imza';

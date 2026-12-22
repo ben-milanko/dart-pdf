@@ -1328,6 +1328,87 @@ class DartPdfEditorLocalizationsCkb extends DartPdfEditorLocalizations {
   String get sidebarWriteReplyHint => 'وەڵامێک بنووسە…';
 
   @override
+  String get markupsTitle => 'لیستی نیشانەکان';
+
+  @override
+  String get markupsSearchHint => 'گەڕان لە نیشانەکان';
+
+  @override
+  String get markupsEmpty => 'هێشتا هیچ نیشانەیەک نییە';
+
+  @override
+  String get markupsNoMatches => 'هیچ نیشانەیەکی هاوتا نییە';
+
+  @override
+  String markupsCount(int shown, int total) {
+    return '$shown لە $total';
+  }
+
+  @override
+  String get markupsReading => 'نیشانەکان دەخوێنرێنەوە…';
+
+  @override
+  String get markupsSubject => 'بابەت';
+
+  @override
+  String get markupsPageLabel => 'ناوی پەڕە';
+
+  @override
+  String get markupsComment => 'لێدوان';
+
+  @override
+  String get markupsStatus => 'دۆخ';
+
+  @override
+  String get markupsMeasurement => 'پێوانە';
+
+  @override
+  String get markupsReplies => 'وەڵامەکان';
+
+  @override
+  String get markupsLocked => 'قفڵکراو';
+
+  @override
+  String get markupsCreated => 'دروستکراوە';
+
+  @override
+  String get markupsModified => 'دەستکاریکراوە';
+
+  @override
+  String get markupsValue => 'نرخ';
+
+  @override
+  String get markupsUnit => 'یەکە';
+
+  @override
+  String get markupsCurrentPage => 'پەڕەی ئێستا';
+
+  @override
+  String get markupsSort => 'ڕیزکردن';
+
+  @override
+  String get markupsSortAscending => 'بەرەو سەرەوە';
+
+  @override
+  String get markupsSortDescending => 'بەرەو خوارەوە';
+
+  @override
+  String get markupsSetStatus => 'دیاریکردنی دۆخ';
+
+  @override
+  String get markupsExport => 'هەناردنی CSV';
+
+  @override
+  String markupsExportShown(int count) {
+    return 'نیشانە پیشاندراوەکان ($count)';
+  }
+
+  @override
+  String markupsExportAll(int count) {
+    return 'هەموو نیشانەکان ($count)';
+  }
+
+  @override
   String get sigTitle => 'واژوو';
 
   @override

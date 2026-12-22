@@ -1340,6 +1340,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get fileTypeFormData => '表单数据（FDF、XFDF、XDP）';
 
   @override
+  String get fileTypeCsv => 'CSV 电子表格';
+
+  @override
   String get fileTypeXdp => 'XDP 表单包';
 
   @override
@@ -1363,6 +1366,9 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get paletteTermsAddText => '添加文本;输入文字;文本框';
+
+  @override
+  String get paletteTermsMarkupsList => '评论;审阅;登记表;表格;筛选;导出 CSV;电子表格;Excel';
 
   @override
   String get paletteTermsSignature => '签名;绘制签名;手写签名';
@@ -2741,6 +2747,9 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get fileTypeFormData => '表單資料（FDF、XFDF、XDP）';
 
   @override
+  String get fileTypeCsv => 'CSV 試算表';
+
+  @override
   String get fileTypeXdp => 'XDP 表單套件';
 
   @override
@@ -2764,6 +2773,9 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get paletteTermsAddText => '新增文字;輸入文字;文字方塊';
+
+  @override
+  String get paletteTermsMarkupsList => '評論;審閱;登記表;表格;篩選;匯出 CSV;試算表;Excel';
 
   @override
   String get paletteTermsSignature => '簽名;繪製簽名;手寫簽名';

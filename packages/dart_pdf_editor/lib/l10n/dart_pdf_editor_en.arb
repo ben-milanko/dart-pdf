@@ -1729,6 +1729,124 @@
   "@sidebarWriteReplyHint": {
     "description": "Placeholder text in the inline reply text field."
   },
+  "markupsTitle": "Markups list",
+  "@markupsTitle": {
+    "description": "Name of the markups list: a sortable, filterable table of every markup in the document, docked under the page. Must read differently from shellPanelAnnotations, the sidebar beside it."
+  },
+  "markupsSearchHint": "Search markups",
+  "@markupsSearchHint": {
+    "description": "Hint in the markups list search field."
+  },
+  "markupsEmpty": "No markups yet",
+  "@markupsEmpty": {
+    "description": "Markups list: shown when the document has no markups."
+  },
+  "markupsNoMatches": "No markups match",
+  "@markupsNoMatches": {
+    "description": "Markups list: shown when the search and filters leave nothing."
+  },
+  "markupsCount": "{shown} of {total}",
+  "@markupsCount": {
+    "description": "Markups list: how many markups the search and filters leave, of all in the document, e.g. \"12 of 48\".",
+    "placeholders": {
+      "shown": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "markupsReading": "Reading markups…",
+  "@markupsReading": {
+    "description": "Markups list: shown while a large document is being read."
+  },
+  "markupsSubject": "Subject",
+  "@markupsSubject": {
+    "description": "Markups list column: the markup's subject, a short heading."
+  },
+  "markupsPageLabel": "Page label",
+  "@markupsPageLabel": {
+    "description": "Markups list column: the page's own label, such as a drawing number, beside its page number."
+  },
+  "markupsComment": "Comment",
+  "@markupsComment": {
+    "description": "Markups list column: the markup's text."
+  },
+  "markupsStatus": "Status",
+  "@markupsStatus": {
+    "description": "Markups list column and filter: the review status (Accepted, Rejected...)."
+  },
+  "markupsMeasurement": "Measurement",
+  "@markupsMeasurement": {
+    "description": "Markups list column: the measured length, area or count."
+  },
+  "markupsReplies": "Replies",
+  "@markupsReplies": {
+    "description": "Markups list column: how many replies the markup has."
+  },
+  "markupsLocked": "Locked",
+  "@markupsLocked": {
+    "description": "Markups list column: whether the markup is locked."
+  },
+  "markupsCreated": "Created",
+  "@markupsCreated": {
+    "description": "Markups list column: when the markup was created."
+  },
+  "markupsModified": "Modified",
+  "@markupsModified": {
+    "description": "Markups list column: when the markup was last changed."
+  },
+  "markupsValue": "Value",
+  "@markupsValue": {
+    "description": "CSV heading: the measurement's number on its own."
+  },
+  "markupsUnit": "Unit",
+  "@markupsUnit": {
+    "description": "CSV heading: the measurement's unit on its own."
+  },
+  "markupsCurrentPage": "Current page",
+  "@markupsCurrentPage": {
+    "description": "Markups list page filter: only the page being viewed."
+  },
+  "markupsSort": "Sort",
+  "@markupsSort": {
+    "description": "Markups list: button that opens the sort menu on small screens."
+  },
+  "markupsSortAscending": "Ascending",
+  "@markupsSortAscending": {
+    "description": "Markups list sort order: smallest, earliest or A first. Also read by screen readers on a column heading."
+  },
+  "markupsSortDescending": "Descending",
+  "@markupsSortDescending": {
+    "description": "Markups list sort order: largest, latest or Z first. Also read by screen readers on a column heading."
+  },
+  "markupsSetStatus": "Set status",
+  "@markupsSetStatus": {
+    "description": "Markups list: tooltip on a status, which opens a menu to change it."
+  },
+  "markupsExport": "Export CSV",
+  "@markupsExport": {
+    "description": "Markups list: button that saves the list as a CSV file for a spreadsheet."
+  },
+  "markupsExportShown": "Shown markups ({count})",
+  "@markupsExportShown": {
+    "description": "Markups list export menu: save only the rows the search and filters show.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "markupsExportAll": "All markups ({count})",
+  "@markupsExportAll": {
+    "description": "Markups list export menu: save every markup in the document.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "sigTitle": "Signature",
   "@sigTitle": {
     "description": "Title of the hand-drawn signature pad dialog."
