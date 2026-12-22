@@ -67,15 +67,23 @@
     <!-- English marketing screenshots committed under doc/marketing/app/macos/
          on the main branch; served over HTTPS via raw.githubusercontent.com. -->
     <screenshot type="default">
-      <image>https://raw.githubusercontent.com/ben-milanko/dart-pdf/main/doc/marketing/app/macos/01-welcome.png</image>
-      <caption>Open a recent document or start a new one</caption>
+      <image>https://raw.githubusercontent.com/ben-milanko/dart-pdf/main/doc/marketing/app/macos/03-sign.png</image>
+      <caption>Draw a signature and place it on the line</caption>
     </screenshot>
     <screenshot>
-      <image>https://raw.githubusercontent.com/ben-milanko/dart-pdf/main/doc/marketing/app/macos/02-editor.png</image>
-      <caption>Annotate, edit, and fill in a PDF</caption>
+      <image>https://raw.githubusercontent.com/ben-milanko/dart-pdf/main/doc/marketing/app/macos/04-fill.png</image>
+      <caption>Fill in a form</caption>
     </screenshot>
     <screenshot>
-      <image>https://raw.githubusercontent.com/ben-milanko/dart-pdf/main/doc/marketing/app/macos/03-dark.png</image>
+      <image>https://raw.githubusercontent.com/ben-milanko/dart-pdf/main/doc/marketing/app/macos/05-redact.png</image>
+      <caption>Redact text so it is removed from the file</caption>
+    </screenshot>
+    <screenshot>
+      <image>https://raw.githubusercontent.com/ben-milanko/dart-pdf/main/doc/marketing/app/macos/06-merge.png</image>
+      <caption>Merge files and arrange pages</caption>
+    </screenshot>
+    <screenshot>
+      <image>https://raw.githubusercontent.com/ben-milanko/dart-pdf/main/doc/marketing/app/macos/08-dark.png</image>
       <caption>Light and dark themes</caption>
     </screenshot>
     <screenshot>
