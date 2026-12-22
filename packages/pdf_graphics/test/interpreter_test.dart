@@ -1932,6 +1932,34 @@ void main() {
       );
     });
 
+    test('drawPageOperationsAsync asks pause at each interval', () async {
+      final doc = PdfDocument.open(heavyPdf());
+      final page = doc.page(0);
+      final ops = ContentStreamParser.parse(page.contentBytes());
+      final whole = RecordingDevice();
+      PdfInterpreter(cos: doc.cos, device: whole).drawPageOperations(page, ops);
+
+      var asked = 0;
+      final token = PdfCancellationToken();
+      final paced = RecordingDevice();
+      await PdfInterpreter(cos: doc.cos, device: paced, cancellation: token)
+          .drawPageOperationsAsync(page, ops,
+              yieldInterval: 32,
+              pause: () => (asked++).isEven ? null : Future<void>.value());
+      expect(asked, ops.length ~/ 32);
+      expect(paced.calls, whole.calls);
+
+      await expectLater(
+        PdfInterpreter(
+                cos: doc.cos, device: RecordingDevice(), cancellation: token)
+            .drawPageOperationsAsync(page, ops, yieldInterval: 32, pause: () {
+          token.cancelled = true;
+          return null;
+        }),
+        throwsA(isA<PdfCancelledException>()),
+      );
+    });
+
     test('drawPageContent streams the same device calls as a parsed list', () {
       final bytes = heavyPdf();
       final doc = PdfDocument.open(bytes);

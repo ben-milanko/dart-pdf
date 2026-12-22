@@ -707,9 +707,14 @@ class PdfInterpreter {
   /// micro-yields that let the port listener run. [yieldInterval] lets a
   /// backend balance cancellation latency against its event-loop cost; browser
   /// timers are substantially more expensive than native isolate yields.
+  ///
+  /// [pause] replaces the unconditional yield: it is asked at every
+  /// [yieldInterval] and returns null to carry straight on, so a caller on the
+  /// UI thread can pause by elapsed time rather than by operator count.
   Future<void> drawPageOperationsAsync(
       PdfPage page, List<ContentOperation> operations,
-      {int yieldInterval = _yieldInterval}) async {
+      {int yieldInterval = _yieldInterval,
+      Future<void>? Function()? pause}) async {
     if (yieldInterval <= 0) {
       throw ArgumentError.value(yieldInterval, 'yieldInterval', 'must be > 0');
     }
@@ -720,7 +725,7 @@ class PdfInterpreter {
     _beginOverprint(page);
     device.save();
     try {
-      await _runAsync(operations, page.resources, 0, yieldInterval);
+      await _runAsync(operations, page.resources, 0, yieldInterval, pause);
       final mask = _state.softMask;
       if (mask != null) _finalizeSoftMask(mask);
     } finally {
@@ -1607,12 +1612,12 @@ class PdfInterpreter {
   }
 
   Future<void> _runAsync(List<ContentOperation> ops, CosDictionary resources,
-      int formDepth, int yieldInterval) async {
+      int formDepth, int yieldInterval, Future<void>? Function()? pause) async {
     final previousDepth = _currentFormDepth;
     final previousVisibilityDepth = _visibilityStack.length;
     _currentFormDepth = formDepth;
     try {
-      await _runOpsAsync(ops, resources, formDepth, yieldInterval);
+      await _runOpsAsync(ops, resources, formDepth, yieldInterval, pause);
     } finally {
       _flushHairlines();
       _unwindVisibility(previousVisibilityDepth);
@@ -1624,12 +1629,14 @@ class PdfInterpreter {
   }
 
   Future<void> _runOpsAsync(List<ContentOperation> ops, CosDictionary resources,
-      int formDepth, int yieldInterval) async {
+      int formDepth, int yieldInterval, Future<void>? Function()? pause) async {
     final token = cancellation;
     var opCount = 0;
     for (final op in ops) {
       if (++opCount % yieldInterval == 0) {
-        await Future<void>.delayed(Duration.zero);
+        final wait =
+            pause == null ? Future<void>.delayed(Duration.zero) : pause();
+        if (wait != null) await wait;
         if (token != null && token.cancelled) {
           throw const PdfCancelledException();
         }

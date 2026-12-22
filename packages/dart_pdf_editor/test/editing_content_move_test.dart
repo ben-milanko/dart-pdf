@@ -518,6 +518,78 @@ void main() {
       await tester.pumpAndSettle(const Duration(milliseconds: 300));
     });
 
+    group('while the pair is still being prepared', () {
+      setUp(() => PdfPageRenderer.debugPacedSlice = Duration.zero);
+      tearDown(() =>
+          PdfPageRenderer.debugPacedSlice = const Duration(milliseconds: 30));
+
+      Future<PdfEditingController> selectUnprepared(WidgetTester tester) async {
+        // enough operators that the walk pauses several times
+        final editing = await pumpEditor(tester,
+            bytes: buildParagraphPdf([
+              mixedContent,
+              for (var i = 0; i < 20; i++) '${72 + i} 300 1 40 re f',
+              '',
+            ].join('\n')));
+        editing.tool = PdfEditTool.content;
+        await tester.pump();
+        expect(editing.selectElementAt(0, 140, 620), isTrue);
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 50));
+        return editing;
+      }
+
+      testWidgets('rebuilds do not start it over', (tester) async {
+        await selectUnprepared(tester);
+        final before = overlayPainter(tester).elementClean;
+        expect(before, isNull);
+        for (var i = 0; i < 200; i++) {
+          // real time for the pauses, and a rebuild between each
+          await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+          tester.element(find.byType(EditingPageOverlay)).markNeedsBuild();
+          await tester.pump();
+        }
+        final from = view(140, 620);
+        final gesture = await tester.startGesture(from);
+        await gesture.moveTo(from + const Offset(10, 10));
+        await gesture.moveTo(from + const Offset(40, 25));
+        await tester.pump();
+        expect(overlayPainter(tester).elementClean, isA<ui.Picture>());
+        await gesture.up();
+        await tester.pumpAndSettle(const Duration(milliseconds: 300));
+      });
+
+      testWidgets('a flick commits, and is covered once the pair lands',
+          (tester) async {
+        final editing = await selectUnprepared(tester);
+        final revision = editing.revisionId;
+        final from = view(140, 620);
+        final gesture = await tester.startGesture(from);
+        await gesture.moveTo(from + const Offset(10, 10));
+        await gesture.moveTo(from + const Offset(40, 25));
+        await tester.pump();
+        expect(overlayPainter(tester).elementOnly, isNull);
+        await gesture.up();
+        await tester.pump();
+        expect(editing.revisionId, isNot(revision));
+        expect(overlayPainter(tester).elementClean, isNull);
+
+        // real time for the pauses but no frame, so the new raster cannot
+        // win the race
+        for (var i = 0; i < 100; i++) {
+          await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+          await tester.idle();
+        }
+        await tester.pump();
+        final held = overlayPainter(tester);
+        expect(held.elementClean, isA<ui.Picture>());
+        expect(held.elementOnly, isA<ui.Picture>());
+        expect(held.elementLiftSettled, isTrue);
+        expect(held.elementLiftOffset, const Offset(40, 25));
+        await tester.pumpAndSettle(const Duration(milliseconds: 300));
+      });
+    });
+
     testWidgets('dropping content on another page re-homes it there',
         (tester) async {
       final editing = await pumpEditor(

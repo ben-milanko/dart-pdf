@@ -1396,6 +1396,7 @@ class _PerfHarnessAppState extends State<_PerfHarnessApp> {
     final mode = _q['mode'] ?? 'mixed';
     await _awaitRaster(page, Stopwatch()..start(), 30000);
     await Future<void>.delayed(Duration(milliseconds: gap));
+    if (mode == 'grab') return _driveGrab(page, ops, gap);
     final sync = <String, List<double>>{'content': [], 'annot': []};
     final ready = <String, List<double>>{'content': [], 'annot': []};
     for (var i = 0; i < ops; i++) {
@@ -1472,6 +1473,54 @@ class _PerfHarnessAppState extends State<_PerfHarnessApp> {
       ...ready['content']!
     ].map((v) => v.toStringAsFixed(1)).join(',')}');
     await Future<void>.delayed(const Duration(milliseconds: 500));
+  }
+
+  /// `mode=grab`: select [ops] different page elements with the content tool,
+  /// which prepares the pictures a drag floats. Nothing is moved. What the
+  /// reader feels is how long the page stops responding after the click.
+  Future<void> _driveGrab(int page, int ops, int gap) async {
+    final editing = _editing!..tool = PdfEditTool.content;
+    await SchedulerBinding.instance.endOfFrame;
+    final longest = <double>[];
+    final blocked = <double>[];
+    for (var i = 0; i < ops; i++) {
+      var worst = 0.0, total = 0.0;
+      var running = true;
+      final gapClock = Stopwatch()..start();
+      void tick() {
+        final ms = gapClock.elapsedMicroseconds / 1000.0;
+        gapClock.reset();
+        worst = math.max(worst, ms);
+        if (ms > 50) total += ms;
+        if (running) Timer(const Duration(milliseconds: 1), tick);
+      }
+
+      tick();
+      final all = editing.elementsOn(page).elements;
+      final at = all
+          .skip((all.length * (i + 1)) ~/ (ops + 1))
+          .firstWhere((e) => e.bounds != null)
+          .bounds!;
+      final hit = editing.selectElementAt(
+          page, (at.left + at.right) / 2, (at.bottom + at.top) / 2);
+      await Future<void>.delayed(Duration(milliseconds: gap));
+      running = false;
+      longest.add(worst);
+      blocked.add(total);
+      _record('[perf] HARNESS GRAB i=$i hit=$hit elements=${all.length} '
+          'longest=${worst.toStringAsFixed(1)} '
+          'blocked=${total.toStringAsFixed(1)}');
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+    }
+    // The first click also indexes the page; the rest only prepare the drag.
+    _metric('grabFirstLongestMs', longest.first);
+    _metric('grabFirstBlockedMs', blocked.first);
+    final rest = longest.skip(1).toList()..sort();
+    final restBlocked = blocked.skip(1).toList()..sort();
+    if (rest.isNotEmpty) {
+      _metric('grabLongestMsMedian', rest[rest.length ~/ 2]);
+      _metric('grabBlockedMsMedian', restBlocked[restBlocked.length ~/ 2]);
+    }
   }
 
   /// Bytes `performance.measureUserAgentSpecificMemory()` attributes to
