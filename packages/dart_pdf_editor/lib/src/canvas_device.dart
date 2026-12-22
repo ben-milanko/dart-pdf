@@ -12,6 +12,8 @@ import 'canvas_path_cache.dart';
 import 'font_substitution.dart';
 import 'image_decoder.dart';
 import 'perf_log.dart';
+import 'region_replay_index.dart' show pdfRenderPathBounds;
+import 'tiled_cell_merge.dart';
 import 'vertex_indices.dart';
 
 const _redToAlpha = <double>[
@@ -519,6 +521,7 @@ class CanvasPdfDevice
       }
       return;
     }
+    if (_drawMergedTiledCell(command)) return;
     // The retained transcript replays this same command object every frame
     // (and at every zoom bucket), so the sub-picture is cached against the
     // command's identity: recorded once for its lifetime, GC'd with it.
@@ -536,12 +539,120 @@ class CanvasPdfDevice
       picture = recorder.endRecording();
       _tiledCellPictures[command.cellCommands] = picture;
     }
+    final visible = _tileCullWindow(command);
     for (var t = 0; t < command.originsX.length; t++) {
+      if (visible != null &&
+          !visible.contains(command.originsX[t], command.originsY[t])) {
+        continue;
+      }
       canvas.save();
       canvas.translate(command.originsX[t], command.originsY[t]);
       canvas.drawPicture(picture);
       canvas.restore();
     }
+  }
+
+  /// Kill switch for [_drawMergedTiledCell]: off, every cell is stamped repeat
+  /// by repeat.
+  @visibleForTesting
+  static bool debugMergeTiledCells = true;
+
+  /// Repeats below which merging cannot win back its setup.
+  static const _minMergedTiles = 8;
+
+  /// Path verbs per merged draw. One path for a whole region would make the
+  /// rasterizer sort every edge of it together.
+  static const _maxMergedVerbs = 4096;
+
+  /// Draws a simple vector cell - a hatch, dots, bricks - with one engine call
+  /// per paint command for the whole grid, instead of five per repeat. See
+  /// [mergeTiledCell] for when that is the same picture. False when it is not,
+  /// having drawn nothing.
+  bool _drawMergedTiledCell(PdfDrawTiledCellCommand command) {
+    final count = command.originsX.length;
+    if (!debugMergeTiledCells || count < _minMergedTiles) return false;
+    final cell = mergeTiledCell(
+      command,
+      paintedWidth: strokeWidthFor,
+      needsFloor: (fill) =>
+          pixelRatio > 0 &&
+          fill.alpha >= 1 &&
+          pdfThinRectFill(
+                  fill.path, pdfThinRectFillMaxThickness / pixelRatio) !=
+              null,
+    );
+    if (cell == null) return false;
+
+    var originsX = command.originsX, originsY = command.originsY;
+    final visible = _tileCullWindow(command);
+    if (visible != null) {
+      final xs = <double>[], ys = <double>[];
+      for (var t = 0; t < count; t++) {
+        if (!visible.contains(originsX[t], originsY[t])) continue;
+        xs.add(originsX[t]);
+        ys.add(originsY[t]);
+      }
+      originsX = Float64List.fromList(xs);
+      originsY = Float64List.fromList(ys);
+    }
+    final tiles = originsX.length;
+    if (tiles == 0) return true;
+
+    for (final layer in cell.layers) {
+      final stroke = layer.strokeStyle;
+      final paint = stroke == null
+          ? _solidFillPaint(layer.color, layer.alpha)
+          : _solidStrokePaint(layer.color, stroke, layer.alpha);
+      final segments = layer.segments;
+      if (segments != null) {
+        _drawHairlinePairs(
+            repeatHairlines(segments, command, cell.columns), paint);
+        continue;
+      }
+      final unit = layer.path!;
+      final perDraw = math.max(1, _maxMergedVerbs ~/ math.max(1, layer.verbs));
+      for (var start = 0; start < tiles; start += perDraw) {
+        final end = math.min(tiles, start + perDraw);
+        final merged = ui.Path()..fillType = unit.fillType;
+        for (var t = start; t < end; t++) {
+          merged.addPath(unit, Offset(originsX[t], originsY[t]));
+        }
+        canvas.drawPath(merged, paint);
+      }
+    }
+    return true;
+  }
+
+  /// Draws `PointMode.lines` pairs. As in [strokePath]: one drawRawPoints on
+  /// Skia and the web, paths on Impeller, whose points geometry is far slower.
+  void _drawHairlinePairs(Float32List points, Paint paint) {
+    if (kIsWeb || !ui.ImageFilter.isShaderFilterSupported) {
+      canvas.drawRawPoints(ui.PointMode.lines, points, paint);
+      return;
+    }
+    for (var i = 0; i < points.length;) {
+      final end = math.min(points.length, i + _maxMergedVerbs * 2);
+      final lines = ui.Path();
+      for (; i < end; i += 4) {
+        lines
+          ..moveTo(points[i], points[i + 1])
+          ..lineTo(points[i + 2], points[i + 3]);
+      }
+      canvas.drawPath(lines, paint);
+    }
+  }
+
+  /// The origins whose repeat can reach [cullBounds], or null when there is
+  /// nothing to cull by - no region, or a cell with no /BBox clip up front to
+  /// bound what it paints.
+  PdfRect? _tileCullWindow(PdfDrawTiledCellCommand command) {
+    final cull = cullBounds;
+    if (cull == null || command.originsX.length < 2) return null;
+    final clip = tiledCellClip(command.cellCommands);
+    final box = clip == null ? null : pdfRenderPathBounds(clip.path);
+    if (box == null) return null;
+    return PdfRect(cull.left - box.right, cull.bottom - box.top,
+        cull.right - box.left, cull.top - box.bottom);
   }
 
   /// Cell sub-pictures keyed by the *cell command list* (not the command):

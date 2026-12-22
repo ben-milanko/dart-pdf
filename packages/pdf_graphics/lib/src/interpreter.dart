@@ -4159,6 +4159,20 @@ class PdfInterpreter {
     }
   }
 
+  /// Most repeats of a tiling cell one fill may paint: a short line-work cell
+  /// handed whole to a [PdfTiledCellSink], and anything else. Past it the fill
+  /// is skipped.
+  static const _maxLineWorkTiles = 65536;
+  static const _maxExpandedTiles = 4096;
+
+  /// Whether a tiling cell is a few paths and nothing else - a hatch.
+  static bool _isLineWorkCell(List<ContentOperation> ops) =>
+      ops.length <= 64 &&
+      !ops.any((op) => switch (op.operator) {
+            'Do' || 'sh' || 'Tj' || 'TJ' || "'" || '"' || 'BI' || 'EI' => true,
+            _ => false,
+          });
+
   /// Runs a tiling pattern's cell content once per tile across the fill
   /// area, clipped to the fill path (§8.7.3).
   void _fillWithTilingPattern(
@@ -4223,7 +4237,13 @@ class PdfInterpreter {
     final i1 = ((maxX - bbox[0]) / xStep).ceil();
     final j0 = ((minY - bbox[1]) / yStep).floor() - 1;
     final j1 = ((maxY - bbox[1]) / yStep).ceil();
-    const maxTiles = 4096;
+    // A device that takes a line-work cell whole pays per repeat only for its
+    // origin, so a fine hatch over a site plan - hundreds of repeats each way
+    // - stays affordable. Text and images are listed once per repeat by
+    // extraction, and other devices run the cell's paint once per tile.
+    final maxTiles = device is PdfTiledCellSink && _isLineWorkCell(ops)
+        ? _maxLineWorkTiles
+        : _maxExpandedTiles;
     if ((i1 - i0 + 1) * (j1 - j0 + 1) > maxTiles) return;
 
     device.save();
