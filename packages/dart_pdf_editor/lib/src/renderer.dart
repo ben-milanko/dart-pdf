@@ -1,9 +1,7 @@
-import 'dart:async' show Zone;
 import 'dart:math' as math;
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
-import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:flutter/painting.dart';
 import 'package:pdf_cos/pdf_cos.dart' show CosInteger;
 import 'package:pdf_document/pdf_document.dart';
@@ -15,6 +13,7 @@ import 'image_decoder.dart';
 import 'page_geometry.dart';
 import 'render_worker.dart';
 import 'strips/strip_device.dart';
+import 'ui_pause.dart';
 
 /// Which device family [PdfPageRenderer.renderImageWithPlan] paints with.
 enum PdfRenderDeviceMode {
@@ -210,22 +209,6 @@ class PdfPageRenderer {
   /// Operators between checks of the clock in a paced render.
   static const int _pacedCheckInterval = 32;
 
-  /// How long one slice of a paced render may hold the UI thread.
-  @visibleForTesting
-  static Duration debugPacedSlice = const Duration(milliseconds: 30);
-
-  static Future<void>? Function() _uiPause() {
-    final clock = Stopwatch()..start();
-    return () {
-      if (clock.elapsed < debugPacedSlice) return null;
-      // In the root zone, so that a widget test which leaves mid-render is not
-      // left with a pending fake timer.
-      return Zone.root
-          .run(() => Future<void>.delayed(Duration.zero))
-          .then((_) => clock.reset());
-    };
-  }
-
   /// Renders [page] using a pre-computed display [plan].
   ///
   /// [maxImagePixelRatio] (screen px per page point) caps each image decode to
@@ -247,7 +230,7 @@ class PdfPageRenderer {
       List<ContentOperation>? operations,
       PdfCancellationToken? pacedUntil}) async {
     final cos = page.document.cos;
-    final pause = pacedUntil == null ? null : _uiPause();
+    final pause = pacedUntil == null ? null : PdfUiPause().call;
 
     // Parsing the content stream (and decompressing it) dominates rendering on
     // graphics-rich pages, and the page is interpreted twice here - once to

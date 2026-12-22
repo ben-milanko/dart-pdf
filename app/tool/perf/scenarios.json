@@ -97,6 +97,18 @@
       "params": { "ops": 4, "gap": 4000, "mode": "grab" },
       "note": "Select four drawing elements in turn with the content tool on a dense vector sheet; nothing is moved. grabLongestMsMedian is the longest time the UI thread stops answering while the drag's page pictures are prepared, grabBlockedMsMedian the sum of stops over 50 ms."
     },
+    "compare-plan": {
+      "kind": "compare",
+      "pdf": "test_corpora/dartpdf/plan-set-16p.pdf",
+      "params": { "gap": 6000 },
+      "note": "Opens two versions of a drawing set side by side (one label moved on each of the first two pages). compareListMs is the wait for the change list, compareLongestStopMs the longest time the UI thread stops answering."
+    },
+    "compare-overlay": {
+      "kind": "compare",
+      "pdf": "test_corpora/dartpdf/plan-set-16p.pdf",
+      "params": { "gap": 6000, "mode": "overlay" },
+      "note": "The same comparison opened in overlay mode; compareOverlayMs is the wait for the first page's difference picture."
+    },
     "hover-ink": {
    "kind": "hover",
    "pdf": "test_corpora/dartpdf/plan-set-16p.pdf",

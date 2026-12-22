@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:dart_pdf_editor/dart_pdf_editor.dart';
 import 'package:dart_pdf_editor/src/editing/editing_overlay.dart';
+import 'package:dart_pdf_editor/src/ui_pause.dart';
 import 'dart:ui' as ui;
 
 import 'package:flutter/gestures.dart' show PointerDeviceKind;
@@ -519,9 +520,8 @@ void main() {
     });
 
     group('while the pair is still being prepared', () {
-      setUp(() => PdfPageRenderer.debugPacedSlice = Duration.zero);
-      tearDown(() =>
-          PdfPageRenderer.debugPacedSlice = const Duration(milliseconds: 30));
+      setUp(() => PdfUiPause.debugSlice = Duration.zero);
+      tearDown(() => PdfUiPause.debugSlice = null);
 
       Future<PdfEditingController> selectUnprepared(WidgetTester tester) async {
         // enough operators that the walk pauses several times

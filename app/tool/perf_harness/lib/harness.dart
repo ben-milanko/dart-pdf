@@ -119,7 +119,7 @@ import 'package:dart_pdf_editor/src/editing/editing_overlay.dart';
 // (app depends on pdf_document). The edit scenarios' annotation coords, and
 // editlat's content move.
 import 'package:pdf_document/pdf_document.dart'
-    show PdfContentEditing, PdfElementKind, PdfRect;
+    show PdfEditor, PdfPageElements, PdfContentEditing, PdfElementKind, PdfRect;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:material_ui/material_ui.dart';
@@ -540,6 +540,9 @@ class _PerfHarnessAppState extends State<_PerfHarnessApp> {
   int _sourceSparseBytes = 0;
   bool _showingSparseSource = false;
 
+  /// The view under test in the `compare` scenario.
+  Widget? _comparison;
+
   /// The scenarios that touch the editor mount the editing stack.
   bool get _isEdit =>
       _scenario == 'edit' ||
@@ -606,6 +609,12 @@ class _PerfHarnessAppState extends State<_PerfHarnessApp> {
       final bytes = await _loadPdf(_pdfUrl);
       _metric('openBytesMs', coldOpen.elapsedMicroseconds / 1000.0);
       _record('[perf] HARNESS loaded bytes=${bytes.length}');
+      if (_scenario == 'compare') {
+        _fullyLoaded = true;
+        _fullyLoadedAt = _browserEpochNow();
+        unawaited(_driveCompare(bytes));
+        return;
+      }
       if (_isEdit) {
         // The edit scenarios mount the editing stack: PdfViewer(editing:) owns
         // the revision buffer and re-renders as annotations land. The harness
@@ -1475,6 +1484,95 @@ class _PerfHarnessAppState extends State<_PerfHarnessApp> {
     await Future<void>.delayed(const Duration(milliseconds: 500));
   }
 
+  // ----- compare: two versions of one drawing set in PdfComparisonView -----
+  //
+  // The second version is this file with one page element moved on each of the
+  // first pages. `mode=overlay` waits for the visible page's difference
+  // picture; the default side-by-side mode waits for the change list.
+  Future<void> _driveCompare(Uint8List bytes) async {
+    final editor = PdfEditor(PdfDocument.open(bytes));
+    for (var page = 0; page < math.min(2, editor.document.pageCount); page++) {
+      final elements = PdfPageElements.of(editor.document, page);
+      final text = elements.elements.firstWhere(
+          (e) => e.kind == PdfElementKind.text,
+          orElse: () => elements.elements.first);
+      editor.moveElements(elements, [text.id], dx: 24, dy: 0);
+    }
+    // moving a label leaves the text the same, so take one out as well
+    final last = PdfPageElements.of(editor.document, 0);
+    editor.deleteElements(last, [
+      last.elements
+          .lastWhere((e) => e.kind == PdfElementKind.text,
+              orElse: () => last.elements.last)
+          .id
+    ]);
+    final after = editor.save();
+    // let the preparation above leave the measurement
+    await Future<void>.delayed(const Duration(milliseconds: 500));
+    final overlay = _q['mode'] == 'overlay';
+    var worst = 0.0, blocked = 0.0;
+    var running = true;
+    final gapClock = Stopwatch()..start();
+    void tick() {
+      final ms = gapClock.elapsedMicroseconds / 1000.0;
+      gapClock.reset();
+      worst = math.max(worst, ms);
+      if (ms > 50) blocked += ms;
+      if (running) Timer(const Duration(milliseconds: 1), tick);
+    }
+
+    final clock = Stopwatch()..start();
+    setState(() => _comparison = PdfComparisonView(
+          before: bytes,
+          after: after,
+          initialMode: overlay
+              ? PdfComparisonMode.overlay
+              : PdfComparisonMode.sideBySide,
+        ));
+    tick();
+    bool found(bool Function(Widget) test) {
+      var hit = false;
+      void visit(Element e) {
+        if (hit) return;
+        if (test(e.widget)) {
+          hit = true;
+          return;
+        }
+        e.visitChildren(visit);
+      }
+
+      context.visitChildElements(visit);
+      return hit;
+    }
+
+    final deadline = DateTime.now().add(const Duration(seconds: 90));
+    double? listMs, overlayMs;
+    while (DateTime.now().isBefore(deadline) &&
+        (listMs == null || (overlay && overlayMs == null))) {
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+      if (listMs == null &&
+          found((w) => w.key == const ValueKey('pdf-diff-list'))) {
+        listMs = clock.elapsedMicroseconds / 1000.0;
+      }
+      if (overlay &&
+          overlayMs == null &&
+          found((w) =>
+              w is RawImage &&
+              w.image != null &&
+              w.fit == BoxFit.fill &&
+              w.filterQuality == FilterQuality.low)) {
+        overlayMs = clock.elapsedMicroseconds / 1000.0;
+      }
+    }
+    await Future<void>.delayed(Duration(milliseconds: _qInt('gap', 6000)));
+    running = false;
+    _metric('compareListMs', listMs ?? -1);
+    if (overlay) _metric('compareOverlayMs', overlayMs ?? -1);
+    _metric('compareLongestStopMs', worst);
+    _metric('compareBlockedMs', blocked);
+    _setGlobal('__perfDone', true.toJS);
+  }
+
   /// `mode=grab`: select [ops] different page elements with the content tool,
   /// which prepares the pictures a drag floats. Nothing is moved. What the
   /// reader feels is how long the page stops responding after the click.
@@ -1857,6 +1955,8 @@ class _PerfHarnessAppState extends State<_PerfHarnessApp> {
     final Widget body;
     if (_error != null) {
       body = Center(child: Text('harness error: $_error'));
+    } else if (_scenario == 'compare') {
+      body = _comparison ?? const Center(child: Text('loading…'));
     } else if (_scenario == 'toolbar') {
       body = _editing == null
           ? const Center(child: Text('loading…'))

@@ -5,9 +5,12 @@ import 'dart:ui' as ui;
 import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:flutter/painting.dart';
 import 'package:pdf_document/pdf_document.dart';
+import 'package:pdf_graphics/pdf_graphics.dart'
+    show PdfCancellationToken, PdfCancelledException;
 
 import '../page_geometry.dart';
 import '../renderer.dart';
+import '../ui_pause.dart';
 
 /// How a diff map colors its pixels.
 enum PdfDiffStyle {
@@ -94,62 +97,9 @@ class PdfPageComparison {
     PdfDiffStyle style = PdfDiffStyle.beforeAfter,
   }) {
     assert(before.length == after.length);
-    final n = before.length;
-    final diffMap = Uint8List(n);
-    final changed = Uint8List(n ~/ 4);
-    var differing = 0;
-    for (var i = 0, p = 0; i < n; i += 4, p++) {
-      var maxDiff = 0;
-      for (var c = 0; c < 3; c++) {
-        final d = (before[i + c] - after[i + c]).abs();
-        if (d > maxDiff) maxDiff = d;
-      }
-      final differs = maxDiff > channelTolerance;
-      if (differs) {
-        differing++;
-        changed[p] = 1;
-      }
-      switch (style) {
-        case PdfDiffStyle.redOverImage:
-          diffMap[i] = differs ? 255 : before[i];
-          diffMap[i + 1] = differs ? 0 : before[i + 1];
-          diffMap[i + 2] = differs ? 0 : before[i + 2];
-        case PdfDiffStyle.redOnWhite:
-          diffMap[i] = 255;
-          diffMap[i + 1] = differs ? 0 : 255;
-          diffMap[i + 2] = differs ? 0 : 255;
-        case PdfDiffStyle.beforeAfter:
-          if (!differs) {
-            // ghost the unchanged content: blend ~80% toward white
-            diffMap[i] = _dim(after[i]);
-            diffMap[i + 1] = _dim(after[i + 1]);
-            diffMap[i + 2] = _dim(after[i + 2]);
-          } else {
-            final beforeInk = _isInk(before, i);
-            final afterInk = _isInk(after, i);
-            int r, g, b;
-            if (beforeInk && !afterInk) {
-              (r, g, b) = (0xE5, 0x39, 0x35); // removed - red
-            } else if (afterInk && !beforeInk) {
-              (r, g, b) = (0x2E, 0x7D, 0x32); // added - green
-            } else {
-              (r, g, b) = (0xF5, 0x7C, 0x00); // changed - amber
-            }
-            diffMap[i] = r;
-            diffMap[i + 1] = g;
-            diffMap[i + 2] = b;
-          }
-      }
-      diffMap[i + 3] = 255;
-    }
-    return PdfPixelDiff(
-      width: width,
-      height: height,
-      differingPixels: differing,
-      totalPixels: n ~/ 4,
-      diffMap: diffMap,
-      changedMask: changed,
-    );
+    final comparer = _PixelComparer(width, height, channelTolerance, style)
+      ..add(before, after);
+    return comparer.finish();
   }
 
   /// Compares two already-rendered page images. They need not be the same
@@ -174,7 +124,14 @@ class PdfPageComparison {
         style: style);
   }
 
+  /// Most pixels one band of [comparePages] holds.
+  static const int _bandPixels = 1 << 20;
+
   /// Renders both pages at [pixelRatio] (matched scale) and compares them.
+  ///
+  /// The pages are rasterized and compared a band at a time, with pauses for
+  /// frames and input: a drawing sheet at the default ratio is 9 million
+  /// pixels a side. Throws [PdfCancelledException] once [cancellation] fires.
   static Future<PdfPageDiff> comparePages(
     PdfPage? before,
     PdfPage? after, {
@@ -182,32 +139,32 @@ class PdfPageComparison {
     int channelTolerance = kPdfDiffChannelTolerance,
     PdfDiffStyle style = PdfDiffStyle.beforeAfter,
     Color pageColor = const Color(0xFFFFFFFF),
+    PdfCancellationToken? cancellation,
   }) async {
-    // An inserted or removed page compares against a blank of the other's
-    // size, so the whole page reads as added/removed.
-    final beforeImage = before == null
-        ? null
-        : await PdfPageRenderer.renderImage(before,
-            pixelRatio: pixelRatio, pageColor: pageColor);
-    final afterImage = after == null
-        ? null
-        : await PdfPageRenderer.renderImage(after,
-            pixelRatio: pixelRatio, pageColor: pageColor);
+    final token = cancellation ?? PdfCancellationToken();
+    final pause = PdfUiPause();
+    _PageSide? a, b;
     try {
-      final width = math.max(
-          beforeImage?.width ?? afterImage?.width ?? 1,
-          afterImage?.width ?? beforeImage?.width ?? 1);
-      final height = math.max(
-          beforeImage?.height ?? afterImage?.height ?? 1,
-          afterImage?.height ?? beforeImage?.height ?? 1);
-      final a = await _paddedPixels(beforeImage, width, height, pageColor);
-      final b = await _paddedPixels(afterImage, width, height, pageColor);
-      final pixels = comparePixels(a, b,
-          width: width,
-          height: height,
-          channelTolerance: channelTolerance,
-          style: style);
-
+      // An inserted or removed page compares against a blank of the other's
+      // size, so the whole page reads as added/removed.
+      a = await _PageSide.of(before, pixelRatio, pageColor, token);
+      b = await _PageSide.of(after, pixelRatio, pageColor, token);
+      final width = math.max(math.max(a.width, b.width), 1);
+      final height = math.max(math.max(a.height, b.height), 1);
+      final comparer = _PixelComparer(width, height, channelTolerance, style);
+      final bandHeight = math.max(1, _bandPixels ~/ width);
+      for (var top = 0; top < height; top += bandHeight) {
+        final rows = math.min(bandHeight, height - top);
+        await pause();
+        final beforeBand = await a.band(top, width, rows);
+        await pause();
+        final afterBand = await b.band(top, width, rows);
+        if (token.cancelled) throw const PdfCancelledException();
+        await pause();
+        comparer.add(beforeBand, afterBand);
+      }
+      final pixels = comparer.finish();
+      await pause();
       final regionsPixels = pixels.changeRegions();
       return PdfPageDiff(
         pixels: pixels,
@@ -220,10 +177,172 @@ class PdfPageComparison {
             : _toPageRects(regionsPixels, after, pixelRatio),
       );
     } finally {
-      beforeImage?.dispose();
-      afterImage?.dispose();
+      a?.picture?.dispose();
+      b?.picture?.dispose();
     }
   }
+}
+
+/// One side of [PdfPageComparison.comparePages]: a page picture that reads
+/// back in bands, or blank paper for a page the other document lacks.
+class _PageSide {
+  _PageSide(this.picture, this.width, this.height, this.ratio, this.color);
+
+  static Future<_PageSide> of(PdfPage? page, double ratio, Color color,
+      PdfCancellationToken token) async {
+    if (page == null) return _PageSide(null, 0, 0, ratio, color);
+    final picture = await PdfPageRenderer.renderPictureWithPlan(
+      page,
+      PdfPageRenderPlan(pageColor: color),
+      maxImagePixelRatio: ratio,
+      pacedUntil: token,
+    );
+    final size = PdfPageRenderer.pageSize(page);
+    return _PageSide(
+      picture,
+      (size.width * ratio).ceil().clamp(1, 1 << 14),
+      (size.height * ratio).ceil().clamp(1, 1 << 14),
+      ratio,
+      color,
+    );
+  }
+
+  final ui.Picture? picture;
+  final int width;
+  final int height;
+  final double ratio;
+  final Color color;
+
+  /// RGBA pixels of [rows] rows from [top], [across] pixels wide. What the
+  /// page does not reach is [color].
+  Future<Uint8List> band(int top, int across, int rows) async {
+    final picture = this.picture;
+    if (picture == null || top >= height) {
+      return _blank(across, rows, color);
+    }
+    final recorder = ui.PictureRecorder();
+    Canvas(recorder)
+      ..drawColor(color, BlendMode.src)
+      ..clipRect(Rect.fromLTWH(0, 0, width.toDouble(), (height - top) * 1.0))
+      ..translate(0, -top.toDouble())
+      ..scale(ratio)
+      ..drawPicture(picture);
+    final recorded = recorder.endRecording();
+    final ui.Image image;
+    try {
+      image = await recorded.toImage(across, rows);
+    } finally {
+      recorded.dispose();
+    }
+    try {
+      // On opaque paper the two formats hold the same bytes, and this one
+      // skips the engine's per-pixel conversion.
+      final data = await image.toByteData(
+          format: color.a >= 1
+              ? ui.ImageByteFormat.rawRgba
+              : ui.ImageByteFormat.rawStraightRgba);
+      return data == null
+          ? _blank(across, rows, color)
+          : Uint8List.sublistView(data);
+    } finally {
+      image.dispose();
+    }
+  }
+}
+
+/// Builds a [PdfPixelDiff] from consecutive bands of two rasters.
+class _PixelComparer {
+  _PixelComparer(this.width, this.height, this.tolerance, this.style)
+      : _diffMap = Uint8List(width * height * 4),
+        _changed = Uint8List(width * height);
+
+  final int width;
+  final int height;
+  final int tolerance;
+  final PdfDiffStyle style;
+  final Uint8List _diffMap;
+  final Uint8List _changed;
+  int _next = 0;
+  int _differing = 0;
+
+  // Diff colours as RGBA words in memory order.
+  static final int _removed = _word(0xE5, 0x39, 0x35);
+  static final int _added = _word(0x2E, 0x7D, 0x32);
+  static final int _edited = _word(0xF5, 0x7C, 0x00);
+  static final int _red = _word(255, 0, 0);
+  static final int _white = _word(255, 255, 255);
+
+  static int _word(int r, int g, int b) =>
+      Uint32List.sublistView(Uint8List.fromList([r, g, b, 255]))[0];
+
+  /// Ghosts unchanged content: ~80% toward white.
+  static final Uint8List _dim =
+      Uint8List.fromList([for (var v = 0; v < 256; v++) 204 + (v * 51 ~/ 255)]);
+
+  static Uint32List _words(Uint8List bytes) => Uint32List.sublistView(
+      bytes.offsetInBytes & 3 == 0 ? bytes : Uint8List.fromList(bytes));
+
+  void add(Uint8List before, Uint8List after) {
+    final a = _words(before), b = _words(after);
+    final out = Uint32List.sublistView(_diffMap);
+    final count = math.min(a.length, out.length - _next);
+    final white = _white;
+    for (var k = 0, p = _next; k < count; k++, p++) {
+      final wa = a[k], wb = b[k];
+      // most of a drawing is paper on both sides
+      if (wa == white && wb == white) {
+        out[p] = white;
+        continue;
+      }
+      final i = k * 4;
+      if (wa != wb &&
+          (_far(before[i], after[i]) ||
+              _far(before[i + 1], after[i + 1]) ||
+              _far(before[i + 2], after[i + 2]))) {
+        _differing++;
+        _changed[p] = 1;
+        if (style != PdfDiffStyle.beforeAfter) {
+          out[p] = _red;
+          continue;
+        }
+        final beforeInk = _isInk(before, i);
+        final afterInk = _isInk(after, i);
+        out[p] = beforeInk == afterInk
+            ? _edited
+            : beforeInk
+                ? _removed
+                : _added;
+        continue;
+      }
+      final o = p * 4;
+      switch (style) {
+        case PdfDiffStyle.redOverImage:
+          _diffMap[o] = before[i];
+          _diffMap[o + 1] = before[i + 1];
+          _diffMap[o + 2] = before[i + 2];
+          _diffMap[o + 3] = 255;
+        case PdfDiffStyle.redOnWhite:
+          out[p] = white;
+        case PdfDiffStyle.beforeAfter:
+          _diffMap[o] = _dim[after[i]];
+          _diffMap[o + 1] = _dim[after[i + 1]];
+          _diffMap[o + 2] = _dim[after[i + 2]];
+          _diffMap[o + 3] = 255;
+      }
+    }
+    _next += count;
+  }
+
+  bool _far(int a, int b) => a - b > tolerance || b - a > tolerance;
+
+  PdfPixelDiff finish() => PdfPixelDiff(
+        width: width,
+        height: height,
+        differingPixels: _differing,
+        totalPixels: width * height,
+        diffMap: _diffMap,
+        changedMask: _changed,
+      );
 }
 
 /// A page-pair comparison: the pixel diff plus the changed regions in each
@@ -249,8 +368,6 @@ class PdfPageDiff {
   bool get hasChanges => pixels.hasChanges;
 }
 
-int _dim(int v) => 204 + (v * 51 ~/ 255);
-
 bool _isInk(Uint8List px, int i) =>
     px[i] < 250 || px[i + 1] < 250 || px[i + 2] < 250;
 
@@ -258,19 +375,8 @@ bool _isInk(Uint8List px, int i) =>
 /// and the image copied into the top-left. When the image already matches
 /// the size this is a straight read.
 Future<Uint8List> _paddedPixels(
-    ui.Image? image, int width, int height, Color background) async {
-  final out = Uint8List(width * height * 4);
-  // fill with the opaque background
-  final br = (background.r * 255).round();
-  final bg = (background.g * 255).round();
-  final bb = (background.b * 255).round();
-  for (var i = 0; i < out.length; i += 4) {
-    out[i] = br;
-    out[i + 1] = bg;
-    out[i + 2] = bb;
-    out[i + 3] = 255;
-  }
-  if (image == null) return out;
+    ui.Image image, int width, int height, Color background) async {
+  final out = _blank(width, height, background);
   final data =
       await image.toByteData(format: ui.ImageByteFormat.rawStraightRgba);
   if (data == null) return out;
@@ -283,6 +389,17 @@ Future<Uint8List> _paddedPixels(
     out.setRange(dstRow, dstRow + rowBytes, src, srcRow);
   }
   return out;
+}
+
+Uint8List _blank(int width, int height, Color color) {
+  final pixel = Uint8List.fromList([
+    (color.r * 255).round(),
+    (color.g * 255).round(),
+    (color.b * 255).round(),
+    255,
+  ]);
+  return Uint8List.sublistView(Uint32List(width * height)
+    ..fillRange(0, width * height, Uint32List.sublistView(pixel)[0]));
 }
 
 Future<ui.Image> _imageFromRgba(Uint8List rgba, int width, int height) async {
