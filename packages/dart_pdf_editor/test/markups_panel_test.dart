@@ -970,4 +970,73 @@ void main() {
     expect(b.markupsSort.ascending, isFalse);
     expect(b.hiddenMarkupColumns, {PdfMarkupColumn.color});
   });
+
+  testWidgets('closed, it adds no work to a scroll, a setting or an edit',
+      (tester) async {
+    PdfUiPause.debugSlice = const Duration(minutes: 1);
+    addTearDown(() => PdfUiPause.debugSlice = null);
+    tester.view.physicalSize = const Size(1400, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+
+    /// Widgets rebuilt by a scroll, a stroke width drag and an edit.
+    Future<List<int>> rebuilds({required bool markupsList}) async {
+      final preferences = PdfEditingPreferences();
+      addTearDown(preferences.dispose);
+      final session = PdfEditingController(buildMarkedUpDrawing(),
+          preferences: preferences);
+      addTearDown(session.dispose);
+      final view = PdfViewerController();
+      addTearDown(view.dispose);
+      await tester.pumpWidget(MaterialApp(
+        home: Scaffold(
+          body: PdfEditorView(
+            key: UniqueKey(),
+            controller: session,
+            viewerController: view,
+            features: PdfEditorFeatures(markupsList: markupsList),
+          ),
+        ),
+      ));
+      await tester.pumpAndSettle();
+      expect(none('list'), findsNothing);
+      expect(find.byType(PdfMarkupsPanel), findsNothing);
+      final counts = <int>[];
+      final before = debugOnRebuildDirtyWidget;
+      Future<void> count(void Function(int i) act) async {
+        var built = 0;
+        debugOnRebuildDirtyWidget = (_, __) => built++;
+        try {
+          for (var i = 0; i < 10; i++) {
+            act(i);
+            await tester.pump(const Duration(milliseconds: 16));
+          }
+        } finally {
+          debugOnRebuildDirtyWidget = before;
+        }
+        counts.add(built);
+        await tester.pumpAndSettle();
+      }
+
+      final centre = tester.getCenter(find.byType(PdfViewer));
+      final mouse = TestPointer(1, PointerDeviceKind.mouse)..hover(centre);
+      await count((_) =>
+          tester.binding.handlePointerEvent(mouse.scroll(const Offset(0, 40))));
+      await count((i) => preferences.strokeWidth = 2.0 + i);
+      await count((i) => session.addNote(0, 50.0 + i * 20, 300, 'Note $i'));
+      return counts;
+    }
+
+    await rebuilds(markupsList: false); // the first one warms up more
+    final without = await rebuilds(markupsList: false);
+    final closed = await rebuilds(markupsList: true);
+    printOnFailure('without $without, closed $closed');
+    expect(without.first, greaterThan(0));
+    // scrolling: nothing at all
+    expect(closed[0], without[0]);
+    // the header rebuilds as it always has, now with one more button in it
+    // that hands back what it built before
+    expect(closed[1] - without[1], inInclusiveRange(0, 10));
+    expect(closed[2] - without[2], inInclusiveRange(0, 10));
+  }, variant: desktop);
 }
