@@ -601,9 +601,31 @@ class PdfComparisonController extends ChangeNotifier {
   }
 
   void _usePairs(List<PdfPagePair> pairs) {
+    final was = this.pairs;
+    final work = _work;
+    if (was.length == pairs.length &&
+        was.indexed.every((e) =>
+            e.$2.beforeIndex == pairs[e.$1].beforeIndex &&
+            e.$2.afterIndex == pairs[e.$1].afterIndex)) {
+      return;
+    }
+    _PairWork carry(PdfPagePair pair) {
+      for (var i = 0; i < was.length; i++) {
+        if (pair.afterIndex == null || was[i].afterIndex != pair.afterIndex) {
+          continue;
+        }
+        if (was[i].beforeIndex == pair.beforeIndex) return work[i];
+        // a picture already made of this page is against the wrong one
+        return _PairWork()..revision = work[i].revision + 1;
+      }
+      return _PairWork();
+    }
+
+    _work = [for (final pair in pairs) carry(pair)];
     _pairs = pairs;
-    _work = [for (final _ in pairs) _PairWork()];
     _pixelCache.clear();
+    _running?.token.cancelled = true;
+    notifyListeners();
   }
 
   static Set<String> _words(PdfDocument document, int page) {
@@ -895,7 +917,9 @@ List<PdfDiffChange> _drawingChanges(
       }
     }
     final total = inserted + deleted + replaced;
-    final kind = total == 0
+    // new words over old ones are a change, however little ink the old had
+    final reworded = gone.isNotEmpty && came.isNotEmpty;
+    final kind = total == 0 || reworded
         ? _textKind(gone, came)
         // a few stray pixels of the other kind do not make it a change
         : inserted >= total * 0.92
@@ -959,7 +983,7 @@ void _joinStops(List<_Stop> stops, Rect paper) {
     if (math.max(a.height, b.height) > height * 1.6) return false;
     final shared = math.min(a.bottom, b.bottom) - math.max(a.top, b.top);
     final gap = math.max(a.left, b.left) - math.min(a.right, b.right);
-    return shared > height * 0.6 && gap < height * 4;
+    return shared > height * 0.6 && gap < height * 6;
   }
 
   for (var i = 0; i < stops.length; i++) {

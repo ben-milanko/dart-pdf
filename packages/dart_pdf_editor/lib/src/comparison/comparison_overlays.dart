@@ -156,10 +156,23 @@ class _ChangeOutlines extends StatelessWidget {
           if (frames.isEmpty) return const SizedBox.shrink();
           return CustomPaint(
             key: ValueKey('pdf-compare-outlines-$page'),
-            painter: _ChangeFramePainter(frames, viewer, quiet),
+            painter: _ChangeFramePainter(frames, viewer, geometry, quiet),
           );
         },
       );
+}
+
+/// The size of one screen pixel on an overlay of [viewer], so that what is
+/// drawn there keeps its weight however far the page is magnified.
+double _screenPixel(PdfViewerController viewer, PdfPageGeometry geometry) {
+  final crop = geometry.cropBox;
+  const span = 100.0;
+  final laidOut = geometry
+      .toViewRect(
+          PdfRect(crop.left, crop.bottom, crop.left + span, crop.bottom + span))
+      .width;
+  final shown = span * viewer.zoom;
+  return shown > 0 && laidOut > 0 ? laidOut / shown : 1;
 }
 
 class _ChangeFrame {
@@ -183,17 +196,17 @@ class _ChangeFrame {
 }
 
 class _ChangeFramePainter extends CustomPainter {
-  _ChangeFramePainter(this.frames, this.viewer, this.quiet)
+  _ChangeFramePainter(this.frames, this.viewer, this.geometry, this.quiet)
       : super(repaint: viewer.viewportChanges);
 
   final List<_ChangeFrame> frames;
   final PdfViewerController viewer;
+  final PdfPageGeometry geometry;
   final bool quiet;
 
   @override
   void paint(Canvas canvas, Size size) {
-    // the page is magnified from here on; frames keep their weight
-    final px = 1 / math.max(1.0, viewer.zoom);
+    final px = _screenPixel(viewer, geometry);
     for (final current in const [false, true]) {
       for (final f in frames) {
         if (f.current != current) continue;
@@ -315,6 +328,7 @@ class _PickLayer extends StatelessWidget {
       painter: _PickPainter(
           [for (final p in points) geometry.toViewOffset(p.$1, p.$2)],
           viewer,
+          geometry,
           color),
       child: const SizedBox.expand(),
     );
@@ -331,16 +345,17 @@ class _PickLayer extends StatelessWidget {
 }
 
 class _PickPainter extends CustomPainter {
-  _PickPainter(this.points, this.viewer, this.color)
+  _PickPainter(this.points, this.viewer, this.geometry, this.color)
       : super(repaint: viewer.viewportChanges);
 
   final List<Offset> points;
   final PdfViewerController viewer;
+  final PdfPageGeometry geometry;
   final Color color;
 
   @override
   void paint(Canvas canvas, Size size) {
-    final px = 1 / math.max(1.0, viewer.zoom);
+    final px = _screenPixel(viewer, geometry);
     for (final p in points) {
       for (final (c, w) in [(const Color(0xFFFFFFFF), 5.0), (color, 2.0)]) {
         final paint = Paint()

@@ -143,6 +143,7 @@ class _PdfComparisonToolbar extends StatelessWidget {
         child: Column(children: [
           Row(children: [
             modes,
+            const SizedBox(width: 8),
             Expanded(child: stepping),
             if (list != null) list,
             PopupMenuButton<VoidCallback>(
@@ -311,7 +312,7 @@ class _AlignBar extends StatelessWidget {
         IconButton(
           key: ValueKey('pdf-compare-nudge-$key'),
           tooltip: tip,
-          icon: Icon(icon),
+          icon: Icon(icon, size: 32),
           onPressed: busy ? null : () => view._nudge(x * step, y * step),
         );
 

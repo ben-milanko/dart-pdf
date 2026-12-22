@@ -66,8 +66,8 @@ void main() {
       expect(c.changes.map((e) => e.label),
           contains('B Store removed, lift added, wall moved'),
           reason: 'a row of the revision table is one stop');
-      expect(
-          c.changes.where((e) => e.label.contains('steel stud')), hasLength(1));
+      expect(c.changes.where((e) => e.label.contains('steel stud')).single.kind,
+          PdfDiffChangeKind.replaced);
       // the moved wall: linework with no words, gone here and new there
       final lines = c.changes.where((e) => e.label.isEmpty);
       expect(lines.map((e) => e.kind), containsAll([_added, _removed]));
@@ -170,6 +170,25 @@ void main() {
               .single
               .afterPage,
           1);
+    });
+
+    test('a picture asked for early is made again once pages are paired',
+        () async {
+      final c = PdfComparisonController(
+          before: _drawing(DrawingRevision.a, sheets: 2),
+          after: _drawing(DrawingRevision.b,
+              sheets: 2, revisedSheets: {}, insertedAt: 1));
+      addTearDown(c.dispose);
+      // the added sheet, so far against the old second sheet
+      final early = await c.pixelDiff(1);
+      final revision = c.alignmentRevision(1);
+      await c.buildPaced();
+      expect(c.pairs[1].kind, PdfPagePairKind.inserted);
+      expect(c.alignmentRevision(1), greaterThan(revision));
+      final late = await c.pixelDiff(1);
+      expect(early.pixels.changes, contains(PdfPixelChange.deleted.index));
+      expect(
+          late.pixels.changes, isNot(contains(PdfPixelChange.deleted.index)));
     });
 
     test('the page being read is compared first', () async {

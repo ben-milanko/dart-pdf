@@ -128,8 +128,7 @@ void main() {
     picker.answers.add(_file('notes.pdf', 'not a pdf'.codeUnits));
     await compare(tester);
     expect(find.byType(PdfComparisonView), findsNothing);
-    expect(find.textContaining('Could not open the second file
-'), findsWidgets);
+    expect(find.textContaining('Could not open the second file'), findsWidgets);
   });
 
   group('with another document open', () {
