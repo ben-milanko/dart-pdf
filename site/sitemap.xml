@@ -2,11 +2,15 @@
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url>
     <loc>https://dart-pdf.com/</loc>
-    <lastmod>2026-11-14</lastmod>
+    <lastmod>2026-12-22</lastmod>
   </url>
   <url>
     <loc>https://dart-pdf.com/flutter-pdf-editor</loc>
-    <lastmod>2026-10-23</lastmod>
+    <lastmod>2026-12-21</lastmod>
+  </url>
+  <url>
+    <loc>https://dart-pdf.com/free-pdf-editor-mac</loc>
+    <lastmod>2026-12-22</lastmod>
   </url>
   <url>
     <loc>https://dart-pdf.com/guides/add-pdf-editing-to-flutter</loc>
@@ -14,7 +18,7 @@
   </url>
   <url>
     <loc>https://dart-pdf.com/guides/compress-pdf</loc>
-    <lastmod>2026-11-14</lastmod>
+    <lastmod>2026-12-09</lastmod>
   </url>
   <url>
     <loc>https://dart-pdf.com/guides/extract-pdf-pages</loc>
@@ -22,19 +26,27 @@
   </url>
   <url>
     <loc>https://dart-pdf.com/guides/fill-pdf-forms</loc>
-    <lastmod>2026-11-14</lastmod>
+    <lastmod>2026-11-27</lastmod>
   </url>
   <url>
     <loc>https://dart-pdf.com/guides/pdf-forms-and-signatures</loc>
-    <lastmod>2026-11-05</lastmod>
+    <lastmod>2026-12-21</lastmod>
   </url>
   <url>
     <loc>https://dart-pdf.com/pdf-editor-linux</loc>
-    <lastmod>2026-10-23</lastmod>
+    <lastmod>2026-12-22</lastmod>
   </url>
   <url>
     <loc>https://dart-pdf.com/privacy</loc>
     <lastmod>2026-10-23</lastmod>
+  </url>
+  <url>
+    <loc>https://dart-pdf.com/redact-pdf-offline</loc>
+    <lastmod>2026-12-22</lastmod>
+  </url>
+  <url>
+    <loc>https://dart-pdf.com/sign-pdf-iphone</loc>
+    <lastmod>2026-12-22</lastmod>
   </url>
   <url>
     <loc>https://dart-pdf.com/support</loc>
