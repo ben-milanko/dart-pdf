@@ -14,7 +14,6 @@
 library;
 
 import 'dart:async';
-import 'dart:isolate';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
@@ -28,6 +27,7 @@ import 'banded_transcript.dart';
 import 'canvas_device.dart';
 import 'canvas_path_cache.dart';
 import 'image_decoder.dart';
+import 'overprint_rerecord_worker.dart';
 import 'perf_log.dart';
 import 'renderer.dart';
 import 'render_worker.dart';
@@ -574,7 +574,8 @@ class PdfRetainedScene {
   /// Repeats a complete scene with a denser overprint colorant grid.
   ///
   /// The pure-Dart page walk and image-command serialization run on a temporary
-  /// isolate so a difficult overprint page cannot stall the UI isolate. The
+  /// isolate so a difficult overprint page cannot stall the UI isolate (inline
+  /// on the web, which has none and no tile backend that asks for this). The
   /// ordinary page walk never retries by itself; an optional tile backend can
   /// use this only after conservatively rejecting the default transcript.
   ///
@@ -608,39 +609,19 @@ class PdfRetainedScene {
     int maxDimension,
     ({double? maxImagePixelRatio, double imageDecodeHeadroom}) options,
   ) async {
-    final source = TransferableTypedData.fromList([page.document.cos.bytes]);
-    final populatedRanges = page.document.cos.populatedRanges;
-    final annotations = plan.annotations;
-    final hiddenSubtypes = plan.hiddenAnnotationSubtypes;
-    final decodeRatio = options.maxImagePixelRatio == null
-        ? null
-        : options.maxImagePixelRatio! * options.imageDecodeHeadroom;
-    final encoded = await Isolate.run(() {
-      final document = PdfDocument.open(source.materialize().asUint8List(),
-          populatedRanges: populatedRanges);
-      if (pageIndex >= document.pageCount) return null;
-      final retryPage = document.page(pageIndex);
-      final recorder = RecordingPdfDevice();
-      final interpreter = PdfInterpreter(
-        cos: document.cos,
-        device:
-            ClipCompactingPdfDevice.wrap(recorder, cropBox: retryPage.cropBox),
-        overprintMaxDimension: maxDimension,
-      )..drawPageContent(retryPage, retryPage.contentBytes());
-      if (annotations) {
-        interpreter.drawAnnotations(retryPage, skipSubtypes: hiddenSubtypes);
-      }
-      return serializeCommands(
-        recorder.commands,
-        cos: document.cos,
-        decodeImages: true,
-        maxImagePixelRatio: decodeRatio,
-        pageRasterPixels: pdfPageRasterPixels(
-          retryPage.cropBox,
-          decodeRatio,
-        ),
-      );
-    });
+    final encoded = await recordOverprintPageOffThread(
+      page.document.cos.bytes,
+      (
+        populatedRanges: page.document.cos.populatedRanges,
+        pageIndex: pageIndex,
+        maxDimension: maxDimension,
+        annotations: plan.annotations,
+        hiddenSubtypes: plan.hiddenAnnotationSubtypes,
+        decodeRatio: options.maxImagePixelRatio == null
+            ? null
+            : options.maxImagePixelRatio! * options.imageDecodeHeadroom,
+      ),
+    );
     if (encoded == null) {
       throw StateError('overprint retry command buffer is not transferable');
     }

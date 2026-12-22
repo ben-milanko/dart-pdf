@@ -12,6 +12,10 @@
 rendered natively in Dart, with no platform views or native PDF libraries. The
 same code runs on iOS, Android, macOS, Windows, Linux, and the web.
 
+If it is useful to you, a like on
+[pub.dev](https://pub.dev/packages/dart_pdf_editor) helps other Flutter
+developers find it.
+
 ![The example app: PdfEditorView showing the feature showcase document](https://raw.githubusercontent.com/ben-milanko/dart-pdf/main/doc/dart_pdf_editor_example.jpg)
 
 ## Install

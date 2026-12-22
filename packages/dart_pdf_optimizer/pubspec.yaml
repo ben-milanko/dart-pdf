@@ -1,9 +1,7 @@
 name: dart_pdf_optimizer
 description: >-
-  Reduce PDF file size in Flutter apps: a ready-made "Reduce file size" dialog
-  (presets, advanced options, a per-step savings report and save-a-copy) that
-  runs the pure-Dart DartPDF optimiser on a background isolate or Web Worker,
-  localized into 21 languages.
+  Compress PDFs in Flutter: a ready-made "Reduce file size" dialog with presets
+  and a savings report, plus a background optimiser. Pure Dart, 21 languages.
 version: 0.1.1
 homepage: https://dart-pdf.com
 repository: https://github.com/ben-milanko/dart-pdf/tree/main/packages/dart_pdf_optimizer

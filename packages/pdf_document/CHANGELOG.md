@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- List the package under the `merge` and `compress` topics on pub.dev.
+
 ## 16.6.0
 
 - Crop pages to their content, match page dimensions and process wide rounded scans in bounded tiles.

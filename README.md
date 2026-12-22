@@ -19,6 +19,11 @@
 
 [![DartPDF, the official PDF editor app, built on this SDK. Get the app at dart-pdf.com](doc/app-banner.svg)](https://dart-pdf.com)
 
+> [!NOTE]
+> **Using dart-pdf in a project?** A like on
+> [pub.dev](https://pub.dev/packages/dart_pdf_editor) helps other Flutter
+> developers find it.
+
 An open-source Flutter PDF editor, viewer, and renderer written entirely in
 Dart. No PDFium, no platform channels.
 
@@ -147,6 +152,9 @@ directory name on pub.dev.
 | [`pdf_ocr_ondevice`](packages/pdf_ocr_ondevice) | [![pub package](https://img.shields.io/pub/v/pdf_ocr_ondevice.svg)](https://pub.dev/packages/pdf_ocr_ondevice) | Optional on-device OCR engine for native Flutter apps; downloads a small PP-OCR model once and adds searchable text layers offline. |
 | [`pdf_ocr_vlm`](packages/pdf_ocr_vlm) | [![pub package](https://img.shields.io/pub/v/pdf_ocr_vlm.svg)](https://pub.dev/packages/pdf_ocr_vlm) | Optional HTTP OCR engine for web, mobile, and desktop; talks to dots.ocr/vLLM or any service returning text boxes. |
 | [`pdf_test_fixtures`](packages/pdf_test_fixtures) | [![pub package](https://img.shields.io/pub/v/pdf_test_fixtures.svg)](https://pub.dev/packages/pdf_test_fixtures) | Programmatic, structurally-correct PDF builders for tests. |
+
+What a major, minor or patch release can change is in the
+[versioning policy](doc/versioning.md).
 
 ## Quick start
 
