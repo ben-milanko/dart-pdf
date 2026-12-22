@@ -31,10 +31,19 @@ loop that awaits between items on the web.
 ## Measured
 
 `hover-markups` (new; 300 mixed markups on each of the first two sheets of
-`plan-set-16p`), headless Chrome with software GL, profile build. See the pull
-request for the numbers. The absolute figures are dominated by software raster;
-the number of repaints is not.
+`plan-set-16p`), headless Chrome with software GL, profile build, three runs
+each:
+
+| | before | after |
+|---|---|---|
+| open to last markup drawn | 39.1, 40.7, 38.9 s | 5.5, 6.1, 5.1 s |
+| frames until then | 603, 603, 604 | 44, 47, 41 |
+
+Software raster dominates the seconds, so a real GPU will show a smaller gap in
+time. The number of repaints does not depend on the GPU.
 
 ## Still open
 
-Every later frame redraws all the markup pictures on the page.
+Every later frame redraws all the markup pictures on the page: moving the pen
+over the same sheet rasters in 22 ms per frame without markups and 66 ms with
+them.
