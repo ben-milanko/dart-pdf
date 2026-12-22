@@ -48,6 +48,7 @@ part 'annotation_clipboard.dart';
 part 'annotation_editor.dart';
 part 'annotation_group_editor.dart';
 part 'annotation_sync.dart';
+part 'comment_clipboard.dart';
 part 'comment_editor.dart';
 part 'attachment_editor.dart';
 part 'content_editor.dart';

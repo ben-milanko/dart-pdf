@@ -426,7 +426,7 @@ void main() {
       ]) {
         expect(
             PdfCommentThread.repliesTo(doc, 0, [named(doc, parent)])
-                .map((a) => a.name)
+                .map((a) => a.$1.name)
                 .toSet(),
             replies,
             reason: parent);
@@ -464,7 +464,7 @@ void main() {
           cos.referenceTo(named(doc, 'r2').dict)!;
       expect(
           PdfCommentThread.repliesTo(doc, 0, [named(doc, 'root-1')])
-              .map((a) => a.name)
+              .map((a) => a.$1.name)
               .toSet(),
           {'r1', 'r2', 's1'});
       expect(

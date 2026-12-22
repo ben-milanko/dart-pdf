@@ -275,10 +275,11 @@ class PdfCommentThread {
   }
 
   /// Everything on page [pageIndex] that hangs off [parents]: their replies
-  /// and review states, and the replies to those, at any depth. The parents
+  /// and review states, and the replies to those, at any depth, each with
+  /// what it answers and after it. The parents
   /// themselves are not included, and neither are the other members of a
   /// group they belong to.
-  static List<PdfAnnotation> repliesTo(
+  static List<(PdfAnnotation reply, PdfAnnotation parent)> repliesTo(
       PdfDocument document, int pageIndex, Iterable<PdfAnnotation> parents) {
     final annotations = document.page(pageIndex).annotations;
     final parentOf = _parents(document, annotations);
@@ -289,13 +290,13 @@ class PdfCommentThread {
     }
     final seen = Set<CosDictionary>.identity()
       ..addAll(parents.map((annotation) => annotation.dict));
-    final out = <PdfAnnotation>[];
+    final out = <(PdfAnnotation, PdfAnnotation)>[];
     final open = [...seen];
     while (open.isNotEmpty) {
       for (final child
           in children[open.removeLast()] ?? const <PdfAnnotation>[]) {
         if (!seen.add(child.dict)) continue;
-        out.add(child);
+        out.add((child, parentOf(child)!));
         open.add(child.dict);
       }
     }

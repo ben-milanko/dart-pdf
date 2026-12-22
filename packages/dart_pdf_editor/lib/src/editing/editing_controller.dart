@@ -7248,10 +7248,13 @@ class PdfEditingController extends ChangeNotifier {
           int pageIndex, List<PdfAnnotation> annotations) =>
       [
         ...annotations,
-        for (final reply
+        for (final (reply, _)
             in PdfCommentThread.repliesTo(_document, pageIndex, annotations))
-          if (reply.isStateAnnotation || isAnnotationEditable(reply)) reply,
+          if (_goesWithItsComment(reply)) reply,
       ];
+
+  bool _goesWithItsComment(PdfAnnotation reply) =>
+      reply.isStateAnnotation || isAnnotationEditable(reply);
 
   /// Removes several annotations - (pageIndex, /Annots slot) pairs - in
   /// one revision, with their replies and review states, so a single undo
@@ -7796,7 +7799,9 @@ class PdfEditingController extends ChangeNotifier {
   /// paste into any open tab. Popups, links, and form widgets never copy
   /// (they can't be selected either). Returns how many were copied; the
   /// document is untouched.
-  int copySelectedAnnotations() {
+  int copySelectedAnnotations() => _holdSelected(cut: false);
+
+  int _holdSelected({required bool cut}) {
     final snapshots = <PdfAnnotationSnapshot>[];
     final sourceSlots = <(int, int)>[];
     for (final slot in _selected) {
@@ -7814,9 +7819,39 @@ class PdfEditingController extends ChangeNotifier {
     _clipboard.holdAnnotations(snapshots,
         owner: this,
         sourcePage: _selected.last.$1,
-        groups: _snapshotGroups(sourceSlots));
+        groups: _snapshotGroups(sourceSlots),
+        discussions: cut ? _discussionsOf(sourceSlots) : const []);
     notifyListeners();
     return snapshots.length;
+  }
+
+  /// What a delete of [slots] takes with them, per page.
+  List<PdfDiscussionSnapshot> _discussionsOf(List<(int, int)> slots) => [
+        for (final page in {for (final slot in slots) slot.$1})
+          PdfDiscussionSnapshot.capture(
+            _document,
+            page,
+            [
+              for (final slot in slots)
+                if (_annotationAt(slot) case final annotation?
+                    when slot.$1 == page && isAnnotationEditable(annotation))
+                  annotation
+                else
+                  null, // not on this page, or it stays, and its replies too
+            ],
+            where: _goesWithItsComment,
+          ),
+      ].where((discussion) => !discussion.isEmpty).toList();
+
+  /// The discussions to paste: those cut with the clipboard's annotations,
+  /// unless the document that last held them still does, or this one does.
+  List<PdfDiscussionSnapshot> _discussionsToPaste() {
+    final discussions = annotationClipboard.discussions;
+    final holder = annotationClipboard.discussionHolder;
+    final held = discussions.any((discussion) =>
+        discussion.isIn(_document) ||
+        (holder is PdfEditingController && discussion.isIn(holder._document)));
+    return held ? const [] : discussions;
   }
 
   List<List<int>> _snapshotGroups(List<(int, int)> sourceSlots) {
@@ -7856,9 +7891,10 @@ class PdfEditingController extends ChangeNotifier {
 
   /// Copy + delete in one gesture (⌘X). The deletion is a single undo
   /// step; the clipboard itself is not part of document history, so
-  /// undoing a cut leaves the clipboard filled.
+  /// undoing a cut leaves the clipboard filled. Replies and review states
+  /// go too, and come back with the first paste.
   int cutSelectedAnnotations() {
-    final copied = copySelectedAnnotations();
+    final copied = _holdSelected(cut: true);
     if (copied > 0) deleteSelected();
     return copied;
   }
@@ -7915,6 +7951,8 @@ class PdfEditingController extends ChangeNotifier {
       dy += _tetherShift(bottom + dy, top + dy, box.bottom, box.top);
     }
     final count = clipboard.length;
+    final discussions = _discussionsToPaste();
+    final firstPasted = _page(pageIndex).annotations.length;
     final pasted = apply(
       (e) {
         final templateValues = _resolvedStampTemplateValues();
@@ -7929,17 +7967,30 @@ class PdfEditingController extends ChangeNotifier {
         _restorePastedGroups(e, pageIndex, annotationClipboard.groups, {
           for (var i = 0; i < count; i++) i: firstSlot + i,
         });
+        if (discussions.isEmpty) return;
+        final roots = e.document
+            .page(pageIndex)
+            .annotations
+            .skip(firstSlot)
+            .take(count)
+            .toList();
+        for (final discussion in discussions) {
+          e.pasteDiscussion(pageIndex, discussion, roots, dx: dx, dy: dy);
+        }
       },
     );
     if (!pasted) return false;
     annotationClipboard.markPasted();
+    if (discussions.isNotEmpty) annotationClipboard.discussionsPastedInto(this);
     if (selectPasted) {
-      // pasted entries appended to /Annots - select them, like any editor
+      // pasted entries appended to /Annots, ahead of any replies - select
+      // them, like any editor
       tool = PdfEditTool.select;
-      final total = _page(pageIndex).annotations.length;
       _selected
         ..clear()
-        ..addAll([for (var i = total - count; i < total; i++) (pageIndex, i)]);
+        ..addAll([
+          for (var i = 0; i < count; i++) (pageIndex, firstPasted + i),
+        ]);
       notifyListeners();
     }
     return true;
@@ -8898,7 +8949,8 @@ class PdfEditingController extends ChangeNotifier {
   /// *different* page produces. The annotation leaves its source page and
   /// is appended to the target page's /Annots, so it draws on top instead
   /// of staying on its old page (off the crop box, behind the neighbour).
-  /// Its appearance and /NM identity survive (the snapshot keeps them).
+  /// Its appearance and /NM identity survive (the snapshot keeps them), and
+  /// its replies and review states move with it.
   /// One revision; the re-homed annotation becomes the selection. Returns
   /// whether it moved. A same-page target falls back to [moveSelected].
   bool moveSelectedToPage(int targetPage, double dx, double dy) {
@@ -8920,14 +8972,22 @@ class PdfEditingController extends ChangeNotifier {
       if (snapshots.any((s) => s == null)) return false;
       final first = _page(targetPage).annotations.length;
       final primary = slots.indexOf(_selected.last);
+      final discussion =
+          PdfDiscussionSnapshot.capture(_document, source, annotations);
+      final replies =
+          PdfCommentThread.repliesTo(_document, source, annotations);
       if (!apply((e) {
-        e.removeAnnotations(source, annotations);
+        e.removeAnnotations(
+            source, [...annotations, for (final (reply, _) in replies) reply]);
         for (final snapshot in snapshots) {
           e.pasteAnnotation(targetPage, snapshot!, dx: dx, dy: dy);
         }
         e.groupAnnotations(
             targetPage, e.document.page(targetPage).annotations.skip(first),
             preserveRotation: true);
+        e.pasteDiscussion(targetPage, discussion,
+            e.document.page(targetPage).annotations.skip(first).toList(),
+            dx: dx, dy: dy);
       })) {
         return false;
       }
@@ -8957,17 +9017,24 @@ class PdfEditingController extends ChangeNotifier {
     );
     if (snapshot == null) return false; // links/widgets/popups don't move
     final source = slot.$1;
+    final first = _page(targetPage).annotations.length;
+    final discussion =
+        PdfDiscussionSnapshot.capture(_document, source, [annotation]);
+    final replies = PdfCommentThread.repliesTo(_document, source, [annotation]);
     final moved = apply(
       (e) {
-        e.removeAnnotation(source, annotation);
+        e.removeAnnotations(
+            source, [annotation, for (final (reply, _) in replies) reply]);
         e.pasteAnnotation(targetPage, snapshot, dx: dx, dy: dy);
+        e.pasteDiscussion(targetPage, discussion,
+            [e.document.page(targetPage).annotations[first]],
+            dx: dx, dy: dy);
       },
     );
     if (!moved) return false;
-    final total = _page(targetPage).annotations.length;
     _selected
       ..clear()
-      ..add((targetPage, total - 1));
+      ..add((targetPage, first));
     notifyListeners();
     return true;
   }

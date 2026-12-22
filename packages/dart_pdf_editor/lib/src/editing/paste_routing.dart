@@ -118,9 +118,13 @@ class PdfInAppClipboard {
     required Object owner,
     required int sourcePage,
     List<List<int>> groups = const [],
+    List<PdfDiscussionSnapshot> discussions = const [],
   }) {
     annotations.set(copies,
-        owner: owner, sourcePage: sourcePage, groups: groups);
+        owner: owner,
+        sourcePage: sourcePage,
+        groups: groups,
+        discussions: discussions);
     snapshots.clear();
   }
 

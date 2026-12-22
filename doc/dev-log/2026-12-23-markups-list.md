@@ -100,6 +100,12 @@ An independent review then found these, all fixed with tests:
   (`PdfCommentThread.repliesTo`) in the same undo step. Only those two do:
   `PdfEditor.removeAnnotations` does not, because edits, moves and imports
   remove a markup to write it again and count on its replies staying.
+- Taking the thread on delete made cut and paste lose it, and a move to another
+  page had always left it behind. `PdfDiscussionSnapshot` carries replies and
+  states detached, linked by position because a pasted markup gets a new /NM.
+  A cut puts it on the clipboard; a copy does not. It is pasted only while the
+  document that last held it no longer does, so it is never in two places, and
+  undoing the paste makes it available again.
 - That rewriting (editing a callout's words) had been losing the status, since
   /IRT still points at the old object. Threads now fall back to its /NM.
 - A status set on a selection also changed selected rows the filter hid.
@@ -115,8 +121,7 @@ An independent review then found these, all fixed with tests:
 
 Left:
 
-- Moving a markup to another page, or erasing ink, still leaves its replies on
-  the page as notes; a status does not follow a move.
+- Erasing ink away still leaves its replies on the page as notes.
 - "All markups" exports every row, but only the columns on show, and under the
   same file name as a filtered export.
 - The counts in the filter menus ignore the other filters.
