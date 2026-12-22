@@ -1,1 +1,1 @@
-ocr,markieren,notizen,stempel,formulare,verbinden,lesen,passwort,vergleich,scan,seiten,tinte,export
+ocr,editor,unterschrift,signieren,schwärzen,markieren,notizen,stempel,formulare,verbinden,passwort
