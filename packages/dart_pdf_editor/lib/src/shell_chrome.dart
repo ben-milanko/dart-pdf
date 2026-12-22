@@ -2562,33 +2562,55 @@ class PdfShellPanelSwitch extends StatelessWidget {
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                for (final item in items)
-                  IconButton(
-                    key: item.key,
-                    visualDensity: VisualDensity.compact,
-                    style: IconButton.styleFrom(
-                      backgroundColor:
-                          item.selected ? scheme.surface : Colors.transparent,
-                      foregroundColor: item.selected
-                          ? scheme.primary
-                          : scheme.onSurfaceVariant,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(9),
-                      ),
-                    ),
-                    icon: Icon(item.icon),
-                    tooltip: item.tooltip,
-                    isSelected: item.selected,
-                    onPressed: () {
-                      item.onPressed();
-                      _maybeCloseShellControls(context);
-                    },
-                  ),
+                for (final item in items) _PanelButton(item: item),
               ],
             ),
           ),
         ),
       ]),
+    );
+  }
+}
+
+/// One panel's button. The header rebuilds on every preference tick (a
+/// stroke-width drag, say) and there is a button per panel, so this hands back
+/// the button it already built until something it shows changes.
+class _PanelButton extends StatefulWidget {
+  const _PanelButton({required this.item});
+
+  final PdfShellPanelItem item;
+
+  @override
+  State<_PanelButton> createState() => _PanelButtonState();
+}
+
+class _PanelButtonState extends State<_PanelButton> {
+  Widget? _button;
+  Object? _shows;
+
+  @override
+  Widget build(BuildContext context) {
+    final item = widget.item;
+    final scheme = Theme.of(context).colorScheme;
+    final shows = (item.key, item.icon, item.tooltip, item.selected, scheme);
+    if (_button case final button? when _shows == shows) return button;
+    _shows = shows;
+    return _button = IconButton(
+      key: item.key,
+      visualDensity: VisualDensity.compact,
+      style: IconButton.styleFrom(
+        backgroundColor: item.selected ? scheme.surface : Colors.transparent,
+        foregroundColor:
+            item.selected ? scheme.primary : scheme.onSurfaceVariant,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(9)),
+      ),
+      icon: Icon(item.icon),
+      tooltip: item.tooltip,
+      isSelected: item.selected,
+      onPressed: () {
+        widget.item.onPressed();
+        _maybeCloseShellControls(context);
+      },
     );
   }
 }

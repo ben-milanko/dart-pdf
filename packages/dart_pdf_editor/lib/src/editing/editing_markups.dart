@@ -827,20 +827,21 @@ class _PdfMarkupsPanelState extends State<PdfMarkupsPanel> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Container(
+                  SizedBox(
                     height: _headerExtent,
-                    decoration: BoxDecoration(
+                    // a Material, so the headings' hover and press show
+                    child: Material(
                       color: scheme.surfaceContainerHigh,
-                      border: Border(
+                      shape: Border(
                           bottom: BorderSide(color: scheme.outlineVariant)),
+                      child: Row(children: [
+                        for (final column in columns)
+                          SizedBox(
+                            width: widths[column],
+                            child: _heading(context, column),
+                          ),
+                      ]),
                     ),
-                    child: Row(children: [
-                      for (final column in columns)
-                        SizedBox(
-                          width: widths[column],
-                          child: _heading(context, column),
-                        ),
-                    ]),
                   ),
                   Expanded(
                     child: _list(

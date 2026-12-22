@@ -3,6 +3,7 @@
 import 'dart:io';
 
 import 'package:dart_pdf_editor/dart_pdf_editor.dart';
+import 'package:dart_pdf_editor/src/ui_pause.dart';
 import 'package:dart_pdf_editor_app/editor_screen.dart';
 import 'package:file_selector_platform_interface/file_selector_platform_interface.dart';
 import 'package:flutter/services.dart';
@@ -34,8 +35,13 @@ void main() {
   setUp(() {
     SharedPreferences.setMockInitialValues({});
     prefs = PdfEditingPreferences();
+    // a cold test process is slow enough to split even a small read
+    PdfUiPause.debugSlice = const Duration(minutes: 1);
   });
-  tearDown(() => prefs.dispose());
+  tearDown(() {
+    PdfUiPause.debugSlice = null;
+    prefs.dispose();
+  });
 
   final desktop = TargetPlatformVariant.only(TargetPlatform.linux);
 
