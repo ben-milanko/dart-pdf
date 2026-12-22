@@ -45,6 +45,7 @@ import 'ocr_status_chip.dart';
 import 'ocr_status_label.dart';
 import 'open_error.dart';
 import 'pdf_cache.dart';
+import 'rating_prompt.dart';
 import 'recent_thumbnails.dart';
 import 'recents.dart';
 import 'rename_document.dart';
@@ -160,6 +161,7 @@ class EditorScreen extends StatefulWidget {
     this.recentThumbnails,
     this.ocr,
     this.autoOcr,
+    this.ratingPrompt,
   });
 
   final PdfEditingPreferences prefs;
@@ -355,6 +357,10 @@ class EditorScreen extends StatefulWidget {
   /// [AutoOcrSetting.instance]; tests inject their own.
   final AutoOcrSetting? autoOcr;
 
+  /// Asks for a store rating after a completed save. Null builds the real one;
+  /// tests inject one with a fake store.
+  final RatingPrompt? ratingPrompt;
+
   @override
   State<EditorScreen> createState() => _EditorScreenState();
 }
@@ -367,6 +373,8 @@ class _EditorScreenState extends State<EditorScreen>
   // A repeated shortcut must not open competing save dialogs/share sheets for
   // one tab. Other documents can still save independently.
   final Set<DocumentTab> _savingTabs = {};
+
+  late final RatingPrompt _ratingPrompt = widget.ratingPrompt ?? RatingPrompt();
 
   /// This window's view mode (pages / reflow / page grid).
   ///
@@ -828,6 +836,7 @@ class _EditorScreenState extends State<EditorScreen>
 
   @override
   void dispose() {
+    _ratingPrompt.cancelPending();
     _lineArtSurveyTimer?.cancel();
     _lineArtSurveyTask?.cancel();
     _library.dispose();
@@ -3313,15 +3322,20 @@ class _EditorScreenState extends State<EditorScreen>
   /// `saveAs`, it prompts for a location (save dialog / browser download /
   /// share sheet). An in-place write that fails (e.g. permissions) falls back
   /// to save-as.
-  Future<void> _save(DocumentTab tab, {bool saveAs = false}) async {
-    if (!_savingTabs.add(tab)) return;
+  ///
+  /// Returns whether the document was saved. A save that had changes to write
+  /// may lead to a rating request, unless [mayAskForRating] is false.
+  Future<bool> _save(DocumentTab tab,
+      {bool saveAs = false, bool mayAskForRating = true}) async {
+    if (!_savingTabs.add(tab)) return false;
     WindowsActivityJournal.record(WindowsActivity.saveDocument);
     try {
       FocusManager.instance.primaryFocus?.unfocus();
       FocusManager.instance.applyFocusChangesIfNeeded();
       tab.session?.finishInk();
       final session = tab.session;
-      if (session == null) return;
+      if (session == null) return false;
+      final hadChanges = tab.isDirty;
       // the file on disk may carry the page colour; the session never does,
       // so the next save bakes over the same base again
       final savedLength = session.bytes.length;
@@ -3345,7 +3359,7 @@ class _EditorScreenState extends State<EditorScreen>
                   bookmark: tab.originBookmark,
                 )
               : await _saveAsDocument(context, bytes, tab.title);
-      if (!mounted || !_tabs.contains(tab)) return;
+      if (!mounted || !_tabs.contains(tab)) return false;
       if (inPlace && !result.succeeded) {
         // The origin couldn't be written (moved, read-only) - say so, then offer
         // save-as rather than stopping at the error. The edits stay in the tab
@@ -3359,7 +3373,7 @@ class _EditorScreenState extends State<EditorScreen>
           duration: const Duration(seconds: 5),
         );
         result = await _saveAsDocument(context, bytes, tab.title);
-        if (!mounted || !_tabs.contains(tab)) return;
+        if (!mounted || !_tabs.contains(tab)) return false;
       }
       if (result.succeeded) {
         final path = result.path;
@@ -3368,7 +3382,7 @@ class _EditorScreenState extends State<EditorScreen>
         final bookmark = path == null
             ? null
             : (await securityBookmarkForPath(path)) ?? existingBookmark;
-        if (!mounted || !_tabs.contains(tab)) return;
+        if (!mounted || !_tabs.contains(tab)) return false;
         // The runner re-minted a stale destination (an iOS bookmark to a file
         // that moved): adopt it before anything below records the tab, so the
         // session, Recent files and the recovery mirror all carry the new one.
@@ -3415,11 +3429,34 @@ class _EditorScreenState extends State<EditorScreen>
         }
       }
       if (result.message != null) _toast(result.message!);
+      if (result.succeeded && hadChanges && mayAskForRating) {
+        _recordRatingWin(tab);
+      }
+      return result.succeeded;
     } catch (error) {
       if (mounted) _toast(SaveResult.failed(error).message!);
+      return false;
     } finally {
       _savingTabs.remove(tab);
     }
+  }
+
+  /// Counts a finished task towards a rating request, which only appears if
+  /// the user is still looking at the saved document when [delay] is up: no
+  /// dialog open, no new edit started, the app in front.
+  void _recordRatingWin(DocumentTab tab,
+      {Duration delay = RatingPrompt.settleDelay}) {
+    unawaited(_ratingPrompt.recordWin(
+      delay: delay,
+      canInterrupt: () =>
+          mounted &&
+          _active == tab &&
+          !tab.isDirty &&
+          (ModalRoute.of(context)?.isCurrent ?? true) &&
+          (WidgetsBinding.instance.lifecycleState ??
+                  AppLifecycleState.resumed) ==
+              AppLifecycleState.resumed,
+    ));
   }
 
   /// The picked mobile file a plain Save writes [tab] back into (#1304), or
@@ -3724,9 +3761,16 @@ class _EditorScreenState extends State<EditorScreen>
       // Signing is a document revision, then follows the normal save path so
       // an existing origin is overwritten and an untitled document gets a
       // Save As destination. Cancelling Save As leaves the signed tab dirty.
-      await _save(tab);
+      final saved = await _save(tab, mayAskForRating: false);
       // Offer an immediate undo, in case the signature was placed by accident.
-      if (mounted && _tabs.contains(tab)) _offerSignatureUndo(tab);
+      if (mounted && _tabs.contains(tab)) {
+        _offerSignatureUndo(tab);
+        // A rating request waits until that offer has gone.
+        if (saved) {
+          _recordRatingWin(tab,
+              delay: _signatureUndoDuration + RatingPrompt.settleDelay);
+        }
+      }
     } on FormatException catch (error) {
       if (mounted) {
         _toast(appL10n(context).editorCouldNotSign(error.message));
@@ -3737,6 +3781,8 @@ class _EditorScreenState extends State<EditorScreen>
       if (mounted) setState(() => _digitallySigning = false);
     }
   }
+
+  static const _signatureUndoDuration = Duration(seconds: 6);
 
   /// Shows a snackbar offering to undo a signature just placed (its revision
   /// sits on the undo stack), removing it and re-saving without it.
@@ -3749,7 +3795,7 @@ class _EditorScreenState extends State<EditorScreen>
         content: Text(appL10n(context).editorDocumentSigned),
         behavior: SnackBarBehavior.floating,
         margin: pdfFloatingToastMargin(context),
-        duration: const Duration(seconds: 6),
+        duration: _signatureUndoDuration,
         action: SnackBarAction(
           label: appL10n(context).undo,
           onPressed: () => unawaited(_undoSignature(tab)),
@@ -3762,9 +3808,10 @@ class _EditorScreenState extends State<EditorScreen>
   Future<void> _undoSignature(DocumentTab tab) async {
     final session = tab.session;
     if (session == null || !session.canUndo || !_tabs.contains(tab)) return;
+    _ratingPrompt.cancelPending();
     session.undo();
     if (!mounted || !_tabs.contains(tab)) return;
-    await _save(tab);
+    await _save(tab, mayAskForRating: false);
     if (mounted) _toast(appL10n(context).editorSignatureRemoved);
   }
 
