@@ -7,6 +7,8 @@ import 'package:file_selector_platform_interface/file_selector_platform_interfac
     show FileSelectorPlatform;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:pdf_document/pdf_document.dart';
 import 'package:pdf_test_fixtures/pdf_test_fixtures.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -811,6 +813,55 @@ void main() {
     await open(tokenProvider: (context) async => _jwt({'email': 'x@y.z'}));
     expect(find.byKey(const ValueKey('digital-signature-keyless')),
         findsOneWidget);
+  });
+
+  testWidgets('from the app menu, Fulcio is contacted only on Sign',
+      (tester) async {
+    final hosts = <String>[];
+    var browserSignIns = 0;
+    await http.runWithClient(() async {
+      await tester.pumpWidget(MaterialApp(
+        home: EditorScreen(
+          prefs: prefs,
+          initialDocument: (bytes: buildClassicPdf(), title: 'Contract.pdf'),
+          oidcTokenProvider: (context) async {
+            browserSignIns++;
+            return _jwt({'email': 'dev@example.com'});
+          },
+          oidcSilentTokenProvider: (context) async =>
+              _jwt({'email': 'dev@example.com'}),
+        ),
+      ));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+
+      Future<void> openDialog() async {
+        await tester.tap(find.byTooltip('DartPDF menu'));
+        await tester.pumpAndSettle();
+        final item = find.byKey(const ValueKey('menu-digital-signature'));
+        await tester.ensureVisible(item);
+        await tester.pumpAndSettle();
+        await tester.tap(item);
+        await tester.pumpAndSettle();
+        expect(find.text('dev@example.com'), findsOneWidget);
+      }
+
+      await openDialog();
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
+      await openDialog();
+      expect(hosts, isEmpty);
+      expect(browserSignIns, 0);
+
+      await tester.tap(find.byKey(const ValueKey('digital-signature-sign')));
+      await tester.pumpAndSettle();
+      expect(hosts, ['fulcio.sigstore.dev']);
+      expect(find.textContaining('Could not digitally sign'), findsOneWidget);
+    },
+        () => MockClient((request) async {
+              hosts.add(request.url.host);
+              return http.Response('unavailable', 503);
+            }));
   });
 
   testWidgets(
