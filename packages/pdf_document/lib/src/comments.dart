@@ -175,9 +175,16 @@ class PdfCommentThread {
   /// Pass [rootsWithThreadsOnly] true to keep only roots that actually
   /// have replies or a recorded state.
   static List<PdfCommentThread> forPage(PdfDocument document, int pageIndex,
+          {bool rootsWithThreadsOnly = false}) =>
+      forAnnotations(document, document.page(pageIndex).annotations,
+          rootsWithThreadsOnly: rootsWithThreadsOnly);
+
+  /// [forPage] over one page's already parsed [annotations], for a caller
+  /// that is walking them anyway.
+  static List<PdfCommentThread> forAnnotations(
+      PdfDocument document, List<PdfAnnotation> annotations,
       {bool rootsWithThreadsOnly = false}) {
     final cos = document.cos;
-    final annotations = document.page(pageIndex).annotations;
 
     // index every annotation by its dictionary identity, so /IRT (an
     // indirect reference to the parent dict) links without depending on
