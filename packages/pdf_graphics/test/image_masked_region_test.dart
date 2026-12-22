@@ -10,6 +10,7 @@ import 'dart:math';
 import 'dart:typed_data';
 
 import 'package:pdf_cos/pdf_cos.dart';
+import 'package:pdf_document/pdf_document.dart' show PdfRect;
 import 'package:pdf_graphics/pdf_graphics.dart';
 import 'package:pdf_test_fixtures/icc_profiles.dart';
 import 'package:test/test.dart';
@@ -181,6 +182,111 @@ void main() {
             targetWidth: tw,
             targetHeight: th);
         expect(viaFacade!.rgba, expected.rgba, reason: reason);
+      }
+    }
+  });
+
+  test('opaque soft-mask rows and large cells match the full decode', () {
+    // A soft mask is mostly 255: those rows skip the mask, at any byte
+    // alignment. Cells past 181 pixels divide the long way.
+    final random = Random(20261222);
+    for (var trial = 0; trial < 16; trial++) {
+      final rgb = trial.isEven;
+      final width = 40 + random.nextInt(60), height = 30 + random.nextInt(40);
+      final samples = Uint8List(width * height * (rgb ? 3 : 1));
+      for (var i = 0; i < samples.length; i++) {
+        samples[i] = random.nextInt(8) == 0 ? 255 : random.nextInt(256);
+      }
+      final alpha = Uint8List(width * height)
+        ..fillRange(0, width * height, 255);
+      for (var y = 0; y < height; y++) {
+        if (y % 3 != 0) continue;
+        // One dent, anywhere: the row must not count as opaque.
+        alpha[y * width + random.nextInt(width)] = random.nextInt(255);
+      }
+      final stream = _flate({
+        'Type': const CosName('XObject'),
+        'Subtype': const CosName('Image'),
+        'Width': CosInteger(width),
+        'Height': CosInteger(height),
+        'ColorSpace': CosName(rgb ? 'DeviceRGB' : 'DeviceGray'),
+        'BitsPerComponent': const CosInteger(8),
+        'SMask': _flate({
+          'Type': const CosName('XObject'),
+          'Subtype': const CosName('Image'),
+          'Width': CosInteger(width),
+          'Height': CosInteger(height),
+          'ColorSpace': const CosName('DeviceGray'),
+          'BitsPerComponent': const CosInteger(8),
+        }, alpha),
+      }, samples);
+      final sx = random.nextInt(9), sy = random.nextInt(5);
+      final sw = width - sx - random.nextInt(9);
+      final sh = height - sy - random.nextInt(5);
+      for (final (tw, th) in [(1, 1), (2, 3), (sw ~/ 5, sh ~/ 4), (sw, 7)]) {
+        final expected = _reference(cos, stream, sx, sy, sw, sh, tw, th)!;
+        final direct = decodePdfImagePixelsRegionScaled(
+            cos, stream, sx, sy, sw, sh, tw, th);
+        expect(direct!.rgba, expected.rgba,
+            reason: 'trial $trial ${width}x$height ($sx,$sy ${sw}x$sh) '
+                '-> ${tw}x$th');
+      }
+    }
+  });
+
+  test('an image decoded ahead with lent planes serializes the same', () {
+    // The web worker inflates the planes natively first. The record it writes
+    // must be the one the serializer would have written on its own, whole
+    // page and region alike.
+    final random = Random(20261223);
+    for (var trial = 0; trial < 12; trial++) {
+      final (:stream, :width, :height, :rgb, :kind) =
+          _randomMaskedImage(random, trial);
+      final mask = stream.dictionary[kind == 2 ? 'SMask' : 'Mask'] as CosStream;
+      final request = PdfImageRequest(
+        stream: stream,
+        transform: PdfMatrix(width / 2, 0, 0, height / 2, 10, 10),
+      );
+      final commands = [PdfDrawImageCommand(request)];
+      for (final region in [
+        null,
+        PdfRect(12, 12, 10 + width / 3, 10 + height / 3),
+        const PdfRect(500, 500, 600, 600), // misses the image
+      ]) {
+        final scale = pdfCommandImageBudgetScale(commands, cos, 1.3,
+            imageDecodeRegion: region);
+        Uint8List write(Map<PdfImageRequest, PdfCommandImage>? decoded,
+                [PdfImageDecodeCache? cache]) =>
+            serializeCommands(commands,
+                cos: cos,
+                decodeImages: true,
+                maxImagePixelRatio: 1.3,
+                imageDecodeRegion: region,
+                imageCache: cache,
+                decodedImages: decoded)!;
+        final expected = write(null);
+
+        final cache = PdfImageDecodeCache();
+        bool reads() => commandImageReadsSamples(cos, request,
+            maxImagePixelRatio: 1.3,
+            budgetScale: scale,
+            imageDecodeRegion: region,
+            imageCache: cache);
+        expect(reads(), region == null || region.left < 500);
+        final image = cos.withDecodedStreams(
+          Map<CosStream, Uint8List>.identity()
+            ..[stream] = cos.decodeStreamData(stream)
+            ..[mask] = cos.decodeStreamData(mask),
+          () => decodeCommandImage(cos, request,
+              maxImagePixelRatio: 1.3,
+              budgetScale: scale,
+              imageDecodeRegion: region,
+              imageCache: cache),
+        )!;
+        expect(write(Map.identity()..[request] = image), expected,
+            reason: 'trial $trial kind $kind region $region');
+        // A repeat of a whole-page record is answered by the cache.
+        if (region == null) expect(reads(), isFalse);
       }
     }
   });

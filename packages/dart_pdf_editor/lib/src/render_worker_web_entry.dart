@@ -1400,6 +1400,7 @@ Future<Uint8List?> _recordPageAsync(
   }
   _BrowserDecodeTally? imageDecodeTally;
   _ImageCacheSnapshot? imageCacheBefore;
+  final decodedImages = HashMap<PdfImageRequest, PdfCommandImage>.identity();
   if (decodeImages) {
     final decodeClock = timings == null ? null : (Stopwatch()..start());
     final tally = timings == null ? null : _BrowserDecodeTally();
@@ -1425,6 +1426,7 @@ Future<Uint8List?> _recordPageAsync(
       imageBudgetScale: imageBudgetScale,
       imageDecodeRegion: imageDecodeRegion,
       flateSampleCache: flateSampleCache,
+      decodedImages: decodedImages,
     );
     if (decodeClock != null) {
       decodeClock.stop();
@@ -1451,6 +1453,7 @@ Future<Uint8List?> _recordPageAsync(
           cos: document.cos,
           decodeImages: decodeImages,
           imageDecodeFilter: _webWorkerImageDecodeFilter,
+          decodedImages: decodedImages,
           maxImagePixelRatio: imagePixelRatio,
           pageRasterPixels: pdfPageRasterPixels(page.cropBox, imagePixelRatio),
           imageDecodeRegion: imageDecodeRegion,
@@ -1717,6 +1720,7 @@ Future<List<PdfRenderCommand>> _withBrowserDecodedImages(
   double imageBudgetScale = 1.0,
   PdfRect? imageDecodeRegion,
   _BrowserFlateSampleCache? flateSampleCache,
+  Map<PdfImageRequest, PdfCommandImage>? decodedImages,
 }) async {
   var changed = false;
   final out = <PdfRenderCommand>[];
@@ -1896,6 +1900,31 @@ Future<List<PdfRenderCommand>> _withBrowserDecodedImages(
               } else {
                 tally?.reused();
               }
+            } else if (target == null) {
+              // Everything else with Flate samples - a scan under its soft
+              // mask, an ICC or CMYK picture, a colour tile under a stencil -
+              // keeps the portable decoder and only has its planes inflated
+              // natively.
+              final image = await _decodeWithBrowserInflatedPlanes(
+                cos,
+                request,
+                imageCache,
+                flateSampleCache,
+                maxImagePixelRatio: maxImagePixelRatio,
+                budgetScale: imageBudgetScale,
+                imageDecodeRegion: imageDecodeRegion,
+              );
+              if (token.cancelled) throw const PdfCancelledException();
+              if (image != null) {
+                tally?.planes++;
+                if (imageDecodeRegion == null) {
+                  decoded = image.decoded;
+                } else {
+                  // Already cropped: a decoded request would be planned
+                  // against the region a second time.
+                  decodedImages?[request] = image;
+                }
+              }
             }
           } else {
             // The browser JPEG codec decodes at native resolution with no
@@ -1943,6 +1972,7 @@ Future<List<PdfRenderCommand>> _withBrowserDecodedImages(
           imageBudgetScale: imageBudgetScale,
           imageDecodeRegion: imageDecodeRegion,
           flateSampleCache: flateSampleCache,
+          decodedImages: decodedImages,
         );
         if (!identical(decodedMaskCommands, maskCommands)) changed = true;
         out.add(
@@ -2214,6 +2244,79 @@ Future<PdfDecodedPixels?> _decodeBrowserFlate(
       targetWidth: targetWidth,
       targetHeight: targetHeight,
       samplesAreDecoded: true,
+    );
+  } catch (_) {
+    return null;
+  }
+}
+
+/// Whether inflating [stream] in the browser clearly beats the portable
+/// decoder, which takes about 3.5 ms per MiB of samples plus 60 ms per MiB of
+/// compressed data (node, dart2js -O3). This asks for 20 ms: a browser stream
+/// costs ~10 ms to set up and drain however little it holds, and a sheet cut
+/// into 145 masked 1.2 MiB tiles recorded 50% slower when each opened one.
+bool _worthLendingPlane(CosDocument cos, CosStream stream) {
+  final samples = _declaredImageSampleBytes(cos, stream.dictionary);
+  return samples != null && samples + 17 * stream.rawBytes.length >= 6 << 20;
+}
+
+/// Decodes [request] with the serializer's own portable decoder, reading
+/// planes the browser inflated.
+///
+/// Only the inflate moves: dart2js needs several times as long for it, and a
+/// scanned sheet under a soft mask spends most of its decode there. The planes
+/// are lent for this one decode and dropped, so a page holds one image's worth
+/// at a time. Null when nothing is worth inflating natively or the browser
+/// declines; the serializer then decodes the image as before.
+Future<PdfCommandImage?> _decodeWithBrowserInflatedPlanes(
+  CosDocument cos,
+  PdfImageRequest request,
+  PdfImageDecodeCache imageCache,
+  _BrowserFlateSampleCache? sampleCache, {
+  required double maxImagePixelRatio,
+  required double budgetScale,
+  PdfRect? imageDecodeRegion,
+}) async {
+  if (request.isLuminosityMask ||
+      !globalContext.has('DecompressionStream') ||
+      !_webWorkerImageDecodeFilter(cos, request)) {
+    return null;
+  }
+  try {
+    if (!commandImageReadsSamples(
+      cos,
+      request,
+      maxImagePixelRatio: maxImagePixelRatio,
+      budgetScale: budgetScale,
+      imageDecodeRegion: imageDecodeRegion,
+      imageCache: imageCache,
+    )) {
+      return null;
+    }
+    final planes = HashMap<CosStream, Uint8List>.identity();
+    final dict = request.stream.dictionary;
+    for (final stream in [
+      request.stream,
+      cos.resolve(dict['SMask']),
+      cos.resolve(dict['Mask']),
+    ]) {
+      if (stream is! CosStream || !_worthLendingPlane(cos, stream)) continue;
+      final filter = _singleFlateFilter(cos, stream.dictionary);
+      if (filter == null) continue;
+      planes[stream] =
+          await _inflateBrowserFlateSamples(cos, stream, filter, sampleCache);
+    }
+    if (planes.isEmpty) return null;
+    return cos.withDecodedStreams<PdfCommandImage?>(
+      planes,
+      () => decodeCommandImage(
+        cos,
+        request,
+        maxImagePixelRatio: maxImagePixelRatio,
+        budgetScale: budgetScale,
+        imageDecodeRegion: imageDecodeRegion,
+        imageCache: imageCache,
+      ),
     );
   } catch (_) {
     return null;
@@ -3132,6 +3235,9 @@ class _BrowserDecodeTally {
   int regionFlateReuse = 0;
   int regionSkipped = 0;
 
+  /// Images the portable decoder read from natively inflated planes.
+  int planes = 0;
+
   /// Images served from a previous record's decode instead of re-running the
   /// codec (#451). Reported separately so a trace shows the reuse directly
   /// rather than as an unexplained drop in `codec=`.
@@ -3149,6 +3255,7 @@ class _BrowserDecodeTally {
     final declined = _declined.values.fold(0, (a, b) => a + b);
     if (codec == 0 &&
         flate == 0 &&
+        planes == 0 &&
         regionFlate == 0 &&
         regionFlateReuse == 0 &&
         declined == 0 &&
@@ -3157,6 +3264,7 @@ class _BrowserDecodeTally {
       return 'none';
     }
     final nativeFlate = flate == 0 ? '' : ' flate=$flate';
+    final nativePlanes = planes == 0 ? '' : ' planes=$planes';
     final nativeRegionFlate =
         regionFlate == 0 ? '' : ' regionFlate=$regionFlate';
     final regionFlateHit =
@@ -3164,12 +3272,12 @@ class _BrowserDecodeTally {
     final reuse = reusedCount == 0 ? '' : ' reused=$reusedCount';
     final region = regionSkipped == 0 ? '' : ' regionSkip=$regionSkipped';
     if (declined == 0) {
-      return 'codec=$codec$nativeFlate$nativeRegionFlate'
+      return 'codec=$codec$nativeFlate$nativePlanes$nativeRegionFlate'
           '$regionFlateHit$reuse$region';
     }
     final reasons =
         _declined.entries.map((e) => '${e.key}:${e.value}').join(',');
-    return 'codec=$codec$nativeFlate$nativeRegionFlate'
+    return 'codec=$codec$nativeFlate$nativePlanes$nativeRegionFlate'
         '$regionFlateHit$reuse$region '
         'declined=$declined($reasons)';
   }

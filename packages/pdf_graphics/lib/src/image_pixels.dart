@@ -1844,7 +1844,13 @@ PdfDecodedPixels? _scaledMaskedDirect8Region(
   final blankWord = inverted ? 0 : 0xffffffff;
   Int32List? columnOf;
   Uint32List? words;
-  if (!soft) {
+  Uint32List? maskWords;
+  if (soft) {
+    if ((maskData.offsetInBytes & 3) == 0) {
+      maskWords = maskData.buffer
+          .asUint32List(maskData.offsetInBytes, maskData.length >> 2);
+    }
+  } else {
     if (!direct) {
       columnOf = Int32List(sw);
       for (var tx = 0; tx < tw; tx++) {
@@ -1863,12 +1869,7 @@ PdfDecodedPixels? _scaledMaskedDirect8Region(
   for (var ty = 0; ty < th; ty++) {
     final sy0 = sourceY + ty * sh ~/ th;
     final sy1 = sourceY + (ty + 1) * sh ~/ th;
-    if (!direct) {
-      sumR.fillRange(0, tw, 0);
-      sumG.fillRange(0, tw, 0);
-      sumB.fillRange(0, tw, 0);
-      sumA.fillRange(0, tw, 0);
-    }
+    var opaqueRows = 0;
     for (var sy = sy0; sy < sy1; sy++) {
       final rowBase = sy * width;
       if (soft && direct) {
@@ -1903,40 +1904,20 @@ PdfDecodedPixels? _scaledMaskedDirect8Region(
         continue;
       }
       if (soft) {
-        for (var tx = 0; tx < tw; tx++) {
-          var r = 0, g = 0, b = 0, a = 0;
-          final x1 = colStart[tx + 1];
-          for (var x = colStart[tx]; x < x1; x++) {
-            final alpha = maskData[rowBase + x];
-            if (alpha == 0) continue;
-            final si = (rowBase + x) * components;
-            if (alpha == 255) {
-              if (rgb) {
-                r += data[si];
-                g += data[si + 1];
-                b += data[si + 2];
-              } else {
-                final v = data[si];
-                r += v;
-                g += v;
-                b += v;
-              }
-            } else if (rgb) {
-              r += data[si] * alpha ~/ 255;
-              g += data[si + 1] * alpha ~/ 255;
-              b += data[si + 2] * alpha ~/ 255;
-            } else {
-              final v = data[si] * alpha ~/ 255;
-              r += v;
-              g += v;
-              b += v;
-            }
-            a += alpha;
+        if (maskWords != null &&
+            _isOpaqueRun(maskData, maskWords, rowBase + sourceX, sw)) {
+          opaqueRows++;
+          if (rgb) {
+            _addOpaqueRgbRow(data, rowBase, colStart, tw, sumR, sumG, sumB);
+          } else {
+            _addOpaqueGrayRow(data, rowBase, colStart, tw, sumR);
           }
-          sumR[tx] += r;
-          sumG[tx] += g;
-          sumB[tx] += b;
-          sumA[tx] += a;
+        } else if (rgb) {
+          _addSoftMaskedRgbRow(
+              data, maskData, rowBase, colStart, tw, sumR, sumG, sumB, sumA);
+        } else {
+          _addSoftMaskedGrayRow(
+              data, maskData, rowBase, colStart, tw, sumR, sumA);
         }
         continue;
       }
@@ -1999,20 +1980,180 @@ PdfDecodedPixels? _scaledMaskedDirect8Region(
       di += sw * 4;
       continue;
     }
-    final rows = sy1 - sy0;
-    for (var tx = 0; tx < tw; tx++) {
-      final n = (colStart[tx + 1] - colStart[tx]) * rows;
-      out[di] = sumR[tx] ~/ n;
-      out[di + 1] = sumG[tx] ~/ n;
-      out[di + 2] = sumB[tx] ~/ n;
-      out[di + 3] = sumA[tx] ~/ n;
-      di += 4;
-    }
+    // Opaque rows left alpha to be added here: it is the same for every pixel.
+    _writeCellMeans(out, di, colStart, tw, sy1 - sy0, opaqueRows * 255, sumR,
+        rgb || !soft ? sumG : sumR, rgb || !soft ? sumB : sumR, sumA);
+    di += tw * 4;
   }
   // One fused pass is both the composite and the box filter.
   PdfPerf.end(PdfPerfPhase.imageAlpha, t0);
   PdfPerf.end(PdfPerfPhase.imageDownsample, t0);
   return PdfDecodedPixels(out, tw, th);
+}
+
+/// Whether [mask] is 255 throughout the [length] samples at [start]. [words]
+/// is the same buffer four samples at a time.
+bool _isOpaqueRun(Uint8List mask, Uint32List words, int start, int length) {
+  final end = start + length;
+  var at = start;
+  while (at < end && (at & 3) != 0) {
+    if (mask[at++] != 255) return false;
+  }
+  final wordEnd = end >> 2;
+  var w = at >> 2;
+  while (w < wordEnd) {
+    if (words[w] != 0xffffffff) return false;
+    w++;
+  }
+  if (w << 2 > at) at = w << 2;
+  while (at < end) {
+    if (mask[at++] != 255) return false;
+  }
+  return true;
+}
+
+// The row passes below are separate functions, each with one shape of loop,
+// so a JIT compiles them tight: inside the kernel they shared one very large
+// function with every other mask kind.
+
+/// Adds one fully opaque RGB row to the column sums.
+void _addOpaqueRgbRow(Uint8List data, int rowBase, Int32List colStart, int tw,
+    Int32List sumR, Int32List sumG, Int32List sumB) {
+  var x = colStart[0];
+  var si = (rowBase + x) * 3;
+  for (var tx = 0; tx < tw; tx++) {
+    final x1 = colStart[tx + 1];
+    var r = 0, g = 0, b = 0;
+    for (; x < x1; x++) {
+      r += data[si];
+      g += data[si + 1];
+      b += data[si + 2];
+      si += 3;
+    }
+    sumR[tx] += r;
+    sumG[tx] += g;
+    sumB[tx] += b;
+  }
+}
+
+/// Adds one fully opaque gray row to the column sums.
+void _addOpaqueGrayRow(
+    Uint8List data, int rowBase, Int32List colStart, int tw, Int32List sum) {
+  var x = colStart[0];
+  for (var tx = 0; tx < tw; tx++) {
+    final x1 = colStart[tx + 1];
+    var v = 0;
+    for (; x < x1; x++) {
+      v += data[rowBase + x];
+    }
+    sum[tx] += v;
+  }
+}
+
+/// Adds one RGB row to the column sums, premultiplied by its soft mask.
+void _addSoftMaskedRgbRow(
+    Uint8List data,
+    Uint8List mask,
+    int rowBase,
+    Int32List colStart,
+    int tw,
+    Int32List sumR,
+    Int32List sumG,
+    Int32List sumB,
+    Int32List sumA) {
+  var x = colStart[0];
+  for (var tx = 0; tx < tw; tx++) {
+    final x1 = colStart[tx + 1];
+    var r = 0, g = 0, b = 0, a = 0;
+    for (; x < x1; x++) {
+      final alpha = mask[rowBase + x];
+      if (alpha == 0) continue;
+      final si = (rowBase + x) * 3;
+      if (alpha == 255) {
+        r += data[si];
+        g += data[si + 1];
+        b += data[si + 2];
+      } else {
+        r += data[si] * alpha ~/ 255;
+        g += data[si + 1] * alpha ~/ 255;
+        b += data[si + 2] * alpha ~/ 255;
+      }
+      a += alpha;
+    }
+    if (a == 0) continue;
+    sumR[tx] += r;
+    sumG[tx] += g;
+    sumB[tx] += b;
+    sumA[tx] += a;
+  }
+}
+
+/// Adds one gray row to the column sums, premultiplied by its soft mask.
+void _addSoftMaskedGrayRow(Uint8List data, Uint8List mask, int rowBase,
+    Int32List colStart, int tw, Int32List sum, Int32List sumA) {
+  var x = colStart[0];
+  for (var tx = 0; tx < tw; tx++) {
+    final x1 = colStart[tx + 1];
+    var v = 0, a = 0;
+    for (; x < x1; x++) {
+      final alpha = mask[rowBase + x];
+      if (alpha == 0) continue;
+      v += alpha == 255 ? data[rowBase + x] : data[rowBase + x] * alpha ~/ 255;
+      a += alpha;
+    }
+    if (a == 0) continue;
+    sum[tx] += v;
+    sumA[tx] += a;
+  }
+}
+
+/// Writes one target row of `sum ~/ cellPixels` from [di] in [out], then
+/// zeroes the sums for the next. [addAlpha] is per column pixel.
+///
+/// Small cells divide by multiplying: with m = 2^23 ~/ n + 1, the product
+/// overshoots sum * 2^23 / n by at most sum, so shifting truncates exactly as
+/// `~/` does while sum * n < 2^23, which 255 * n * n bounds. Under dart2js
+/// `~/` by a variable is a checked call, four per target pixel.
+void _writeCellMeans(
+    Uint8List out,
+    int di,
+    Int32List colStart,
+    int tw,
+    int rows,
+    int addAlpha,
+    Int32List sumR,
+    Int32List sumG,
+    Int32List sumB,
+    Int32List sumA) {
+  var n = 0, m = 0;
+  for (var tx = 0; tx < tw; tx++) {
+    final columns = colStart[tx + 1] - colStart[tx];
+    final cell = columns * rows;
+    if (cell != n) {
+      n = cell;
+      m = n <= 181 ? (1 << 23) ~/ n + 1 : 0;
+    }
+    final r = sumR[tx], g = sumG[tx], b = sumB[tx];
+    final a = sumA[tx] + addAlpha * columns;
+    if (m != 0) {
+      out[di] = (r * m & 0x7fffffff) >> 23;
+      out[di + 1] = (g * m & 0x7fffffff) >> 23;
+      out[di + 2] = (b * m & 0x7fffffff) >> 23;
+      out[di + 3] = (a * m & 0x7fffffff) >> 23;
+    } else {
+      out[di] = r ~/ n;
+      out[di + 1] = g ~/ n;
+      out[di + 2] = b ~/ n;
+      out[di + 3] = a ~/ n;
+    }
+    di += 4;
+  }
+  for (var tx = 0; tx < tw; tx++) {
+    sumR[tx] = 0;
+    sumG[tx] = 0;
+    sumB[tx] = 0;
+    sumA[tx] = 0;
+  }
 }
 
 /// The mask's and the base's inflated samples for
