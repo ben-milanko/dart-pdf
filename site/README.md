@@ -20,11 +20,6 @@ up against the real product facts.
 - `guides/fill-pdf-forms.html` is the English end-user guide at
   `/guides/fill-pdf-forms`: open, fill, save on each platform, and reopen the copy.
   The Forms feature card and developer forms guide link to it.
-- `pdf-editor-linux.html`, `free-pdf-editor-mac.html`, `sign-pdf-iphone.html` and
-  `redact-pdf-offline.html` are English-only landing pages that each answer one
-  search. They share the Linux page's styles, inlined. Their pictures
-  (`assets/task-*.webp`) are the raw store captures in `doc/screenshots/app/`,
-  scaled to 660 px wide for the phone ones.
 - `privacy.html` is the privacy policy, mirroring `app/PRIVACY.md`. This is the
   URL to use for the App Store / Play Store "privacy policy" listing field.
 - `404.html` is the not-found page. Firebase Hosting serves it automatically
