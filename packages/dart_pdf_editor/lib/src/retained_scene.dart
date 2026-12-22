@@ -13,10 +13,12 @@
 /// runs after [record] returns.
 library;
 
+import 'dart:async';
 import 'dart:isolate';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:flutter/painting.dart';
 import 'package:pdf_cos/pdf_cos.dart' show CosInteger, CosStream;
 import 'package:pdf_document/pdf_document.dart';
@@ -779,6 +781,59 @@ class PdfRetainedScene {
     _replayOnto(canvas);
     return recorder.endRecording();
   }
+
+  /// Scenes with fewer commands than this replay in one go.
+  static const int _pacedReplayMinCommands = 2000;
+
+  /// How long one slice of [replayPaced] may hold the UI thread.
+  @visibleForTesting
+  static Duration debugPacedReplaySlice = const Duration(milliseconds: 40);
+
+  /// [replay] with pauses: a dense sheet's replay (hundreds of milliseconds on
+  /// CanvasKit, much of it shaping labels) is cut into slices so frames and
+  /// input run in between. The picture is the one [replay] records.
+  ///
+  /// Returns null once [abandoned] says nobody wants the result any more, or
+  /// the scene was disposed during a pause.
+  Future<ui.Picture?> replayPaced({
+    required double pixelRatio,
+    bool Function()? abandoned,
+  }) async {
+    if (!pacedReplay || commands.length < _pacedReplayMinCommands) {
+      return replay(pixelRatio: pixelRatio);
+    }
+    assert(!_disposed, 'replay after dispose');
+    final recorder = ui.PictureRecorder();
+    final canvas = Canvas(recorder)..scale(pixelRatio);
+    PdfPageRenderer.preparePageCanvas(canvas, page, plan);
+    final device = CanvasPdfDevice(
+      canvas,
+      images: _images,
+      pathCache: _pathCache ??= PdfCanvasPathCache(),
+    );
+    debugLastRegionReplayWasSelective = false;
+    debugLastRegionReplayCommandCount = commands.length;
+    final clock = Stopwatch()..start();
+    for (var start = 0; start < commands.length;) {
+      final end = math.min(start + 64, commands.length);
+      replayCommands(commands, device, start: start, end: end);
+      start = end;
+      if (start < commands.length && clock.elapsed >= debugPacedReplaySlice) {
+        // In the root zone, so that a widget test which closes the page
+        // mid-replay is not left with a pending fake timer.
+        await Zone.root.run(() => Future<void>.delayed(Duration.zero));
+        if (_disposed || (abandoned?.call() ?? false)) {
+          recorder.endRecording().dispose();
+          return null;
+        }
+        clock.reset();
+      }
+    }
+    return recorder.endRecording();
+  }
+
+  /// Whether [replayPaced] pauses. False is the A/B baseline.
+  static bool pacedReplay = true;
 
   /// Region variant of [replay]: only [region] (page points, y-down raster
   /// space - the same space [PdfPageRenderer.rasterizeRegion] takes) lands at

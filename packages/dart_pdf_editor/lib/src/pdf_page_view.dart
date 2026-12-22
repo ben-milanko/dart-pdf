@@ -3298,9 +3298,17 @@ class _PdfPageViewState extends State<PdfPageView>
     );
     if (timing != null) CanvasPdfDevice.debugResetTextShape();
     final replayClock = timing == null ? null : (Stopwatch()..start());
+    final pageIndex = widget.previewIndex;
     final picture = _deferPictureFor(scene)
         ? _DeferredPicture(scene).standIn
-        : scene.replay(pixelRatio: 1);
+        : await scene.replayPaced(
+            pixelRatio: 1,
+            abandoned: () => _abandoned(pageIndex),
+          );
+    if (picture == null) {
+      scene.dispose();
+      return (_emptyPicture(), null);
+    }
     _lastInterpretDecodeMs = timing?.decodeMs;
     _lastInterpretReplayMs =
         replayClock == null ? null : replayClock.elapsedMicroseconds / 1000.0;
@@ -3655,7 +3663,19 @@ class _PdfPageViewState extends State<PdfPageView>
         }
         final picture = _deferPictureFor(scene)
             ? _DeferredPicture(scene).standIn
-            : scene.replay(pixelRatio: 1);
+            : await scene.replayPaced(
+                pixelRatio: 1,
+                abandoned: () => _superseded(generation, pageIndex),
+              );
+        if (picture == null) {
+          scene.dispose();
+          return null;
+        }
+        if (_superseded(generation, pageIndex)) {
+          picture.dispose();
+          scene.dispose();
+          return null;
+        }
         _setScene(
           scene,
           fromWorker: true,
