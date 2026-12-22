@@ -38,10 +38,8 @@ With the flag on in both builds, two runs each, order swapped:
 
 | | page 1 ready | longest frame while zooming |
 | --- | --- | --- |
-| plan-set-16p | 1537, 1865 -> 1188, 1318 ms | 238, 336 -> 205, 253 ms |
-| diagram-dense-3p | 2335 -> 2135, 1834 ms | 480, 548 -> 201, 115 ms |
-
-(One of the `diagram-dense-3p` "before" runs did not log its ready line.)
+| plan-set-16p | 1799, 1562 -> 1153, 1118 ms | 283, 297 -> 272, 245 ms |
+| diagram-dense-3p | 2430, 2401 -> 1882, 2017 ms | 498, 516 -> 215, 231 ms |
 
 ## What it took to look the same
 

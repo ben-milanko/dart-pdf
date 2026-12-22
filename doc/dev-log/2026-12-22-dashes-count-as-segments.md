@@ -26,3 +26,13 @@ Measured on `dashed-linework-4p` in the Chrome profile build with software GL
 Zooming is a trade: fewer very long frames, more work in total, because
 CanvasKit rasterizes the new tiles on the UI thread. That is what
 [worker-painted rasters](2026-12-22-worker-painted-rasters.md) address.
+
+## Tried and dropped: merging thin solid strokes
+
+`coalesceHairlineStrokes` only joins `0 w` strokes. Letting it join any opaque
+solid stroke under 1 pt cut `diagram-dense-3p` from 10,674 strokes to about
+2,200 paths, but the merged paths cover more of the page, so region culling
+finds less to skip and each tile replays more. Zooming the diagram went from
+1-2 frames over 200 ms to 9-10 (two runs each, order swapped), and
+`plan-set-16p` did not move outside its noise. It would also have needed a
+disjointness test to be pixel-safe. Not kept.
