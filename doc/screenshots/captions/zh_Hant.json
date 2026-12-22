@@ -2,17 +2,37 @@
   "locale": "zh_Hant",
   "_comment": "Localized marketing-screenshot captions. Keyed <target>/<basename>, matching the raw capture PNG names. Each entry is the headline and subtitle overlaid on the framed store shot by tool/compose_marketing.dart. Keep headlines short (they set at a large size) and honour the App Store Guideline 2.3.10 rule: no other-platform names in app/* captions.",
   "captions": {
-    "app/01-welcome": {
-      "headline": "私密的 PDF 編輯",
-      "subtitle": "沒有帳戶。不上傳。檔案留在您的裝置上。"
+    "app/01-free": {
+      "headline": "免費 PDF 編輯器。\n無需訂閱。",
+      "subtitle": "包含所有工具，沒有廣告。"
     },
-    "app/02-editor": {
-      "headline": "標註、簽署、塗黑",
-      "subtitle": "填寫表單、加入便箋，並移動頁面。"
+    "app/02-private": {
+      "headline": "無需帳戶，不上傳。",
+      "subtitle": "您的檔案留在您的裝置上。"
     },
-    "app/03-dark": {
-      "headline": "為真實文件而打造",
-      "subtitle": "搜尋文字、執行 OCR、比較版本，\n並開啟受保護的檔案。"
+    "app/03-sign": {
+      "headline": "簽署租約",
+      "subtitle": "簽名只需手寫一次，\n即可放到簽名處。"
+    },
+    "app/04-fill": {
+      "headline": "填寫稅務表格",
+      "subtitle": "在欄位中輸入，並勾選方框。"
+    },
+    "app/05-redact": {
+      "headline": "塗黑銀行對帳單",
+      "subtitle": "黑框下的文字\n會從檔案中移除。"
+    },
+    "app/06-merge": {
+      "headline": "合併兩個檔案",
+      "subtitle": "檢視所有頁面，拖曳即可排序。"
+    },
+    "app/07-markup": {
+      "headline": "在平面圖上標註",
+      "subtitle": "醒目提示、圈選、蓋章、加入便箋。"
+    },
+    "app/08-dark": {
+      "headline": "保護眼睛",
+      "subtitle": "深色模式跟隨系統設定。"
     },
     "example/01-document": {
       "headline": "開啟任何 PDF",

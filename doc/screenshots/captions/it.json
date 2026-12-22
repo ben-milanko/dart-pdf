@@ -2,17 +2,37 @@
   "locale": "it",
   "_comment": "Didascalie localizzate per gli screenshot marketing. Chiave <target>/<basename>, corrispondente ai nomi dei PNG catturati. Ogni voce è il titolo e il sottotitolo sovrapposti allo screenshot dello store da tool/compose_marketing.dart. Mantieni i titoli brevi (vengono composti a grande dimensione) e rispetta la regola App Store 2.3.10: nessun nome di altra piattaforma nelle didascalie app/*.",
   "captions": {
-    "app/01-welcome": {
-      "headline": "Modifica PDF in privato",
-      "subtitle": "Nessun account. Nessun caricamento. I file restano sul dispositivo."
+    "app/01-free": {
+      "headline": "Editor PDF gratuito.\nSenza abbonamento.",
+      "subtitle": "Tutti gli strumenti inclusi. Nessuna pubblicità."
     },
-    "app/02-editor": {
-      "headline": "Annota, firma, oscura",
-      "subtitle": "Compila moduli, aggiungi note e sposta le pagine."
+    "app/02-private": {
+      "headline": "Nessun account.\nNessun caricamento.",
+      "subtitle": "I tuoi file restano sul tuo dispositivo."
     },
-    "app/03-dark": {
-      "headline": "Pensato per documenti reali",
-      "subtitle": "Cerca testo, esegui l'OCR, confronta versioni\ne apri file protetti."
+    "app/03-sign": {
+      "headline": "Firma un contratto",
+      "subtitle": "Disegna la firma una volta,\npoi mettila sulla riga."
+    },
+    "app/04-fill": {
+      "headline": "Compila un modulo fiscale",
+      "subtitle": "Scrivi nei campi e spunta le caselle."
+    },
+    "app/05-redact": {
+      "headline": "Oscura un estratto conto",
+      "subtitle": "Il testo sotto ogni riquadro\nviene rimosso dal file."
+    },
+    "app/06-merge": {
+      "headline": "Unisci due file",
+      "subtitle": "Vedi tutte le pagine e trascinale in ordine."
+    },
+    "app/07-markup": {
+      "headline": "Annota una planimetria",
+      "subtitle": "Evidenzia, cerchia, timbra e aggiungi note."
+    },
+    "app/08-dark": {
+      "headline": "Riposante per gli occhi",
+      "subtitle": "Il tema scuro segue l'impostazione di sistema."
     },
     "example/01-document": {
       "headline": "Apri qualsiasi PDF",

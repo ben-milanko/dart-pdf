@@ -2,17 +2,37 @@
   "locale": "es",
   "_comment": "Localized marketing-screenshot captions. Keyed <target>/<basename>, matching the raw capture PNG names. Each entry is the headline and subtitle overlaid on the framed store shot by tool/compose_marketing.dart. Keep headlines short (they set at a large size) and honour the App Store Guideline 2.3.10 rule: no other-platform names in app/* captions.",
   "captions": {
-    "app/01-welcome": {
-      "headline": "Edición de PDF privada",
-      "subtitle": "Sin cuenta. Sin subidas. Los archivos se quedan en tu dispositivo."
+    "app/01-free": {
+      "headline": "Editor de PDF gratis.\nSin suscripción.",
+      "subtitle": "Todas las herramientas incluidas. Sin anuncios."
     },
-    "app/02-editor": {
-      "headline": "Anota, firma, censura",
-      "subtitle": "Rellena formularios, añade notas y mueve páginas."
+    "app/02-private": {
+      "headline": "Sin cuenta. Sin subidas.",
+      "subtitle": "Tus archivos se quedan en tu dispositivo."
     },
-    "app/03-dark": {
-      "headline": "Hecho para documentos reales",
-      "subtitle": "Busca texto, ejecuta OCR, compara versiones\ny abre archivos protegidos."
+    "app/03-sign": {
+      "headline": "Firma un contrato",
+      "subtitle": "Dibuja tu firma una vez\ny colócala en la línea."
+    },
+    "app/04-fill": {
+      "headline": "Rellena un impreso fiscal",
+      "subtitle": "Escribe en los campos y marca las casillas."
+    },
+    "app/05-redact": {
+      "headline": "Censura un extracto",
+      "subtitle": "El texto bajo cada recuadro\nse elimina del archivo."
+    },
+    "app/06-merge": {
+      "headline": "Une dos archivos",
+      "subtitle": "Ve todas las páginas y ordénalas arrastrando."
+    },
+    "app/07-markup": {
+      "headline": "Anota un plano",
+      "subtitle": "Resalta, rodea, sella y añade notas."
+    },
+    "app/08-dark": {
+      "headline": "Descansa la vista",
+      "subtitle": "El modo oscuro sigue el ajuste del sistema."
     },
     "example/01-document": {
       "headline": "Abre cualquier PDF",

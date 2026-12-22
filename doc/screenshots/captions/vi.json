@@ -2,17 +2,37 @@
   "locale": "vi",
   "_comment": "Localized marketing-screenshot captions. Keyed <target>/<basename>, matching the raw capture PNG names. Each entry is the headline and subtitle overlaid on the framed store shot by tool/compose_marketing.dart. Keep headlines short (they set at a large size) and honour the App Store Guideline 2.3.10 rule: no other-platform names in app/* captions.",
   "captions": {
-    "app/01-welcome": {
-      "headline": "Chỉnh sửa PDF riêng tư",
-      "subtitle": "Không tài khoản. Không tải lên. Tệp ở lại trên thiết bị của bạn."
+    "app/01-free": {
+      "headline": "Trình sửa PDF miễn phí.\nKhông thuê bao.",
+      "subtitle": "Có đủ mọi công cụ. Không quảng cáo."
     },
-    "app/02-editor": {
-      "headline": "Đánh dấu, ký, che thông tin",
-      "subtitle": "Điền biểu mẫu, thêm ghi chú và di chuyển trang."
+    "app/02-private": {
+      "headline": "Không tài khoản. Không tải lên.",
+      "subtitle": "Tệp ở lại trên thiết bị của bạn."
     },
-    "app/03-dark": {
-      "headline": "Dành cho tài liệu thực tế",
-      "subtitle": "Tìm kiếm văn bản, chạy OCR, so sánh phiên bản,\nvà mở tệp được bảo vệ."
+    "app/03-sign": {
+      "headline": "Ký hợp đồng thuê nhà",
+      "subtitle": "Vẽ chữ ký một lần,\nrồi đặt lên dòng ký."
+    },
+    "app/04-fill": {
+      "headline": "Điền tờ khai thuế",
+      "subtitle": "Nhập vào các ô và đánh dấu lựa chọn."
+    },
+    "app/05-redact": {
+      "headline": "Che thông tin sao kê",
+      "subtitle": "Chữ bên dưới mỗi ô đen\nđược xóa khỏi tệp."
+    },
+    "app/06-merge": {
+      "headline": "Gộp hai tệp",
+      "subtitle": "Xem mọi trang và kéo để sắp xếp."
+    },
+    "app/07-markup": {
+      "headline": "Ghi chú trên bản vẽ",
+      "subtitle": "Tô sáng, khoanh tròn, đóng dấu, ghi chú."
+    },
+    "app/08-dark": {
+      "headline": "Dịu mắt",
+      "subtitle": "Chế độ tối theo cài đặt hệ thống."
     },
     "example/01-document": {
       "headline": "Mở bất kỳ tệp PDF nào",

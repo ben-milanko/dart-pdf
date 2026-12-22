@@ -2,17 +2,37 @@
   "locale": "th",
   "_comment": "Localized marketing-screenshot captions. Keyed <target>/<basename>, matching the raw capture PNG names. Each entry is the headline and subtitle overlaid on the framed store shot by tool/compose_marketing.dart. Keep headlines short (they set at a large size) and honour the App Store Guideline 2.3.10 rule: no other-platform names in app/* captions.",
   "captions": {
-    "app/01-welcome": {
-      "headline": "แก้ไข PDF แบบเป็นส่วนตัว",
-      "subtitle": "ไม่ต้องมีบัญชี ไม่มีการอัปโหลด ไฟล์อยู่บนอุปกรณ์ของคุณ"
+    "app/01-free": {
+      "headline": "โปรแกรมแก้ไข PDF ฟรี\nไม่ต้องสมัครสมาชิก",
+      "subtitle": "มีเครื่องมือครบ ไม่มีโฆษณา"
     },
-    "app/02-editor": {
-      "headline": "ใส่คำอธิบาย ลงนาม ปิดบัง",
-      "subtitle": "กรอกแบบฟอร์ม เพิ่มโน้ต และย้ายหน้า"
+    "app/02-private": {
+      "headline": "ไม่ต้องมีบัญชี ไม่อัปโหลด",
+      "subtitle": "ไฟล์อยู่บนอุปกรณ์ของคุณ"
     },
-    "app/03-dark": {
-      "headline": "สร้างมาเพื่อเอกสารจริง",
-      "subtitle": "ค้นหาข้อความ รัน OCR เปรียบเทียบเวอร์ชัน\nและเปิดไฟล์ที่ป้องกันไว้"
+    "app/03-sign": {
+      "headline": "ลงนามสัญญาเช่า",
+      "subtitle": "วาดลายเซ็นครั้งเดียว\nแล้ววางลงบนเส้น"
+    },
+    "app/04-fill": {
+      "headline": "กรอกแบบฟอร์มภาษี",
+      "subtitle": "พิมพ์ในช่องและทำเครื่องหมายในกล่อง"
+    },
+    "app/05-redact": {
+      "headline": "ปิดบังรายการเดินบัญชี",
+      "subtitle": "ข้อความใต้กล่องสีดำ\nจะถูกลบออกจากไฟล์"
+    },
+    "app/06-merge": {
+      "headline": "รวมสองไฟล์",
+      "subtitle": "ดูทุกหน้าแล้วลากเพื่อจัดเรียง"
+    },
+    "app/07-markup": {
+      "headline": "ใส่คำอธิบายบนแปลน",
+      "subtitle": "ไฮไลต์ วงกลม ประทับตรา และเพิ่มโน้ต"
+    },
+    "app/08-dark": {
+      "headline": "สบายตา",
+      "subtitle": "โหมดมืดตามการตั้งค่าระบบ"
     },
     "example/01-document": {
       "headline": "เปิด PDF ไฟล์ใดก็ได้",

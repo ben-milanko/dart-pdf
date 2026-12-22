@@ -20,28 +20,45 @@
 
 import 'dart:convert';
 import 'dart:io';
-import 'dart:math';
 
 /// Headline + subtitle per screenshot, keyed `<target>/<basename>` (the raw
 /// PNG name without its extension). These are the **English** defaults and the
 /// source of truth for the marketing copy. Localized caption sets live in
 /// `doc/screenshots/captions/<locale>.json` and are overlaid on top of these
 /// when `--locale` is passed (see [_loadCaptions]); any key a translation omits
-/// falls back to the English string here.
+/// falls back to the English string here. A line break in a headline is used on
+/// the narrow portrait canvases only; the wide ones set it on one line.
 const _captions = <String, (String, String)>{
   // The standalone DartPDF app.
-  'app/01-welcome': (
-    'Private PDF editing',
-    'No account. No uploads. Files stay on your device.'
+  'app/01-free': (
+    'Free PDF editor.\nNo subscription.',
+    'Every tool included. No ads.'
   ),
-  'app/02-editor': (
-    'Mark up, sign, redact',
-    'Fill forms, add notes, and move pages.'
+  'app/02-private': (
+    'No account. No uploads.',
+    'Your files stay on your device.'
   ),
-  'app/03-dark': (
-    'Built for real documents',
-    'Search text, run OCR, compare versions,\nand open protected files.'
+  'app/03-sign': (
+    'Sign a lease',
+    'Draw your signature once,\nthen place it on the line.'
   ),
+  'app/04-fill': (
+    'Fill in a tax form',
+    'Type into the fields and tick the boxes.'
+  ),
+  'app/05-redact': (
+    'Redact a bank statement',
+    'The text under each box\nis removed from the file.'
+  ),
+  'app/06-merge': (
+    'Merge two files',
+    'See every page and drag them into order.'
+  ),
+  'app/07-markup': (
+    'Mark up a floor plan',
+    'Highlight, circle, stamp, and add notes.'
+  ),
+  'app/08-dark': ('Easy on the eyes', 'Dark mode follows your system setting.'),
 
   // The dart_pdf_editor example showcase.
   'example/01-document': (
@@ -60,145 +77,6 @@ const _captions = <String, (String, String)>{
   'example/05-reader': ('Reading view', 'Reflows text to fit the screen'),
 };
 
-/// An optional hand-drawn markup flourish per screenshot, keyed
-/// `<target>/<basename>` (same scheme as [_captions]). Each builder is handed
-/// the device-frame rect (its on-canvas left/top/width/height after scaling)
-/// and the canvas orientation, and returns SVG drawn *over* the capture -
-/// deliberately allowed to run past the frame edge into the gradient, the way a
-/// reviewer's pen overshoots the page. Only the standalone-app shots are marked
-/// up. Geometry is in frame fractions (values outside 0..1 fall beyond the
-/// frame), and is orientation-aware: the wide landscape window has room around
-/// it for a ring, while the near-full-bleed phone reads better with a linear
-/// mark that simply exits an edge.
-final _annotations = <String, _Flourish>{
-  // Hero: a wide "windscreen wiper" ink sweep fanning out from a pivot just
-  // past the bottom-right corner, its streaks running off the frame.
-  'app/01-welcome': _Flourish((f, portrait) => _wiperStreaks(
-        f.x(portrait ? 1.04 : 1.10),
-        f.y(portrait ? 1.04 : 1.12),
-        rInner: f.diag(portrait ? 0.14 : 0.16),
-        rOuter: f.diag(portrait ? 0.52 : 0.66),
-        aStartDeg: 190,
-        aEndDeg: 244,
-        sweeps: 4,
-        weight: f.min(portrait ? 0.013 : 0.017),
-      )),
-  // Editor: a highlighter swipe across a content row that runs off the right
-  // edge of the frame.
-  'app/02-editor': _Flourish((f, portrait) => _highlight(
-        f.x(0.40),
-        f.y(portrait ? 0.40 : 0.42),
-        f.x(1.10),
-        f.y(portrait ? 0.40 : 0.42),
-        weight: f.h(portrait ? 0.022 : 0.05),
-      )),
-  // Dark: an ink underline that sweeps out past the left edge of the frame.
-  'app/03-dark': _Flourish((f, portrait) => _underline(
-        f.x(0.52),
-        f.y(portrait ? 0.30 : 0.28),
-        f.x(-0.08),
-        f.y(portrait ? 0.30 : 0.28),
-        weight: f.min(portrait ? 0.015 : 0.019),
-      )),
-};
-
-/// The brand "ink" colour for drawn-on markup - a confident marker red-orange
-/// that reads cleanly over both the screenshot and the blue gradient.
-const _inkColor = '#FF5A47';
-
-/// Wraps a flourish builder so it can sit in a `const`-free map. [build] takes
-/// the resolved device-frame rect and the canvas orientation, and returns an
-/// SVG fragment.
-class _Flourish {
-  const _Flourish(this.build);
-  final String Function(_FrameRect frame, bool portrait) build;
-}
-
-/// The on-canvas rect of the embedded capture, with helpers to place marks in
-/// frame-fraction coordinates (values outside 0..1 fall beyond the frame).
-class _FrameRect {
-  const _FrameRect(this.left, this.top, this.width, this.height);
-  final double left, top, width, height;
-
-  /// X at fraction [fx] across the frame (0 = left edge, 1 = right edge).
-  double x(double fx) => left + width * fx;
-
-  /// Y at fraction [fy] down the frame.
-  double y(double fy) => top + height * fy;
-
-  /// A length as a fraction of the frame width.
-  double fw(double f) => width * f;
-
-  /// A length as a fraction of the frame height.
-  double h(double f) => height * f;
-
-  /// A length as a fraction of the frame height (alias of [h], for radii).
-  double fh(double f) => height * f;
-
-  /// A length as a fraction of the frame's smaller side (for round marks and
-  /// stroke weights, so they read the same thickness in either orientation).
-  double min(double f) => (width < height ? width : height) * f;
-
-  /// A length as a fraction of the frame diagonal (for marks that span the
-  /// frame, like the wiper sweep).
-  double diag(double f) => sqrt(width * width + height * height) * f;
-}
-
-/// A translucent highlighter swipe (thick round-capped stroke) from
-/// ([x1],[y1]) to ([x2],[y2]).
-String _highlight(double x1, double y1, double x2, double y2,
-    {required double weight, String color = '#FFD23F', double opacity = 0.5}) {
-  return '<line x1="${x1.toStringAsFixed(1)}" y1="${y1.toStringAsFixed(1)}" '
-      'x2="${x2.toStringAsFixed(1)}" y2="${y2.toStringAsFixed(1)}" '
-      'stroke="$color" stroke-opacity="$opacity" stroke-width="$weight" '
-      'stroke-linecap="round"/>';
-}
-
-/// A hand-drawn "windscreen wiper" sweep: one continuous stroke that fans back
-/// and forth across an angular range about a pivot at ([pivotX],[pivotY]),
-/// spiralling out from [rInner] to [rOuter] so each pass lays down a wide
-/// curved streak. [sweeps] is the number of passes across the range (a
-/// back-and-forth is two), [aStartDeg]/[aEndDeg] the swing limits.
-String _wiperStreaks(double pivotX, double pivotY,
-    {required double rInner,
-    required double rOuter,
-    required double aStartDeg,
-    required double aEndDeg,
-    required double sweeps,
-    required double weight,
-    String color = _inkColor}) {
-  final a0 = aStartDeg * pi / 180, a1 = aEndDeg * pi / 180;
-  const steps = 280;
-  final pts = <String>[];
-  for (var i = 0; i <= steps; i++) {
-    final t = i / steps;
-    final r = rInner + (rOuter - rInner) * t;
-    // Cosine swing: the blade eases a0→a1→a0… across `sweeps` passes, so the
-    // turnarounds are rounded rather than sharp cusps.
-    final phase = t * sweeps;
-    final frac = 0.5 - 0.5 * cos(phase * pi);
-    final a = a0 + (a1 - a0) * frac;
-    final x = pivotX + r * cos(a), y = pivotY + r * sin(a);
-    pts.add('${x.toStringAsFixed(1)},${y.toStringAsFixed(1)}');
-  }
-  final d = 'M${pts.first} ${pts.skip(1).map((p) => 'L$p').join(' ')}';
-  return '<path d="$d" fill="none" stroke="$color" stroke-width="$weight" '
-      'stroke-linecap="round" stroke-linejoin="round" stroke-opacity="0.92"/>';
-}
-
-/// A hand-drawn ink underline: a single round-capped stroke with a gentle bow,
-/// from ([x1],[y1]) to ([x2],[y2]).
-String _underline(double x1, double y1, double x2, double y2,
-    {required double weight, String color = _inkColor}) {
-  // A slight downward bow at the midpoint reads as a pen stroke, not a ruler.
-  final mx = (x1 + x2) / 2, my = (y1 + y2) / 2 + weight * 1.6;
-  return '<path d="M${x1.toStringAsFixed(1)},${y1.toStringAsFixed(1)} '
-      'Q${mx.toStringAsFixed(1)},${my.toStringAsFixed(1)} '
-      '${x2.toStringAsFixed(1)},${y2.toStringAsFixed(1)}" '
-      'fill="none" stroke="$color" stroke-width="$weight" '
-      'stroke-linecap="round" stroke-opacity="0.92"/>';
-}
-
 void main(List<String> argv) async {
   final args = _parseArgs(argv);
   final inDir = Directory(args['in']!);
@@ -207,8 +85,8 @@ void main(List<String> argv) async {
   final locale = args['locale'] ?? 'en';
   // Localized caption sets sit in doc/screenshots/captions/<locale>.json, a
   // sibling of the raw-capture tree (doc/screenshots/<target>/<platform>).
-  final captionsDir = args['captions-dir'] ??
-      '${inDir.parent.parent.path}/captions';
+  final captionsDir =
+      args['captions-dir'] ?? '${inDir.parent.parent.path}/captions';
   final captions = _loadCaptions(locale, captionsDir);
   final width =
       int.parse(args['width'] ?? (orientation == 'portrait' ? '1320' : '1440'));
@@ -250,7 +128,6 @@ void main(List<String> argv) async {
       portrait: orientation == 'portrait',
       headline: caption.$1,
       subtitle: caption.$2,
-      flourish: _annotations['$target/$base'],
     );
     final tmp = File('${outDir.path}/.$base.svg')..writeAsStringSync(svg);
     final out = '${outDir.path}/$base.png';
@@ -286,7 +163,6 @@ String _composeSvg({
   required bool portrait,
   required String headline,
   required String subtitle,
-  _Flourish? flourish,
 }) {
   final (sw, sh) = _pngSize(shotBytes);
   final b64 = base64Encode(shotBytes);
@@ -300,8 +176,13 @@ String _composeSvg({
   final cornerRadius = (portrait ? w : h) * 0.028;
 
   // Text block near the top, then the capture fills the rest.
-  final headY = h * (portrait ? 0.085 : 0.135);
-  final subY = headY + headSize * 1.15;
+  final headLines = portrait ? headline.split('\n') : [_oneLine(headline)];
+  final headStep = headSize * 1.12;
+  final headY =
+      h * (portrait ? 0.085 : 0.135) - (headLines.length - 1) * headStep * 0.62;
+  final subY = headY +
+      (headLines.length - 1) * headStep +
+      headSize * (portrait ? 1.0 : 1.15);
   final contentTop = h * (portrait ? 0.20 : 0.28);
   final contentBottom = h * (portrait ? 0.97 : 0.93);
   // Side margins: portrait hugs the edges (a phone fills the width), landscape
@@ -320,17 +201,17 @@ String _composeSvg({
   final shadowDy = h * 0.012;
   final blur = (portrait ? w : h) * 0.012;
 
-  final head = _esc(headline);
+  final head = [
+    for (var i = 0; i < headLines.length; i++)
+      '<tspan x="${w / 2}" y="${headY + i * headStep}">'
+          '${_esc(headLines[i])}</tspan>',
+  ].join();
   final subtitleSvg = _subtitleSvg(
     subtitle: subtitle,
     x: w / 2,
     y: subY,
     fontSize: subSize,
   );
-
-  // Drawn-on markup, painted last so it sits over the capture (and may spill
-  // past the frame into the gradient).
-  final marks = flourish?.build(_FrameRect(dx, dy, dw, dh), portrait) ?? '';
 
   return '''
 <svg xmlns="http://www.w3.org/2000/svg" width="$width" height="$height"
@@ -356,7 +237,7 @@ String _composeSvg({
   <rect width="$width" height="$height" fill="url(#bg)"/>
   <rect width="$width" height="$height" fill="url(#glow)"/>
 
-  <text x="${w / 2}" y="$headY" fill="#FFFFFF" text-anchor="middle"
+  <text fill="#FFFFFF" text-anchor="middle"
         font-family="Helvetica Neue, Helvetica, Arial, sans-serif"
         font-weight="700" font-size="$headSize">$head</text>
   $subtitleSvg
@@ -369,7 +250,6 @@ String _composeSvg({
          xmlns:xlink="http://www.w3.org/1999/xlink"/>
   <rect x="$dx" y="$dy" width="$dw" height="$dh" rx="$cornerRadius" ry="$cornerRadius"
         fill="none" stroke="#FFFFFF" stroke-opacity="0.10" stroke-width="2"/>
-  $marks
 </svg>''';
 }
 
@@ -410,6 +290,11 @@ Map<String, (String, String)> _loadCaptions(String locale, String captionsDir) {
       (b[o] << 24) | (b[o + 1] << 16) | (b[o + 2] << 8) | b[o + 3];
   return (u32(16), u32(20));
 }
+
+/// A two-line headline on one line. Chinese and Japanese set no space between
+/// sentences, and their full stop already carries the gap.
+String _oneLine(String s) =>
+    s.replaceAll('\u3002\n', '\u3002').replaceAll('\n', ' ');
 
 String _esc(String s) =>
     s.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');

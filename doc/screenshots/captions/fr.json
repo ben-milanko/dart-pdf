@@ -2,17 +2,37 @@
   "locale": "fr",
   "_comment": "Localized marketing-screenshot captions. Keyed <target>/<basename>, matching the raw capture PNG names. Each entry is the headline and subtitle overlaid on the framed store shot by tool/compose_marketing.dart. Keep headlines short (they set at a large size) and honour the App Store Guideline 2.3.10 rule: no other-platform names in app/* captions.",
   "captions": {
-    "app/01-welcome": {
-      "headline": "Modification PDF privée",
-      "subtitle": "Sans compte. Sans téléversement. Vos fichiers restent sur votre appareil."
+    "app/01-free": {
+      "headline": "Éditeur PDF gratuit.\nSans abonnement.",
+      "subtitle": "Tous les outils inclus. Sans publicité."
     },
-    "app/02-editor": {
-      "headline": "Annotez, signez, caviardez",
-      "subtitle": "Remplissez des formulaires, ajoutez des notes et déplacez les pages."
+    "app/02-private": {
+      "headline": "Sans compte.\nSans téléversement.",
+      "subtitle": "Vos fichiers restent sur votre appareil."
     },
-    "app/03-dark": {
-      "headline": "Conçu pour de vrais documents",
-      "subtitle": "Recherchez du texte, lancez l'OCR, comparez les versions,\net ouvrez des fichiers protégés."
+    "app/03-sign": {
+      "headline": "Signez un bail",
+      "subtitle": "Dessinez votre signature une fois,\npuis placez-la sur la ligne."
+    },
+    "app/04-fill": {
+      "headline": "Remplissez une déclaration",
+      "subtitle": "Saisissez les champs et cochez les cases."
+    },
+    "app/05-redact": {
+      "headline": "Caviardez un relevé",
+      "subtitle": "Le texte sous chaque cache\nest supprimé du fichier."
+    },
+    "app/06-merge": {
+      "headline": "Fusionnez deux fichiers",
+      "subtitle": "Voyez toutes les pages et réordonnez-les."
+    },
+    "app/07-markup": {
+      "headline": "Annotez un plan",
+      "subtitle": "Surlignez, entourez, tamponnez, notez."
+    },
+    "app/08-dark": {
+      "headline": "Reposant pour les yeux",
+      "subtitle": "Le mode sombre suit le réglage du système."
     },
     "example/01-document": {
       "headline": "Ouvrez n'importe quel PDF",

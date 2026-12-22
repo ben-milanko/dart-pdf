@@ -2,17 +2,37 @@
   "locale": "ko",
   "_comment": "Localized marketing-screenshot captions. Keyed <target>/<basename>, matching the raw capture PNG names. Each entry is the headline and subtitle overlaid on the framed store shot by tool/compose_marketing.dart. Keep headlines short (they set at a large size) and honour the App Store Guideline 2.3.10 rule: no other-platform names in app/* captions.",
   "captions": {
-    "app/01-welcome": {
-      "headline": "비공개 PDF 편집",
-      "subtitle": "계정 없음. 업로드 없음. 파일은 기기에 남습니다."
+    "app/01-free": {
+      "headline": "무료 PDF 편집기.\n구독 없음.",
+      "subtitle": "모든 도구 포함. 광고 없음."
     },
-    "app/02-editor": {
-      "headline": "마크업, 서명, 교정",
-      "subtitle": "양식을 작성하고, 메모를 추가하고, 페이지를 옮기세요."
+    "app/02-private": {
+      "headline": "계정 없음. 업로드 없음.",
+      "subtitle": "파일은 기기에 남습니다."
     },
-    "app/03-dark": {
-      "headline": "실제 문서를 위한 설계",
-      "subtitle": "텍스트 검색, OCR 실행, 버전 비교,\n그리고 보호된 파일 열기까지."
+    "app/03-sign": {
+      "headline": "임대 계약서에 서명",
+      "subtitle": "서명을 한 번 그린 다음\n서명란에 배치하세요."
+    },
+    "app/04-fill": {
+      "headline": "세금 양식 작성",
+      "subtitle": "칸에 입력하고 상자를 체크하세요."
+    },
+    "app/05-redact": {
+      "headline": "은행 명세서 정보 가리기",
+      "subtitle": "검은 상자 아래의 텍스트는\n파일에서 제거됩니다."
+    },
+    "app/06-merge": {
+      "headline": "파일 두 개 병합",
+      "subtitle": "모든 페이지를 보고 끌어서 정렬하세요."
+    },
+    "app/07-markup": {
+      "headline": "평면도에 표시",
+      "subtitle": "강조, 동그라미, 스탬프, 메모."
+    },
+    "app/08-dark": {
+      "headline": "눈이 편안한 화면",
+      "subtitle": "다크 모드는 시스템 설정을 따릅니다."
     },
     "example/01-document": {
       "headline": "어떤 PDF든 열기",

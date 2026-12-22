@@ -2,17 +2,37 @@
   "locale": "ru",
   "_comment": "Localized marketing-screenshot captions. Keyed <target>/<basename>, matching the raw capture PNG names. Each entry is the headline and subtitle overlaid on the framed store shot by tool/compose_marketing.dart. Keep headlines short (they set at a large size) and honour the App Store Guideline 2.3.10 rule: no other-platform names in app/* captions.",
   "captions": {
-    "app/01-welcome": {
-      "headline": "Приватная работа с PDF",
-      "subtitle": "Без аккаунта. Без загрузок в облако. Файлы остаются на устройстве."
+    "app/01-free": {
+      "headline": "Бесплатный редактор PDF.\nБез подписки.",
+      "subtitle": "Все инструменты включены. Без рекламы."
     },
-    "app/02-editor": {
-      "headline": "Разметка, подпись, вымарывание",
-      "subtitle": "Заполняйте формы, добавляйте заметки и меняйте порядок страниц."
+    "app/02-private": {
+      "headline": "Без аккаунта.\nБез загрузок в облако.",
+      "subtitle": "Файлы остаются на вашем устройстве."
     },
-    "app/03-dark": {
-      "headline": "Создан для реальных документов",
-      "subtitle": "Ищите по тексту, запускайте OCR, сравнивайте версии,\nи открывайте защищённые файлы."
+    "app/03-sign": {
+      "headline": "Подпишите договор аренды",
+      "subtitle": "Нарисуйте подпись один раз\nи поставьте её на строку."
+    },
+    "app/04-fill": {
+      "headline": "Заполните налоговую форму",
+      "subtitle": "Введите данные в поля и отметьте пункты."
+    },
+    "app/05-redact": {
+      "headline": "Вымарайте данные в выписке",
+      "subtitle": "Текст под каждой плашкой\nудаляется из файла."
+    },
+    "app/06-merge": {
+      "headline": "Объедините два файла",
+      "subtitle": "Смотрите все страницы и меняйте их порядок."
+    },
+    "app/07-markup": {
+      "headline": "Пометки на плане",
+      "subtitle": "Выделяйте, обводите, ставьте штампы."
+    },
+    "app/08-dark": {
+      "headline": "Комфортно для глаз",
+      "subtitle": "Тёмная тема следует настройкам системы."
     },
     "example/01-document": {
       "headline": "Откройте любой PDF",

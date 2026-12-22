@@ -2,17 +2,37 @@
   "locale": "ja",
   "_comment": "ローカライズされたマーケティング用スクリーンショットのキャプション。キーは <target>/<basename> で、元のキャプチャPNG名と一致します。各エントリは tool/compose_marketing.dart によって枠付きストアショットに重ねられる見出しとサブタイトルです。見出しは短く保ち（大きなサイズで表示されます）、App Store ガイドライン 2.3.10 のルールを守ってください（app/* のキャプションには他プラットフォーム名を入れないこと）。",
   "captions": {
-    "app/01-welcome": {
-      "headline": "プライベートなPDF編集",
-      "subtitle": "アカウント不要。アップロードなし。ファイルはデバイスに保存。"
+    "app/01-free": {
+      "headline": "無料のPDFエディタ。\nサブスクなし。",
+      "subtitle": "すべてのツールが使えます。広告なし。"
     },
-    "app/02-editor": {
-      "headline": "マークアップ、署名、墨消し",
-      "subtitle": "フォーム入力、ノート追加、ページ移動。"
+    "app/02-private": {
+      "headline": "アカウント不要。\nアップロードなし。",
+      "subtitle": "ファイルはデバイスに残ります。"
     },
-    "app/03-dark": {
-      "headline": "実際の書類のために",
-      "subtitle": "テキスト検索、OCR、バージョン比較、\n保護されたファイルも開けます。"
+    "app/03-sign": {
+      "headline": "賃貸契約書に署名",
+      "subtitle": "署名は一度書くだけ。\n署名欄に置けます。"
+    },
+    "app/04-fill": {
+      "headline": "税務書類に記入",
+      "subtitle": "項目に入力し、チェックを入れます。"
+    },
+    "app/05-redact": {
+      "headline": "銀行明細を墨消し",
+      "subtitle": "黒く塗った部分の文字は\nファイルから削除されます。"
+    },
+    "app/06-merge": {
+      "headline": "2つのファイルを結合",
+      "subtitle": "全ページを見ながらドラッグで並べ替え。"
+    },
+    "app/07-markup": {
+      "headline": "間取り図に書き込み",
+      "subtitle": "ハイライト、囲み、スタンプ、ノート。"
+    },
+    "app/08-dark": {
+      "headline": "目にやさしい",
+      "subtitle": "ダークモードはシステム設定に連動。"
     },
     "example/01-document": {
       "headline": "あらゆるPDFを開く",

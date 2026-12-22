@@ -12,8 +12,11 @@ on:
         description: 'Targets (space-separated): app example'
         default: 'app example'
       apple_platforms:
-        description: 'Apple platforms: ios macos'
+        description: 'Apple platforms: ios ipad macos'
         default: 'ios macos'
+      locales:
+        description: 'Caption locales to frame (en de ja ...); blank frames English only'
+        default: ''
       windows_only:
         description: 'Capture only the Windows app for Microsoft Store'
         type: boolean
@@ -47,7 +50,17 @@ jobs:
       - name: Enable macOS desktop
         run: flutter config --enable-macos-desktop
       - run: flutter pub get
+      - name: Open the Mac app in a store-shaped window
+        # The app starts at 800x600 and cannot be resized through Accessibility,
+        # so the capture build gets its size from the template window. Every
+        # shot is then taken at 1:1 instead of being scaled up on the canvas.
+        run: |
+          xib=app/macos/Runner/Base.lproj/MainMenu.xib
+          grep -q 'width="800" height="600"' "$xib"
+          sed -i '' 's/width="800" height="600"/width="1280" height="800"/' "$xib"
       - name: Capture + compose (iOS, macOS)
+        env:
+          LOCALES: ${{ inputs.locales || 'en' }}
         # macOS window cropping queries window bounds via System Events; if the
         # runner's automation permission blocks it the capture falls back to a
         # full-display grab (documented in doc/screenshots/README.md). iOS uses
@@ -86,6 +99,8 @@ jobs:
           sudo udevadm trigger --name-match=kvm
       - name: Capture + compose (Android)
         uses: reactivecircus/android-emulator-runner@v2
+        env:
+          LOCALES: ${{ inputs.locales || 'en' }}
         with:
           api-level: 35
           arch: x86_64
@@ -168,7 +183,7 @@ jobs:
       - name: Prepare capture harness
         shell: pwsh
         run: |
-          Copy-Item app/tool/screenshots_main.dart screenshot-source/app/tool/screenshots_main.dart -Force
+          Copy-Item app/tool/screenshots_*.dart screenshot-source/app/tool/ -Force
       - name: Resolve workspace dependencies
         working-directory: screenshot-source
         run: flutter pub get

@@ -1,7 +1,8 @@
 // Self-driving build of the DartPDF app, used only to capture device
-// screenshots of the real app screens (welcome, editor with the tab strip,
-// light + dark). It steps through a fixed list of states, holding each one
-// still and printing a marker line the host capture tool watches for:
+// screenshots of the real app: signing a lease, filling in a tax form and so
+// on, over made-up documents (screenshots_documents.dart). It steps through a
+// fixed list of scenes, holding each one still and printing a marker line the
+// host capture tool watches for:
 //
 //   @@SHOT@@ <name>     a scene is settled and on screen - grab it now
 //   @@SHOT_DONE@@       all scenes done - the host can quit `flutter run`
@@ -11,10 +12,8 @@
 //
 //   fvm flutter run -d <device> -t tool/screenshots_main.dart
 //
-// This entry lives under tool/ (not lib/) so it may import the example
-// package as a dev dependency for its feature-showcase document. It mirrors
-// the real app shell (app/lib/app.dart) - a prefs-driven MaterialApp around
-// EditorScreen - but starts from an isolated, empty preferences store so a
+// It mirrors the real app shell (app/lib/app.dart) - a prefs-driven MaterialApp
+// around EditorScreen - but starts from an isolated, empty preferences store so a
 // developer's real saved settings never bleed into a marketing shot.
 
 import 'dart:async';
@@ -24,9 +23,9 @@ import 'dart:ui' as ui;
 import 'package:dart_pdf_editor/dart_pdf_editor.dart';
 import 'package:dart_pdf_editor_assets/dart_pdf_editor_assets.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/rendering.dart';
 import 'package:pdf_document/pdf_document.dart';
-import 'package:pdf_viewer_example/demo_document.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:dart_pdf_editor_app/app.dart' show materialThemeMode;
@@ -36,6 +35,8 @@ import 'package:dart_pdf_editor_app/l10n/app_delegates.dart';
 import 'package:dart_pdf_editor_app/l10n/app_localizations.dart';
 import 'package:dart_pdf_editor_app/window_support.dart';
 import 'package:dart_pdf_editor_app/windows_file_dialogs.dart';
+
+import 'screenshots_documents.dart';
 
 /// Milliseconds each scene is held on screen after its marker, giving the
 /// host time to capture. Overridable: `--dart-define=SHOT_HOLD_MS=4000`.
@@ -58,7 +59,8 @@ Future<void> main() async {
 // Windows CI acknowledges each native capture before the app changes scene.
 // Other platforms retain the existing stdout-marker/hold-time protocol.
 Future<void> _holdScene(String name) async {
-  final signalDir = Platform.environment['DARTPDF_SHOT_SIGNAL_DIR'];
+  final signalDir =
+      kIsWeb ? null : Platform.environment['DARTPDF_SHOT_SIGNAL_DIR'];
   if (signalDir == null) {
     await Future<void>.delayed(Duration(milliseconds: _holdMs));
     return;
@@ -100,37 +102,167 @@ class AppScreenshots extends StatefulWidget {
   State<AppScreenshots> createState() => _AppScreenshotsState();
 }
 
+/// One store screenshot: a document, how the app shows it, and what has been
+/// done to it. [arrange] edits through the app's own session, so what is on
+/// screen is what the app draws after a user does the same.
 class _Scene {
-  const _Scene(this.name,
-      {this.theme = PdfThemePreference.light, this.thumbnails = false});
-  final String name;
-  final PdfThemePreference theme;
+  const _Scene(
+    this.name, {
+    required this.title,
+    required this.document,
+    this.arrange,
+    this.theme = PdfThemePreference.light,
+    this.viewMode = PdfViewMode.pages,
+    this.scrollOnWide = 0,
+  });
 
-  /// Whether the page-thumbnail side panel is open for this scene.
-  final bool thumbnails;
+  final String name;
+  final String title;
+  final Uint8List Function() document;
+  final Future<void> Function(PdfEditingController session)? arrange;
+  final PdfThemePreference theme;
+  final PdfViewMode viewMode;
+
+  /// How far down the document to scroll, 0 to 1, where the window is too
+  /// short for a whole page and the floating toolbar would sit on top of what
+  /// the scene is about. A phone shows the page whole.
+  final double scrollOnWide;
 }
 
-const _scenes = <_Scene>[
-  // Hero: a real document open in the editor, clean (no side panels) so the
-  // page itself is the focus.
-  _Scene('01-welcome'),
-  // The editor showing the page-thumbnail panel and the browser-style tab strip
-  // - the full workspace.
-  _Scene('02-editor', thumbnails: true),
-  // The same editor in dark mode.
-  _Scene('03-dark', theme: PdfThemePreference.dark, thumbnails: true),
+const _blue = Color(0xFF1A3E8C);
+const _red = Color(0xFFD03B2F);
+
+// The file names are the store order. The captions for each are in
+// compose_marketing.dart and doc/screenshots/captions/.
+final _scenes = <_Scene>[
+  const _Scene('01-free',
+      title: 'Lease.pdf',
+      document: buildLease,
+      arrange: _signed,
+      scrollOnWide: 0.42),
+  const _Scene('02-private',
+      title: 'Test results.pdf',
+      document: buildTestResults,
+      arrange: _annotatedResults),
+  const _Scene('03-sign',
+      title: 'Lease.pdf',
+      document: buildLease,
+      arrange: _signing,
+      scrollOnWide: 0.42),
+  const _Scene('04-fill',
+      title: 'Tax return.pdf', document: buildTaxForm, arrange: _filled),
+  const _Scene('05-redact',
+      title: 'Bank statement.pdf',
+      document: buildBankStatement,
+      arrange: _redacted),
+  const _Scene('06-merge',
+      title: 'Lease and report.pdf',
+      document: buildLease,
+      arrange: _merged,
+      viewMode: PdfViewMode.pageGrid),
+  const _Scene('07-markup',
+      title: 'Floor plan.pdf',
+      document: buildFloorPlan,
+      arrange: _markedUp,
+      scrollOnWide: 0.1),
+  const _Scene('08-dark',
+      title: 'Lease.pdf',
+      document: buildLease,
+      arrange: _signed,
+      scrollOnWide: 0.42,
+      theme: PdfThemePreference.dark),
 ];
+
+Future<void> _signed(PdfEditingController session) async {
+  _placeSignature(session);
+  session
+    ..preferences.fontSize = 14
+    ..color = _blue
+    ..addFreeText(0, ShotLayout.leaseDate, '12 January 2027')
+    ..selectAnnotationSlots(const []);
+}
+
+/// Signed and still selected, with its handles, as it is just after placing.
+Future<void> _signing(PdfEditingController session) async {
+  await _signed(session);
+  session
+    ..tool = PdfEditTool.select
+    ..selectAnnotation(0, 0);
+}
+
+void _placeSignature(PdfEditingController session) {
+  final strokes = [
+    for (final stroke in signatureStrokes())
+      [for (final (x, y) in stroke) Offset(x, y)],
+  ];
+  session
+    ..addSavedSignature(PdfInkSignature.fromPad(
+        strokes, [for (final _ in strokes) null], _blue)!)
+    ..placeSignature(
+        0, ShotLayout.leaseSignature.x, ShotLayout.leaseSignature.y);
+}
+
+Future<void> _annotatedResults(PdfEditingController session) async {
+  session
+    ..color = const Color(0xFFFFD23F)
+    ..addMarkup(PdfMarkupKind.highlight, {
+      0: const [PdfRect(70, 445, 440, 463)],
+    })
+    ..color = _red
+    ..addNote(0, 520, 470, 'Ask about supplements')
+    ..selectAnnotationSlots(const []);
+}
+
+Future<void> _filled(PdfEditingController session) async {
+  for (final (name, value) in taxFormAnswers) {
+    session.setFormFieldText(name, value);
+  }
+  taxFormTicks.forEach(session.toggleFormCheckBox);
+}
+
+Future<void> _redacted(PdfEditingController session) async {
+  for (final rect in ShotLayout.statementRedactions) {
+    session.addRedaction(0, rect);
+  }
+  session.applyRedactions();
+}
+
+Future<void> _merged(PdfEditingController session) async =>
+    session.insertPagesFromBytes(buildConditionReport());
+
+Future<void> _markedUp(PdfEditingController session) async {
+  session
+    ..color = const Color(0xFFFFD23F)
+    ..addMarkup(PdfMarkupKind.highlight, {
+      0: const [PdfRect(70, 150, 296, 168)],
+    })
+    ..preferences.strokeWidth = 2.5
+    ..color = _red
+    ..addEllipse(0, const PdfRect(436, 290, 516, 414))
+    ..preferences.fontSize = 14
+    ..preferences.textFillColor = const Color(0xFFFFFFFF)
+    ..preferences.textAlign = PdfTextAlign.center
+    ..preferences.textVerticalAlign = PdfTextVerticalAlign.center
+    ..preferences.textBorderColor = _red
+    ..addCallout(0, const PdfRect(382, 152, 540, 184), 'Tap drips. Fix first.',
+        (476, 288))
+    ..preferences.textFillColor = null
+    ..preferences.textBorderColor = null
+    ..preferences.textAlign = PdfTextAlign.left
+    ..preferences.textVerticalAlign = PdfTextVerticalAlign.top
+    ..color = _blue
+    ..addStamp(0, const PdfRect(392, 700, 540, 744), 'REVIEWED')
+    ..selectAnnotationSlots(const []);
+}
 
 class _AppScreenshotsState extends State<AppScreenshots> {
   final _prefs = PdfEditingPreferences();
-  // The example's first two pages require host-provided Flutter overlays.
-  // Show its standalone PDF graphics/annotation/font/image pages in the app.
-  late final _doc = (
-    bytes: PdfDocument.open(buildDemoPdf()).extractPages(const [2, 5, 3, 4]),
-    title: 'PDF Editing Showcase.pdf',
-  );
 
   _Scene _scene = _scenes.first;
+
+  /// The scene's document as the editor opened it. Built once per scene: a
+  /// new instance would make the editor open it again.
+  late var _document = (bytes: _scene.document(), title: _scene.title);
 
   @override
   void initState() {
@@ -155,18 +287,51 @@ class _AppScreenshotsState extends State<AppScreenshots> {
     // Let the first frame, the preferences load, and the document open + render.
     await Future<void>.delayed(const Duration(milliseconds: 2000));
     for (final scene in _scenes) {
-      // Set the prefs first, THEN rebuild the editor under a per-scene key. The
-      // shell reads panel visibility once at init, so flipping the pref on a
-      // live shell won't collapse an open panel - re-keying forces a fresh read
-      // (the theme still applies live through the prefs listenable).
-      _prefs.themePreference = scene.theme;
-      _prefs.showThumbnailSidebar = scene.thumbnails;
-      if (mounted) setState(() => _scene = scene);
+      // Set the prefs first, THEN rebuild the editor under a per-scene key: it
+      // reads the panels and the view mode once, at init.
+      _prefs
+        ..themePreference = scene.theme
+        ..viewMode = scene.viewMode
+        ..showThumbnailSidebar = false
+        ..thumbnailViewTileWidth = _isWide ? 230 : null;
+      if (mounted) {
+        setState(() {
+          _scene = scene;
+          _document = (bytes: scene.document(), title: scene.title);
+        });
+      }
+      await _settle();
+      await scene.arrange?.call(_session);
+      if (_isWide && scene.scrollOnWide > 0) {
+        _view.jumpToNormalized(scene.scrollOnWide);
+      }
       await _settle(heavy: true);
       debugPrint('@@SHOT@@ ${scene.name}');
       await _holdScene(scene.name);
     }
     debugPrint('@@SHOT_DONE@@');
+  }
+
+  bool get _isWide {
+    final size =
+        View.of(context).physicalSize / View.of(context).devicePixelRatio;
+    return size.width > size.height;
+  }
+
+  /// The open tab's edit session and viewer.
+  PdfEditingController get _session => _editor.controller!;
+  PdfViewerController get _view => _editor.viewerController!;
+
+  PdfEditorView get _editor {
+    PdfEditorView? found;
+    void visit(Element e) {
+      final w = e.widget;
+      if (w is PdfEditorView && w.controller != null) found ??= w;
+      if (found == null) e.visitChildren(visit);
+    }
+
+    context.visitChildElements(visit);
+    return found ?? (throw StateError('no editor on screen'));
   }
 
   @override
@@ -196,7 +361,7 @@ class _AppScreenshotsState extends State<AppScreenshots> {
           home: EditorScreen(
             key: ValueKey(_scene.name),
             prefs: _prefs,
-            initialDocument: _doc,
+            initialDocument: _document,
             ownsApplicationSession: false,
           ),
         ),
