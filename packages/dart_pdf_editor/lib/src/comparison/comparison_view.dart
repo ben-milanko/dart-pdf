@@ -7,7 +7,8 @@ import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:pdf_document/pdf_document.dart';
-import 'package:pdf_graphics/pdf_graphics.dart' show PdfCancellationToken;
+import 'package:pdf_graphics/pdf_graphics.dart'
+    show PdfCancellationToken, PdfCancelledException;
 
 import '../design/material_host.dart';
 import '../design/viewer_tokens.dart';
@@ -843,10 +844,18 @@ class _PdfComparisonViewState extends State<PdfComparisonView> {
             await diff.pixels.toLayerImage(),
             diff.pixelRatio,
             PdfPageRenderer.pageSize(comparison.after.page(page)));
+      } on PdfCancelledException {
+        // Overtaken, by its sheets being paired or lined up differently; it
+        // has another turn coming.
+        if (!overlay.mounted || !identical(comparison, _comparison)) {
+          _overlaysWaiting.remove(overlay);
+        }
+        // lets the page take up its new pairing first
+        await WidgetsBinding.instance.endOfFrame;
+        continue;
       } catch (_) {
         // A page that fails to render leaves no overlay; the underlying page
-        // still shows. One lined up differently in the meantime has another
-        // turn coming.
+        // still shows.
         if (mounted && overlay.widget.revision == revision) {
           _overlaysWaiting.remove(overlay);
         }

@@ -337,6 +337,8 @@ class _PickLayer extends StatelessWidget {
       cursor: SystemMouseCursors.precise,
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
+        // a tap made by an assistive tool carries no position to pick
+        excludeFromSemantics: true,
         onTapUp: (d) => onPick(geometry.toPagePoint(d.localPosition)),
         child: marks,
       ),

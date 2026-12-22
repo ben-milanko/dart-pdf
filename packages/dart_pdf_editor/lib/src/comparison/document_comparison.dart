@@ -623,8 +623,17 @@ class PdfComparisonController extends ChangeNotifier {
 
     _work = [for (final pair in pairs) carry(pair)];
     _pairs = pairs;
-    _pixelCache.clear();
-    _running?.token.cancelled = true;
+    // what is under way or finished for a pair that stays put still holds
+    bool holds(int i) =>
+        i < was.length &&
+        i < pairs.length &&
+        was[i].beforeIndex == pairs[i].beforeIndex &&
+        was[i].afterIndex == pairs[i].afterIndex;
+    _pixelCache.removeWhere((i, _) => !holds(i));
+    final running = _running;
+    if (running != null && !holds(running.pair)) {
+      running.token.cancelled = true;
+    }
     notifyListeners();
   }
 

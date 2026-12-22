@@ -187,6 +187,13 @@ void main() {
     await tester.tap(_key('pdf-compare-pick'));
     await tester.pumpAndSettle();
     expect(_key('pdf-compare-before'), findsOneWidget);
+    expect(
+        find.descendant(
+            of: _key('pdf-compare-pick-before'),
+            matching: find.byWidgetPredicate(
+                (w) => w is GestureDetector && !w.excludeFromSemantics)),
+        findsNothing,
+        reason: 'a tap from a screen reader has no position');
     for (final (x, y) in [(400.0, 700.0), (900.0, 500.0)]) {
       for (final (pane, px, py) in [
         ('before', x, y),
@@ -229,6 +236,23 @@ void main() {
     await tester.pumpAndSettle();
     expect(_key('pdf-compare-before'), findsOneWidget);
     expect(notice, findsNothing);
+  });
+
+  testWidgets('every sheet gets its picture when one was put in between',
+      (tester) async {
+    await _open(tester,
+        before: buildDrawingRevision(DrawingRevision.a, sheets: 3),
+        after:
+            buildDrawingRevision(DrawingRevision.b, sheets: 3, insertedAt: 1),
+        size: const Size(1000, 1200));
+    int pictures() => find
+        .byWidgetPredicate(
+            (w) => w is RawImage && w.image != null && w.fit == BoxFit.fill)
+        .evaluate()
+        .length;
+    await _pumpUntil(tester, () => pictures() >= 2);
+    await _pumpUntil(
+        tester, () => _key('pdf-compare-waiting').evaluate().isEmpty);
   });
 
   testWidgets('no differences reads as none, and stepping is off',
