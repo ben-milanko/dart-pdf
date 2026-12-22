@@ -184,20 +184,7 @@ class PdfCommentThread {
   static List<PdfCommentThread> forAnnotations(
       PdfDocument document, List<PdfAnnotation> annotations,
       {bool rootsWithThreadsOnly = false}) {
-    final cos = document.cos;
-
-    // index every annotation by its dictionary identity, so /IRT (an
-    // indirect reference to the parent dict) links without depending on
-    // /NM being present
-    final byDict = <CosDictionary, PdfAnnotation>{};
-    for (final annotation in annotations) {
-      byDict[annotation.dict] = annotation;
-    }
-    CosDictionary? parentDictOf(PdfAnnotation annotation) {
-      if (annotation.replyType == 'Group') return null;
-      final irt = cos.resolve(annotation.dict['IRT']);
-      return irt is CosDictionary ? irt : null;
-    }
+    final parentOf = _parents(document, annotations);
 
     // content comments keyed by dict; state annotations handled separately
     final comments = <CosDictionary, PdfComment>{};
@@ -216,8 +203,7 @@ class PdfCommentThread {
     // link replies to their parent comment; collect roots
     final roots = <PdfComment>[];
     for (final comment in comments.values) {
-      final parentDict = parentDictOf(comment.annotation);
-      final parent = parentDict == null ? null : comments[parentDict];
+      final parent = comments[parentOf(comment.annotation)?.dict];
       if (parent != null && !identical(parent, comment)) {
         parent.replies.add(comment);
       } else {
@@ -225,17 +211,37 @@ class PdfCommentThread {
       }
     }
 
-    // attach state history to the comment it refers to (or, failing that,
-    // the root of its chain so the verdict still surfaces)
+    // replies that point at each other hang off no root: start their thread
+    // at the first of them, so that no comment goes missing
+    final reached = Set<PdfComment>.identity();
+    void reach(PdfComment comment) {
+      if (!reached.add(comment)) return;
+      comment.replies.removeWhere(reached.contains);
+      comment.replies.forEach(reach);
+    }
+
+    roots.forEach(reach);
+    for (final comment in comments.values) {
+      if (reached.contains(comment)) continue;
+      roots.add(comment);
+      reach(comment);
+    }
+
+    // attach state history to the comment it refers to, through any earlier
+    // state it follows. One whose comment is gone says nothing about the
+    // others on the page, so it is dropped
     for (final annotation in stateAnnotations) {
       final state = PdfReviewState.fromNames(
           annotation.reviewState, annotation.stateModel);
       if (state == null) continue;
-      final parentDict = parentDictOf(annotation);
-      final target = parentDict == null ? null : comments[parentDict];
-      (target ?? (roots.isNotEmpty ? roots.first : null))
-          ?.stateHistory
-          .add(PdfReviewStateEntry(
+      final passed = Set<CosDictionary>.identity()..add(annotation.dict);
+      var target = parentOf(annotation);
+      while (target != null &&
+          target.isStateAnnotation &&
+          passed.add(target.dict)) {
+        target = parentOf(target);
+      }
+      comments[target?.dict]?.stateHistory.add(PdfReviewStateEntry(
             annotation: annotation,
             state: state,
             author: annotation.author,
@@ -266,6 +272,57 @@ class PdfCommentThread {
       threads.add(thread);
     }
     return threads;
+  }
+
+  /// Everything on page [pageIndex] that hangs off [parents]: their replies
+  /// and review states, and the replies to those, at any depth. The parents
+  /// themselves are not included, and neither are the other members of a
+  /// group they belong to.
+  static List<PdfAnnotation> repliesTo(
+      PdfDocument document, int pageIndex, Iterable<PdfAnnotation> parents) {
+    final annotations = document.page(pageIndex).annotations;
+    final parentOf = _parents(document, annotations);
+    final children = Map<CosDictionary, List<PdfAnnotation>>.identity();
+    for (final annotation in annotations) {
+      final parent = parentOf(annotation);
+      if (parent != null) (children[parent.dict] ??= []).add(annotation);
+    }
+    final seen = Set<CosDictionary>.identity()
+      ..addAll(parents.map((annotation) => annotation.dict));
+    final out = <PdfAnnotation>[];
+    final open = [...seen];
+    while (open.isNotEmpty) {
+      for (final child
+          in children[open.removeLast()] ?? const <PdfAnnotation>[]) {
+        if (!seen.add(child.dict)) continue;
+        out.add(child);
+        open.add(child.dict);
+      }
+    }
+    return out;
+  }
+
+  /// Finds the annotation among [annotations] that one of them replies to:
+  /// the very object its /IRT points at or, when an edit has since written
+  /// that one again as a new object, the one that kept its /NM.
+  static PdfAnnotation? Function(PdfAnnotation) _parents(
+      PdfDocument document, List<PdfAnnotation> annotations) {
+    final cos = document.cos;
+    final byDict = Map<CosDictionary, PdfAnnotation>.identity();
+    final byName = <String, PdfAnnotation>{};
+    for (final annotation in annotations) {
+      byDict[annotation.dict] = annotation;
+      if (annotation.name case final name?) byName[name] ??= annotation;
+    }
+    return (annotation) {
+      if (annotation.replyType == 'Group') return null;
+      final irt = cos.resolve(annotation.dict['IRT']);
+      if (irt is! CosDictionary) return null;
+      final direct = byDict[irt];
+      if (direct != null) return direct;
+      final name = cos.resolve(irt['NM']);
+      return name is CosString ? byName[name.text] : null;
+    };
   }
 
   /// The thread on page [pageIndex] that [annotation] belongs to (as a

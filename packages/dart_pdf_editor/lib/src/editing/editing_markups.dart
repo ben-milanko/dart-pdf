@@ -9,6 +9,7 @@ import 'package:pdf_document/pdf_document.dart';
 
 import '../l10n/pdf_l10n.dart';
 import '../pdf_viewer.dart';
+import '../viewer_intents.dart';
 import 'annotation_list.dart';
 import 'annotation_presentation.dart';
 import 'annotation_preview.dart';
@@ -59,6 +60,7 @@ class PdfMarkupsPanel extends StatefulWidget {
     this.bottomSheet = false,
     this.onClose,
     this.onExport,
+    this.shortcuts,
   });
 
   final PdfEditingController controller;
@@ -83,6 +85,10 @@ class PdfMarkupsPanel extends StatefulWidget {
 
   /// The narrowest panel that shows a table rather than cards.
   static const double tableMinWidth = 600;
+
+  /// The key bindings whose undo, redo and delete also work in the list, as
+  /// given to `PdfViewer.shortcuts`. Null for the viewer's own.
+  final Map<ShortcutActivator, Intent>? shortcuts;
 
   @override
   State<PdfMarkupsPanel> createState() => _PdfMarkupsPanelState();
@@ -167,13 +173,13 @@ class _PdfMarkupsPanelState extends State<PdfMarkupsPanel> {
       _facets = null;
       final cursor = _cursor;
       if (cursor != null && !_source.isReading) {
-        // slots shift under an edit, names do not
+        // slots shift under an edit; objects and names do not
         _cursor = _source.markups
             .where((m) =>
                 m.pageIndex == cursor.pageIndex &&
-                (cursor.name == null
-                    ? m.slot == cursor.slot
-                    : m.name == cursor.name))
+                ((m.objectNumber != null &&
+                        m.objectNumber == cursor.objectNumber) ||
+                    (m.name != null && m.name == cursor.name)))
             .firstOrNull;
       }
     });
@@ -279,6 +285,7 @@ class _PdfMarkupsPanelState extends State<PdfMarkupsPanel> {
       controller: _controller,
       viewer: widget.viewerController,
       ordered: () => _rows().map((m) => (m.pageIndex, m.slot)),
+      frame: _frame,
     );
   }
 
@@ -286,17 +293,97 @@ class _PdfMarkupsPanelState extends State<PdfMarkupsPanel> {
         (markup.pageIndex, markup.slot),
         controller: _controller,
         viewer: widget.viewerController,
+        frame: _frame,
       );
 
-  /// Sets [status] on [markup], and on the rest of the selection when it is
-  /// part of one.
+  /// Brings [rect] into view at the zoom in use when it reads well there, so
+  /// that working down the list does not lose the drawing around each markup.
+  /// Otherwise zooms to it, but no closer than leaves some of that around it.
+  void _frame(int page, PdfRect rect) {
+    final viewer = widget.viewerController;
+    final zoom = viewer.zoom;
+    final window = MediaQuery.sizeOf(context);
+    final width = rect.width * zoom;
+    final height = rect.height * zoom;
+    PdfRect grown(double dx, double dy) => PdfRect(
+        rect.left - dx, rect.bottom - dy, rect.right + dx, rect.top + dy);
+    final readable = zoom >= 0.5 || math.max(width, height) >= 48;
+    if (readable && width < window.width / 2 && height < window.height / 3) {
+      // clear of the edges, where the toolbar floats
+      final margin = 60 / zoom;
+      unawaited(viewer.revealRect(page, grown(margin, margin)));
+      return;
+    }
+    unawaited(viewer.showRect(
+        page,
+        grown(math.max(0, (_leastFramed.width - rect.width) / 2),
+            math.max(0, (_leastFramed.height - rect.height) / 2))));
+  }
+
+  /// The least of a page, in points, that a jump zooms in on.
+  static const _leastFramed = Size(240, 160);
+
+  /// The selected rows on show. A markup the filter hides can still be
+  /// selected, but nothing done from the list may reach what it does not
+  /// show.
+  Iterable<PdfMarkup> get _selectedRows => _rows().where(_isSelected);
+
+  /// What a status set on [markup] goes on: the selected rows when it is one
+  /// of them, else itself.
+  List<PdfMarkup> _statusTargets(PdfMarkup markup) => [
+        for (final target in _isSelected(markup) ? _selectedRows : [markup])
+          if (target.canSetStatus) target,
+      ];
+
+  void _deleteSelected() {
+    final rows = _rows();
+    final cursor = _cursor == null ? -1 : rows.indexOf(_cursor!);
+    final targets = [
+      for (final row in _selectedRows)
+        for (final slot in row.slots) (row.pageIndex, slot),
+    ];
+    if (targets.isEmpty) return;
+    _controller.deleteAnnotations(targets);
+    final left = _rows();
+    if (_cursor != null || cursor == -1 || left.isEmpty) return;
+    // carry on from where the deleted row was
+    setState(() => _cursor = left[math.min(cursor, left.length - 1)]);
+  }
+
+  /// The viewer's undo, redo and delete keys, which do not reach it while the
+  /// list has the keyboard.
+  KeyEventResult _onPanelKey(FocusNode node, KeyEvent event) {
+    if (event is KeyUpEvent) return KeyEventResult.ignored;
+    final focused = FocusManager.instance.primaryFocus?.context;
+    // the search field has an undo and a delete of its own
+    if (focused == null ||
+        focused.findAncestorWidgetOfExactType<EditableText>() != null) {
+      return KeyEventResult.ignored;
+    }
+    final bindings = widget.shortcuts ?? pdfViewerDefaultShortcuts;
+    for (final MapEntry(key: keys, value: intent) in bindings.entries) {
+      if (!keys.accepts(event, HardwareKeyboard.instance)) continue;
+      switch (intent) {
+        case PdfUndoIntent():
+          _controller.undo();
+        case PdfRedoIntent():
+          _controller.redo();
+        case PdfDeleteSelectionIntent():
+          _deleteSelected();
+        default:
+          continue;
+      }
+      return KeyEventResult.handled;
+    }
+    return KeyEventResult.ignored;
+  }
+
+  /// Sets [status] on [markup], and on the other selected rows when it is
+  /// one of them.
   void _setStatus(PdfMarkup markup, PdfReviewState status) {
-    final targets =
-        _isSelected(markup) ? _source.markups.where(_isSelected) : [markup];
     _controller.setReviewStates([
-      for (final target in targets)
-        if (target.canSetStatus && target.status != status)
-          (target.pageIndex, target.slot),
+      for (final target in _statusTargets(markup))
+        if (target.status != status) (target.pageIndex, target.slot),
     ], status);
   }
 
@@ -406,48 +493,54 @@ class _PdfMarkupsPanelState extends State<PdfMarkupsPanel> {
       onClose: widget.onClose,
       builder: (context, geometry) => Material(
         color: Theme.of(context).colorScheme.surfaceContainerLow,
-        child: Padding(
-          padding: EdgeInsets.only(
-            // the resize grip rides the inner edge
-            top: !geometry.bottomSheet && widget.dock == PdfPanelDock.bottom
-                ? PdfSidebarResizeGrip.width - 2
-                : 0,
-            bottom: !geometry.bottomSheet && widget.dock == PdfPanelDock.top
-                ? PdfSidebarResizeGrip.width
-                : 0,
-            left: geometry.contentStartInset,
-          ),
-          child: LayoutBuilder(
-            builder: (context, constraints) {
-              final table =
-                  constraints.maxWidth >= PdfMarkupsPanel.tableMinWidth;
-              final rows = _rows();
-              return Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Padding(
-                    padding: EdgeInsets.only(right: geometry.contentEndInset),
-                    child: _toolbar(context, geometry, rows,
-                        table: table, width: constraints.maxWidth),
-                  ),
-                  if (_source.isReading)
-                    LinearProgressIndicator(
-                      minHeight: 2,
-                      semanticsLabel: pdfL10n(context).markupsReading,
-                    )
-                  else
-                    const Divider(height: 1),
-                  Expanded(
-                    child: rows.isEmpty
-                        ? _placeholder(context)
-                        : table
-                            ? _table(
-                                context, geometry, rows, constraints.maxWidth)
-                            : _cards(context, geometry, rows),
-                  ),
-                ],
-              );
-            },
+        child: Focus(
+          canRequestFocus: false,
+          skipTraversal: true,
+          includeSemantics: false,
+          onKeyEvent: _onPanelKey,
+          child: Padding(
+            padding: EdgeInsets.only(
+              // the resize grip rides the inner edge
+              top: !geometry.bottomSheet && widget.dock == PdfPanelDock.bottom
+                  ? PdfSidebarResizeGrip.width - 2
+                  : 0,
+              bottom: !geometry.bottomSheet && widget.dock == PdfPanelDock.top
+                  ? PdfSidebarResizeGrip.width
+                  : 0,
+              left: geometry.contentStartInset,
+            ),
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                final table =
+                    constraints.maxWidth >= PdfMarkupsPanel.tableMinWidth;
+                final rows = _rows();
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Padding(
+                      padding: EdgeInsets.only(right: geometry.contentEndInset),
+                      child: _toolbar(context, geometry, rows,
+                          table: table, width: constraints.maxWidth),
+                    ),
+                    if (_source.isReading)
+                      LinearProgressIndicator(
+                        minHeight: 2,
+                        semanticsLabel: pdfL10n(context).markupsReading,
+                      )
+                    else
+                      const Divider(height: 1),
+                    Expanded(
+                      child: rows.isEmpty
+                          ? _placeholder(context)
+                          : table
+                              ? _table(
+                                  context, geometry, rows, constraints.maxWidth)
+                              : _cards(context, geometry, rows),
+                    ),
+                  ],
+                );
+              },
+            ),
           ),
         ),
       ),
@@ -868,7 +961,12 @@ class _PdfMarkupsPanelState extends State<PdfMarkupsPanel> {
       Focus(
         focusNode: _tableFocus,
         onKeyEvent: _onKey,
-        onFocusChange: (_) => setState(() {}),
+        onFocusChange: (_) => setState(() {
+          // tabbed into: show where the arrow keys start from
+          if (_tableFocus.hasPrimaryFocus && _cursor == null) {
+            _cursor = _selectedRows.firstOrNull ?? _rows().firstOrNull;
+          }
+        }),
         child: ScrollConfiguration(
           behavior: ScrollConfiguration.of(context).copyWith(scrollbars: false),
           child: ListView.builder(
@@ -1021,6 +1119,15 @@ class _PdfMarkupsPanelState extends State<PdfMarkupsPanel> {
       buttonKey:
           ValueKey('pdf-markups-status-${markup.pageIndex}-${markup.slot}'),
       menuChildren: () => [
+        if (_statusTargets(markup).length case final count when count > 1)
+          Padding(
+            key: const ValueKey('pdf-markups-set-count'),
+            padding: const EdgeInsetsDirectional.symmetric(
+                horizontal: 12, vertical: 8),
+            child: Text(pdfL10n(context).tbSelectionCount(count),
+                style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                    color: Theme.of(context).colorScheme.onSurfaceVariant)),
+          ),
         for (final status in _statuses)
           MenuItemButton(
             key: ValueKey('pdf-markups-set-${status.name}'),
@@ -1369,43 +1476,90 @@ class _MenuButtonState extends State<_MenuButton> {
   /// Holds the keyboard while the menu is open, so that Escape closes it and
   /// the arrows walk into it after a click too, then gives it back.
   final FocusNode _focus = FocusNode(skipTraversal: true);
+  final FocusNode _items = FocusNode(skipTraversal: true);
+  final MenuController _menu = MenuController();
   FocusNode? _before;
 
   @override
   void dispose() {
     _focus.dispose();
+    _items.dispose();
     super.dispose();
   }
 
   void _opened() {
     _before = FocusManager.instance.primaryFocus;
-    if (!_focus.hasFocus) _focus.requestFocus();
+    _focus.requestFocus();
     setState(() => _open = true);
   }
 
   void _closed() {
     if (!mounted) return;
-    if (_focus.hasPrimaryFocus) _before?.requestFocus();
+    if (_focus.hasPrimaryFocus || _items.hasFocus) _before?.requestFocus();
     setState(() => _open = false);
+  }
+
+  /// Works the open menu, wherever in it the keyboard is. Handled here, not
+  /// left to bubble: the button may sit in a table that wants the same keys.
+  KeyEventResult _onKey(FocusNode node, KeyEvent event) {
+    if (!_menu.isOpen || event is KeyUpEvent) return KeyEventResult.ignored;
+    final choices = [
+      for (final item in _items.descendants)
+        if (item.canRequestFocus && !item.skipTraversal && item.context != null)
+          item,
+    ];
+    final at = choices.indexWhere((item) => item.hasPrimaryFocus);
+    final int next;
+    switch (event.logicalKey) {
+      case LogicalKeyboardKey.escape:
+        _menu.close();
+        return KeyEventResult.handled;
+      case LogicalKeyboardKey.arrowDown:
+        next = at + 1;
+      case LogicalKeyboardKey.arrowUp:
+        next = at == -1 ? choices.length - 1 : at - 1;
+      case LogicalKeyboardKey.enter ||
+            LogicalKeyboardKey.numpadEnter ||
+            LogicalKeyboardKey.space:
+        // on an item it chooses it
+        return at == -1 ? KeyEventResult.handled : KeyEventResult.ignored;
+      case LogicalKeyboardKey.delete || LogicalKeyboardKey.backspace:
+        return KeyEventResult.handled;
+      default:
+        return KeyEventResult.ignored;
+    }
+    if (next < 0 || next >= choices.length) return KeyEventResult.handled;
+    choices[next].requestFocus();
+    unawaited(Scrollable.ensureVisible(choices[next].context!,
+        alignmentPolicy: next > at
+            ? ScrollPositionAlignmentPolicy.keepVisibleAtEnd
+            : ScrollPositionAlignmentPolicy.keepVisibleAtStart));
+    return KeyEventResult.handled;
   }
 
   @override
   Widget build(BuildContext context) => MenuAnchor(
+        controller: _menu,
         onOpen: _opened,
         onClose: _closed,
-        menuChildren: _open ? widget.menuChildren() : const [],
+        menuChildren: [
+          if (_open)
+            Focus(
+              focusNode: _items,
+              canRequestFocus: false,
+              includeSemantics: false,
+              onKeyEvent: _onKey,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: widget.menuChildren(),
+              ),
+            ),
+        ],
         builder: (context, menu, _) => Focus(
           focusNode: _focus,
           includeSemantics: false,
-          onKeyEvent: (_, event) {
-            if (!menu.isOpen ||
-                event is! KeyDownEvent ||
-                event.logicalKey != LogicalKeyboardKey.escape) {
-              return KeyEventResult.ignored;
-            }
-            menu.close();
-            return KeyEventResult.handled;
-          },
+          onKeyEvent: _onKey,
           child: widget.builder(
             context,
             widget.buttonKey,
@@ -1498,7 +1652,8 @@ class _FilterButton extends StatelessWidget {
         MediaQuery.textScalerOf(context).scale(20) + 14);
     return SizedBox(
       width: 280,
-      height: math.min(options.length * extent, 320),
+      // half a row over, so that a list that goes on looks like it
+      height: math.min(options.length * extent, 8.5 * extent),
       child: ListView.builder(
         primary: false,
         padding: EdgeInsets.zero,

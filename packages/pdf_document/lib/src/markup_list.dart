@@ -28,6 +28,7 @@ class PdfMarkup {
     required this.slot,
     required this.slots,
     required this.name,
+    required this.objectNumber,
     required this.type,
     required this.subject,
     required this.author,
@@ -60,6 +61,10 @@ class PdfMarkup {
 
   /// Its /NM, when it has one.
   final String? name;
+
+  /// The number of its PDF object, or null for one written inline in its
+  /// page. Unlike [slot] it stays the same while other markups come and go.
+  final int? objectNumber;
 
   /// What kind of markup this is, as a stable key: the /Subtype, or one of
   /// the finer kinds a reviewer tells apart ([callout], [cloud],
@@ -225,6 +230,7 @@ class PdfMarkup {
       }
     }
     final annotation = members.first;
+    final reference = annotation.document.cos.referenceTo(annotation.dict);
     final subject = first((a) => _text(a.subject));
     final author = first((a) => _text(a.author));
     final measurement = PdfMarkupMeasurement._of(members);
@@ -239,6 +245,7 @@ class PdfMarkup {
       slot: lead,
       slots: List.unmodifiable(slots),
       name: annotation.name,
+      objectNumber: reference?.objectNumber,
       type: _typeOf(annotation),
       subject: subject,
       author: author,
@@ -250,8 +257,7 @@ class PdfMarkup {
       measurement: measurement,
       isLocked: members.any((a) => a.isLocked || a.isReadOnly),
       replyCount: replies,
-      canSetStatus:
-          annotation.document.cos.referenceTo(annotation.dict) != null,
+      canSetStatus: reference != null,
       searchText: search.toString().toLowerCase(),
     );
   }

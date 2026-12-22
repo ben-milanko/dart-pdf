@@ -297,10 +297,9 @@ void main() {
       // keeping their insertion order
       expect(thread.root.replies.map((c) => c.name),
           ['rep-none-a', 'rep-none-b', 'rep-dated']);
-      // the orphan state's /IRT dangled, so it attached to the root and
-      // still surfaces as the thread's verdict
-      expect(thread.isResolved, isTrue);
-      expect(thread.state!.state, PdfReviewState.completed);
+      // the orphan state's /IRT dangles, so nothing says whose verdict it is
+      expect(thread.isResolved, isFalse);
+      expect(thread.state, isNull);
     });
 
     test('of() finds the thread for any member', () {
@@ -390,6 +389,92 @@ void main() {
       expect(changes.single.snapshot!.inReplyTo, 'root-1');
     });
   });
+  group('a thread whose comment is gone', () {
+    PdfAnnotation named(PdfDocument doc, String name) =>
+        doc.page(0).annotations.firstWhere((a) => a.name == name);
+
+    /// Two squares; the first has a reply, a reply to that, and a state.
+    PdfDocument twoRoots() {
+      var doc = edited(withRoot(), (e) {
+        e.addSquare(0, const PdfRect(300, 600, 400, 680), name: 'root-2');
+        e.replyToAnnotation(0, named(e.document, 'root-1'), 'one', name: 'r1');
+        e.setReviewState(0, named(e.document, 'root-1'), PdfReviewState.completed,
+            name: 's1');
+      });
+      return edited(doc,
+          (e) => e.replyToAnnotation(0, named(e.document, 'r1'), 'two', name: 'r2'));
+    }
+
+    test('leaves its state on no other comment', () {
+      final doc = edited(
+          twoRoots(), (e) => e.removeAnnotation(0, named(e.document, 'root-1')));
+      final threads = PdfCommentThread.forPage(doc, 0);
+      expect(threads.firstWhere((t) => t.name == 'root-2').state, isNull);
+      expect(PdfMarkup.of(doc).map((m) => m.status).toSet(),
+          {PdfReviewState.none});
+    });
+
+    test('repliesTo finds replies and states at any depth, not the group', () {
+      final doc = edited(twoRoots(), (e) {
+        e.groupAnnotations(
+            0, [named(e.document, 'root-1'), named(e.document, 'root-2')]);
+      });
+      for (final (parent, replies) in [
+        ('root-1', {'r1', 'r2', 's1'}),
+        ('r1', {'r2'}),
+        ('root-2', <String>{}),
+      ]) {
+        expect(
+            PdfCommentThread.repliesTo(doc, 0, [named(doc, parent)])
+                .map((a) => a.name)
+                .toSet(),
+            replies,
+            reason: parent);
+      }
+    });
+
+    test('comes back to a comment written again under its /NM', () {
+      final doc = edited(twoRoots(), (e) {
+        e.removeAnnotation(0, named(e.document, 'root-1'));
+        e.addSquare(0, const PdfRect(100, 600, 210, 690), name: 'root-1');
+      });
+      final thread = PdfCommentThread.forPage(doc, 0)
+          .firstWhere((t) => t.name == 'root-1');
+      expect(thread.replyCount, 2);
+      expect(thread.state?.state, PdfReviewState.completed);
+    });
+
+    test('a state that follows an earlier state reaches their comment', () {
+      final doc = edited(twoRoots(), (e) {
+        e.setReviewState(0, named(e.document, 's1'), PdfReviewState.rejected,
+            name: 's2', at: DateTime(2099));
+      });
+      expect(
+          PdfCommentThread.forPage(doc, 0)
+              .firstWhere((t) => t.name == 'root-1')
+              .state
+              ?.state,
+          PdfReviewState.rejected);
+    });
+
+    test('replies in a circle end, and none goes missing', () {
+      final doc = twoRoots();
+      final cos = doc.cos;
+      named(doc, 'root-1').dict['IRT'] =
+          cos.referenceTo(named(doc, 'r2').dict)!;
+      expect(
+          PdfCommentThread.repliesTo(doc, 0, [named(doc, 'root-1')])
+              .map((a) => a.name)
+              .toSet(),
+          {'r1', 'r2', 's1'});
+      expect(
+          PdfCommentThread.forPage(doc, 0)
+              .expand((t) => t.comments)
+              .map((c) => c.name)
+              .toSet(),
+          {'root-1', 'root-2', 'r1', 'r2'});
+    });
+  });
 }
 
 extension<T> on T {
@@ -419,8 +504,8 @@ Uint8List _threadEdgesPdf() {
         '/NM (rep-none-a) /Contents (undated a) >>',
     '<< /Type /Annot /Subtype /Text /Rect [10 10 50 50] /IRT 4 0 R /RT /R '
         '/NM (rep-none-b) /Contents (undated b) >>',
-    // 8: an orphan state annotation: /IRT dangles, so it falls back to the
-    // thread root (/State and /StateModel are text strings per §12.5.6.2)
+    // 8: an orphan state annotation: /IRT dangles, so it is dropped
+    // (/State and /StateModel are text strings per §12.5.6.2)
     '<< /Type /Annot /Subtype /Text /Rect [10 10 50 50] /IRT 99 0 R /RT /R '
         '/NM (st-orphan) /Contents () /State (Completed) /StateModel (Review) >>',
   ];

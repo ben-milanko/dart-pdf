@@ -373,6 +373,60 @@ void main() {
           of('Confirm slab set-down at the shower, 40 mm?'), TextDirection.ltr);
     }, variant: desktop);
 
+    testWidgets('tabbing in shows where the keys start from', (tester) async {
+      await pump(tester);
+      Focus.of(tester.element(rowOf(all().first))).requestFocus();
+      await tester.pumpAndSettle();
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pumpAndSettle();
+      expect(editing.selectedAnnotationSlot, (0, all().first.slot));
+    }, variant: desktop);
+
+    testWidgets(
+        'a jump keeps the zoom where the markup reads well, and stops '
+        'short of losing the drawing', (tester) async {
+      await pump(tester);
+      final before = viewer.zoom;
+      expect(before, greaterThan(0.5));
+      final note = markup('Check with');
+      await tester.enterText(key('search'), 'check with');
+      await tester.pump();
+      await tester.tap(rowOf(note), kind: PointerDeviceKind.mouse);
+      await tester.pumpAndSettle();
+      expect(viewer.currentPage, 2);
+      expect(viewer.zoom, before);
+      viewer.setZoom(0.2);
+      await tester.pumpAndSettle();
+      await tester.tap(rowOf(note), kind: PointerDeviceKind.mouse);
+      await tester.pumpAndSettle();
+      expect(viewer.zoom, inInclusiveRange(1, 3));
+    }, variant: desktop);
+
+    testWidgets(
+        'without names, the cursor stays with its markup when an '
+        'earlier one goes', (tester) async {
+      // the same length, so that no offset moves
+      await pump(tester,
+          bytes: Uint8List.fromList(latin1.encode(
+              latin1.decode(buildMarkedUpDrawing()).replaceAll('/NM', '/Nm'))));
+      final rows = shown(tester);
+      await tester.tap(key('row-${rows[4].$1}-${rows[4].$2}'),
+          kind: PointerDeviceKind.mouse);
+      await tester.pumpAndSettle();
+      // the keyboard walks on from the row that was opened
+      editing.clearAnnotationSelection();
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+      await tester.pump();
+      final on = all()[5];
+      expect(on.name, isNull);
+      editing.deleteAnnotation(rows[1].$1, rows[1].$2);
+      await tester.pumpAndSettle();
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pumpAndSettle();
+      expect(editing.selectedAnnotationSlot, (0, all()[4].slot));
+      expect(all()[4].comment, on.comment);
+    }, variant: desktop);
+
     testWidgets('typing in the search leaves the arrow keys to the field',
         (tester) async {
       await pump(tester);
@@ -414,6 +468,74 @@ void main() {
           {PdfReviewState.completed});
     }, variant: desktop);
 
+    testWidgets('leaves alone the selected rows the filter hides',
+        (tester) async {
+      await pump(tester);
+      final before = {for (final m in all()) m.name: m.status};
+      editing.selectAnnotationSlots(shown(tester).take(4));
+      await tester.enterText(key('search'), '26.46');
+      await tester.pump();
+      final row = markup('26.46');
+      await tester.tap(key('status-0-${row.slot}'));
+      await tester.pumpAndSettle();
+      expect(none('set-count'), findsNothing);
+      await tester.tap(key('set-rejected'));
+      await tester.pumpAndSettle();
+      expect({for (final m in all()) m.name: m.status},
+          {...before, row.name: PdfReviewState.rejected});
+    }, variant: desktop);
+
+    testWidgets('says how many rows it goes on', (tester) async {
+      await pump(tester);
+      final rows = shown(tester);
+      editing.selectAnnotationSlots(rows.take(3));
+      await tester.pump();
+      await tester.tap(key('status-${rows[1].$1}-${rows[1].$2}'));
+      await tester.pumpAndSettle();
+      expect(
+          find.descendant(
+              of: none('set-count'), matching: find.text('3 selected')),
+          findsOneWidget);
+    }, variant: desktop);
+
+    testWidgets('is set from the keyboard, with the rows behind left alone',
+        (tester) async {
+      await pump(tester);
+      final rows = shown(tester);
+      await tester.tap(key('row-${rows[3].$1}-${rows[3].$2}'),
+          kind: PointerDeviceKind.mouse);
+      await tester.pumpAndSettle();
+      final button = key('status-${rows[3].$1}-${rows[3].$2}');
+      for (final (keys, expected) in [
+        ([LogicalKeyboardKey.arrowDown], PdfReviewState.accepted),
+        (
+          [LogicalKeyboardKey.arrowDown, LogicalKeyboardKey.arrowDown],
+          PdfReviewState.rejected
+        ),
+        // the bottom one, from the bottom
+        ([LogicalKeyboardKey.arrowUp], PdfReviewState.none),
+      ]) {
+        await tester.tap(button, kind: PointerDeviceKind.mouse);
+        await tester.pumpAndSettle();
+        for (final k in keys) {
+          await tester.sendKeyEvent(k);
+          await tester.pump();
+        }
+        await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+        await tester.pumpAndSettle();
+        expect(none('set-accepted'), findsNothing);
+        expect(all()[3].status, expected);
+        expect(editing.selectedAnnotationSlot, rows[3]);
+      }
+      await tester.tap(button, kind: PointerDeviceKind.mouse);
+      await tester.pumpAndSettle();
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      expect(none('set-accepted'), findsNothing);
+      expect(all()[3].status, PdfReviewState.none);
+    }, variant: desktop);
+
     testWidgets('a locked markup can still be given one', (tester) async {
       await pump(tester);
       final approved = markup('APPROVED');
@@ -424,6 +546,131 @@ void main() {
       await tester.tap(key('set-accepted'));
       await tester.pumpAndSettle();
       expect(markup('APPROVED').status, PdfReviewState.accepted);
+    }, variant: desktop);
+  });
+
+  group('deleting', () {
+    List<(int, String)> threads(PdfEditingController c) => [
+          for (final m in PdfMarkup.of(c.document)) (m.pageIndex, m.comment),
+        ];
+
+    test('takes the thread too, in one undo step, and leaves the rest alone',
+        () {
+      final c = PdfEditingController(buildMarkedUpDrawing());
+      addTearDown(c.dispose);
+      final before = {
+        for (final m in PdfMarkup.of(c.document)) m.name: m.status
+      };
+      final callout = PdfMarkup.of(c.document)
+          .firstWhere((m) => m.type == PdfMarkup.callout);
+      final slots = c.document.page(0).annotations.length;
+      c.deleteAnnotation(0, callout.slot);
+      expect({for (final m in PdfMarkup.of(c.document)) m.name: m.status},
+          {...before}..remove(callout.name));
+      final cloud = PdfMarkup.of(c.document).first;
+      expect(cloud.replyCount, 2);
+      c.deleteAnnotations([(0, cloud.slot)]);
+      expect(PdfMarkup.of(c.document), hasLength(21));
+      expect(threads(c).where((t) => t.$2.startsWith('Swing it')), isEmpty);
+      c.undo();
+      expect(PdfMarkup.of(c.document), hasLength(22));
+      expect(PdfMarkup.of(c.document).first.replyCount, 2);
+      c.undo();
+      expect(c.document.page(0).annotations, hasLength(slots));
+      expect(
+          {for (final m in PdfMarkup.of(c.document)) m.name: m.status}, before);
+    });
+
+    test('keeps the selection on the same markups', () {
+      final c = PdfEditingController(buildMarkedUpDrawing());
+      addTearDown(c.dispose);
+      final page = c.document.page(0).annotations;
+      final last = PdfMarkup.of(c.document).lastWhere((m) => m.pageIndex == 0);
+      c.selectAnnotation(0, last.slot);
+      c.deleteAnnotation(0, PdfMarkup.of(c.document).first.slot);
+      expect(c.selectedAnnotation?.name, page[last.slot].name);
+    });
+
+    test('one of a group leaves the others, and a locked one stays', () {
+      final c = PdfEditingController(buildMarkedUpDrawing());
+      addTearDown(c.dispose);
+      final group = PdfMarkup.of(c.document).firstWhere((m) => m.isGroup);
+      final locked = PdfMarkup.of(c.document).firstWhere((m) => m.isLocked);
+      c.deleteAnnotations(
+          [(group.pageIndex, group.slot), (locked.pageIndex, locked.slot)]);
+      expect(PdfMarkup.of(c.document), hasLength(23));
+      expect(PdfMarkup.of(c.document).where((m) => m.isGroup), isEmpty);
+      expect(PdfMarkup.of(c.document).where((m) => m.isLocked), hasLength(1));
+    });
+
+    test('editing the words of a text box keeps its status', () {
+      final c = PdfEditingController(buildMarkedUpDrawing());
+      addTearDown(c.dispose);
+      PdfMarkup callout() => PdfMarkup.of(c.document)
+          .firstWhere((m) => m.type == PdfMarkup.callout);
+      c.selectAnnotation(0, callout().slot);
+      c.setSelectedText('Confirmed: 40 mm.');
+      expect(callout().comment, 'Confirmed: 40 mm.');
+      expect(callout().status, PdfReviewState.completed);
+    });
+
+    testWidgets('undo, redo and Delete work after clicking a row',
+        (tester) async {
+      await pump(tester);
+      final rows = shown(tester);
+      await tester.tap(key('row-${rows[0].$1}-${rows[0].$2}'),
+          kind: PointerDeviceKind.mouse);
+      await tester.pumpAndSettle();
+      Future<void> press(LogicalKeyboardKey k, {bool shift = false}) async {
+        await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+        if (shift) await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+        await tester.sendKeyEvent(k);
+        if (shift) await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+        await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+        await tester.pump();
+      }
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.delete);
+      await tester.pump();
+      expect(count(tester), '22 of 22');
+      await press(LogicalKeyboardKey.keyZ);
+      expect(count(tester), '23 of 23');
+      await press(LogicalKeyboardKey.keyZ, shift: true);
+      expect(count(tester), '22 of 22');
+      await press(LogicalKeyboardKey.keyZ);
+      // the keyboard is still in the list
+      await tester.sendKeyEvent(LogicalKeyboardKey.home);
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pumpAndSettle();
+      expect(editing.selectedAnnotationSlot, shown(tester).first);
+    }, variant: desktop);
+
+    testWidgets('but not while typing in the search', (tester) async {
+      await pump(tester);
+      final first = all().first;
+      editing.selectAnnotation(0, first.slot);
+      await tester.enterText(key('search'), 'door');
+      await tester.pump();
+      await tester.sendKeyEvent(LogicalKeyboardKey.delete);
+      await tester.sendKeyEvent(LogicalKeyboardKey.backspace);
+      await tester.pump();
+      expect(all(), hasLength(23));
+    }, variant: desktop);
+
+    testWidgets('reaches only the selected rows on show', (tester) async {
+      await pump(tester);
+      final rows = shown(tester);
+      editing.selectAnnotationSlots(rows.take(4));
+      await tester.enterText(key('search'), '26.46');
+      await tester.pump();
+      expect(count(tester), '1 of 23');
+      // back to the table without changing the selection
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      Focus.of(tester.element(rowOf(markup('26.46')))).requestFocus();
+      await tester.pump();
+      await tester.sendKeyEvent(LogicalKeyboardKey.delete);
+      await tester.pump();
+      expect(all(), hasLength(22));
     }, variant: desktop);
   });
 

@@ -32,6 +32,7 @@ class PdfAnnotationRowSelector {
     required PdfEditingController controller,
     required PdfViewerController viewer,
     required Iterable<(int page, int slot)> Function() ordered,
+    void Function(int page, PdfRect rect)? frame,
   }) {
     final annotation = controller.annotationAt(slot.$1, slot.$2);
     if (annotation == null) return;
@@ -54,19 +55,25 @@ class PdfAnnotationRowSelector {
         return;
       }
     }
-    open(slot, controller: controller, viewer: viewer);
+    open(slot, controller: controller, viewer: viewer, frame: frame);
   }
 
   /// Frames the annotation in [slot], selects it if it can be, and pulses it
-  /// on the page so the eye lands right.
+  /// on the page so the eye lands right. [frame] brings it into view in place
+  /// of [PdfViewerController.showRect].
   void open(
     (int page, int slot) slot, {
     required PdfEditingController controller,
     required PdfViewerController viewer,
+    void Function(int page, PdfRect rect)? frame,
   }) {
     final annotation = controller.annotationAt(slot.$1, slot.$2);
     if (annotation == null) return;
-    unawaited(viewer.showRect(slot.$1, annotation.rect));
+    if (frame != null) {
+      frame(slot.$1, annotation.rect);
+    } else {
+      unawaited(viewer.showRect(slot.$1, annotation.rect));
+    }
     if (_selectable(controller, annotation)) {
       controller.selectAnnotation(slot.$1, slot.$2);
       anchor = slot;

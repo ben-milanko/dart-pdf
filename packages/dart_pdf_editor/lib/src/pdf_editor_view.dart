@@ -1552,6 +1552,7 @@ class _PdfEditorViewState extends State<PdfEditorView> {
                 key: ValueKey(
                     'pdf-shell-markups-${bottomSheet ? 'sheet' : 'docked'}'),
                 controller: session,
+                shortcuts: widget.viewerShortcuts,
                 viewerController: _viewer,
                 dock: prefs.markupsPanelDock,
                 bottomSheet: bottomSheet,

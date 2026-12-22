@@ -7210,23 +7210,52 @@ class PdfEditingController extends ChangeNotifier {
   }
 
   /// Removes the annotation in slot [index] of [pageIndex]'s /Annots
-  /// without going through the selection.
+  /// without going through the selection, and its replies and review states
+  /// with it.
   void deleteAnnotation(int pageIndex, int index) {
     final annotation = _annotationAt((pageIndex, index));
     if (annotation == null || !isAnnotationEditable(annotation)) return;
-    // removing one /Annots entry shifts the slots after it down by one
-    _selected.remove((pageIndex, index));
-    for (var i = 0; i < _selected.length; i++) {
-      final (page, slot) = _selected[i];
-      if (page == pageIndex && slot > index) _selected[i] = (page, slot - 1);
+    final removed = _withReplies(pageIndex, [annotation]);
+    // every /Annots entry that goes shifts the slots after it down by one
+    final dicts = Set<CosDictionary>.identity();
+    for (final a in removed) {
+      dicts.add(a.dict);
+      final popup = _document.cos.resolve(a.dict['Popup']);
+      if (popup is CosDictionary) dicts.add(popup);
     }
-    apply(
-      (e) => e.removeAnnotation(pageIndex, annotation),
-    );
+    final annotations = _page(pageIndex).annotations;
+    final gone = [
+      for (var i = 0; i < annotations.length; i++)
+        if (dicts.contains(annotations[i].dict)) i,
+    ];
+    final kept = [
+      for (final (page, slot) in _selected)
+        if (page != pageIndex)
+          (page, slot)
+        else if (!gone.contains(slot))
+          (page, slot - gone.where((g) => g < slot).length),
+    ];
+    _selected
+      ..clear()
+      ..addAll(kept);
+    apply((e) => e.removeAnnotations(pageIndex, removed));
   }
 
+  /// [annotations] and the thread hanging off each: replies and review states
+  /// say nothing once what they answer is gone, and left behind they would
+  /// surface as notes of their own. A reply that may not be deleted stays.
+  List<PdfAnnotation> _withReplies(
+          int pageIndex, List<PdfAnnotation> annotations) =>
+      [
+        ...annotations,
+        for (final reply
+            in PdfCommentThread.repliesTo(_document, pageIndex, annotations))
+          if (reply.isStateAnnotation || isAnnotationEditable(reply)) reply,
+      ];
+
   /// Removes several annotations - (pageIndex, /Annots slot) pairs - in
-  /// one revision, so a single undo restores them all. Invalid slots are
+  /// one revision, with their replies and review states, so a single undo
+  /// restores them all. Invalid slots are
   /// skipped. Used by the annotation sidebar's multi-select delete.
   void deleteAnnotations(Iterable<(int page, int index)> slots) {
     // resolve every slot before the first removal shifts the others
@@ -7246,7 +7275,7 @@ class PdfEditingController extends ChangeNotifier {
           (byPage[page] ??= []).add(annotation);
         }
         for (final entry in byPage.entries) {
-          e.removeAnnotations(entry.key, entry.value);
+          e.removeAnnotations(entry.key, _withReplies(entry.key, entry.value));
         }
       },
     );
