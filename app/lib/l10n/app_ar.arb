@@ -28,6 +28,7 @@
   "appSigKeyOrCertUnreadable": "تعذّرت قراءة المفتاح أو الشهادة المحددة.",
   "appSigKeylessDescription": "الأسهل. نؤكد هويتك عبر البريد الإلكتروني ونوقّع نيابةً عنك، مع طابع زمني موثوق. لا شيء لتثبيته أو إعداده.",
   "appSigKeylessIdentity": "هوية بدون مفتاح",
+  "appSigKeylessPublicLogNote": "سيُحفظ عنوان بريدك الإلكتروني في ملف PDF الموقّع وفي سجل Sigstore العام الدائم.",
   "appSigKeylessSignInExpired": "انتهت صلاحية تسجيل الدخول بدون مفتاح. يرجى تسجيل الدخول مرة أخرى.",
   "appSigKeylessSignInFailed": "فشل تسجيل الدخول بدون مفتاح: {failure}",
   "appSigKeylessSubtitle": "بدون مفتاح · مختوم زمنيًا · الصلاحية غير معروفة",

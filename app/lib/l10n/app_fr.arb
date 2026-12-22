@@ -28,6 +28,7 @@
   "appSigKeyOrCertUnreadable": "Impossible de lire la clé ou le certificat sélectionné.",
   "appSigKeylessDescription": "Le plus simple. Nous confirmons votre identité par e-mail et signons pour vous, avec un horodatage de confiance. Rien à installer ni à configurer.",
   "appSigKeylessIdentity": "Identité sans clé",
+  "appSigKeylessPublicLogNote": "Votre adresse e-mail sera enregistrée dans le PDF signé et dans le registre public permanent de Sigstore.",
   "appSigKeylessSignInExpired": "Votre connexion sans clé a expiré. Veuillez vous reconnecter.",
   "appSigKeylessSignInFailed": "Échec de la connexion sans clé : {failure}",
   "appSigKeylessSubtitle": "Sans clé · horodaté · validité inconnue",

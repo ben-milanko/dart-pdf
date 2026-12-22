@@ -120,6 +120,10 @@ class AppLocalizationsVi extends AppLocalizations {
   String get appSigKeylessIdentity => 'Danh tính không khóa';
 
   @override
+  String get appSigKeylessPublicLogNote =>
+      'Địa chỉ email của bạn sẽ được lưu trong tệp PDF đã ký và trong nhật ký công khai vĩnh viễn của Sigstore.';
+
+  @override
   String get appSigKeylessSignInExpired =>
       'Đăng nhập không khóa của bạn đã hết hạn. Vui lòng đăng nhập lại.';
 

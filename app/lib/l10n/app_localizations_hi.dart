@@ -121,6 +121,10 @@ class AppLocalizationsHi extends AppLocalizations {
   String get appSigKeylessIdentity => 'कुंजी-रहित पहचान';
 
   @override
+  String get appSigKeylessPublicLogNote =>
+      'आपका ईमेल पता हस्ताक्षरित PDF और Sigstore के स्थायी सार्वजनिक लॉग में सहेजा जाएगा।';
+
+  @override
   String get appSigKeylessSignInExpired =>
       'आपका कुंजी-रहित साइन-इन समाप्त हो गया। कृपया फिर से साइन इन करें।';
 

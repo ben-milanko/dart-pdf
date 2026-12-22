@@ -28,6 +28,7 @@
   "appSigKeyOrCertUnreadable": "Nie udało się odczytać wybranego klucza lub certyfikatu.",
   "appSigKeylessDescription": "Najłatwiejsze. Potwierdzamy Twoją tożsamość przez e-mail i podpisujemy za Ciebie, z zaufanym znacznikiem czasu. Nic do instalowania ani konfigurowania.",
   "appSigKeylessIdentity": "Tożsamość bez klucza",
+  "appSigKeylessPublicLogNote": "Twój adres e-mail zostanie zapisany w podpisanym pliku PDF i w trwałym publicznym dzienniku Sigstore.",
   "appSigKeylessSignInExpired": "Twoje logowanie bez klucza wygasło. Zaloguj się ponownie.",
   "appSigKeylessSignInFailed": "Logowanie bez klucza nie powiodło się: {failure}",
   "appSigKeylessSubtitle": "Bez klucza · ze znacznikiem czasu · ważność nieznana",

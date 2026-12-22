@@ -28,6 +28,7 @@
   "appSigKeyOrCertUnreadable": "Không thể đọc khóa hoặc chứng chỉ đã chọn.",
   "appSigKeylessDescription": "Dễ nhất. Chúng tôi xác nhận đó là bạn qua email và ký thay bạn, với dấu thời gian đáng tin cậy. Không cần cài đặt hay thiết lập gì.",
   "appSigKeylessIdentity": "Danh tính không khóa",
+  "appSigKeylessPublicLogNote": "Địa chỉ email của bạn sẽ được lưu trong tệp PDF đã ký và trong nhật ký công khai vĩnh viễn của Sigstore.",
   "appSigKeylessSignInExpired": "Đăng nhập không khóa của bạn đã hết hạn. Vui lòng đăng nhập lại.",
   "appSigKeylessSignInFailed": "Đăng nhập không khóa không thành công: {failure}",
   "appSigKeylessSubtitle": "Không khóa · có dấu thời gian · không rõ hiệu lực",

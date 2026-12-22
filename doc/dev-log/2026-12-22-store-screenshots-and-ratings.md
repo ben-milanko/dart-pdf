@@ -56,3 +56,9 @@ reads as part of it.
 The Android capture builds the app in debug, so it needs the same `onnxruntime`
 compile SDK patch as `release-app.yml` (`:onnxruntime:checkDebugAarMetadata` fails
 without it). `android_only` re-runs that job without queueing for a macOS runner.
+
+The Digitally sign dialog says, before the email sign-in, that the address is saved in
+the PDF and in Sigstore's permanent public log. Fulcio logs each certificate when it
+issues it, not when the PDF is signed. With a remembered login the dialog gets a
+certificate as it opens (`autoCreateKeylessIdentity`), so that adds a log entry even
+if the user then cancels.

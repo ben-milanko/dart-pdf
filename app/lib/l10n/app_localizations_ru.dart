@@ -123,6 +123,10 @@ class AppLocalizationsRu extends AppLocalizations {
   String get appSigKeylessIdentity => 'Личность без ключа';
 
   @override
+  String get appSigKeylessPublicLogNote =>
+      'Ваш адрес электронной почты будет сохранён в подписанном PDF и в постоянном публичном журнале Sigstore.';
+
+  @override
   String get appSigKeylessSignInExpired =>
       'Срок вашего входа без ключа истёк. Пожалуйста, войдите снова.';
 

@@ -28,6 +28,7 @@
   "appSigKeyOrCertUnreadable": "選択した鍵または証明書を読み取れませんでした。",
   "appSigKeylessDescription": "最も簡単な方法です。メールで本人確認を行い、信頼できるタイムスタンプ付きで署名を代行します。インストールや設定は不要です。",
   "appSigKeylessIdentity": "キーレス ID",
+  "appSigKeylessPublicLogNote": "メールアドレスは、署名済みPDFとSigstoreの恒久的な公開ログに保存されます。",
   "appSigKeylessSignInExpired": "キーレスサインインの有効期限が切れました。もう一度サインインしてください。",
   "appSigKeylessSignInFailed": "キーレスサインインに失敗しました: {failure}",
   "appSigKeylessSubtitle": "キーレス · タイムスタンプ付き · 有効性不明",

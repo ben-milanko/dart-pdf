@@ -122,6 +122,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get appSigKeylessIdentity => 'Keyless identity';
 
   @override
+  String get appSigKeylessPublicLogNote =>
+      'Your email address will be saved in the signed PDF and in Sigstore\'s permanent public log.';
+
+  @override
   String get appSigKeylessSignInExpired =>
       'Your keyless sign-in expired. Please sign in again.';
 
@@ -1565,6 +1569,10 @@ class AppLocalizationsEnAu extends AppLocalizationsEn {
   String get appSigKeylessIdentity => 'Keyless identity';
 
   @override
+  String get appSigKeylessPublicLogNote =>
+      'Your email address will be saved in the signed PDF and in Sigstore\'s permanent public log.';
+
+  @override
   String get appSigKeylessSignInExpired =>
       'Your keyless sign-in expired. Please sign in again.';
 
@@ -3006,6 +3014,10 @@ class AppLocalizationsEnGb extends AppLocalizationsEn {
 
   @override
   String get appSigKeylessIdentity => 'Keyless identity';
+
+  @override
+  String get appSigKeylessPublicLogNote =>
+      'Your email address will be saved in the signed PDF and in Sigstore\'s permanent public log.';
 
   @override
   String get appSigKeylessSignInExpired =>

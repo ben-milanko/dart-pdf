@@ -122,6 +122,10 @@ class AppLocalizationsFr extends AppLocalizations {
   String get appSigKeylessIdentity => 'Identité sans clé';
 
   @override
+  String get appSigKeylessPublicLogNote =>
+      'Votre adresse e-mail sera enregistrée dans le PDF signé et dans le registre public permanent de Sigstore.';
+
+  @override
   String get appSigKeylessSignInExpired =>
       'Votre connexion sans clé a expiré. Veuillez vous reconnecter.';
 

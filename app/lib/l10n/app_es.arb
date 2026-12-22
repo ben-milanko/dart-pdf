@@ -28,6 +28,7 @@
   "appSigKeyOrCertUnreadable": "No se pudo leer la clave o el certificado seleccionados.",
   "appSigKeylessDescription": "Lo más sencillo. Confirmamos que eres tú por correo electrónico y firmamos por ti, con una marca de tiempo de confianza. No hay nada que instalar ni configurar.",
   "appSigKeylessIdentity": "Identidad sin clave",
+  "appSigKeylessPublicLogNote": "Tu dirección de correo electrónico se guardará en el PDF firmado y en el registro público permanente de Sigstore.",
   "appSigKeylessSignInExpired": "Tu sesión sin clave ha caducado. Vuelve a iniciar sesión.",
   "appSigKeylessSignInFailed": "Error al iniciar sesión sin clave: {failure}",
   "appSigKeylessSubtitle": "Sin clave · con marca de tiempo · validez desconocida",

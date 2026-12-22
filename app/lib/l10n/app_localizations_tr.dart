@@ -121,6 +121,10 @@ class AppLocalizationsTr extends AppLocalizations {
   String get appSigKeylessIdentity => 'Anahtarsız kimlik';
 
   @override
+  String get appSigKeylessPublicLogNote =>
+      'E-posta adresiniz imzalı PDF\'ye ve Sigstore\'un kalıcı herkese açık günlüğüne kaydedilir.';
+
+  @override
   String get appSigKeylessSignInExpired =>
       'Anahtarsız oturumunuzun süresi doldu. Lütfen tekrar oturum açın.';
 

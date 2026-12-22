@@ -120,6 +120,10 @@ class AppLocalizationsTh extends AppLocalizations {
   String get appSigKeylessIdentity => 'ข้อมูลระบุตัวตนแบบไร้คีย์';
 
   @override
+  String get appSigKeylessPublicLogNote =>
+      'ที่อยู่อีเมลของคุณจะถูกบันทึกไว้ใน PDF ที่ลงนามแล้ว และในบันทึกสาธารณะถาวรของ Sigstore';
+
+  @override
   String get appSigKeylessSignInExpired =>
       'การลงชื่อเข้าใช้แบบไร้คีย์ของคุณหมดอายุแล้ว โปรดลงชื่อเข้าใช้อีกครั้ง';
 

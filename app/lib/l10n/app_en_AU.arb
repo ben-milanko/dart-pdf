@@ -28,6 +28,7 @@
   "appSigKeyOrCertUnreadable": "The selected key or certificate could not be read.",
   "appSigKeylessDescription": "Easiest. We confirm it's you by email and sign for you, with a trusted timestamp. Nothing to install or set up.",
   "appSigKeylessIdentity": "Keyless identity",
+  "appSigKeylessPublicLogNote": "Your email address will be saved in the signed PDF and in Sigstore's permanent public log.",
   "appSigKeylessSignInExpired": "Your keyless sign-in expired. Please sign in again.",
   "appSigKeylessSignInFailed": "Keyless sign-in failed: {failure}",
   "appSigKeylessSubtitle": "Keyless · timestamped · validity unknown",

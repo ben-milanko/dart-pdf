@@ -684,7 +684,7 @@ class _DigitalSignatureDialogState extends State<DigitalSignatureDialog> {
       title: Row(children: [
         const Icon(Icons.verified_user_outlined),
         const SizedBox(width: 10),
-        Text(appL10n(context).appSigDigitallySign),
+        Flexible(child: Text(appL10n(context).appSigDigitallySign)),
       ]),
       content: SizedBox(
         width: 480,
@@ -718,6 +718,25 @@ class _DigitalSignatureDialogState extends State<DigitalSignatureDialog> {
                 Text(
                   appL10n(context).appSigKeylessDescription,
                   style: theme.textTheme.bodySmall,
+                ),
+                const SizedBox(height: 6),
+                // The log can't be edited later, so say so before sign-in.
+                Row(
+                  key: const ValueKey('digital-signature-keyless-log-note'),
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Icon(Icons.info_outline,
+                        size: 16, color: theme.colorScheme.onSurface),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        appL10n(context).appSigKeylessPublicLogNote,
+                        style: theme.textTheme.bodySmall?.copyWith(
+                            color: theme.colorScheme.onSurface,
+                            fontWeight: FontWeight.w600),
+                      ),
+                    ),
+                  ],
                 ),
                 const SizedBox(height: 16),
               ] else if (widget.keylessUnavailable) ...[

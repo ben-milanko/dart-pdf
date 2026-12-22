@@ -28,6 +28,7 @@
   "appSigKeyOrCertUnreadable": "Kunci atau sertifikat yang dipilih tidak dapat dibaca.",
   "appSigKeylessDescription": "Termudah. Kami memastikan bahwa itu Anda melalui email dan menandatangani untuk Anda, dengan stempel waktu tepercaya. Tidak ada yang perlu dipasang atau disiapkan.",
   "appSigKeylessIdentity": "Identitas tanpa kunci",
+  "appSigKeylessPublicLogNote": "Alamat email Anda akan disimpan di PDF yang ditandatangani dan di log publik permanen Sigstore.",
   "appSigKeylessSignInExpired": "Masuk tanpa kunci Anda telah kedaluwarsa. Silakan masuk lagi.",
   "appSigKeylessSignInFailed": "Masuk tanpa kunci gagal: {failure}",
   "appSigKeylessSubtitle": "Tanpa kunci · berstempel waktu · validitas tidak diketahui",

@@ -28,6 +28,7 @@
   "appSigKeyOrCertUnreadable": "De geselecteerde sleutel of het certificaat kon niet worden gelezen.",
   "appSigKeylessDescription": "Het eenvoudigst. We bevestigen dat u het bent via e-mail en ondertekenen voor u, met een vertrouwde tijdstempel. Niets te installeren of in te stellen.",
   "appSigKeylessIdentity": "Sleutelloze identiteit",
+  "appSigKeylessPublicLogNote": "Uw e-mailadres wordt opgeslagen in de ondertekende PDF en in het permanente openbare logboek van Sigstore.",
   "appSigKeylessSignInExpired": "Uw sleutelloze aanmelding is verlopen. Meld u opnieuw aan.",
   "appSigKeylessSignInFailed": "Sleutelloze aanmelding mislukt: {failure}",
   "appSigKeylessSubtitle": "Sleutelloos · met tijdstempel · geldigheid onbekend",

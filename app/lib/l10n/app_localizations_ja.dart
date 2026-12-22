@@ -119,6 +119,10 @@ class AppLocalizationsJa extends AppLocalizations {
   String get appSigKeylessIdentity => 'キーレス ID';
 
   @override
+  String get appSigKeylessPublicLogNote =>
+      'メールアドレスは、署名済みPDFとSigstoreの恒久的な公開ログに保存されます。';
+
+  @override
   String get appSigKeylessSignInExpired =>
       'キーレスサインインの有効期限が切れました。もう一度サインインしてください。';
 
