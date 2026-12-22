@@ -126,6 +126,7 @@ void main(List<String> argv) async {
       width: width,
       height: height,
       portrait: orientation == 'portrait',
+      rtl: locale == 'ar',
       headline: caption.$1,
       subtitle: caption.$2,
     );
@@ -161,6 +162,7 @@ String _composeSvg({
   required int width,
   required int height,
   required bool portrait,
+  required bool rtl,
   required String headline,
   required String subtitle,
 }) {
@@ -171,12 +173,17 @@ String _composeSvg({
   // Type sizes scale with the canvas; portrait is narrower so it keys off
   // width, landscape off height.
   final unit = portrait ? w : h;
-  final headSize = unit * (portrait ? 0.066 : 0.060);
+  final headLines = portrait ? headline.split('\n') : [_oneLine(headline)];
+  // A phone-width canvas fits about 24 letters; shrink a longer headline.
+  final longest = headLines
+      .map((l) => l.replaceAll(RegExp(r'\p{M}', unicode: true), '').length)
+      .reduce((a, b) => a > b ? a : b);
+  final fit = portrait && longest > 24 ? 24 / longest : 1.0;
+  final headSize = unit * (portrait ? 0.066 : 0.060) * fit;
   final subSize = unit * (portrait ? 0.040 : 0.034);
   final cornerRadius = (portrait ? w : h) * 0.028;
 
   // Text block near the top, then the capture fills the rest.
-  final headLines = portrait ? headline.split('\n') : [_oneLine(headline)];
   final headStep = headSize * 1.12;
   final headY =
       h * (portrait ? 0.085 : 0.135) - (headLines.length - 1) * headStep * 0.62;
@@ -206,11 +213,14 @@ String _composeSvg({
       '<tspan x="${w / 2}" y="${headY + i * headStep}">'
           '${_esc(headLines[i])}</tspan>',
   ].join();
+  // Puts Arabic full stops at the left end of the line.
+  final direction = rtl ? ' direction="rtl"' : '';
   final subtitleSvg = _subtitleSvg(
     subtitle: subtitle,
     x: w / 2,
     y: subY,
     fontSize: subSize,
+    direction: direction,
   );
 
   return '''
@@ -237,7 +247,7 @@ String _composeSvg({
   <rect width="$width" height="$height" fill="url(#bg)"/>
   <rect width="$width" height="$height" fill="url(#glow)"/>
 
-  <text fill="#FFFFFF" text-anchor="middle"
+  <text fill="#FFFFFF" text-anchor="middle"$direction
         font-family="Helvetica Neue, Helvetica, Arial, sans-serif"
         font-weight="700" font-size="$headSize">$head</text>
   $subtitleSvg
@@ -304,6 +314,7 @@ String _subtitleSvg({
   required double x,
   required double y,
   required double fontSize,
+  required String direction,
 }) {
   final lines = subtitle.split('\n').where((line) => line.isNotEmpty).toList();
   if (lines.isEmpty) return '';
@@ -315,7 +326,7 @@ String _subtitleSvg({
     spans.add('<tspan $pos>${_esc(lines[i])}</tspan>');
   }
   return '''
-  <text fill="#FFFFFF" fill-opacity="0.82" text-anchor="middle"
+  <text fill="#FFFFFF" fill-opacity="0.82" text-anchor="middle"$direction
         font-family="Helvetica Neue, Helvetica, Arial, sans-serif"
         font-weight="400" font-size="$fontSize">${spans.join()}</text>''';
 }
