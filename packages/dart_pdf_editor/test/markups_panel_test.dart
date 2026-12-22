@@ -326,6 +326,53 @@ void main() {
       await tester.pump(const Duration(seconds: 5));
     }, variant: desktop);
 
+    testWidgets(
+        'Escape closes a menu opened with the mouse and hands the '
+        'arrow keys back to the rows', (tester) async {
+      await pump(tester);
+      final rows = shown(tester);
+      await tester.tap(key('row-${rows[0].$1}-${rows[0].$2}'),
+          kind: PointerDeviceKind.mouse);
+      await tester.pumpAndSettle();
+      for (final (button, item) in [
+        ('columns', 'column-type'),
+        ('filter-type', 'filter-type-Cloud'),
+        ('status-${rows[0].$1}-${rows[0].$2}', 'set-accepted'),
+      ]) {
+        await tester.tap(key(button), kind: PointerDeviceKind.mouse);
+        await tester.pumpAndSettle();
+        expect(none(item), findsWidgets, reason: button);
+        await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+        await tester.pumpAndSettle();
+        expect(none(item), findsNothing, reason: button);
+      }
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pumpAndSettle();
+      expect(editing.selectedAnnotationSlot, rows[1]);
+    }, variant: desktop);
+
+    testWidgets('a menu can be worked from the keyboard', (tester) async {
+      await pump(tester);
+      await tester.tap(key('filter-status'), kind: PointerDeviceKind.mouse);
+      await tester.pumpAndSettle();
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pumpAndSettle();
+      expect(count(tester), '1 of 23');
+    }, variant: desktop);
+
+    testWidgets('sizes and codes read left to right in an Arabic app',
+        (tester) async {
+      await pump(tester, locale: const Locale('ar'));
+      TextDirection? of(String text) =>
+          tester.widget<Text>(find.text(text).first).textDirection;
+      expect(of('26.46 m'), TextDirection.ltr);
+      expect(of('#D32F2F'), TextDirection.ltr);
+      expect(
+          of('Confirm slab set-down at the shower, 40 mm?'), TextDirection.ltr);
+    }, variant: desktop);
+
     testWidgets('typing in the search leaves the arrow keys to the field',
         (tester) async {
       await pump(tester);

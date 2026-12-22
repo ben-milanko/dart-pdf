@@ -3,6 +3,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
+import 'package:intl/intl.dart' show Bidi;
 import 'package:material_ui/material_ui.dart';
 import 'package:pdf_document/pdf_document.dart';
 
@@ -950,11 +951,21 @@ class _PdfMarkupsPanelState extends State<PdfMarkupsPanel> {
   Widget? _cell(
       BuildContext context, PdfMarkup markup, PdfMarkupColumn column) {
     final style = Theme.of(context).textTheme.bodySmall;
-    Widget text(String value, {TextStyle? style}) => Text(
+    Widget text(String value) => Text(
           value,
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
-          style: style ?? Theme.of(context).textTheme.bodySmall,
+          textDirection: _directionOf(value, context),
+          style: style,
+        );
+    // dates, sizes and colour codes read left to right everywhere
+    Widget code(String value) => Text(
+          value,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          textDirection: TextDirection.ltr,
+          style: style
+              ?.copyWith(fontFeatures: const [FontFeature.tabularFigures()]),
         );
     return switch (column) {
       PdfMarkupColumn.type => Row(children: [
@@ -971,15 +982,17 @@ class _PdfMarkupsPanelState extends State<PdfMarkupsPanel> {
         markup.comment.isEmpty ? null : _Comment(markup.comment, style: style),
       PdfMarkupColumn.author => text(markup.author ?? ''),
       PdfMarkupColumn.status => _status(context, markup),
-      PdfMarkupColumn.measurement => text(markup.measurement?.text ?? '',
-          style: style
-              ?.copyWith(fontFeatures: const [FontFeature.tabularFigures()])),
+      PdfMarkupColumn.measurement => code(markup.measurement?.text ?? ''),
       PdfMarkupColumn.color => markup.color == null
           ? null
           : Row(children: [
               _Swatch(markup.color),
               const SizedBox(width: 6),
-              Expanded(child: text(pdfMarkupColorCode(markup.color!))),
+              Expanded(
+                child: Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: code(pdfMarkupColorCode(markup.color!))),
+              ),
             ]),
       PdfMarkupColumn.replies =>
         text(markup.replyCount == 0 ? '' : '${markup.replyCount}'),
@@ -987,8 +1000,8 @@ class _PdfMarkupsPanelState extends State<PdfMarkupsPanel> {
           ? Icon(Icons.lock_outline,
               size: 16, semanticLabel: pdfL10n(context).markupsLocked)
           : null,
-      PdfMarkupColumn.created => text(pdfPanelTimestamp(markup.created)),
-      PdfMarkupColumn.modified => text(pdfPanelTimestamp(markup.modified)),
+      PdfMarkupColumn.created => code(pdfPanelTimestamp(markup.created)),
+      PdfMarkupColumn.modified => code(pdfPanelTimestamp(markup.modified)),
     };
   }
 
@@ -1066,7 +1079,10 @@ class _PdfMarkupsPanelState extends State<PdfMarkupsPanel> {
     final icon = pdfMarkupTypeIcon(markup.type);
     final time = pdfPanelTimestamp(markup.modified ?? markup.created);
     Widget line(String text, TextStyle? style, {int maxLines = 1}) => Text(text,
-        maxLines: maxLines, overflow: TextOverflow.ellipsis, style: style);
+        maxLines: maxLines,
+        overflow: TextOverflow.ellipsis,
+        textDirection: _directionOf(text, context),
+        style: style);
     return _RowFrame(
       key: ValueKey('pdf-markups-row-${markup.pageIndex}-${markup.slot}'),
       selected: _isSelected(markup),
@@ -1207,6 +1223,17 @@ double _columnWidth(PdfMarkupColumn column) => switch (column) {
       PdfMarkupColumn.created || PdfMarkupColumn.modified => 128,
     };
 
+/// The way [text] itself reads, which need not be the way the app does: a
+/// Hebrew comment in an English list, or the reverse.
+TextDirection _directionOf(String text, BuildContext context) =>
+    Bidi.hasAnyRtl(text)
+        ? (Bidi.detectRtlDirectionality(text)
+            ? TextDirection.rtl
+            : TextDirection.ltr)
+        : Bidi.hasAnyLtr(text)
+            ? TextDirection.ltr
+            : Directionality.of(context);
+
 /// Numbers line up on their last digit.
 bool _alignsEnd(PdfMarkupColumn column) =>
     column == PdfMarkupColumn.page ||
@@ -1226,7 +1253,10 @@ class _Comment extends StatelessWidget {
         builder: (context, constraints) {
           final line = comment.replaceAll('\n', ' ');
           final text = Text(line,
-              maxLines: 1, overflow: TextOverflow.ellipsis, style: style);
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              textDirection: _directionOf(line, context),
+              style: style);
           final painter = TextPainter(
             text: TextSpan(
                 text: line,
@@ -1335,19 +1365,51 @@ class _MenuButton extends StatefulWidget {
 class _MenuButtonState extends State<_MenuButton> {
   bool _open = false;
 
-  void _set(bool open) {
-    if (mounted) setState(() => _open = open);
+  /// Holds the keyboard while the menu is open, so that Escape closes it and
+  /// the arrows walk into it after a click too, then gives it back.
+  final FocusNode _focus = FocusNode(skipTraversal: true);
+  FocusNode? _before;
+
+  @override
+  void dispose() {
+    _focus.dispose();
+    super.dispose();
+  }
+
+  void _opened() {
+    _before = FocusManager.instance.primaryFocus;
+    if (!_focus.hasFocus) _focus.requestFocus();
+    setState(() => _open = true);
+  }
+
+  void _closed() {
+    if (!mounted) return;
+    if (_focus.hasPrimaryFocus) _before?.requestFocus();
+    setState(() => _open = false);
   }
 
   @override
   Widget build(BuildContext context) => MenuAnchor(
-        onOpen: () => _set(true),
-        onClose: () => _set(false),
+        onOpen: _opened,
+        onClose: _closed,
         menuChildren: _open ? widget.menuChildren() : const [],
-        builder: (context, menu, _) => widget.builder(
-          context,
-          widget.buttonKey,
-          () => menu.isOpen ? menu.close() : menu.open(),
+        builder: (context, menu, _) => Focus(
+          focusNode: _focus,
+          includeSemantics: false,
+          onKeyEvent: (_, event) {
+            if (!menu.isOpen ||
+                event is! KeyDownEvent ||
+                event.logicalKey != LogicalKeyboardKey.escape) {
+              return KeyEventResult.ignored;
+            }
+            menu.close();
+            return KeyEventResult.handled;
+          },
+          child: widget.builder(
+            context,
+            widget.buttonKey,
+            () => menu.isOpen ? menu.close() : menu.open(),
+          ),
         ),
       );
 }
