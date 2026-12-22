@@ -1,5 +1,6 @@
 import 'dart:typed_data';
 
+import 'package:pdf_cos/pdf_cos.dart' show CosInteger;
 import 'package:pdf_graphics/pdf_graphics.dart';
 
 import 'font_substitution.dart';
@@ -327,6 +328,42 @@ bool pdfCanvas2dPixelsAreOpaque(PdfDecodedPixels pixels) {
     }
   }
   return (hasImages: hasImages, needsImageDecode: needsImageDecode);
+}
+
+/// Source pixels a page's images may hold in total before
+/// [pdfWorkerRasterProfile] leaves the page to the engine.
+///
+/// A logo or a stamp costs the worker a millisecond per tile. A scanned
+/// underlay would be decoded whole for every tile that touches it.
+const int pdfWorkerRasterMaxImagePixels = 1 << 20;
+
+/// [pdfBrowserPageSurfaceProfile] for a raster the worker paints and hands
+/// back, null when the engine must paint it. The page view asks before it
+/// waits for the worker and the worker asks before it paints.
+({bool hasImages, bool needsImageDecode})? pdfWorkerRasterProfile(
+    List<PdfRenderCommand> commands) {
+  final profile =
+      pdfBrowserPageSurfaceProfile(commands, allowUndecodedImages: true);
+  if (profile == null || !profile.hasImages) return profile;
+  var pixels = 0;
+  for (final command in commands) {
+    if (command is! PdfDrawImageCommand) continue;
+    final request = command.request;
+    final width =
+        _declaredExtent(request, 'Width', 'W') ?? request.decodedWidth;
+    final height =
+        _declaredExtent(request, 'Height', 'H') ?? request.decodedHeight;
+    if (width == null || height == null) return null;
+    pixels += width * height;
+    if (pixels > pdfWorkerRasterMaxImagePixels) return null;
+  }
+  return profile;
+}
+
+int? _declaredExtent(PdfImageRequest request, String key, String shortKey) {
+  final dict = request.stream.dictionary;
+  final value = dict[key] ?? dict[shortKey];
+  return value is CosInteger ? value.value : null;
 }
 
 /// The clip [path] as `left, bottom, right, top` rectangles in page space, or

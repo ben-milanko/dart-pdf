@@ -41,6 +41,29 @@ With the flag on in both builds, two runs each, order swapped:
 | plan-set-16p | 1799, 1562 -> 1153, 1118 ms | 283, 297 -> 272, 245 ms |
 | diagram-dense-3p | 2430, 2401 -> 1882, 2017 ms | 498, 516 -> 215, 231 ms |
 
+### Pages with a logo
+
+Almost every issued sheet carries a logo or a stamp, and the first version
+declined any page with an image. Pages whose images add up to at most one
+megapixel (`pdfWorkerRasterMaxImagePixels`) are now painted in the worker too;
+JPEGs go through the browser's codec, the rest through the portable decoder. A
+scanned underlay still goes to the engine: the worker would decode it whole for
+every tile. Test copies of two corpus sheets with a JPEG and a transparent PNG
+stamped on every page, `zoom-hatch`, two runs per setting:
+
+| | frames over 100 ms | UI thread busy |
+| --- | --- | --- |
+| diagram-dense-3p + logos | 18 -> 4 | 12.4 -> 7.0 s |
+| plan-set-16p + logos | 21 -> 1 | 10.4 -> 8.4 s |
+
+The images themselves match the engine closely: in the PDF.js files
+`cmykjpeg`, `decodeACSuccessive` and `smaskdim`, under 0.13% of pixels are off
+by more than 8 of 255 at any zoom tried.
+
+The comparison also showed the worker's paper running to the edge of the
+bitmap, where the engine's stops at the page and covers the last pixel row only
+partly. It now stops in the same place.
+
 ## What it took to look the same
 
 - **Lines were 9% light.** At a width of one device pixel or less Skia's
@@ -54,8 +77,7 @@ With the flag on in both builds, two runs each, order swapped:
   differ by more than 8 levels in at most 0.2% of pixels.
 - **Tiles replay only what reaches them**, through the transcript's region
   index.
-- **Image pages are declined.** The browser resamples differently, and a bitmap
-  sits beside engine-painted ones.
+- **Pages with large images are declined** (see above).
 
 ## Why it is off
 

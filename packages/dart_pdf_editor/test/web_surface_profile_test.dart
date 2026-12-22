@@ -744,4 +744,45 @@ void main() {
       isFalse,
     );
   });
+
+  group('a raster the worker hands back', () {
+    PdfDrawImageCommand image(int width, int height) =>
+        PdfDrawImageCommand(PdfImageRequest(
+          stream: CosStream(
+              CosDictionary({
+                'Width': CosInteger(width),
+                'Height': CosInteger(height),
+              }),
+              Uint8List(0)),
+          transform: PdfMatrix.identity,
+        ));
+
+    test('takes a page with logos', () {
+      final profile =
+          pdfWorkerRasterProfile([image(400, 200), image(480, 300)]);
+      expect(profile?.hasImages, isTrue);
+      expect(profile?.needsImageDecode, isTrue);
+    });
+
+    test('leaves a page with a scanned underlay to the engine', () {
+      expect(pdfWorkerRasterProfile([image(4000, 4000)]), isNull);
+    });
+
+    test('counts every image on the page', () {
+      expect(pdfWorkerRasterProfile([image(900, 900)]), isNotNull);
+      expect(
+          pdfWorkerRasterProfile([image(900, 900), image(900, 900)]), isNull);
+    });
+
+    test('leaves an image of unknown size to the engine', () {
+      expect(
+          pdfWorkerRasterProfile([
+            PdfDrawImageCommand(PdfImageRequest(
+              stream: CosStream(CosDictionary(const {}), Uint8List(0)),
+              transform: PdfMatrix.identity,
+            )),
+          ]),
+          isNull);
+    });
+  });
 }

@@ -93,8 +93,20 @@ bool paintPdfBrowserPageSurface({
     ..resetTransform()
     ..globalAlpha = 1
     ..globalCompositeOperation = 'source-over'
-    ..fillStyle = _argbCss(pageColor).toJS
-    ..fillRect(0, 0, width, height);
+    ..fillStyle = _argbCss(pageColor).toJS;
+  if (region == null) {
+    context.fillRect(0, 0, width, height);
+  } else {
+    // The paper ends where the page does, which is inside the last row and
+    // column of pixels when the page is not a whole number of them.
+    final (pageWidth, pageHeight) = _displayedSize(page, rotation);
+    context.fillRect(
+      -region.left * region.pixelRatio,
+      -region.top * region.pixelRatio,
+      pageWidth * region.pixelRatio,
+      pageHeight * region.pixelRatio,
+    );
+  }
 
   final matrix = region == null
       ? _pageToDevice(page, width, height, rotation)
@@ -159,13 +171,17 @@ PdfRect? pdfBrowserSurfacePageRect(
       math.min(x0, x1), math.min(y0, y1), math.max(x0, x1), math.max(y0, y1));
 }
 
-PdfMatrix _pageToDevice(
-    PdfPage page, int width, int height, int? rotationOverride) {
+/// The width and height of [page] as shown, in points.
+(double, double) _displayedSize(PdfPage page, int? rotationOverride) {
   final box = page.cropBox;
   final rotation = rotationOverride ?? page.rotation;
   final swap = rotation == 90 || rotation == 270;
-  final pageWidth = swap ? box.height : box.width;
-  final pageHeight = swap ? box.width : box.height;
+  return swap ? (box.height, box.width) : (box.width, box.height);
+}
+
+PdfMatrix _pageToDevice(
+    PdfPage page, int width, int height, int? rotationOverride) {
+  final (pageWidth, pageHeight) = _displayedSize(page, rotationOverride);
   final ratio = pageWidth > 0 && pageHeight > 0
       ? (width / pageWidth + height / pageHeight) / 2
       : 1.0;
@@ -176,9 +192,7 @@ PdfMatrix _pageToDeviceAtRatio(
     PdfPage page, double ratio, int? rotationOverride) {
   final box = page.cropBox;
   final rotation = rotationOverride ?? page.rotation;
-  final swap = rotation == 90 || rotation == 270;
-  final pageWidth = swap ? box.height : box.width;
-  final pageHeight = swap ? box.width : box.height;
+  final (pageWidth, pageHeight) = _displayedSize(page, rotationOverride);
   var matrix = PdfMatrix.translation(-box.left, -box.bottom)
       .concat(const PdfMatrix(1, 0, 0, -1, 0, 0))
       .concat(PdfMatrix.translation(0, box.height));

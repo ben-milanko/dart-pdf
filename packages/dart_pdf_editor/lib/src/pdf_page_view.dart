@@ -3235,9 +3235,7 @@ class _PdfPageViewState extends State<PdfPageView>
     if (direct && PdfPageView.directPicturePresentation) return false;
     // The worker's own test, so a page it is going to decline is not left
     // waiting for the answer before its picture is even started.
-    final profile = pdfBrowserPageSurfaceProfile(scene.commands,
-        allowUndecodedImages: true);
-    return profile != null && !profile.hasImages;
+    return pdfWorkerRasterProfile(scene.commands) != null;
   }
 
   /// [picture], or the real one when [picture] is standing in for it. Every

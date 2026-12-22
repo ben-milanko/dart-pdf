@@ -712,14 +712,13 @@ void runPdfRenderWorker() {
               );
               if (transcript != null && !token.cancelled) {
                 var commands = transcript.sourceCommands;
-                final profile = pdfBrowserPageSurfaceProfile(
-                  commands,
-                  allowUndecodedImages: true,
-                );
-                // The browser resamples images its own way. A finished bitmap
-                // stands beside engine-painted ones, so image pages stay with
-                // the engine and look the same at every zoom.
-                if (profile != null && !(wantsBitmap && profile.hasImages)) {
+                final profile = wantsBitmap
+                    ? pdfWorkerRasterProfile(commands)
+                    : pdfBrowserPageSurfaceProfile(
+                        commands,
+                        allowUndecodedImages: true,
+                      );
+                if (profile != null) {
                   if (wantsBitmap && surfaceRegion != null) {
                     // Only what reaches this tile, not the whole drawing.
                     final visible = pdfBrowserSurfacePageRect(
@@ -760,19 +759,21 @@ void runPdfRenderWorker() {
                     final imageCacheBefore = timings == null
                         ? null
                         : _snapshotImageCache(imageCache);
-                    final grayFrames = await _browserGrayFlateFrames(
-                      doc.cos,
-                      commands,
-                      token,
-                      flateSampleCache,
-                      tally,
-                      // Full-page VideoFrame presentation past ~2x caused a
-                      // deferred compositor tail because the destination
-                      // canvas itself was enormous. A region surface is
-                      // viewport-sized, so it keeps the zero-copy browser
-                      // frame at deep zoom.
-                      maxPixelRatio: surfaceRegion == null ? ratio : 2,
-                    );
+                    final grayFrames = wantsBitmap
+                        ? null
+                        : await _browserGrayFlateFrames(
+                            doc.cos,
+                            commands,
+                            token,
+                            flateSampleCache,
+                            tally,
+                            // Full-page VideoFrame presentation past ~2x caused a
+                            // deferred compositor tail because the destination
+                            // canvas itself was enormous. A region surface is
+                            // viewport-sized, so it keeps the zero-copy browser
+                            // frame at deep zoom.
+                            maxPixelRatio: surfaceRegion == null ? ratio : 2,
+                          );
                     if (grayFrames == null) {
                       final budgetScale = ratio == null
                           ? 1.0
@@ -791,7 +792,17 @@ void runPdfRenderWorker() {
                         maxImagePixelRatio: ratio,
                         imageBudgetScale: budgetScale,
                         flateSampleCache: flateSampleCache,
+                        decodePlainJpegs: wantsBitmap,
                       );
+                      if (wantsBitmap) {
+                        commands = _withPortablyDecodedImages(
+                          doc.cos,
+                          imageCache,
+                          commands,
+                          maxImagePixelRatio: ratio,
+                          imageBudgetScale: budgetScale,
+                        );
+                      }
                     } else {
                       browserImages = grayFrames.images;
                       browserFrames = grayFrames.frames;
@@ -1744,6 +1755,7 @@ Future<List<PdfRenderCommand>> _withBrowserDecodedImages(
   PdfRect? imageDecodeRegion,
   _BrowserFlateSampleCache? flateSampleCache,
   Map<PdfImageRequest, PdfCommandImage>? decodedImages,
+  bool decodePlainJpegs = false,
 }) async {
   var changed = false;
   final out = <PdfRenderCommand>[];
@@ -1823,6 +1835,7 @@ Future<List<PdfRenderCommand>> _withBrowserDecodedImages(
         // also remain compressed here and take serializeCommands' portable,
         // colour-correct decoder below.
         if (hasDctBase &&
+            !decodePlainJpegs &&
             pdfImageDctSoftMaskBytes(cos, request.stream.dictionary) == null) {
           if (maxImagePixelRatio != null &&
               pdfImageColorFamily(cos, request.stream.dictionary) ==
@@ -2014,6 +2027,33 @@ Future<List<PdfRenderCommand>> _withBrowserDecodedImages(
   }
   return changed ? out : commands;
 }
+
+/// [commands] with every image [_withBrowserDecodedImages] left compressed
+/// decoded by the portable decoder, as serializeCommands does when it ships
+/// them. An image that decoder cannot read either stays as it is.
+List<PdfRenderCommand> _withPortablyDecodedImages(
+  CosDocument cos,
+  PdfImageDecodeCache imageCache,
+  List<PdfRenderCommand> commands, {
+  double? maxImagePixelRatio,
+  double imageBudgetScale = 1.0,
+}) =>
+    [
+      for (final command in commands)
+        if (command case PdfDrawImageCommand(:final request)
+            when request.decoded == null)
+          if (decodeCommandImage(cos, request,
+                  maxImagePixelRatio: maxImagePixelRatio,
+                  budgetScale: imageBudgetScale,
+                  imageCache: imageCache)
+              case final image?)
+            PdfDrawImageCommand(
+                _withDecodedPixels(image.request, image.decoded))
+          else
+            command
+        else
+          command,
+    ];
 
 /// Whether the page-space bounds of [request]'s image miss [region] - the same
 /// test serializeCommands' region plan uses to ship a transparent pixel
