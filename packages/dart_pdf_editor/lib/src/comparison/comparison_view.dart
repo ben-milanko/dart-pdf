@@ -903,11 +903,10 @@ class _Notice extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
         child: Row(mainAxisSize: MainAxisSize.min, children: [
           if (busy) ...[
-            SizedBox.square(
-              dimension: 14,
-              child: CircularProgressIndicator(
-                  strokeWidth: 2, color: scheme.onInverseSurface),
-            ),
+            // Still, not spinning: a spinner repaints the whole view between
+            // the slices of the work it is waiting for.
+            Icon(Icons.hourglass_empty,
+                size: 16, color: scheme.onInverseSurface),
             const SizedBox(width: 10),
           ],
           Flexible(
