@@ -621,7 +621,7 @@ class _DigitalSignatureDialogState extends State<DigitalSignatureDialog> {
         if (failure == null) _keylessAccount = null;
         _error = failure == null
             ? appL10n(context).appSigKeylessSignInExpired
-            : appL10n(context).appSigKeylessSignInFailed('$failure');
+            : appL10n(context).editorCouldNotSign('$failure');
       }
     });
     if (identity == null) _revealError();

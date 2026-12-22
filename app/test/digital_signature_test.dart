@@ -745,7 +745,8 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('digital-signature-sign')));
     await tester.pumpAndSettle();
     expect(result, isNull);
-    expect(find.textContaining('offline').hitTestable(), findsOneWidget);
+    expect(find.textContaining('Could not digitally sign').hitTestable(),
+        findsOneWidget);
 
     await tester.tap(find.byKey(const ValueKey('digital-signature-sign')));
     await tester.pumpAndSettle();
