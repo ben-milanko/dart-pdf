@@ -28,6 +28,10 @@ on:
         description: 'Record only the App Store app preview video (iPhone simulator)'
         type: boolean
         default: false
+      android_only:
+        description: 'Capture only Android (skips the macOS runner)'
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -35,7 +39,7 @@ permissions:
 jobs:
   # iOS (simctl) + macOS (window crop) on a macOS runner with a GUI session.
   apple:
-    if: ${{ !inputs.windows_only && !inputs.app_preview_only }}
+    if: ${{ !inputs.windows_only && !inputs.app_preview_only && !inputs.android_only }}
     runs-on: macos-15
     timeout-minutes: 60
     steps:
@@ -91,6 +95,12 @@ jobs:
       - name: Install rsvg-convert (marketing compose)
         run: sudo apt-get update && sudo apt-get install -y librsvg2-bin
       - run: flutter pub get
+      - name: Raise the OCR plugin's compile SDK
+        # onnxruntime 1.4.1 compiles against API 33, which the androidx versions
+        # the app resolves reject. release-app.yml patches it the same way.
+        run: |
+          find "$HOME/.pub-cache" -path '*/onnxruntime-*/android/build.gradle' \
+            -exec sed -i -E 's/compileSdkVersion +[0-9]+/compileSdkVersion 36/' {} +
       - name: Enable KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' \
