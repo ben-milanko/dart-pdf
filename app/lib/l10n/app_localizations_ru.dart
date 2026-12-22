@@ -163,9 +163,6 @@ class AppLocalizationsRu extends AppLocalizations {
   }
 
   @override
-  String get appSigRefreshingSignIn => 'Обновление входа…';
-
-  @override
   String get appSigRemoveLogo => 'Удалить логотип';
 
   @override

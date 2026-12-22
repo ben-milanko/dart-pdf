@@ -7,7 +7,8 @@ import 'devtools.dart';
 /// Mints a keyless (Sigstore/Fulcio) identity - an OIDC sign-in followed by a
 /// Fulcio certificate. Returns null when it can't: a silent attempt with no
 /// reusable login, or a cancelled interactive sign-in.
-typedef KeylessMint = Future<PdfSigningIdentity?> Function(BuildContext context);
+typedef KeylessMint = Future<PdfSigningIdentity?> Function(
+    BuildContext context);
 
 /// Reuses a minted keyless [PdfSigningIdentity] across signatures while its
 /// short-lived Fulcio certificate stays valid, so most signatures need no
@@ -30,14 +31,20 @@ class KeylessIdentityCache {
   /// The cached identity, whether or not it is still fresh (for inspection).
   PdfSigningIdentity? get cached => _cached;
 
+  /// The cached identity if its certificate is comfortably valid, else null.
+  PdfSigningIdentity? get fresh {
+    final cached = _cached;
+    return cached != null && _fresh(cached) ? cached : null;
+  }
+
   /// Returns the cached identity while its certificate is comfortably valid,
   /// otherwise mints a fresh one with [mint] and caches it. A [mint] that
   /// returns null (silent decline / cancel) leaves any cache untouched and
   /// yields null.
   Future<PdfSigningIdentity?> obtain(
       BuildContext context, KeylessMint mint) async {
-    final cached = _cached;
-    if (cached != null && _fresh(cached)) return cached;
+    final cached = fresh;
+    if (cached != null) return cached;
     final minted = await mint(context);
     if (minted != null) _cached = minted;
     return minted;

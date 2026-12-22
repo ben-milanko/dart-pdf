@@ -162,9 +162,6 @@ class AppLocalizationsNl extends AppLocalizations {
   }
 
   @override
-  String get appSigRefreshingSignIn => 'Aanmelding vernieuwen…';
-
-  @override
   String get appSigRemoveLogo => 'Logo verwijderen';
 
   @override

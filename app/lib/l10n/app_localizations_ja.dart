@@ -157,9 +157,6 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
-  String get appSigRefreshingSignIn => 'サインインを更新中…';
-
-  @override
   String get appSigRemoveLogo => 'ロゴを削除';
 
   @override

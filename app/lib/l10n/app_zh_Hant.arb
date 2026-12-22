@@ -38,7 +38,6 @@
   "appSigPreviewNote": "預覽 - 簽署後的方塊可能略有不同。",
   "appSigReason": "原因",
   "appSigReasonLine": "原因：{reason}",
-  "appSigRefreshingSignIn": "正在重新整理登入…",
   "appSigRemoveLogo": "移除標誌",
   "appSigRemoveSignature": "移除簽名",
   "appSigSelfSignedDescription": "無需登入或檔案。最適合個人使用 — 會儲存在此裝置上供下次使用。某些 PDF 閱讀器會顯示為「已簽署，有效性未知」，這對於您自己建立的簽章是正常的。",

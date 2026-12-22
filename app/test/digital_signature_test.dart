@@ -441,6 +441,7 @@ void main() {
   testWidgets('keyless: sign in with email, then the dialog returns it',
       (tester) async {
     final keyless = await mintKeyless();
+    var certificateRequests = 0;
     DigitalSignatureOptions? result;
     await tester.pumpWidget(MaterialApp(
       home: Scaffold(
@@ -449,7 +450,11 @@ void main() {
             onPressed: () async {
               result = await showDigitalSigningDialog(
                 context,
-                createKeylessIdentity: (context) async => keyless,
+                signInKeyless: (context) async => 'dev@example.com',
+                createKeylessIdentity: (context) async {
+                  certificateRequests++;
+                  return keyless;
+                },
                 timestampClient: fakeTsa,
               );
             },
@@ -476,11 +481,15 @@ void main() {
         findsOneWidget);
     expect(find.text('dev@example.com'), findsOneWidget);
 
+    // Signing in alone must not put the address in the public log.
+    expect(certificateRequests, 0);
+
     await tester
         .ensureVisible(find.byKey(const ValueKey('digital-signature-sign')));
     await tester.tap(find.byKey(const ValueKey('digital-signature-sign')));
     await tester.pumpAndSettle();
 
+    expect(certificateRequests, 1);
     expect(result, isNotNull);
     expect(result!.identity, isNull);
     expect(result!.selfSignedIdentity, isNull);
@@ -613,6 +622,7 @@ void main() {
   testWidgets('a silent login pre-selects the keyless identity on open',
       (tester) async {
     final keyless = await mintKeyless();
+    var certificateRequests = 0;
     DigitalSignatureOptions? result;
     await tester.pumpWidget(MaterialApp(
       home: Scaffold(
@@ -621,10 +631,14 @@ void main() {
             onPressed: () async {
               result = await showDigitalSigningDialog(
                 context,
-                createKeylessIdentity: (context) async => keyless,
+                signInKeyless: (context) async => fail('no browser on open'),
+                createKeylessIdentity: (context) async {
+                  certificateRequests++;
+                  return keyless;
+                },
                 timestampClient: fakeTsa,
-                // the silent creator succeeds (a cached/refreshable login)
-                autoCreateKeylessIdentity: (context) async => keyless,
+                // the silent sign-in succeeds (a cached/refreshable login)
+                silentSignInKeyless: (context) async => 'dev@example.com',
               );
             },
             child: const Text('Open'),
@@ -645,9 +659,18 @@ void main() {
       isSemantics(isEnabled: true),
     );
 
+    // Opening the dialog and cancelling leaves nothing in the public log.
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    expect(result, isNull);
+    expect(certificateRequests, 0);
+
+    await tester.tap(find.text('Open'));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('digital-signature-sign')));
     await tester.pumpAndSettle();
     expect(result!.keylessIdentity, isNotNull);
+    expect(certificateRequests, 1);
   });
 
   testWidgets('no silent login: nothing is pre-selected on open (no browser)',
@@ -659,13 +682,14 @@ void main() {
           builder: (context) => FilledButton(
             onPressed: () => showDigitalSigningDialog(
               context,
-              createKeylessIdentity: (context) async {
+              signInKeyless: (context) async {
                 interactiveCalls++; // stands in for the browser sign-in
-                return await mintKeyless();
+                return 'dev@example.com';
               },
+              createKeylessIdentity: (context) => mintKeyless(),
               timestampClient: fakeTsa,
-              // the silent creator declines (a browser would be needed)
-              autoCreateKeylessIdentity: (context) async => null,
+              // the silent sign-in declines (a browser would be needed)
+              silentSignInKeyless: (context) async => null,
             ),
             child: const Text('Open'),
           ),
@@ -683,6 +707,50 @@ void main() {
         findsNothing);
     expect(find.byKey(const ValueKey('digital-signature-keyless')),
         findsOneWidget);
+  });
+
+  testWidgets('a failed certificate request is shown and Sign retries it',
+      (tester) async {
+    final keyless = await mintKeyless();
+    var attempts = 0;
+    DigitalSignatureOptions? result;
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: Builder(
+          builder: (context) => FilledButton(
+            onPressed: () async {
+              result = await showDigitalSigningDialog(
+                context,
+                signInKeyless: (context) async => 'dev@example.com',
+                createKeylessIdentity: (context) async {
+                  if (attempts++ == 0) throw Exception('offline');
+                  return keyless;
+                },
+                timestampClient: fakeTsa,
+                silentSignInKeyless: (context) async => 'dev@example.com',
+              );
+            },
+            child: const Text('Open'),
+          ),
+        ),
+      ),
+    ));
+    await tester.tap(find.text('Open'));
+    await tester.pumpAndSettle();
+    // Scroll to the last field, past where the error appears.
+    await tester.drag(
+        find.byType(SingleChildScrollView).last, const Offset(0, -2000));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const ValueKey('digital-signature-sign')));
+    await tester.pumpAndSettle();
+    expect(result, isNull);
+    expect(find.textContaining('offline').hitTestable(), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('digital-signature-sign')));
+    await tester.pumpAndSettle();
+    expect(attempts, 2);
+    expect(result!.keylessIdentity, isNotNull);
   });
 
   testWidgets('on web, a note points to the desktop/mobile app for keyless',

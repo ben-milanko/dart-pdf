@@ -162,9 +162,6 @@ class AppLocalizationsDe extends AppLocalizations {
   }
 
   @override
-  String get appSigRefreshingSignIn => 'Anmeldung wird aktualisiert…';
-
-  @override
   String get appSigRemoveLogo => 'Logo entfernen';
 
   @override

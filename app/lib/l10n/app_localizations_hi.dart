@@ -161,9 +161,6 @@ class AppLocalizationsHi extends AppLocalizations {
   }
 
   @override
-  String get appSigRefreshingSignIn => 'साइन-इन रीफ़्रेश किया जा रहा है…';
-
-  @override
   String get appSigRemoveLogo => 'लोगो हटाएँ';
 
   @override

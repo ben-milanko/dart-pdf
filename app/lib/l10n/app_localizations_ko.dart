@@ -156,9 +156,6 @@ class AppLocalizationsKo extends AppLocalizations {
   }
 
   @override
-  String get appSigRefreshingSignIn => '로그인 갱신 중…';
-
-  @override
   String get appSigRemoveLogo => '로고 제거';
 
   @override

@@ -38,7 +38,6 @@
   "appSigPreviewNote": "プレビュー - 署名後のボックスは若干異なる場合があります。",
   "appSigReason": "理由",
   "appSigReasonLine": "理由: {reason}",
-  "appSigRefreshingSignIn": "サインインを更新中…",
   "appSigRemoveLogo": "ロゴを削除",
   "appSigRemoveSignature": "署名を削除",
   "appSigSelfSignedDescription": "サインインやファイルは不要です。個人利用に最適で、次回のためにこのデバイスに保存されます。一部の PDF リーダーでは「署名済み、有効性不明」と表示されますが、自分で作成した署名では通常の動作です。",

@@ -63,8 +63,7 @@ void main() {
         contentType = request.headers['content-type'];
         return http.Response.bytes(tsaResponse(request.bodyBytes), 200);
       });
-      final request = buildTimeStampRequest(
-          messageImprint: List.filled(32, 7));
+      final request = buildTimeStampRequest(messageImprint: List.filled(32, 7));
       final token = await defaultTimestampClient(request, client: client);
       expect(contentType, 'application/timestamp-query');
       // the returned bytes parse as a real timestamp token
@@ -84,8 +83,7 @@ void main() {
     testWidgets('mints an identity from the token + Fulcio transport',
         (tester) async {
       late BuildContext ctx;
-      await tester.pumpWidget(
-          Builder(builder: (context) {
+      await tester.pumpWidget(Builder(builder: (context) {
         ctx = context;
         return const SizedBox();
       }));
@@ -93,12 +91,28 @@ void main() {
       final identity = await keylessSigningIdentity(
         ctx,
         tokenProvider: (context) async => _jwt({'email': 'dev@example.com'}),
-        transport: (request) async =>
-            buildTestFulcioResponse(request, ca: ca),
+        transport: (request) async => buildTestFulcioResponse(request, ca: ca),
       );
       expect(identity, isNotNull);
       expect(identity!.name, 'dev@example.com');
       expect(identity.certificates, hasLength(2));
+    });
+
+    testWidgets('signing in reads the address without a certificate',
+        (tester) async {
+      late BuildContext ctx;
+      await tester.pumpWidget(Builder(builder: (context) {
+        ctx = context;
+        return const SizedBox();
+      }));
+
+      expect(
+          await keylessAccount(ctx,
+              tokenProvider: (context) async =>
+                  _jwt({'email': 'dev@example.com'})),
+          'dev@example.com');
+      expect(await keylessAccount(ctx, tokenProvider: (context) async => null),
+          isNull);
     });
 
     testWidgets('returns null when the user cancels sign-in', (tester) async {

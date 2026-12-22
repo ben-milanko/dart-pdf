@@ -38,7 +38,6 @@
   "appSigPreviewNote": "Vorschau - das signierte Feld kann leicht abweichen.",
   "appSigReason": "Grund",
   "appSigReasonLine": "Grund: {reason}",
-  "appSigRefreshingSignIn": "Anmeldung wird aktualisiert…",
   "appSigRemoveLogo": "Logo entfernen",
   "appSigRemoveSignature": "Signatur entfernen",
   "appSigSelfSignedDescription": "Keine Anmeldung oder Dateien erforderlich. Am besten für den persönlichen Gebrauch — sie wird für das nächste Mal auf diesem Gerät gespeichert. Einige PDF-Reader zeigen sie als \"signiert, Gültigkeit unbekannt\" an, was für eine selbst erstellte Signatur normal ist.",

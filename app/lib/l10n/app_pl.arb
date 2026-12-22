@@ -38,7 +38,6 @@
   "appSigPreviewNote": "Podgląd - podpisane pole może się nieznacznie różnić.",
   "appSigReason": "Powód",
   "appSigReasonLine": "Powód: {reason}",
-  "appSigRefreshingSignIn": "Odświeżanie logowania…",
   "appSigRemoveLogo": "Usuń logo",
   "appSigRemoveSignature": "Usuń podpis",
   "appSigSelfSignedDescription": "Nie wymaga logowania ani plików. Najlepsze do użytku osobistego - zostanie zapisane na tym urządzeniu na następny raz. Niektóre czytniki PDF pokażą je jako „podpisano, ważność nieznana”, co jest normalne dla podpisu tworzonego samodzielnie.",

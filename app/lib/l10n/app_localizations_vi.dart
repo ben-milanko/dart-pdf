@@ -159,9 +159,6 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
-  String get appSigRefreshingSignIn => 'Đang làm mới đăng nhập…';
-
-  @override
   String get appSigRemoveLogo => 'Gỡ biểu trưng';
 
   @override

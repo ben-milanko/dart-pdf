@@ -38,7 +38,6 @@
   "appSigPreviewNote": "Xem trước - hộp đã ký có thể khác đôi chút.",
   "appSigReason": "Lý do",
   "appSigReasonLine": "Lý do: {reason}",
-  "appSigRefreshingSignIn": "Đang làm mới đăng nhập…",
   "appSigRemoveLogo": "Gỡ biểu trưng",
   "appSigRemoveSignature": "Gỡ chữ ký",
   "appSigSelfSignedDescription": "Không cần đăng nhập hay tệp nào. Tốt nhất cho mục đích cá nhân — nó được lưu trên thiết bị này cho lần sau. Một số trình đọc PDF sẽ hiển thị nó là \"đã ký, không rõ hiệu lực\", điều này là bình thường đối với chữ ký do chính bạn tạo.",

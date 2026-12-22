@@ -206,10 +206,6 @@
       }
     }
   },
-  "appSigRefreshingSignIn": "Refreshing sign-in…",
-  "@appSigRefreshingSignIn": {
-    "description": "Busy label on the Sign button while re-minting an about-to-expire keyless certificate."
-  },
   "appSigRemoveLogo": "Remove logo",
   "@appSigRemoveLogo": {
     "description": "Button that clears the logo backdrop from the appearance preview."

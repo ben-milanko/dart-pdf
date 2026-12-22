@@ -361,12 +361,6 @@ abstract class AppLocalizations {
   /// **'Reason: {reason}'**
   String appSigReasonLine(String reason);
 
-  /// Busy label on the Sign button while re-minting an about-to-expire keyless certificate.
-  ///
-  /// In en, this message translates to:
-  /// **'Refreshing sign-in…'**
-  String get appSigRefreshingSignIn;
-
   /// Button that clears the logo backdrop from the appearance preview.
   ///
   /// In en, this message translates to:
