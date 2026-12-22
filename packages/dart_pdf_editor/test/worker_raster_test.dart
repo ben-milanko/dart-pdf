@@ -1,4 +1,5 @@
 import 'package:dart_pdf_editor/dart_pdf_editor.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pdf_document/pdf_document.dart';
@@ -51,12 +52,15 @@ Future<_DecliningWorker> _show(WidgetTester tester,
     child: Directionality(
       textDirection: TextDirection.ltr,
       child: Center(
-        child: SizedBox(
-          width: 400,
-          child: PdfPageView(
-            page: page,
-            renderWorker: caching,
-            onRasterReady: () => ready++,
+        child: RepaintBoundary(
+          key: const ValueKey('page'),
+          child: SizedBox(
+            width: 400,
+            child: PdfPageView(
+              page: page,
+              renderWorker: caching,
+              onRasterReady: () => ready++,
+            ),
           ),
         ),
       ),
@@ -69,6 +73,22 @@ Future<_DecliningWorker> _show(WidgetTester tester,
   }
   expect(ready, greaterThan(0), reason: 'the page still gets its raster');
   expect(tester.takeException(), isNull);
+  await tester.pump();
+  // With the option on, the page's own picture is not recorded until the
+  // worker has declined; an empty stand-in must never reach the screen.
+  final boundary = tester
+      .renderObject<RenderRepaintBoundary>(find.byKey(const ValueKey('page')));
+  final blue = await tester.runAsync(() async {
+    final image = await boundary.toImage();
+    final data = (await image.toByteData())!.buffer.asUint8List();
+    image.dispose();
+    var count = 0;
+    for (var i = 0; i < data.length; i += 4) {
+      if (data[i] < 64 && data[i + 1] < 64 && data[i + 2] > 192) count++;
+    }
+    return count;
+  });
+  expect(blue, greaterThan(500), reason: 'the triangle must be painted');
   await tester.pumpWidget(const SizedBox.shrink());
   await tester.pump(const Duration(milliseconds: 300));
   return worker;

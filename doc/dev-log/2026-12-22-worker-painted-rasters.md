@@ -24,6 +24,25 @@ swapped. Chrome profile build, software GL.
 | diagram-dense-3p | 39 -> 16 | 22 -> 2 | 10.4 -> 6.2 s |
 | dashed-linework-4p | 34 -> 12 | 24 -> 2 | 10.7 -> 6.8 s |
 
+### The page picture is no longer recorded up front
+
+The UI thread used to walk every command and shape every label into a page
+picture whose only use on a dense page was to be flattened into the base
+raster. With the worker painting that raster nothing needs it, so
+`_DeferredPicture` hands out an empty stand-in and records the real one only if
+something draws it (`_drawable`), which is what happens when the worker
+declines. The page view runs the worker's own profile check first, so a page
+that will be declined is not delayed.
+
+With the flag on in both builds, two runs each, order swapped:
+
+| | page 1 ready | longest frame while zooming |
+| --- | --- | --- |
+| plan-set-16p | 1537, 1865 -> 1188, 1318 ms | 238, 336 -> 205, 253 ms |
+| diagram-dense-3p | 2335 -> 2135, 1834 ms | 480, 548 -> 201, 115 ms |
+
+(One of the `diagram-dense-3p` "before" runs did not log its ready line.)
+
 ## What it took to look the same
 
 - **Lines were 9% light.** At a width of one device pixel or less Skia's

@@ -1638,7 +1638,10 @@ class _PdfPageViewState extends State<PdfPageView>
     // lease, rather than this page widget, decides when the shared picture can
     // be disposed; an uncached/local picture keeps the historical ownership.
     if (_sceneHandle?.picture == null) {
-      _picture?.then((picture) => picture.dispose());
+      _picture?.then((picture) {
+        _DeferredPicture.of(picture)?.dispose();
+        picture.dispose();
+      });
     }
     _directPicture = null;
     _directPictureIntent = null;
@@ -1694,7 +1697,10 @@ class _PdfPageViewState extends State<PdfPageView>
         fromWorker: fromWorker,
         imagePixelRatio: _pictureImageRatio,
         estimatedBytes: estimatedBytes,
-        picture: picture,
+        // A stand-in belongs to this page view; the cache keeps the scene.
+        picture: picture == null || _DeferredPicture.of(picture) != null
+            ? null
+            : picture,
       );
       scene = _sceneHandle!.scene;
       PdfPerfLog.log(
@@ -1740,7 +1746,11 @@ class _PdfPageViewState extends State<PdfPageView>
     _pictureImageRatio = retainedImageRatio;
     _assignScene(handle.scene, fromWorker: handle.fromWorker);
     final picture = handle.picture;
-    if (picture != null) _picture = Future.value(picture);
+    if (picture != null) {
+      _picture = Future.value(picture);
+    } else if (_deferPictureFor(handle.scene)) {
+      _picture = Future.value(_DeferredPicture(handle.scene).standIn);
+    }
     PdfPerfLog.log(
       'scene-cache hit page=${widget.previewIndex} '
       'commands=${handle.scene.commands.length}',
@@ -3210,6 +3220,31 @@ class _PdfPageViewState extends State<PdfPageView>
       (scene.commands.length <= PdfPageView.retainedZoomReplayMaxCommands ||
           _workerBinningEligible);
 
+  /// Whether [scene]'s full-page picture can wait until something draws it.
+  ///
+  /// Building it walks every command and shapes every label on the UI thread,
+  /// 300-700 ms on a dense drawing. A page too dense to present directly only
+  /// ever flattens it into the base raster, and when the worker paints that
+  /// raster ([PdfPageView.webWorkerRaster]) nothing needs it at all.
+  bool _deferPictureFor(PdfRetainedScene scene) {
+    if (!_workerRasterAvailable) return false;
+    final direct = scene.commands.length <=
+            PdfPageView.directPicturePresentationMaxCommands &&
+        scene.pathSegmentCount <=
+            PdfPageView.directPicturePresentationMaxPathSegments;
+    if (direct && PdfPageView.directPicturePresentation) return false;
+    // The worker's own test, so a page it is going to decline is not left
+    // waiting for the answer before its picture is even started.
+    final profile = pdfBrowserPageSurfaceProfile(scene.commands,
+        allowUndecodedImages: true);
+    return profile != null && !profile.hasImages;
+  }
+
+  /// [picture], or the real one when [picture] is standing in for it. Every
+  /// draw of [_picture] goes through this.
+  static ui.Picture _drawable(ui.Picture picture) =>
+      _DeferredPicture.of(picture)?.picture ?? picture;
+
   /// Builds the picture (and, unless [PdfPageView.retainedZoomReplay] is
   /// off, the retained scene) from a recorded command buffer. One decode
   /// pass serves both, and the picture IS the scene's own 1:1 replay, so
@@ -3263,7 +3298,9 @@ class _PdfPageViewState extends State<PdfPageView>
     );
     if (timing != null) CanvasPdfDevice.debugResetTextShape();
     final replayClock = timing == null ? null : (Stopwatch()..start());
-    final picture = scene.replay(pixelRatio: 1);
+    final picture = _deferPictureFor(scene)
+        ? _DeferredPicture(scene).standIn
+        : scene.replay(pixelRatio: 1);
     _lastInterpretDecodeMs = timing?.decodeMs;
     _lastInterpretReplayMs =
         replayClock == null ? null : replayClock.elapsedMicroseconds / 1000.0;
@@ -3616,7 +3653,9 @@ class _PdfPageViewState extends State<PdfPageView>
           scene.dispose();
           return null;
         }
-        final picture = scene.replay(pixelRatio: 1);
+        final picture = _deferPictureFor(scene)
+            ? _DeferredPicture(scene).standIn
+            : scene.replay(pixelRatio: 1);
         _setScene(
           scene,
           fromWorker: true,
@@ -4164,7 +4203,7 @@ class _PdfPageViewState extends State<PdfPageView>
             PdfPageView.directPicturePresentationMaxPathSegments;
     if (canPresentPictureDirectly) {
       setState(() {
-        _directPicture = picture;
+        _directPicture = _drawable(picture);
         _directPictureIntent = _renderIntent(widget);
         _image?.dispose();
         _image = null;
@@ -4272,7 +4311,7 @@ class _PdfPageViewState extends State<PdfPageView>
         // until an on-device Impeller check shows the layer path draws their
         // images as fast.
         rasterize = () => PdfPageRenderer.rasterizeViaLayer(
-              picture,
+              _drawable(picture),
               scene.pageSize,
               effective,
             );
@@ -4283,7 +4322,7 @@ class _PdfPageViewState extends State<PdfPageView>
         // dense transcript would be a UI-thread hitch, so the cached picture
         // stays the full-page base raster.
         rasterize = () => PdfPageRenderer.rasterize(
-              picture,
+              _drawable(picture),
               _renderPlan.pageSize(widget.page),
               effective,
             );
@@ -4369,7 +4408,7 @@ class _PdfPageViewState extends State<PdfPageView>
       await cache.putFromPicture(
         widget.previewIndex,
         widget.page,
-        picture,
+        _drawable(picture),
         rotation: widget.rotation,
       );
     }());
@@ -4600,7 +4639,8 @@ class _PdfPageViewState extends State<PdfPageView>
           ratio,
           () => cachedPicture == null
               ? heldScene.rasterizeRegion(region, pixelRatio: ratio)
-              : PdfPageRenderer.rasterizeRegion(cachedPicture, region, ratio),
+              : PdfPageRenderer.rasterizeRegion(
+                  _drawable(cachedPicture), region, ratio),
           superseded: () => !_acceptsForegroundDetail(generation),
         ),
       );
@@ -4759,7 +4799,8 @@ class _PdfPageViewState extends State<PdfPageView>
       // Classic cached-picture path: replays the WHOLE page picture clipped to
       // [region] at [ratio]. On a huge (unretained) transcript this is where a
       // deep-zoom raster gets expensive - the raster instrumentation flags it.
-      rasterize = () => PdfPageRenderer.rasterizeRegion(picture, region, ratio);
+      rasterize = () =>
+          PdfPageRenderer.rasterizeRegion(_drawable(picture), region, ratio);
       detailKind = 'detail-picture';
     }
     final image = await PdfRasterProbe.measure(
@@ -5865,6 +5906,12 @@ class _PdfPageViewState extends State<PdfPageView>
   /// every tile would only add a round trip.
   bool _workerRasterDeclined = false;
 
+  bool get _workerRasterAvailable =>
+      PdfPageView.webWorkerRaster &&
+      !_workerRasterDeclined &&
+      (widget.renderWorker?.isActive ?? false) &&
+      widget.renderWorker!.supportsRegionRaster;
+
   /// Rasterizes [region] on the render worker when it can paint this page
   /// ([PdfPageView.webWorkerRaster]), else through [local].
   ///
@@ -5879,13 +5926,7 @@ class _PdfPageViewState extends State<PdfPageView>
     required bool Function() superseded,
   }) async {
     final worker = widget.renderWorker;
-    if (!PdfPageView.webWorkerRaster ||
-        _workerRasterDeclined ||
-        worker == null ||
-        !worker.isActive ||
-        !worker.supportsRegionRaster) {
-      return local();
-    }
+    if (worker == null || !_workerRasterAvailable) return local();
     final plan = _renderPlan;
     final page = widget.page;
     try {
@@ -6708,6 +6749,33 @@ class _PdfPageViewState extends State<PdfPageView>
       },
     );
   }
+}
+
+/// A full-page picture that is only recorded if something draws it.
+class _DeferredPicture {
+  _DeferredPicture(this._scene) {
+    _byStandIn[standIn] = this;
+  }
+
+  static final _byStandIn = Expando<_DeferredPicture>('deferred picture');
+
+  /// The deferred picture [picture] stands in for, or null when [picture] is
+  /// an ordinary one.
+  static _DeferredPicture? of(ui.Picture picture) => _byStandIn[picture];
+
+  final PdfRetainedScene _scene;
+
+  /// The empty picture handed out in its place.
+  final ui.Picture standIn = () {
+    final recorder = ui.PictureRecorder();
+    Canvas(recorder);
+    return recorder.endRecording();
+  }();
+
+  ui.Picture? _picture;
+  ui.Picture get picture => _picture ??= _scene.replay(pixelRatio: 1);
+
+  void dispose() => _picture?.dispose();
 }
 
 /// Lazily resolves an optional backend's asynchronous exact-scene retry.
