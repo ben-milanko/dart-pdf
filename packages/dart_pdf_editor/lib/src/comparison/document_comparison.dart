@@ -191,6 +191,7 @@ class PdfComparisonController extends ChangeNotifier {
     _building = true;
     final pause = PdfUiPause();
     final started = Stopwatch()..start();
+    var settled = false;
     try {
       if (!_pairingSettled) {
         if (before.pageCount != after.pageCount) {
@@ -233,6 +234,14 @@ class PdfComparisonController extends ChangeNotifier {
           // a page the reader is waiting for goes first
           await _foreground;
         } else {
+          if (!settled) {
+            // lets the list, and the pages themselves, reach the screen
+            // before the heavier work begins
+            settled = true;
+            await Zone.root.run(
+                () => Future<void>.delayed(const Duration(milliseconds: 100)));
+            continue;
+          }
           await _compareInBackground(drawing);
           await pause();
         }
@@ -463,6 +472,10 @@ class PdfComparisonController extends ChangeNotifier {
   final Map<int, Future<PdfPageDiff>> _pixelCache = {};
   static const int _maxPixelDiffs = 2;
 
+  /// Whether anyone has asked for a picture, so that the ones made on the way
+  /// to the list are worth keeping.
+  bool _picturesWanted = false;
+
   ({int pair, PdfCancellationToken token})? _running;
   Future<void>? _foreground;
 
@@ -472,6 +485,7 @@ class PdfComparisonController extends ChangeNotifier {
   /// reached stops what it is doing, so the reader does not wait for a page
   /// they are not looking at.
   Future<PdfPageDiff> pixelDiff(int pairIndex) async {
+    _picturesWanted = true;
     final cached = _pixelCache.remove(pairIndex);
     if (cached != null) {
       _pixelCache[pairIndex] = cached;
@@ -494,6 +508,8 @@ class PdfComparisonController extends ChangeNotifier {
     try {
       _takeDrawing(
           pairIndex, await (_pixelCache[pairIndex] ?? _compare(pairIndex)));
+      // a diff is large; with no picture on show nobody will ask for it
+      if (!_picturesWanted) _pixelCache.remove(pairIndex);
     } on PdfCancelledException {
       // its turn comes again
     } catch (error, stack) {
