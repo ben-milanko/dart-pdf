@@ -116,7 +116,13 @@ import 'package:dart_pdf_editor/src/editing/editing_overlay.dart';
 // (app depends on pdf_document). The edit scenarios' annotation coords, and
 // editlat's content move.
 import 'package:pdf_document/pdf_document.dart'
-    show PdfContentEditing, PdfElementKind, PdfRect;
+    show
+        PdfAnnotationEditing,
+        PdfContentEditing,
+        PdfDocument,
+        PdfEditor,
+        PdfElementKind,
+        PdfRect;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:material_ui/material_ui.dart';
@@ -177,6 +183,13 @@ final int _editOps =
 /// `none` arms nothing, for the plain-viewer baseline).
 final int _hoverEvents = _qInt(
     'events', const int.fromEnvironment('PERF_EVENTS', defaultValue: 240));
+
+/// `?markups=`: how many mixed markups (rectangles, ink, lines, polygons,
+/// text boxes) an editing scenario adds to each of the first two pages before
+/// the viewer mounts. The `hover` scenario then reports how long they took to
+/// appear.
+final int _markups =
+    _qInt('markups', const int.fromEnvironment('PERF_MARKUPS'));
 final String _hoverToolName = (_q['tool'] ??
         const String.fromEnvironment('PERF_TOOL', defaultValue: 'ink'))
     .toLowerCase();
@@ -594,7 +607,8 @@ class _PerfHarnessAppState extends State<_PerfHarnessApp> {
         await _startRanged(coldOpen);
         return;
       }
-      final bytes = await _loadPdf(_pdfUrl);
+      var bytes = await _loadPdf(_pdfUrl);
+      if (_isEdit && _markups > 0) bytes = _withMarkups(bytes, _markups);
       _metric('openBytesMs', coldOpen.elapsedMicroseconds / 1000.0);
       _record('[perf] HARNESS loaded bytes=${bytes.length}');
       if (_isEdit) {
@@ -705,6 +719,34 @@ class _PerfHarnessAppState extends State<_PerfHarnessApp> {
       _record('[perf] HARNESS ranged completion ERROR $error');
       _setGlobal('__perfError', '$error\n$stack'.toJS);
     }
+  }
+
+  static Uint8List _withMarkups(Uint8List source, int count) {
+    final document = PdfDocument.open(source);
+    final editor = PdfEditor(document);
+    for (var page = 0; page < math.min(2, document.pageCount); page++) {
+      final box = document.page(page).cropBox;
+      for (var i = 0; i < count; i++) {
+        final x = box.left + 20 + (i * 137) % (box.width - 80);
+        final y = box.bottom + 20 + (i * 89) % (box.height - 60);
+        switch (i % 5) {
+          case 0:
+            editor.addSquare(page, PdfRect(x, y, x + 30, y + 20));
+          case 1:
+            editor.addInk(page, [
+              [for (var k = 0; k < 40; k++) (x + k * 0.8, y + k * 7 % 11)],
+            ]);
+          case 2:
+            editor.addLine(page, (x, y), (x + 40, y + 15));
+          case 3:
+            editor
+                .addPolygon(page, [(x, y), (x + 20, y + 18), (x + 30, y + 4)]);
+          default:
+            editor.addFreeText(page, PdfRect(x, y, x + 60, y + 14), 'Check $i');
+        }
+      }
+    }
+    return editor.save();
   }
 
   /// Wait for the page tree to resolve so pageCount is real.
@@ -1509,6 +1551,15 @@ class _PerfHarnessAppState extends State<_PerfHarnessApp> {
     final editing = _editing!;
     // Let the first page paint before the pointer starts moving over it.
     await Future<void>.delayed(const Duration(milliseconds: 1200));
+    if (_markups > 0) {
+      final deadline = DateTime.now().add(const Duration(seconds: 90));
+      while (_viewer.isAnnotationAppearanceBusy &&
+          DateTime.now().isBefore(deadline)) {
+        await Future<void>.delayed(const Duration(milliseconds: 16));
+      }
+      _metric('markupsReadyMs', coldOpen.elapsedMicroseconds / 1000.0);
+      _metric('markupsReadyFrames', _frames.length);
+    }
     // A typo'd ?tool= must not quietly arm nothing and then report numbers for
     // a workload that never happened - only the explicit 'none' disarms.
     editing.tool = switch (_hoverToolName) {
@@ -1567,7 +1618,12 @@ class _PerfHarnessAppState extends State<_PerfHarnessApp> {
     _metric('hoverFrames', builds.length);
     _metric('hoverBuildMsTotal', total);
     _metric('hoverBuildMsPerEvent', total / events);
+    final rasters = <double>[
+      for (final f in _frames.skip(framesBefore))
+        f.rasterDuration.inMicroseconds / 1000.0,
+    ]..sort();
     if (builds.isNotEmpty) {
+      _metric('hoverRasterMsP50', rasters[rasters.length ~/ 2]);
       _metric('hoverBuildMsP50', builds[builds.length ~/ 2]);
       _metric('hoverBuildMsP95', builds[((builds.length - 1) * 0.95).round()]);
       _metric('hoverBuildMsMax', builds.last);

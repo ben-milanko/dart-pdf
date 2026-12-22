@@ -100,6 +100,16 @@
    },
    "note": "240 pointer-hover events over a dense vector sheet with the ink tool armed - the painted pen cursor has to follow the mouse. Measures whether that costs a rebuild of the editing overlay's subtree or a repaint of the cursor layer (#403): watch hoverBuildMsTotal / hoverBuildMsPerEvent."
   },
+  "hover-markups": {
+   "kind": "hover",
+   "pdf": "test_corpora/dartpdf/plan-set-16p.pdf",
+   "params": {
+    "events": 120,
+    "tool": "ink",
+    "markups": 300
+   },
+   "note": "The hover sweep over a marked-up drawing: 300 mixed markups are added to each of the first two sheets before the viewer mounts. markupsReadyMs is open to the last markup drawn, markupsReadyFrames the frames spent getting there; hoverRasterMsP50 is what each later frame pays to draw them."
+  },
   "hover-eraser": {
    "kind": "hover",
    "pdf": "test_corpora/dartpdf/plan-set-16p.pdf",

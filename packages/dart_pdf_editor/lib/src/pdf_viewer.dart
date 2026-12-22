@@ -10329,7 +10329,12 @@ class _AnnotationAppearanceLayerState
       final annotation = missing[i];
       final source = _appearanceKey(annotation);
       if (!_cache.containsKey(source)) {
-        final pictures = await _renderAnnotation(page, annotation, rotation);
+        // Await only what is really asynchronous. On the web an `await` here
+        // lets the engine raster the pending frame first, and that time would
+        // spend this grant's budget: one appearance per frame again.
+        final rendered = _renderAnnotation(page, annotation, rotation);
+        final pictures =
+            rendered is Future<List<ui.Picture>> ? await rendered : rendered;
         if (!mounted || generation != _generation || !widget.active) {
           _disposePictureList(pictures);
           return;
@@ -10403,24 +10408,28 @@ class _AnnotationAppearanceLayerState
     _retired.clear();
   }
 
-  Future<List<ui.Picture>> _renderAnnotation(
-      PdfPage page, PdfAnnotation annotation, int rotation) async {
+  FutureOr<List<ui.Picture>> _renderAnnotation(
+      PdfPage page, PdfAnnotation annotation, int rotation) {
     try {
       final picturesOverride =
           PdfViewer.debugAnnotationAppearancePicturesRendererOverride;
-      if (picturesOverride != null) {
-        return await picturesOverride(page, annotation, rotation);
-      }
       final override = PdfViewer.debugAnnotationAppearanceRendererOverride;
-      if (override != null) {
-        final picture = await override(page, annotation, rotation);
-        return picture == null ? const [] : [picture];
+      final FutureOr<List<ui.Picture>> rendered;
+      if (picturesOverride != null) {
+        rendered = picturesOverride(page, annotation, rotation);
+      } else if (override != null) {
+        rendered = override(page, annotation, rotation)
+            .then((picture) => picture == null ? const [] : [picture]);
+      } else {
+        rendered = PdfPageRenderer.renderAnnotationPicturesEager(
+          page,
+          annotation,
+          rotation: rotation,
+        );
       }
-      return await PdfPageRenderer.renderAnnotationPictures(
-        page,
-        annotation,
-        rotation: rotation,
-      );
+      return rendered is Future<List<ui.Picture>>
+          ? rendered.catchError((Object _) => const <ui.Picture>[])
+          : rendered;
     } catch (_) {
       return const [];
     }
