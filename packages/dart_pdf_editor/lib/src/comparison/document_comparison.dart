@@ -867,7 +867,7 @@ List<PdfDiffChange> _drawingChanges(
     (groups[find(i)] ??= []).add(i);
   }
 
-  final found = <({Rect box, PdfDiffChange change})>[];
+  final found = <_Stop>[];
   final beforePaper = Offset.zero & beforeGeometry.viewSize;
   final afterPaper = Offset.zero & afterGeometry.viewSize;
   PdfRect? onPage(Rect box, Rect paper, PdfPageGeometry geometry) =>
@@ -903,28 +903,82 @@ List<PdfDiffChange> _drawingChanges(
             : deleted >= total * 0.92
                 ? PdfDiffChangeKind.deleted
                 : PdfDiffChangeKind.replaced;
-    final at = box ?? Rect.zero;
-    found.add((
-      box: at,
-      change: PdfDiffChange(
-        kind: kind,
-        label: _cap(labels.where((l) => l.isNotEmpty).join('; '), max: 120),
-        beforePage: pair.beforeIndex,
-        afterPage: pair.afterIndex,
-        beforeBounds: box == null
-            ? null
-            : onPage(back.applyRect(at), beforePaper, beforeGeometry),
-        afterBounds: box == null ? null : onPage(at, afterPaper, afterGeometry),
-      ),
-    ));
+    found.add(_Stop(kind, box,
+        _cap(labels.where((l) => l.isNotEmpty).join('; '), max: 120)));
   }
+  _joinStops(found, afterPaper);
   // reading order: across the sheet in bands, then down
   final band = math.max(1.0, afterPaper.height / 8);
+  double top(_Stop s) => s.box?.center.dy ?? 0;
   found.sort((p, q) {
-    final rows = (p.box.center.dy ~/ band).compareTo(q.box.center.dy ~/ band);
-    return rows != 0 ? rows : p.box.left.compareTo(q.box.left);
+    final rows = (top(p) ~/ band).compareTo(top(q) ~/ band);
+    return rows != 0 ? rows : (p.box?.left ?? 0).compareTo(q.box?.left ?? 0);
   });
-  return [for (final f in found) f.change];
+  return [
+    for (final stop in found)
+      PdfDiffChange(
+        kind: stop.kind,
+        label: stop.label,
+        beforePage: pair.beforeIndex,
+        afterPage: pair.afterIndex,
+        beforeBounds: stop.box == null
+            ? null
+            : onPage(back.applyRect(stop.box!), beforePaper, beforeGeometry),
+        afterBounds: stop.box == null
+            ? null
+            : onPage(stop.box!, afterPaper, afterGeometry),
+      ),
+  ];
+}
+
+/// One change on a page, with its box on the after page as displayed.
+class _Stop {
+  _Stop(this.kind, this.box, this.label);
+
+  final PdfDiffChangeKind kind;
+  Rect? box;
+  String label;
+}
+
+/// Makes one stop of what a reader sees as one thing: the name inside a room
+/// that was added with it, and the cells of one row of a table.
+void _joinStops(List<_Stop> stops, Rect paper) {
+  // beyond this it is a rewritten page, not a list of places
+  if (stops.length > 300) return;
+  final most = paper.width * paper.height / 8;
+  bool belongs(_Stop inner, _Stop outer) {
+    final a = inner.box, b = outer.box;
+    if (a == null || b == null || inner.kind != outer.kind) return false;
+    if (b.width * b.height <= most &&
+        b.inflate(2).contains(a.topLeft) &&
+        b.inflate(2).contains(a.bottomRight)) {
+      return true;
+    }
+    if (inner.label.isEmpty || outer.label.isEmpty) return false;
+    final height = math.min(a.height, b.height);
+    if (math.max(a.height, b.height) > height * 1.6) return false;
+    final shared = math.min(a.bottom, b.bottom) - math.max(a.top, b.top);
+    final gap = math.max(a.left, b.left) - math.min(a.right, b.right);
+    return shared > height * 0.6 && gap < height * 4;
+  }
+
+  for (var i = 0; i < stops.length; i++) {
+    for (var j = 0; j < stops.length; j++) {
+      if (i == j || !belongs(stops[j], stops[i])) continue;
+      final into = stops[i], from = stops[j];
+      final first = into.box!.left <= from.box!.left ? into : from;
+      final second = identical(first, into) ? from : into;
+      into
+        ..label = _cap(
+            [first.label, second.label].where((l) => l.isNotEmpty).join(' '),
+            max: 120)
+        ..box = into.box!.expandToInclude(from.box!);
+      stops.removeAt(j);
+      // the larger box may reach one passed over before
+      if (j < i) i--;
+      j = -1;
+    }
+  }
 }
 
 PdfDiffChangeKind _textKind(

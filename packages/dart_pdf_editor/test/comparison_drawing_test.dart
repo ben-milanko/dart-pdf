@@ -58,7 +58,14 @@ void main() {
               '${c.changes.map((e) => '${e.kind.name} ${e.label}')}');
       expect(
           c.changes.where((e) => e.label.contains('LIFT')).single.kind, _added);
-      expect(c.changes.where((e) => e.label.contains('STORE')), isNotEmpty);
+      final store = c.changes.where((e) => e.label == 'STORE').single;
+      expect(store.kind, _removed);
+      expect(store.beforeBounds!.right - store.beforeBounds!.left,
+          greaterThan(100),
+          reason: 'the room and its name are one stop');
+      expect(c.changes.map((e) => e.label),
+          contains('B Store removed, lift added, wall moved'),
+          reason: 'a row of the revision table is one stop');
       expect(
           c.changes.where((e) => e.label.contains('steel stud')), hasLength(1));
       // the moved wall: linework with no words, gone here and new there

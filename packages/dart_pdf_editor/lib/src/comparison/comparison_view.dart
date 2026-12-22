@@ -530,8 +530,7 @@ class _PdfComparisonViewState extends State<PdfComparisonView> {
             ? _sideBySide(narrow)
             : _overlayPane();
         return Column(children: [
-          _PdfComparisonToolbar(
-              view: this, narrow: narrow, width: constraints.maxWidth),
+          _PdfComparisonToolbar(view: this, width: constraints.maxWidth),
           const Divider(height: 1),
           if (_aligning) _AlignBar(view: this),
           Expanded(

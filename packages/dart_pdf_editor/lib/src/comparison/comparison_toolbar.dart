@@ -54,16 +54,17 @@ class _LabeledPane extends StatelessWidget {
 class _PdfComparisonToolbar extends StatelessWidget {
   const _PdfComparisonToolbar({
     required this.view,
-    required this.narrow,
     required this.width,
   });
 
   final _PdfComparisonViewState view;
-  final bool narrow;
   final double width;
 
   @override
   Widget build(BuildContext context) {
+    // how much fits, with larger text too
+    final room = width / MediaQuery.textScalerOf(context).scale(1);
+    final narrow = room < _kNarrow;
     final l10n = pdfL10n(context);
     final comparison = view._comparison;
     final modes = SegmentedButton<PdfComparisonMode>(
@@ -177,8 +178,7 @@ class _PdfComparisonToolbar extends StatelessWidget {
         ]),
       );
     }
-    // Everything on one row only where it fits with larger text too.
-    final room = width / MediaQuery.textScalerOf(context).scale(1);
+    // everything on one row only where it fits
     final oneRow = room >= 1200;
     final legend = SingleChildScrollView(
       scrollDirection: Axis.horizontal,
@@ -194,12 +194,11 @@ class _PdfComparisonToolbar extends StatelessWidget {
           const SizedBox(width: 4),
           modes,
           const SizedBox(width: 12),
-          if (oneRow) Flexible(flex: 3, child: legend),
-          Expanded(
-            flex: 2,
-            child: Align(
-                alignment: AlignmentDirectional.centerEnd, child: stepping),
-          ),
+          if (oneRow) ...[Expanded(child: legend), stepping] else
+            Expanded(
+              child: Align(
+                  alignment: AlignmentDirectional.centerEnd, child: stepping),
+            ),
           const SizedBox(width: 4),
           if (room >= 900)
             TextButton.icon(
