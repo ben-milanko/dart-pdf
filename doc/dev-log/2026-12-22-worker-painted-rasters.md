@@ -64,6 +64,27 @@ The comparison also showed the worker's paper running to the edge of the
 bitmap, where the engine's stops at the page and covers the last pixel row only
 partly. It now stops in the same place.
 
+### Hatches
+
+Pattern cells and clips of any outline are covered too. `mergeTiledCell`, which
+turns a hatch into one draw per paint command, no longer touches `dart:ui`, so
+the worker uses the engine's own reduction. An outline that is not made of
+rectangles gets softer edges than the engine's, so pictures inside one, which
+would show a seam at the cut, still go to the engine. Of the first pages of the
+178 files in the dartpdf and PDF.js corpora, the worker declined 44 before this;
+what remains is mostly gradients, meshes, soft masks, stroked or clipping text
+and stencils.
+
+`hatch-sections-4p`, `zoom-hatch`, direct presentation off so that the page is
+rasterized at all: frames over 100 ms 16 -> 1, page 1 ready 1.78 -> 1.41 s,
+UI thread busy 9.9 -> 7.4 s. As shipped that page is light enough to be shown
+as a live picture and never asks for a raster, so the switch changes nothing
+there; hatches matter on sheets that are dense as well. Hatch lines come out
+with up to 7% more ink at fit scale (2% at 3x), because the engine draws them
+through a different Skia call than other lines.
+
+Thin filled rules get the engine's one-pixel floor here as well.
+
 ## What it took to look the same
 
 - **Lines were 9% light.** At a width of one device pixel or less Skia's
@@ -86,7 +107,7 @@ partly. It now stops in the same place.
   side, and on a page that switches between the two painters.
 - No GPU here. On real hardware the worker's canvas is GPU-backed and so is
   CanvasKit; the gain and the look both need checking there.
-- Not covered yet, in order of what drawings need: tiling-pattern cells
-  (hatches), non-rectangular clips, stencil images, gradients, soft masks.
+- Not covered yet, in order of what drawings need: stencil images, large
+  images, gradients, soft masks.
 - The bitmap path has no CI test, because CI does not run the worker in a
   browser. The decline path and the profile do.

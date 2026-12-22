@@ -614,7 +614,7 @@ class CanvasPdfDevice
         _drawLinePairs(repeatHairlines(segments, command, cell.columns), paint);
         continue;
       }
-      final unit = layer.path!;
+      final unit = _toUiPath(layer.path!, layer.rule);
       final perDraw = math.max(1, _maxMergedVerbs ~/ math.max(1, layer.verbs));
       for (var start = 0; start < tiles; start += perDraw) {
         final end = math.min(tiles, start + perDraw);

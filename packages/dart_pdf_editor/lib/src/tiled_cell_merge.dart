@@ -1,6 +1,5 @@
 import 'dart:math' as math;
 import 'dart:typed_data';
-import 'dart:ui' as ui;
 
 import 'package:pdf_graphics/pdf_graphics.dart';
 
@@ -13,13 +12,17 @@ import 'package:pdf_graphics/pdf_graphics.dart';
 ///  * neither: a filled path (an ordinary fill, or a wide straight stroke
 ///    already turned into its clipped outline).
 class PdfMergedCellLayer {
-  PdfMergedCellLayer.fill(ui.Path this.path, this.verbs, this.color, this.alpha)
+  PdfMergedCellLayer.fill(PdfPath this.path, this.color, this.alpha,
+      {this.rule = PdfFillRule.nonzero})
       : segments = null,
+        verbs = path.segmentCount,
         strokeStyle = null;
 
-  PdfMergedCellLayer.stroke(
-      ui.Path this.path, this.verbs, PdfStrokePathCommand command)
+  PdfMergedCellLayer.stroke(PdfStrokePathCommand command)
       : segments = null,
+        path = command.path,
+        rule = PdfFillRule.nonzero,
+        verbs = command.path.segmentCount,
         strokeStyle = command.stroke,
         color = command.color,
         alpha = command.alpha;
@@ -27,12 +30,16 @@ class PdfMergedCellLayer {
   PdfMergedCellLayer.hairlines(
       Float64List this.segments, PdfStrokePathCommand command)
       : path = null,
+        rule = PdfFillRule.nonzero,
         verbs = segments.length ~/ 2,
         strokeStyle = command.stroke,
         color = command.color,
         alpha = command.alpha;
 
-  final ui.Path? path;
+  final PdfPath? path;
+
+  /// How a filled [path] is wound.
+  final PdfFillRule rule;
   final Float64List? segments;
 
   /// Path verbs one repeat contributes, for sizing the merged draws.
@@ -159,14 +166,8 @@ PdfMergedCell? mergeTiledCell(
         continue;
       case PdfFillPathCommand():
         if (!box.contains(c.path, 0) || needsFloor(c)) return null;
-        layers.add(PdfMergedCellLayer.fill(
-            _uiPath(c.path)
-              ..fillType = c.rule == PdfFillRule.evenOdd
-                  ? ui.PathFillType.evenOdd
-                  : ui.PathFillType.nonZero,
-            c.path.segmentCount,
-            c.color,
-            c.alpha));
+        layers.add(
+            PdfMergedCellLayer.fill(c.path, c.color, c.alpha, rule: c.rule));
       case PdfStrokePathCommand():
         if (c.stroke.dashArray.isNotEmpty) return null;
         final width = paintedWidth(c.stroke.width);
@@ -188,16 +189,14 @@ PdfMergedCell? mergeTiledCell(
                     ? math.max(1.0, c.stroke.miterLimit)
                     : 1.0);
         if (box.contains(c.path, reach)) {
-          layers.add(PdfMergedCellLayer.stroke(
-              _uiPath(c.path), c.path.segmentCount, c));
+          layers.add(PdfMergedCellLayer.stroke(c));
           continue;
         }
         if (lines == null) return null;
         final outline = box.strokeOutline(lines, width / 2, c.stroke.cap);
         if (outline == null) return null;
-        if (outline.verbs > 0) {
-          layers.add(PdfMergedCellLayer.fill(
-              outline.path, outline.verbs, c.color, c.alpha));
+        if (!outline.isEmpty) {
+          layers.add(PdfMergedCellLayer.fill(outline, c.color, c.alpha));
         }
       default:
         return null;
@@ -378,10 +377,8 @@ class _CellBox {
   /// The area straight strokes [lines] cover inside the box, as polygons for a
   /// nonzero fill; null when a cap would show inside the box in a way a
   /// polygon does not reproduce (a round cap).
-  ({ui.Path path, int verbs})? strokeOutline(
-      Float64List lines, double half, int cap) {
-    final path = ui.Path();
-    var verbs = 0;
+  PdfPath? strokeOutline(Float64List lines, double half, int cap) {
+    final path = PdfPathBuilder();
     for (var i = 0; i < lines.length; i += 4) {
       var x0 = lines[i], y0 = lines[i + 1];
       var x1 = lines[i + 2], y1 = lines[i + 3];
@@ -417,9 +414,8 @@ class _CellBox {
         p == 0 ? path.moveTo(px, py) : path.lineTo(px, py);
       }
       path.close();
-      verbs += poly.length ~/ 2 + 1;
     }
-    return (path: path, verbs: verbs);
+    return path.takePath();
   }
 
   /// Whether any of the box lies beyond the line through (px, py) that is
@@ -469,25 +465,6 @@ Float64List? _lineSegments(PdfPath path) {
     if (cursor.verb != expected) return null;
     out[i++] = cursor.x1;
     out[i++] = cursor.y1;
-  }
-  return out;
-}
-
-ui.Path _uiPath(PdfPath path) {
-  final out = ui.Path();
-  final cursor = path.cursor();
-  while (cursor.moveNext()) {
-    switch (cursor.verb) {
-      case PdfPathVerb.moveTo:
-        out.moveTo(cursor.x1, cursor.y1);
-      case PdfPathVerb.lineTo:
-        out.lineTo(cursor.x1, cursor.y1);
-      case PdfPathVerb.cubicTo:
-        out.cubicTo(
-            cursor.x1, cursor.y1, cursor.x2, cursor.y2, cursor.x3, cursor.y3);
-      case PdfPathVerb.close:
-        out.close();
-    }
   }
   return out;
 }

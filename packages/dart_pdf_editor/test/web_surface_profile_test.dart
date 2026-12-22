@@ -729,13 +729,7 @@ void main() {
     );
   });
 
-  test('unsupported clipping and graphics-state commands decline', () {
-    expect(
-      supportsPdfTextPageSurface(const [
-        PdfClipPathCommand(path, PdfFillRule.nonzero),
-      ]),
-      isFalse,
-    );
+  test('unsupported graphics-state commands decline', () {
     expect(
       supportsPdfTextPageSurface([
         PdfDrawTextCommand(_run()),
@@ -783,6 +777,86 @@ void main() {
             )),
           ]),
           isNull);
+    });
+  });
+
+  group('clips and pattern cells', () {
+    PdfPath rect(double w, double h) => PdfPath([
+          const PdfMoveTo(0, 0),
+          PdfLineTo(w, 0),
+          PdfLineTo(w, h),
+          PdfLineTo(0, h),
+          const PdfClosePath(),
+        ]);
+    final triangle = PdfPath(const [
+      PdfMoveTo(0, 0),
+      PdfLineTo(50, 0),
+      PdfLineTo(25, 40),
+      PdfClosePath(),
+    ]);
+    PdfClipPathCommand clip(PdfPath path) =>
+        PdfClipPathCommand(path, PdfFillRule.nonzero);
+    final line = PdfStrokePathCommand(
+        PdfPath(const [PdfMoveTo(0, 0), PdfLineTo(10, 10)]),
+        PdfColor.black,
+        const PdfStroke(width: 0.5),
+        1);
+    final image = PdfDrawImageCommand(PdfImageRequest(
+      stream: CosStream(CosDictionary(const {}), Uint8List(0)),
+      transform: PdfMatrix.identity,
+    ));
+    PdfDrawTiledCellCommand cell(List<PdfRenderCommand> content, PdfPath box) =>
+        PdfDrawTiledCellCommand([
+          const PdfSaveCommand(),
+          clip(box),
+          ...content,
+          const PdfRestoreCommand(),
+        ], Float64List.fromList([0, 10, 20]), Float64List(3));
+    bool fits(List<PdfRenderCommand> commands) =>
+        supportsPdfTextPageSurface(commands, allowUndecodedImages: true);
+
+    test('a hatch inside any outline is painted', () {
+      expect(
+          fits([
+            const PdfSaveCommand(),
+            clip(triangle),
+            cell([line], rect(10, 10)),
+            const PdfRestoreCommand(),
+          ]),
+          isTrue);
+    });
+
+    test('a picture is not, because its cut edge would show', () {
+      expect(
+          fits([
+            const PdfSaveCommand(),
+            clip(triangle),
+            image,
+            const PdfRestoreCommand(),
+          ]),
+          isFalse);
+      expect(
+          fits([
+            const PdfSaveCommand(),
+            clip(triangle),
+            const PdfRestoreCommand(),
+            image,
+          ]),
+          isTrue,
+          reason: 'the clip ended with its scope');
+    });
+
+    test('a cell with a picture, or an unmergeable odd outline, is not', () {
+      expect(
+          fits([
+            cell([image], rect(10, 10))
+          ]),
+          isFalse);
+      expect(
+          fits([
+            cell([line], triangle)
+          ]),
+          isFalse);
     });
   });
 }

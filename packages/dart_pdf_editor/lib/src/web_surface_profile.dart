@@ -4,6 +4,7 @@ import 'package:pdf_cos/pdf_cos.dart' show CosInteger;
 import 'package:pdf_graphics/pdf_graphics.dart';
 
 import 'font_substitution.dart';
+import 'tiled_cell_merge.dart';
 
 /// One substring painted by the worker-owned Canvas2D text surface.
 ///
@@ -287,14 +288,29 @@ bool pdfCanvas2dPixelsAreOpaque(PdfDecodedPixels pixels) {
 }) {
   var hasImages = false;
   var needsImageDecode = false;
+  // Whether each open scope, and the one being read, has a clip this painter
+  // can only antialias.
+  final softClips = <bool>[];
+  var softClip = false;
   for (final command in commands) {
     switch (command) {
-      case PdfSaveCommand() || PdfRestoreCommand():
-        continue;
+      case PdfSaveCommand():
+        softClips.add(softClip);
+      case PdfRestoreCommand():
+        if (softClips.isNotEmpty) softClip = softClips.removeLast();
+      case PdfDrawTiledCellCommand(:final cellCommands):
+        if (pdfCanvas2dMergedCell(command) != null) continue;
+        final cell = pdfBrowserPageSurfaceProfile(cellCommands,
+            allowUndecodedImages: allowUndecodedImages);
+        // An image inside a cell is not reached by the worker's decode pass,
+        // and a repeated antialiased clip shows its outline at every repeat.
+        if (cell == null || cell.hasImages || _hasSoftClip(cellCommands)) {
+          return null;
+        }
       case PdfFillPathCommand() || PdfStrokePathCommand():
         continue;
       case PdfClipPathCommand(:final path, :final rule):
-        if (pdfCanvas2dClipRects(path, rule) == null) return null;
+        if (pdfCanvas2dClipRects(path, rule) == null) softClip = true;
       // A region replay restates the ordinary blend mode for every scope, and
       // producers switch overprint off as often as on. Neither changes a pixel.
       case PdfSetBlendModeCommand(mode: PdfBlendMode.normal):
@@ -307,6 +323,8 @@ bool pdfCanvas2dPixelsAreOpaque(PdfDecodedPixels pixels) {
         }
       case PdfDrawImageCommand(:final request):
         hasImages = true;
+        // Pictures cut into pieces by clips would show a seam at every cut.
+        if (softClip) return null;
         if (request.isStencil || !request.alpha.isFinite) return null;
         final decoded = request.decoded;
         if (decoded == null) {
@@ -366,12 +384,29 @@ int? _declaredExtent(PdfImageRequest request, String key, String shortKey) {
   return value is CosInteger ? value.value : null;
 }
 
+bool _hasSoftClip(List<PdfRenderCommand> commands) => commands.any((command) =>
+    command is PdfClipPathCommand &&
+    pdfCanvas2dClipRects(command.path, command.rule) == null);
+
+/// [mergeTiledCell] under this painter's rules, null when the cell has to be
+/// painted repeat by repeat.
+PdfMergedCell? pdfCanvas2dMergedCell(PdfDrawTiledCellCommand command) =>
+    mergeTiledCell(
+      command,
+      paintedWidth: (width) => width < 1 ? 0 : width,
+      needsFloor: (fill) =>
+          fill.alpha >= 1 &&
+          pdfThinRectFill(fill.path, pdfThinRectFillMaxThickness) != null,
+    );
+
 /// The clip [path] as `left, bottom, right, top` rectangles in page space, or
-/// null when the worker painter cannot reproduce it.
+/// null when it is not made of rectangles.
 ///
 /// Canvas2D always antialiases a clip and the engine painter never does
-/// ([CanvasPdfDevice.clipPath]), so only a clip whose edges can be moved to
-/// whole device pixels is admitted. Under the even-odd rule overlapping
+/// ([CanvasPdfDevice.clipPath]). A rectangle's edges can be moved to whole
+/// device pixels, which makes the two agree; any other clip has softer edges
+/// here, and [pdfBrowserPageSurfaceProfile] limits what may be drawn in one.
+/// Under the even-odd rule overlapping
 /// rectangles leave holes, which a union would fill.
 List<double>? pdfCanvas2dClipRects(PdfPath path, PdfFillRule rule) {
   final rects = pdfPathAxisAlignedRects(path);
