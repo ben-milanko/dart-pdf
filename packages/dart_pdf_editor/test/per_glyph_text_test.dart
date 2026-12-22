@@ -139,13 +139,11 @@ void main() {
     });
   });
 
-  testWidgets('exact placement composes unique multi-character labels',
-      (tester) async {
+  testWidgets('exact placement shapes each unique label once', (tester) async {
     await tester.runAsync(() async {
       // Offsets the fixed-pitch test font agrees with, so every word is one
-      // piece of several characters - the unique CAD label that used to shape
-      // a fresh paragraph per word. The test font kerns nothing, so the pieces
-      // are laid out from the glyph cache instead.
+      // piece of several characters. The test font kerns nothing, so the whole
+      // label, both words and the space, is one paragraph.
       CanvasPdfDevice.clearTextLayoutCache();
       CanvasPdfDevice.debugResetTextShape();
       final recorder = ui.PictureRecorder();
@@ -165,9 +163,9 @@ void main() {
       recorder.endRecording().dispose();
 
       expect(CanvasPdfDevice.debugTextLayoutCacheLength, 100);
-      expect(CanvasPdfDevice.debugTextPainterBuilds, lessThan(30),
-          reason: '200 unique word pieces must come from the alphabet, plus '
-              "the face's one-off kerning check");
+      expect(CanvasPdfDevice.debugTextPainterBuilds, lessThan(120),
+          reason: 'one paragraph per label plus the alphabet, not one per '
+              'word');
     });
   });
 

@@ -9,9 +9,12 @@ import 'package:pdf_graphics/pdf_graphics.dart';
 
 import 'budgeted_cache.dart';
 import 'canvas_path_cache.dart';
+import 'dash_path.dart';
 import 'font_substitution.dart';
 import 'image_decoder.dart';
 import 'perf_log.dart';
+import 'region_replay_index.dart' show pdfRenderPathBounds;
+import 'tiled_cell_merge.dart';
 import 'vertex_indices.dart';
 
 const _redToAlpha = <double>[
@@ -268,6 +271,12 @@ class CanvasPdfDevice
   /// divergent case, are excluded), so the speed-up carries no fidelity cost.
   static bool perGlyphSubstitutedText = true;
 
+  /// Whether a label the substitute agrees with is drawn as one paragraph
+  /// ([_wholeLabel]) rather than one per word - off only for the reference
+  /// side of a pixel comparison.
+  @visibleForTesting
+  static bool debugWholeLabels = true;
+
   /// Place substituted glyphs at the PDF's own per-character pen offsets
   /// ([PdfTextRun.charOffsets]) instead of letting the substitute distribute
   /// them (#649).
@@ -315,7 +324,6 @@ class CanvasPdfDevice
     _textCache.clear();
     _glyphCache.clear();
     _pieceCache.clear();
-    _kernFreeFaces.clear();
   }
 
   /// Number of cached text layouts — test hook.
@@ -519,6 +527,7 @@ class CanvasPdfDevice
       }
       return;
     }
+    if (_drawMergedTiledCell(command)) return;
     // The retained transcript replays this same command object every frame
     // (and at every zoom bucket), so the sub-picture is cached against the
     // command's identity: recorded once for its lifetime, GC'd with it.
@@ -536,12 +545,119 @@ class CanvasPdfDevice
       picture = recorder.endRecording();
       _tiledCellPictures[command.cellCommands] = picture;
     }
+    final visible = _tileCullWindow(command);
     for (var t = 0; t < command.originsX.length; t++) {
+      if (visible != null &&
+          !visible.contains(command.originsX[t], command.originsY[t])) {
+        continue;
+      }
       canvas.save();
       canvas.translate(command.originsX[t], command.originsY[t]);
       canvas.drawPicture(picture);
       canvas.restore();
     }
+  }
+
+  /// Kill switch for [_drawMergedTiledCell]: off, every cell is stamped repeat
+  /// by repeat.
+  @visibleForTesting
+  static bool debugMergeTiledCells = true;
+
+  /// Repeats below which merging cannot win back its setup.
+  static const _minMergedTiles = 8;
+
+  /// Path verbs per merged draw. One path for a whole region would make the
+  /// rasterizer sort every edge of it together.
+  static const _maxMergedVerbs = 4096;
+
+  /// Draws a simple vector cell - a hatch, dots, bricks - with one engine call
+  /// per paint command for the whole grid, instead of five per repeat. See
+  /// [mergeTiledCell] for when that is the same picture. False when it is not,
+  /// having drawn nothing.
+  bool _drawMergedTiledCell(PdfDrawTiledCellCommand command) {
+    final count = command.originsX.length;
+    if (!debugMergeTiledCells || count < _minMergedTiles) return false;
+    final cell = mergeTiledCell(
+      command,
+      paintedWidth: strokeWidthFor,
+      needsFloor: (fill) =>
+          pixelRatio > 0 &&
+          fill.alpha >= 1 &&
+          pdfThinRectFill(
+                  fill.path, pdfThinRectFillMaxThickness / pixelRatio) !=
+              null,
+    );
+    if (cell == null) return false;
+
+    var originsX = command.originsX, originsY = command.originsY;
+    final visible = _tileCullWindow(command);
+    if (visible != null) {
+      final xs = <double>[], ys = <double>[];
+      for (var t = 0; t < count; t++) {
+        if (!visible.contains(originsX[t], originsY[t])) continue;
+        xs.add(originsX[t]);
+        ys.add(originsY[t]);
+      }
+      originsX = Float64List.fromList(xs);
+      originsY = Float64List.fromList(ys);
+    }
+    final tiles = originsX.length;
+    if (tiles == 0) return true;
+
+    for (final layer in cell.layers) {
+      final stroke = layer.strokeStyle;
+      final paint = stroke == null
+          ? _solidFillPaint(layer.color, layer.alpha)
+          : _solidStrokePaint(layer.color, stroke, layer.alpha);
+      final segments = layer.segments;
+      if (segments != null) {
+        _drawLinePairs(repeatHairlines(segments, command, cell.columns), paint);
+        continue;
+      }
+      final unit = _toUiPath(layer.path!, layer.rule);
+      final perDraw = math.max(1, _maxMergedVerbs ~/ math.max(1, layer.verbs));
+      for (var start = 0; start < tiles; start += perDraw) {
+        final end = math.min(tiles, start + perDraw);
+        final merged = ui.Path()..fillType = unit.fillType;
+        for (var t = start; t < end; t++) {
+          merged.addPath(unit, Offset(originsX[t], originsY[t]));
+        }
+        canvas.drawPath(merged, paint);
+      }
+    }
+    return true;
+  }
+
+  /// Draws `PointMode.lines` pairs. As in [strokePath]: one drawRawPoints on
+  /// Skia and the web, paths on Impeller, whose points geometry is far slower.
+  void _drawLinePairs(Float32List points, Paint paint) {
+    if (kIsWeb || !ui.ImageFilter.isShaderFilterSupported) {
+      canvas.drawRawPoints(ui.PointMode.lines, points, paint);
+      return;
+    }
+    for (var i = 0; i < points.length;) {
+      final end = math.min(points.length, i + _maxMergedVerbs * 2);
+      final lines = ui.Path();
+      for (; i < end; i += 4) {
+        lines
+          ..moveTo(points[i], points[i + 1])
+          ..lineTo(points[i + 2], points[i + 3]);
+      }
+      canvas.drawPath(lines, paint);
+    }
+  }
+
+  /// The origins whose repeat can reach [cullBounds], or null when there is
+  /// nothing to cull by - no region, or a cell with no /BBox clip up front to
+  /// bound what it paints.
+  PdfRect? _tileCullWindow(PdfDrawTiledCellCommand command) {
+    final cull = cullBounds;
+    if (cull == null || command.originsX.length < 2) return null;
+    final clip = tiledCellClip(command.cellCommands);
+    final box = clip == null ? null : pdfRenderPathBounds(clip.path);
+    if (box == null) return null;
+    return PdfRect(cull.left - box.right, cull.bottom - box.top,
+        cull.right - box.left, cull.top - box.bottom);
   }
 
   /// Cell sub-pictures keyed by the *cell command list* (not the command):
@@ -931,14 +1047,54 @@ class CanvasPdfDevice
         }
       }
     }
+    final dashed = stroke.dashArray.any((d) => d > 0);
+    if (dashed && _strokeDashedLines(path, color, stroke, alpha)) return;
     var uiPath = _cachedUiPath(path, PdfFillRule.nonzero);
-    if (stroke.dashArray.any((d) => d > 0)) {
+    if (dashed) {
       uiPath = _dashPath(uiPath, stroke.dashArray, stroke.dashPhase);
     }
     canvas.drawPath(
       uiPath,
       _solidStrokePaint(color, stroke, alpha),
     );
+  }
+
+  /// Kill switch for [_strokeDashedLines]: off, every dashed stroke is cut by
+  /// the engine's path metrics.
+  @visibleForTesting
+  static bool debugDashLinesDirectly = true;
+
+  /// Strokes a dashed path made of straight lines, cutting it without the
+  /// engine ([dashStraightLines]). False, having drawn nothing, for a path with
+  /// curves.
+  bool _strokeDashedLines(
+      PdfPath path, PdfColor color, PdfStroke stroke, double alpha) {
+    if (!debugDashLinesDirectly) return false;
+    final cull = cullBounds;
+    PdfRect? visible;
+    if (cull != null) {
+      // A mitre joint reaches farthest from the path, then a square cap.
+      final reach = stroke.width / 2 * math.max(1.5, stroke.miterLimit);
+      visible = PdfRect(cull.left - reach, cull.bottom - reach,
+          cull.right + reach, cull.top + reach);
+    }
+    final dashes = dashStraightLines(path, stroke.dashArray, stroke.dashPhase,
+        visible: visible);
+    if (dashes == null) return false;
+    final paint = _solidStrokePaint(color, stroke, alpha);
+    // Point pairs save building a native path, but Skia paints them without
+    // caps when they are hairlines - a dash-dot line would lose its dots - and
+    // one by one, so a translucent line would show where it crosses itself.
+    if (dashes.joined == null &&
+        paint.strokeWidth == 0 &&
+        paint.strokeCap == StrokeCap.butt &&
+        alpha >= 1 &&
+        paint.blendMode == BlendMode.srcOver) {
+      if (dashes.pairs.isNotEmpty) _drawLinePairs(dashes.pairs, paint);
+    } else {
+      canvas.drawPath(dashes.toPath(), paint);
+    }
+    return true;
   }
 
   void _drawCulledHairlineSegments(
@@ -1804,7 +1960,6 @@ class CanvasPdfDevice
     final parts = <_GlyphRun>[];
     double? baseline;
     TextStyle? style;
-    bool? kernFree;
 
     // Where `[from, to)` sits in the slot the PDF gives it, when it draws
     // [drawn] layout units wide: pinned to its first character's offset,
@@ -1835,30 +1990,7 @@ class CanvasPdfDevice
         parts.add(_GlyphRun(glyph, dx, scaleX));
         return;
       }
-      if (_composableSpan(text, from, to) &&
-          (kernFree ??= _kernFreeFace(run))) {
-        // A piece with no kernable adjacency (#454's gate: digits, capitals
-        // beside digits or spaces, plain punctuation), in a face that kerns
-        // none of those pairs, is laid out by its glyphs' own advances - so
-        // the glyph layouts placed end to end from the piece's origin are
-        // that piece, without shaping a paragraph for it. Unique CAD labels -
-        // coordinates, dimensions, grid refs - are nearly all of this shape,
-        // and shaping each of them made their cold paint several times the
-        // cost it had under #454's composition.
-        var drawn = 0.0;
-        for (var j = from; j < to; j += _runeLengthAt(text, j)) {
-          drawn += glyphAt(j).width;
-        }
-        var (dx, scaleX) = fit(from, to, drawn);
-        for (var j = from; j < to; j += _runeLengthAt(text, j)) {
-          final glyph = glyphAt(j).retain();
-          baseline ??= glyph.baseline;
-          parts.add(_GlyphRun(glyph, dx, scaleX));
-          dx += glyph.width * scaleX;
-        }
-        return;
-      }
-      // Anything else is shaped whole, through the piece cache: the same word
+      // A longer piece is shaped whole, through the piece cache: the same word
       // on the next line - a different run - reuses this paragraph, retained
       // like a glyph so either owner may let go first.
       final piece = text.substring(from, to);
@@ -1869,6 +2001,17 @@ class CanvasPdfDevice
       baseline ??= part.baseline;
       final (dx, scaleX) = fit(from, to, part.width);
       parts.add(_GlyphRun(part, dx, scaleX));
+    }
+
+    if (debugWholeLabels) {
+      final label =
+          _wholeLabel(run, offsets, k, suffix, (i) => glyphAt(i).width);
+      if (label != null) {
+        final (from, layout) = label;
+        return _TextLayout.composed([
+          _GlyphRun(layout, offsets[from] * k)
+        ], run.width * k, layout.baseline, ownsParts: true);
+      }
     }
 
     var i = 0;
@@ -1911,6 +2054,78 @@ class CanvasPdfDevice
     return _TextLayout.composed(parts, run.width * k, baseline ?? 0,
         ownsParts: true);
   }
+
+  /// [run] shaped as one paragraph, spaces included, when that puts every word
+  /// where the PDF does - or null when it must be drawn word by word. Returns
+  /// the first ink-bearing index, whose offset the paragraph is drawn at, and
+  /// the layout, owned by the caller.
+  ///
+  /// A drawing's labels ("D-5591 4010mm", "N1000.250 E7999.750") are nearly all
+  /// unique, so neither the run cache nor the word cache saves shaping them,
+  /// and every paragraph is a draw call each replay pays again: one per label
+  /// instead of one per word halves both.
+  ///
+  /// Two checks keep the words on the PDF's offsets, both to
+  /// [_wholeLabelToleranceEm]. The glyphs' own advances must reproduce every
+  /// character's offset, which rules out Tw, `TJ` gaps and a substitute with
+  /// other proportions before anything is shaped. Then the shaped width must
+  /// equal the sum of those advances: kerning is the one thing that could move
+  /// a later word, and it shows there.
+  (int, _TextLayout)? _wholeLabel(PdfTextRun run, List<double> offsets,
+      double k, String suffix, double Function(int index) glyphWidth) {
+    final text = run.text;
+    var from = 0;
+    var to = text.length;
+    while (from < to && _isTrimWhitespace(text.codeUnitAt(from))) {
+      from++;
+    }
+    while (to > from && _isTrimWhitespace(text.codeUnitAt(to - 1))) {
+      to--;
+    }
+    // Prose is left to the word cache: its words repeat, and it kerns, so the
+    // paragraph would nearly always be shaped only to be thrown away.
+    var digits = 0;
+    var spaces = 0;
+    for (var i = from; i < to; i++) {
+      final cu = text.codeUnitAt(i);
+      if (_isAsciiDigit(cu)) {
+        digits++;
+      } else if (cu == 0x20) {
+        spaces++;
+      } else if (cu < 0x20 || cu > 0x7E) {
+        return null;
+      }
+    }
+    if (spaces == 0 || digits * 3 < to - from - spaces) return null;
+
+    // A lone space has no width Skia can be asked for, so it is measured
+    // between two digits, once per face and colour.
+    TextStyle style() => _styleFor(run, foreground: null, applySpacing: false);
+    final space = _pieceCache
+            .getOrAdd('0 0\u0000$suffix', () => _shapeString('0 0', style()))
+            .width -
+        2 * _glyphLayout(0x30, run, suffix).width;
+    var natural = 0.0;
+    for (var i = from; i < to; i++) {
+      if ((natural / k - (offsets[i] - offsets[from])).abs() >
+          _wholeLabelToleranceEm) {
+        return null;
+      }
+      natural += text.codeUnitAt(i) == 0x20 ? space : glyphWidth(i);
+    }
+    final layout = _shapeString(text.substring(from, to), style());
+    if ((layout.width - natural).abs() / k > _wholeLabelToleranceEm) {
+      layout.dispose();
+      return null;
+    }
+    return (from, layout);
+  }
+
+  /// How far, in em, [_wholeLabel] may put a character from its PDF offset.
+  /// A tenth of [_placementToleranceEm]: a label it accepts is drawn where the
+  /// word-by-word layout would draw it, to under a tenth of a pixel at 50 px
+  /// per em.
+  static const double _wholeLabelToleranceEm = 0.002;
 
   /// One laid-out [TextPainter] for [text] in [style], owned by the caller.
   _TextLayout _shapeString(String text, TextStyle style) {
@@ -2026,98 +2241,6 @@ class CanvasPdfDevice
     }
     return true;
   }
-
-  /// Whether the face that draws [run] kerns none of the pairs
-  /// [_composableSpan] admits, so that [_buildPlacedLayout] may lay such a
-  /// piece out from its glyph layouts instead of shaping it.
-  ///
-  /// [_composableSpan]'s gate was drawn around the faces #454 probed, not
-  /// around every face a substituted run can reach. Of the bundled
-  /// substitutes, TeX Gyre Heros, Termes and Cursor kern none of the pairs it
-  /// admits, but Adventor kerns `7.`, `.1` and `1.` by up to 0.135 em and
-  /// Carlito kerns `.-`; and a host that leaves out `dart_pdf_editor_assets`
-  /// draws Helvetica/Arial text in a system face that kerns `11`. Composing
-  /// any of those would move glyphs a shaped piece puts elsewhere, so only
-  /// Heros/Termes/Cursor runs qualify - and only once the face that actually
-  /// resolves for them has been shown to be kern-free. Whether the bundled
-  /// face is registered cannot be asked of the engine, so it is measured:
-  /// [_kernProbe] shaped with and without the `kern` feature differs in width
-  /// wherever any admitted pair kerns. Once per face and style per process
-  /// (and per [clearTextLayoutCache]).
-  bool _kernFreeFace(PdfTextRun run) {
-    final name = run.fontName ?? '';
-    if (name.contains('ZapfDingbats') ||
-        name.contains('Symbol') ||
-        _cjkPrimaryFontFor(name) != null) {
-      return false;
-    }
-    final substitute = pdfBundledSubstituteFor(name, serif: run.serif);
-    switch (substitute) {
-      case PdfBundledSubstitute.heros ||
-            PdfBundledSubstitute.termes ||
-            PdfBundledSubstitute.cursor:
-        break;
-      case PdfBundledSubstitute.carlito || PdfBundledSubstitute.adventor:
-        return false;
-    }
-    final face = substitute.index * 4 +
-        (pdfSubstituteIsBold(name) ? 2 : 0) +
-        (pdfSubstituteIsItalic(name) ? 1 : 0);
-    return _kernFreeFaces[face] ??= _probeKernFree(run);
-  }
-
-  /// [_kernFreeFace]'s measurement: [_kernProbe] in [run]'s face, shaped as
-  /// the renderer shapes it and again with kerning off.
-  bool _probeKernFree(PdfTextRun run) {
-    final style = _styleFor(run, foreground: null, applySpacing: false);
-    double widthOf(TextStyle style) {
-      debugTextPainterBuilds++;
-      final painter = TextPainter(
-        text: TextSpan(text: _kernProbe, style: style),
-        textDirection: TextDirection.ltr,
-      )..layout();
-      final width = painter.maxIntrinsicWidth;
-      painter.dispose();
-      return width;
-    }
-
-    return widthOf(style) ==
-        widthOf(style
-            .copyWith(fontFeatures: const [ui.FontFeature.disable('kern')]));
-  }
-
-  /// [_kernFreeFace]'s verdicts, by substitute, weight and slant.
-  static final Map<int, bool> _kernFreeFaces = {};
-
-  /// Every adjacent pair [_composableSpan] admits, in one string that admits
-  /// nothing else: each ordered pair of digits, spaces and punctuation, then
-  /// each capital between each digit or space on both sides. Kerning in any of
-  /// them shows as a width difference with the `kern` feature off (short of
-  /// kerns that cancel to the last bit).
-  static final String _kernProbe = () {
-    // A capital may sit beside these; anything else in the set may sit beside
-    // anything but a capital.
-    final beside = [for (var cu = 0x30; cu <= 0x39; cu++) cu, 0x20];
-    final free = [...beside, ..._composablePunct];
-    final probe = StringBuffer();
-    for (final a in free) {
-      for (final b in free) {
-        probe
-          ..writeCharCode(a)
-          ..writeCharCode(b);
-      }
-    }
-    for (var letter = 0x41; letter <= 0x5A; letter++) {
-      for (final neighbour in beside) {
-        probe
-          ..writeCharCode(neighbour)
-          ..writeCharCode(letter)
-          ..writeCharCode(neighbour);
-      }
-    }
-    // End on ink, not on the space the last capital sat beside.
-    return (probe..writeCharCode(0x30)).toString();
-  }();
 
   static bool _isAsciiUpper(int cu) => cu >= 0x41 && cu <= 0x5A;
   static bool _isAsciiDigit(int cu) => cu >= 0x30 && cu <= 0x39;

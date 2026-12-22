@@ -16,7 +16,8 @@ import 'package:archive/archive.dart';
 import 'package:dart_pdf_editor/dart_pdf_editor.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pdf_cos/pdf_cos.dart';
-import 'package:pdf_document/pdf_document.dart' show PdfRect;
+import 'package:pdf_document/pdf_document.dart';
+import 'package:pdf_graphics/pdf_graphics.dart';
 
 const _workerUrl = '/packages/dart_pdf_editor/src/sparse_test_worker.js';
 
@@ -129,11 +130,71 @@ void main() {
     printOnFailure(summary);
     expect(summary, contains('flate=1'));
   });
+
+  test('a soft-masked image reads natively inflated planes', () async {
+    const size = 600;
+    final random = Random(3);
+    final samples = Uint8List(size * size * 3);
+    for (var i = 0; i < samples.length; i++) {
+      samples[i] = random.nextInt(256);
+    }
+    final alpha = Uint8List(size * size)..fillRange(0, size * size, 255);
+    for (var i = 0; i < size * 40; i++) {
+      alpha[random.nextInt(alpha.length)] = random.nextInt(256);
+    }
+    final bytes = _singleImagePage((builder) {
+      final data = const ZLibEncoder().encodeBytes(alpha);
+      final mask = builder.add(CosStream(
+        CosDictionary({
+          'Type': CosName('XObject'),
+          'Subtype': CosName('Image'),
+          'Width': const CosInteger(size),
+          'Height': const CosInteger(size),
+          'ColorSpace': CosName('DeviceGray'),
+          'BitsPerComponent': const CosInteger(8),
+          'Filter': CosName('FlateDecode'),
+          'Length': CosInteger(data.length),
+        }),
+        data,
+      ));
+      return _flateImage(builder, size, samples, softMask: mask);
+    });
+    final worker = PdfRenderWorker.startUncached(bytes);
+    addTearDown(worker.dispose);
+
+    PdfDecodedPixels imageOf(List<PdfRenderCommand> commands) =>
+        commands.whereType<PdfDrawImageCommand>().single.request.decoded!;
+    final document = PdfDocument.open(bytes);
+    final recorder = RecordingPdfDevice();
+    PdfInterpreter(cos: document.cos, device: recorder)
+        .drawPage(document.page(0));
+
+    // Whole page, then a zoomed-in slice: the same pixels this isolate's own
+    // serializer produces, without the worker's Dart inflater.
+    for (final region in [null, const PdfRect(100, 350, 260, 500)]) {
+      final commands = await worker.record(0,
+          imagePixelRatio: 0.7, imageDecodeRegion: region);
+      final summary = worker.lastRenderTrace!.imageDecodeSummary!;
+      printOnFailure(summary);
+      expect(summary, contains('planes=1'));
+      final expected = imageOf(deserializeCommands(serializeCommands(
+          recorder.commands,
+          cos: document.cos,
+          decodeImages: true,
+          maxImagePixelRatio: 0.7,
+          pageRasterPixels: pdfPageRasterPixels(document.page(0).cropBox, 0.7),
+          imageDecodeRegion: region)!));
+      final actual = imageOf(commands!);
+      expect((actual.width, actual.height), (expected.width, expected.height));
+      expect(actual.rgba, expected.rgba);
+    }
+  });
 }
 
 /// A FlateDecode RGB image [size] pixels square holding [samples].
 CosReference _flateImage(
-    CosDocumentBuilder builder, int size, Uint8List samples) {
+    CosDocumentBuilder builder, int size, Uint8List samples,
+    {CosReference? softMask}) {
   final data = const ZLibEncoder().encodeBytes(samples);
   return builder.add(CosStream(
     CosDictionary({
@@ -143,6 +204,7 @@ CosReference _flateImage(
       'Height': CosInteger(size),
       'ColorSpace': CosName('DeviceRGB'),
       'BitsPerComponent': const CosInteger(8),
+      if (softMask != null) 'SMask': softMask,
       'Filter': CosName('FlateDecode'),
       'Length': CosInteger(data.length),
     }),

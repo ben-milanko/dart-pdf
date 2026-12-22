@@ -655,12 +655,22 @@ void main() {
     );
   });
 
-  test('glyph placement, stroke text, and stroke-only text decline', () {
+  test('embedded outlines fit the profile, gradient and stroked text do not',
+      () {
     expect(
       supportsPdfTextPageSurface([
         PdfDrawTextCommand(
-          _run(glyphs: const [PdfGlyphPlacement(offset: 0)]),
+          _run(glyphs: const [PdfGlyphPlacement(offset: 0, outline: path)]),
         ),
+      ]),
+      isTrue,
+    );
+    expect(
+      supportsPdfTextPageSurface([
+        PdfDrawTextCommand(_run(
+          glyphs: const [PdfGlyphPlacement(offset: 0, outline: path)],
+          strokeColor: PdfColor.black,
+        )),
       ]),
       isFalse,
     );
@@ -676,13 +686,50 @@ void main() {
     );
   });
 
-  test('unsupported clipping and graphics-state commands decline', () {
+  test('only a clip that can sit on whole pixels fits the profile', () {
+    List<PdfPathSegment> rect(double l, double b, double r, double t) => [
+          PdfMoveTo(l, b),
+          PdfLineTo(r, b),
+          PdfLineTo(r, t),
+          PdfLineTo(l, t),
+          const PdfClosePath(),
+        ];
+    final one = PdfPath(rect(1, 2, 30, 40));
+    final two = PdfPath([...rect(0, 0, 10, 10), ...rect(5, 5, 20, 20)]);
+    expect(pdfCanvas2dClipRects(one, PdfFillRule.nonzero), [1, 2, 30, 40]);
+    expect(pdfCanvas2dClipRects(one, PdfFillRule.evenOdd), [1, 2, 30, 40]);
+    expect(pdfCanvas2dClipRects(two, PdfFillRule.nonzero), hasLength(8));
+    // Even-odd leaves the overlap open; a union of rectangles would not.
+    expect(pdfCanvas2dClipRects(two, PdfFillRule.evenOdd), isNull);
+    expect(pdfCanvas2dClipRects(path, PdfFillRule.nonzero), isNull);
+    expect(
+      supportsPdfTextPageSurface([
+        const PdfSaveCommand(),
+        PdfClipPathCommand(one, PdfFillRule.nonzero),
+        const PdfFillPathCommand(path, PdfColor.black, PdfFillRule.nonzero, 1),
+        const PdfRestoreCommand(),
+      ]),
+      isTrue,
+    );
+  });
+
+  test('state that changes no pixel fits, state that does declines', () {
     expect(
       supportsPdfTextPageSurface(const [
-        PdfClipPathCommand(path, PdfFillRule.nonzero),
+        PdfSetBlendModeCommand(PdfBlendMode.normal),
+        PdfSetOverprintCommand(fill: false, stroke: false, mode: 1),
+      ]),
+      isTrue,
+    );
+    expect(
+      supportsPdfTextPageSurface(const [
+        PdfSetOverprintCommand(fill: true, stroke: false, mode: 1),
       ]),
       isFalse,
     );
+  });
+
+  test('unsupported graphics-state commands decline', () {
     expect(
       supportsPdfTextPageSurface([
         PdfDrawTextCommand(_run()),
@@ -690,5 +737,126 @@ void main() {
       ]),
       isFalse,
     );
+  });
+
+  group('a raster the worker hands back', () {
+    PdfDrawImageCommand image(int width, int height) =>
+        PdfDrawImageCommand(PdfImageRequest(
+          stream: CosStream(
+              CosDictionary({
+                'Width': CosInteger(width),
+                'Height': CosInteger(height),
+              }),
+              Uint8List(0)),
+          transform: PdfMatrix.identity,
+        ));
+
+    test('takes a page with logos', () {
+      final profile =
+          pdfWorkerRasterProfile([image(400, 200), image(480, 300)]);
+      expect(profile?.hasImages, isTrue);
+      expect(profile?.needsImageDecode, isTrue);
+    });
+
+    test('leaves a page with a scanned underlay to the engine', () {
+      expect(pdfWorkerRasterProfile([image(4000, 4000)]), isNull);
+    });
+
+    test('counts every image on the page', () {
+      expect(pdfWorkerRasterProfile([image(900, 900)]), isNotNull);
+      expect(
+          pdfWorkerRasterProfile([image(900, 900), image(900, 900)]), isNull);
+    });
+
+    test('leaves an image of unknown size to the engine', () {
+      expect(
+          pdfWorkerRasterProfile([
+            PdfDrawImageCommand(PdfImageRequest(
+              stream: CosStream(CosDictionary(const {}), Uint8List(0)),
+              transform: PdfMatrix.identity,
+            )),
+          ]),
+          isNull);
+    });
+  });
+
+  group('clips and pattern cells', () {
+    PdfPath rect(double w, double h) => PdfPath([
+          const PdfMoveTo(0, 0),
+          PdfLineTo(w, 0),
+          PdfLineTo(w, h),
+          PdfLineTo(0, h),
+          const PdfClosePath(),
+        ]);
+    final triangle = PdfPath(const [
+      PdfMoveTo(0, 0),
+      PdfLineTo(50, 0),
+      PdfLineTo(25, 40),
+      PdfClosePath(),
+    ]);
+    PdfClipPathCommand clip(PdfPath path) =>
+        PdfClipPathCommand(path, PdfFillRule.nonzero);
+    final line = PdfStrokePathCommand(
+        PdfPath(const [PdfMoveTo(0, 0), PdfLineTo(10, 10)]),
+        PdfColor.black,
+        const PdfStroke(width: 0.5),
+        1);
+    final image = PdfDrawImageCommand(PdfImageRequest(
+      stream: CosStream(CosDictionary(const {}), Uint8List(0)),
+      transform: PdfMatrix.identity,
+    ));
+    PdfDrawTiledCellCommand cell(List<PdfRenderCommand> content, PdfPath box) =>
+        PdfDrawTiledCellCommand([
+          const PdfSaveCommand(),
+          clip(box),
+          ...content,
+          const PdfRestoreCommand(),
+        ], Float64List.fromList([0, 10, 20]), Float64List(3));
+    bool fits(List<PdfRenderCommand> commands) =>
+        supportsPdfTextPageSurface(commands, allowUndecodedImages: true);
+
+    test('a hatch inside any outline is painted', () {
+      expect(
+          fits([
+            const PdfSaveCommand(),
+            clip(triangle),
+            cell([line], rect(10, 10)),
+            const PdfRestoreCommand(),
+          ]),
+          isTrue);
+    });
+
+    test('a picture is not, because its cut edge would show', () {
+      expect(
+          fits([
+            const PdfSaveCommand(),
+            clip(triangle),
+            image,
+            const PdfRestoreCommand(),
+          ]),
+          isFalse);
+      expect(
+          fits([
+            const PdfSaveCommand(),
+            clip(triangle),
+            const PdfRestoreCommand(),
+            image,
+          ]),
+          isTrue,
+          reason: 'the clip ended with its scope');
+    });
+
+    test('a cell with a picture, or an unmergeable odd outline, is not', () {
+      expect(
+          fits([
+            cell([image], rect(10, 10))
+          ]),
+          isFalse);
+      expect(
+          fits([
+            cell([line], triangle)
+          ]),
+          isFalse);
+    });
   });
 }

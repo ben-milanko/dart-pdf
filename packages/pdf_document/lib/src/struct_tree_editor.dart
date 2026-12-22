@@ -405,32 +405,29 @@ extension PdfTaggingAndArchival on PdfEditor {
   void _rewriteTagged(PdfPage page, List<ContentOperation> ops,
       Map<int, int> mcidByOp, Map<int, String> tagByOp) {
     final out = BytesBuilder();
+    final writer = ContentOperationWriter(out);
     for (var i = 0; i < ops.length; i++) {
       final op = ops[i];
       final mcid = mcidByOp[i];
       if (mcid != null) {
         final tag = tagByOp[i] ?? 'P';
-        out.add(latin1.encode('/$tag <</MCID $mcid>> BDC\n'));
-        _writeContentOp(op, out);
-        out.add(latin1.encode('EMC\n'));
+        writer.writeLine('/$tag <</MCID $mcid>> BDC');
+        writer.write(op);
+        writer.writeLine('EMC');
       } else if (_isArtifactOp(op.operator)) {
-        out.add(latin1.encode('/Artifact BMC\n'));
-        _writeContentOp(op, out);
-        out.add(latin1.encode('EMC\n'));
+        writer.writeLine('/Artifact BMC');
+        writer.write(op);
+        writer.writeLine('EMC');
       } else {
-        _writeContentOp(op, out);
+        writer.write(op);
       }
     }
+    writer.flush();
     final bytes = out.takeBytes();
     page.dict['Contents'] = _updater.addObject(
         CosStream(CosDictionary({'Length': CosInteger(bytes.length)}), bytes));
     _wrappedPages.remove(page.dict);
     _updater.markChanged(page.dict);
-  }
-
-  /// Re-serialises one content operator (handling BI inline images).
-  static void _writeContentOp(ContentOperation op, BytesBuilder out) {
-    ContentStreamSerializer.writeOperation(op, out);
   }
 
   /// Painting operators whose output is not tagged text - wrapped as

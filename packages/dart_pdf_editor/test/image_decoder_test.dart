@@ -69,6 +69,54 @@ void main() {
     expect(pdfImageKey(request), before);
   });
 
+  testWidgets('a released worker image is found at the size it was cached at',
+      (tester) async {
+    await tester.runAsync(() async {
+      // A worker sizes an image by its own budget (2x2 here), then the scene
+      // uploads the pixels and releases them. A command buffer kept in the
+      // record cache is replayed later with a different local cap: it must
+      // draw the live image, not decode the 8x8 source again.
+      final stream = CosStream(
+        CosDictionary({
+          'Width': const CosInteger(8),
+          'Height': const CosInteger(8),
+          'BitsPerComponent': const CosInteger(8),
+          'ColorSpace': const CosName('DeviceGray'),
+        }),
+        Uint8List(64),
+      );
+      final request = PdfImageRequest(
+        stream: stream,
+        transform: const PdfMatrix(4, 0, 0, 4, 0, 0),
+        decoded: PdfDecodedPixels(
+            Uint8List.fromList([
+              for (var i = 0; i < 4; i++) ...[255, 0, 0, 255]
+            ]),
+            2,
+            2),
+      );
+      final cache = PdfImageCache();
+      addTearDown(cache.dispose);
+      await decodeImages(cos, [request], cache: cache, maxImagePixelRatio: 1);
+      request.releaseDecodedPixels();
+
+      final again = await decodeImages(cos, [request],
+          cache: cache, maxImagePixelRatio: 1);
+      expect(cache.debugHits, 1);
+      final image = again[pdfImageKey(request)]!;
+      expect((image.width, image.height), (2, 2));
+      expect((await pixelsOf(image)).take(4), [255, 0, 0, 255]);
+
+      // Evicted since: decoded here, but still at the worker's size.
+      cache.clear();
+      final redecoded = await decodeImages(cos, [request],
+          cache: cache, maxImagePixelRatio: 1);
+      final fresh = redecoded[pdfImageKey(request)]!;
+      expect((fresh.width, fresh.height), (2, 2));
+      expect((await pixelsOf(fresh)).take(4), [0, 0, 0, 255]);
+    });
+  });
+
   testWidgets('stencil masks decode to alpha coverage', (tester) async {
     await tester.runAsync(() async {
       final stencil = CosStream(

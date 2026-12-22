@@ -688,8 +688,13 @@ void main() {
           find.byKey(const ValueKey('pdf-page-tile-layer')),
         )
         .painter as dynamic;
-    expect(painter.maxInFlightTiles, 8,
-        reason: 'ordinary scenes get one bounded visible slab at a time');
+    // The exact patch covers the view, so nothing on screen waits for these
+    // tiles: a couple a paint, not one slab that holds a frame. The uncapped
+    // eight, with no patch in front, is tile_pacing_test's.
+    expect(painter.maxNewTilesPerPaint,
+        PdfPageView.tileHeadroomMaxNewTilesPerPaint);
+    expect(painter.maxInFlightTiles,
+        2 * PdfPageView.tileHeadroomMaxNewTilesPerPaint);
   });
 
   testWidgets('an active tile target never steps down in quality',

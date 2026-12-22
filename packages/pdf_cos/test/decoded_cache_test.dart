@@ -79,6 +79,29 @@ void main() {
           reason: 'a seed only populates its exact stop-before key');
     });
 
+    test('lent streams answer only inside the call, and are never cached', () {
+      final stream = _flate(ascii('portable decoder result'));
+      final other = _flate(ascii('another stream'));
+      final lent = ascii('platform decoder result');
+      final planes = Map<CosStream, Uint8List>.identity()..[stream] = lent;
+
+      final seen = doc.withDecodedStreams(planes, () {
+        expect(doc.decodeStreamData(stream, stopBeforeFilter: 'FlateDecode'),
+            isNot(lent));
+        expect(doc.decodeStreamData(other), ascii('another stream'));
+        return doc.decodeStreamData(stream);
+      });
+      expect(identical(seen, lent), isTrue);
+      expect(doc.decodeStreamData(stream), ascii('portable decoder result'));
+
+      expect(
+          () => doc.withDecodedStreams<void>(
+              Map<CosStream, Uint8List>.identity()..[other] = lent,
+              () => throw StateError('decoder failed')),
+          throwsStateError);
+      expect(doc.decodeStreamData(other), ascii('another stream'));
+    });
+
     test('an explicitly allowed oversize platform result stays cached', () {
       CosDocument.decodedStreamCacheItemCapBytes = 8;
       final stream = _flate(ascii('portable decoder result'));

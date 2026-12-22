@@ -13,6 +13,7 @@ import 'image_decoder.dart';
 import 'page_geometry.dart';
 import 'render_worker.dart';
 import 'strips/strip_device.dart';
+import 'ui_pause.dart';
 
 /// Which device family [PdfPageRenderer.renderImageWithPlan] paints with.
 enum PdfRenderDeviceMode {
@@ -205,6 +206,9 @@ class PdfPageRenderer {
     );
   }
 
+  /// Operators between checks of the clock in a paced render.
+  static const int _pacedCheckInterval = 32;
+
   /// Renders [page] using a pre-computed display [plan].
   ///
   /// [maxImagePixelRatio] (screen px per page point) caps each image decode to
@@ -215,12 +219,18 @@ class PdfPageRenderer {
   /// content stream - the page still supplies resources, boxes and
   /// annotations. Callers pass a filtered list to paint a subset of the page
   /// (see `PdfPageElements.operationsRetaining`); null parses the page.
+  ///
+  /// With [pacedUntil] the walk pauses for frames and input instead of holding
+  /// the UI thread for a dense page's whole interpretation, and throws
+  /// [PdfCancelledException] once the token is cancelled.
   static Future<ui.Picture> renderPictureWithPlan(
       PdfPage page, PdfPageRenderPlan plan,
       {bool Function(PdfAnnotation)? skipAnnotation,
       double? maxImagePixelRatio,
-      List<ContentOperation>? operations}) async {
+      List<ContentOperation>? operations,
+      PdfCancellationToken? pacedUntil}) async {
     final cos = page.document.cos;
+    final pause = pacedUntil == null ? null : PdfUiPause().call;
 
     // Parsing the content stream (and decompressing it) dominates rendering on
     // graphics-rich pages, and the page is interpreted twice here - once to
@@ -233,9 +243,17 @@ class PdfPageRenderer {
     // Type3 glyphs and tiling patterns) but skips the path/text/colour/shading
     // build work, so the collect walk is a fraction of the paint walk.
     final collector = ImageCollector();
-    final collecting =
-        PdfInterpreter(cos: cos, device: collector, scanImagesOnly: true)
-          ..drawPageOperations(page, pageOps);
+    final collecting = PdfInterpreter(
+        cos: cos,
+        device: collector,
+        scanImagesOnly: true,
+        cancellation: pacedUntil);
+    if (pause == null) {
+      collecting.drawPageOperations(page, pageOps);
+    } else {
+      await collecting.drawPageOperationsAsync(page, pageOps,
+          yieldInterval: _pacedCheckInterval, pause: pause);
+    }
     if (plan.annotations) {
       collecting.drawAnnotations(page,
           skip: skipAnnotation, skipSubtypes: plan.hiddenAnnotationSubtypes);
@@ -253,13 +271,27 @@ class PdfPageRenderer {
 
     final painting = PdfInterpreter(
         cos: cos,
+        cancellation: pacedUntil,
         device: ClipCompactingPdfDevice.wrap(
             CanvasPdfDevice(canvas, images: images),
-            cropBox: box))
-      ..drawPageOperations(page, pageOps);
-    if (plan.annotations) {
-      painting.drawAnnotations(page,
-          skip: skipAnnotation, skipSubtypes: plan.hiddenAnnotationSubtypes);
+            cropBox: box));
+    try {
+      if (pause == null) {
+        painting.drawPageOperations(page, pageOps);
+      } else {
+        await painting.drawPageOperationsAsync(page, pageOps,
+            yieldInterval: _pacedCheckInterval, pause: pause);
+      }
+      if (plan.annotations) {
+        painting.drawAnnotations(page,
+            skip: skipAnnotation, skipSubtypes: plan.hiddenAnnotationSubtypes);
+      }
+    } on PdfCancelledException {
+      recorder.endRecording().dispose();
+      for (final image in images.values) {
+        disposePdfDecodedImage(image);
+      }
+      rethrow;
     }
     final picture = recorder.endRecording();
     // The picture retains its own reference to every drawn image, so the

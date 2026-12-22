@@ -94,9 +94,20 @@ class _PdfComparisonViewState extends State<PdfComparisonView> {
   _PdfSyncLink? _link;
   late PdfComparisonMode _mode;
 
-  // Overlay-mode diff images, keyed by after-page index. Null while loading.
-  final Map<int, ui.Image?> _overlayImages = {};
-  final Set<int> _overlayLoading = {};
+  // Finished overlay-mode diff images by after-page index, least recently
+  // shown first. A mounted overlay holds its own handle, so dropping one here
+  // never takes a picture off the screen.
+  final Map<int, ui.Image> _overlayImages = {};
+  static const int _maxOverlayImages = 3;
+
+  // Mounted overlays still waiting for their picture.
+  final List<_PdfDiffOverlayState> _overlaysWaiting = [];
+  bool _overlayWorking = false;
+
+  /// The change the viewer was last moved to, so more of the list arriving
+  /// does not scroll a reader back.
+  int _framedChange = -1;
+  List<PdfDiffChange>? _framedList;
 
   @override
   void initState() {
@@ -106,7 +117,7 @@ class _PdfComparisonViewState extends State<PdfComparisonView> {
     _comparison.addListener(_onComparison);
     // Build the change list after the first frame so the panes can attach.
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) _comparison.build();
+      if (mounted) unawaited(_comparison.buildPaced());
     });
   }
 
@@ -128,10 +139,11 @@ class _PdfComparisonViewState extends State<PdfComparisonView> {
       _comparison.removeListener(_onComparison);
       _comparison.dispose();
       _disposeOverlays();
+      _framedChange = -1;
       _open();
       _comparison.addListener(_onComparison);
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) _comparison.build();
+        if (mounted) unawaited(_comparison.buildPaced());
       });
     }
   }
@@ -151,14 +163,19 @@ class _PdfComparisonViewState extends State<PdfComparisonView> {
 
   void _disposeOverlays() {
     for (final image in _overlayImages.values) {
-      image?.dispose();
+      image.dispose();
     }
     _overlayImages.clear();
-    _overlayLoading.clear();
   }
 
   void _onComparison() {
     if (!mounted) return;
+    // more of the list arrived, rather than the reader choosing a change
+    final listed = _comparison.changes;
+    final grew = !identical(listed, _framedList);
+    _framedList = listed;
+    if (grew && _comparison.currentChange == _framedChange) return;
+    _framedChange = _comparison.currentChange;
     _frameCurrentChange();
   }
 
@@ -266,48 +283,121 @@ class _PdfComparisonViewState extends State<PdfComparisonView> {
 
   List<Widget> _overlayBuilder(
       BuildContext context, int pageIndex, PdfPageGeometry geometry) {
-    final image = _overlayImages[pageIndex];
-    if (image == null) {
-      _ensureOverlayImage(pageIndex);
-      return const [];
-    }
     return [
       Positioned.fromRect(
         rect: geometry.toViewRect(geometry.cropBox),
         child: IgnorePointer(
-          child: RawImage(
-            image: image,
-            fit: BoxFit.fill,
-            filterQuality: FilterQuality.low,
+          child: _PdfDiffOverlay(
+            key: ValueKey((_comparison, pageIndex)),
+            view: this,
+            page: pageIndex,
           ),
         ),
       ),
     ];
   }
 
-  Future<void> _ensureOverlayImage(int afterPage) async {
-    if (_overlayImages.containsKey(afterPage) ||
-        _overlayLoading.contains(afterPage)) {
+  /// A handle on [page]'s finished picture, which the caller disposes, or
+  /// null when [overlay] has to wait for it.
+  ui.Image? _requestOverlay(_PdfDiffOverlayState overlay, int page) {
+    final image = _overlayImages.remove(page);
+    if (image != null) {
+      _overlayImages[page] = image;
+      return image.clone();
+    }
+    _overlaysWaiting.add(overlay);
+    unawaited(_workOverlays());
+    return null;
+  }
+
+  /// Makes the pictures mounted overlays wait for, one at a time and the page
+  /// being read first. A page scrolled past before its turn costs nothing.
+  Future<void> _workOverlays() async {
+    if (_overlayWorking) return;
+    _overlayWorking = true;
+    // the rest of this frame's pages ask before the first is chosen
+    await null;
+    while (mounted && _overlaysWaiting.isNotEmpty) {
+      final reading = _afterCtl.currentPage;
+      final overlay = _overlaysWaiting.reduce((a, b) =>
+          (a.widget.page - reading).abs() <= (b.widget.page - reading).abs()
+              ? a
+              : b);
+      _overlaysWaiting.remove(overlay);
+      final page = overlay.widget.page;
+      final comparison = _comparison;
+      final pairIndex = comparison.pairForAfterPage(page);
+      if (pairIndex < 0) continue;
+      ui.Image image;
+      try {
+        final diff = await comparison.pixelDiff(pairIndex);
+        image = await diff.pixels.toImage();
+      } catch (_) {
+        // A page that fails to render leaves no overlay; the underlying page
+        // still shows.
+        continue;
+      }
+      if (!mounted || !identical(comparison, _comparison)) {
+        image.dispose();
+        continue;
+      }
+      overlay.show(image.clone());
+      _overlayImages.remove(page)?.dispose();
+      _overlayImages[page] = image;
+      if (_overlayImages.length > _maxOverlayImages) {
+        _overlayImages.remove(_overlayImages.keys.first)!.dispose();
+      }
+    }
+    _overlayWorking = false;
+  }
+}
+
+/// One page's difference picture in overlay mode; nothing until it is ready.
+class _PdfDiffOverlay extends StatefulWidget {
+  const _PdfDiffOverlay({super.key, required this.view, required this.page});
+
+  final _PdfComparisonViewState view;
+  final int page;
+
+  @override
+  State<_PdfDiffOverlay> createState() => _PdfDiffOverlayState();
+}
+
+class _PdfDiffOverlayState extends State<_PdfDiffOverlay> {
+  ui.Image? _image;
+
+  @override
+  void initState() {
+    super.initState();
+    _image = widget.view._requestOverlay(this, widget.page);
+  }
+
+  void show(ui.Image image) {
+    if (!mounted) {
+      image.dispose();
       return;
     }
-    final pairIndex = _comparison.pairForAfterPage(afterPage);
-    if (pairIndex < 0) return;
-    _overlayLoading.add(afterPage);
-    try {
-      final diff = await _comparison.pixelDiff(pairIndex);
-      final image = await diff.pixels.toImage();
-      if (!mounted) {
-        image.dispose();
-        return;
-      }
-      setState(() => _overlayImages[afterPage] = image);
-    } catch (_) {
-      // A page that fails to render leaves no overlay; the underlying page
-      // still shows.
-    } finally {
-      _overlayLoading.remove(afterPage);
-    }
+    setState(() {
+      _image?.dispose();
+      _image = image;
+    });
   }
+
+  @override
+  void dispose() {
+    widget.view._overlaysWaiting.remove(this);
+    _image?.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => _image == null
+      ? const SizedBox.expand()
+      : RawImage(
+          image: _image,
+          fit: BoxFit.fill,
+          filterQuality: FilterQuality.low,
+        );
 }
 
 /// Bidirectionally mirrors two viewers' scroll and zoom, with a guard so an
@@ -480,6 +570,17 @@ class _PdfDiffNavigatorPanelState extends State<PdfDiffNavigatorPanel> {
         ),
       );
 
+  /// How much of the documents has been compared, along the panel's top.
+  Widget _progress(PdfComparisonController controller) => Align(
+        alignment: Alignment.topCenter,
+        heightFactor: 1,
+        child: LinearProgressIndicator(
+          key: const ValueKey('pdf-diff-progress'),
+          value: controller.progress,
+          minHeight: 2,
+        ),
+      );
+
   ({IconData icon, Color color, String prefix}) _style(
       BuildContext context, PdfDiffChangeKind kind) {
     final theme = PdfViewerTheme.of(context);
@@ -536,6 +637,7 @@ class _PdfDiffNavigatorPanelState extends State<PdfDiffNavigatorPanel> {
               builder: (context, _) {
                 final changes = controller.changes;
                 if (changes.isEmpty) {
+                  if (!controller.isComplete) return _progress(controller);
                   return _hint(pdfL10n(context).compareNoDifferences);
                 }
                 // Group entries by their display page with headers.
@@ -550,6 +652,14 @@ class _PdfDiffNavigatorPanelState extends State<PdfDiffNavigatorPanel> {
                   entries.add((header: null, change: i));
                 }
                 return Stack(children: [
+                  // over the list, so nothing moves when it goes
+                  if (!controller.isComplete)
+                    Positioned(
+                      top: 0,
+                      left: 0,
+                      right: 0,
+                      child: _progress(controller),
+                    ),
                   Column(children: [
                     Padding(
                       padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
