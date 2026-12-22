@@ -227,6 +227,24 @@
       "pdf": "test_corpora/dartpdf/hatch-sections-4p.pdf",
       "params": { "passes": 2, "fast": 0 },
       "note": "4p A1 sheets, ~70 tiling-pattern-hatched regions each (~300k device commands/page under per-tile re-execution). The #524 record-once/replay anchor: interpret cost, record size, build/raster."
+    },
+    "zoom-hatch": {
+      "kind": "scroll",
+      "pdf": "test_corpora/dartpdf/hatch-sections-4p.pdf",
+      "params": { "passes": 1, "fast": 0, "maxPages": 2, "zoom": 2 },
+      "note": "Zoom settle cycles on the hatched sheets: every settle redraws each visible region's pattern grid."
+    },
+    "scroll-dashed": {
+      "kind": "scroll",
+      "pdf": "test_corpora/dartpdf/dashed-linework-4p.pdf",
+      "params": { "passes": 2, "fast": 0 },
+      "note": "4p A1 sheets of 2500 dashed strokes each (~100k dashes): cutting strokes into dashes on the UI thread."
+    },
+    "zoom-dashed": {
+      "kind": "scroll",
+      "pdf": "test_corpora/dartpdf/dashed-linework-4p.pdf",
+      "params": { "passes": 1, "fast": 0, "maxPages": 2, "zoom": 2 },
+      "note": "Zoom settle cycles on the dashed sheets: each settle cuts the visible dashes again."
     }
   }
 }

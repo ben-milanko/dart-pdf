@@ -9,6 +9,7 @@ import 'package:pdf_graphics/pdf_graphics.dart';
 
 import 'budgeted_cache.dart';
 import 'canvas_path_cache.dart';
+import 'dash_path.dart';
 import 'font_substitution.dart';
 import 'image_decoder.dart';
 import 'perf_log.dart';
@@ -605,8 +606,7 @@ class CanvasPdfDevice
           : _solidStrokePaint(layer.color, stroke, layer.alpha);
       final segments = layer.segments;
       if (segments != null) {
-        _drawHairlinePairs(
-            repeatHairlines(segments, command, cell.columns), paint);
+        _drawLinePairs(repeatHairlines(segments, command, cell.columns), paint);
         continue;
       }
       final unit = layer.path!;
@@ -625,7 +625,7 @@ class CanvasPdfDevice
 
   /// Draws `PointMode.lines` pairs. As in [strokePath]: one drawRawPoints on
   /// Skia and the web, paths on Impeller, whose points geometry is far slower.
-  void _drawHairlinePairs(Float32List points, Paint paint) {
+  void _drawLinePairs(Float32List points, Paint paint) {
     if (kIsWeb || !ui.ImageFilter.isShaderFilterSupported) {
       canvas.drawRawPoints(ui.PointMode.lines, points, paint);
       return;
@@ -1042,14 +1042,54 @@ class CanvasPdfDevice
         }
       }
     }
+    final dashed = stroke.dashArray.any((d) => d > 0);
+    if (dashed && _strokeDashedLines(path, color, stroke, alpha)) return;
     var uiPath = _cachedUiPath(path, PdfFillRule.nonzero);
-    if (stroke.dashArray.any((d) => d > 0)) {
+    if (dashed) {
       uiPath = _dashPath(uiPath, stroke.dashArray, stroke.dashPhase);
     }
     canvas.drawPath(
       uiPath,
       _solidStrokePaint(color, stroke, alpha),
     );
+  }
+
+  /// Kill switch for [_strokeDashedLines]: off, every dashed stroke is cut by
+  /// the engine's path metrics.
+  @visibleForTesting
+  static bool debugDashLinesDirectly = true;
+
+  /// Strokes a dashed path made of straight lines, cutting it without the
+  /// engine ([dashStraightLines]). False, having drawn nothing, for a path with
+  /// curves.
+  bool _strokeDashedLines(
+      PdfPath path, PdfColor color, PdfStroke stroke, double alpha) {
+    if (!debugDashLinesDirectly) return false;
+    final cull = cullBounds;
+    PdfRect? visible;
+    if (cull != null) {
+      // A mitre joint reaches farthest from the path, then a square cap.
+      final reach = stroke.width / 2 * math.max(1.5, stroke.miterLimit);
+      visible = PdfRect(cull.left - reach, cull.bottom - reach,
+          cull.right + reach, cull.top + reach);
+    }
+    final dashes = dashStraightLines(path, stroke.dashArray, stroke.dashPhase,
+        visible: visible);
+    if (dashes == null) return false;
+    final paint = _solidStrokePaint(color, stroke, alpha);
+    // Point pairs save building a native path, but Skia paints them without
+    // caps when they are hairlines - a dash-dot line would lose its dots - and
+    // one by one, so a translucent line would show where it crosses itself.
+    if (dashes.joined == null &&
+        paint.strokeWidth == 0 &&
+        paint.strokeCap == StrokeCap.butt &&
+        alpha >= 1 &&
+        paint.blendMode == BlendMode.srcOver) {
+      if (dashes.pairs.isNotEmpty) _drawLinePairs(dashes.pairs, paint);
+    } else {
+      canvas.drawPath(dashes.toPath(), paint);
+    }
+    return true;
   }
 
   void _drawCulledHairlineSegments(
