@@ -45,6 +45,24 @@ revision row, replotted at 98.5% and shifted) this gives seven stops.
   ways in without a pointer.
 - `currentChange` is -1 until the first step. Opening shows the whole sheet.
 
+## Timing
+
+`tool/perf.sh webdiff`, five interleaved runs, software-rendered Chromium on a
+shared machine, so only the ratios mean anything:
+
+| | Before | Now |
+| --- | --- | --- |
+| Side by side: change list shows | 733 ms | 1065 ms |
+| Side by side: longest stop | 1227 ms | 1121 ms |
+| Overlay: first difference picture | 8958 ms | 7825 ms |
+| Overlay: longest stop | 1053 ms | 970 ms |
+| Memory (side by side / overlay) | | -4% / -4% |
+
+The list shows later although the Dart work up to it takes as long as before
+(about 500 ms in a widget test on both trees). What is left is most likely the
+first paint of the fuller toolbar. A 60-sheet A1 set, every sheet changed, took
+about 4.4 s a sheet in the background there.
+
 ## Choices
 
 | Choice | Instead of | Why |
