@@ -760,6 +760,16 @@ class PdfPageView extends StatefulWidget {
   /// after each zoom settled, which is when a pan starts.
   static const int tileHeadroomMaxNewTilesPerPaint = 2;
 
+  /// Whether a zoom that returns to a view whose tiles are all still cached
+  /// shows them instead of rasterizing the view again. False restores the
+  /// always-rasterize behaviour for comparison.
+  @visibleForTesting
+  static bool reuseTilesAfterZoom = true;
+
+  /// Settles answered from cached tiles ([reuseTilesAfterZoom]).
+  @visibleForTesting
+  static int debugTileViewReuses = 0;
+
   /// Quiet time after useful page pixels land before an optional tile session
   /// prepares scene geometry and uploads. A real idle window prevents a large
   /// accepted page's one-pixel preparation pass from entering the GPU queue as
@@ -1983,11 +1993,19 @@ class _PdfPageViewState extends State<PdfPageView>
     );
   }
 
-  void _dropDetail() {
+  /// Drops the detail patch and, unless [keepTiles], the page's cached tiles.
+  ///
+  /// Tiles are keyed by the content they show, so keeping them is safe
+  /// whenever only the zoom changed; the store's budget bounds them.
+  void _dropDetail({bool keepTiles = false}) {
     _cancelTilePanAhead();
-    _invalidateTiles();
+    if (!keepTiles) _invalidateTiles();
     _dropTileImageDetail();
     _renderSession.invalidateDetail();
+    _dropDetailImage();
+  }
+
+  void _dropDetailImage() {
     final hadImage = _detailImage != null;
     _detailImage?.dispose();
     _detailImage = null;
@@ -4484,6 +4502,11 @@ class _PdfPageViewState extends State<PdfPageView>
     // _refreshTileGeometry also bootstraps a dense scene's worker-built region
     // index. Do not guard this call on _useTilePath: that gate cannot become
     // true until the very warm-up this call starts has completed.
+    if (_awaitingExactDetailPaint && _reuseCompleteTiles()) {
+      onPaint?.call();
+      _noteDetail('tiles-reused');
+      return true;
+    }
     final tightDetail = _awaitingExactDetailPaint;
     if (PdfPageView.tileStoreDetail && !tightDetail) {
       if (_refreshTileGeometry()) {
@@ -4528,7 +4551,7 @@ class _PdfPageViewState extends State<PdfPageView>
       inflation: _visibleDetailInflation,
     );
     if (detailGeometry == null) {
-      _dropDetail();
+      _dropDetail(keepTiles: PdfPageView.reuseTilesAfterZoom);
       _noteDetail('no-geometry');
       return true;
     }
@@ -5352,6 +5375,56 @@ class _PdfPageViewState extends State<PdfPageView>
     return tiling;
   }
 
+  /// Shows the cached tiles straight away when they already make up the whole
+  /// view at the zoom that just settled, as after zooming out and back in.
+  ///
+  /// A settle otherwise rasterizes an exact patch first, so that nobody
+  /// watches tiles arrive one by one; here none would.
+  bool _reuseCompleteTiles() {
+    if (!PdfPageView.reuseTilesAfterZoom ||
+        !_useTilePath ||
+        widget.qualityPageCount > 1) {
+      return false;
+    }
+    final visible = _tileVisibleFraction();
+    final desired = _desiredRatioAt(widget.scale);
+    if (visible == null ||
+        !_tilesFitBudget(visible, desired) ||
+        !_tilesComplete(visible, desired)) {
+      return false;
+    }
+    _awaitingExactDetailPaint = false;
+    _renderSession.invalidateDetail();
+    // The patch is left from another zoom or place, and paints over tiles.
+    if (!_detailPatchSuffices(visible, desired)) _dropDetailImage();
+    // Not the previous zoom's rung, which [_refreshTileGeometry] would keep.
+    _tileDesiredRatio = desired;
+    _refreshTileGeometry();
+    PdfPageView.debugTileViewReuses++;
+    PdfPerfLog.log(
+      'detail reuse page=${widget.previewIndex} '
+      'source=tiles ratio=${desired.toStringAsFixed(2)}',
+    );
+    return true;
+  }
+
+  /// Whether every tile [visible] needs at [desired] is already cached.
+  bool _tilesComplete(Rect visible, double desired) {
+    final store = PdfPageView.debugTileStoreOverride ?? PdfTileStore.instance;
+    final size = _renderPlan.pageSize(widget.page);
+    return store.hasCompleteView(
+      id: _tilePageIdentity,
+      pageSize: size,
+      desiredRatio: desired,
+      visiblePageRect: Rect.fromLTRB(
+        visible.left * size.width,
+        visible.top * size.height,
+        visible.right * size.width,
+        visible.bottom * size.height,
+      ),
+    );
+  }
+
   /// Per-tile admission for the tile layer: the scene-bound veto
   /// ([_tileCanRasterize]) plus the image-detail wait described on
   /// [_tileDetailWanted].
@@ -5705,7 +5778,8 @@ class _PdfPageViewState extends State<PdfPageView>
     final stripCap = _stripReplayScene(tileDetailScene ?? scene)
         ? PdfPageView.stripTileMaxNewTilesPerPaint
         : null;
-    final headroomCap = _detailPatchSuffices(fraction, desired)
+    final headroomCap = _detailPatchSuffices(fraction, desired) ||
+            _tilesComplete(fraction, desired)
         ? PdfPageView.tileHeadroomMaxNewTilesPerPaint
         : null;
     final caps = [sessionCap, sceneCap, stripCap, headroomCap].whereType<int>();

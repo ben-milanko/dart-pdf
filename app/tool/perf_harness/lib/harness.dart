@@ -59,6 +59,7 @@
 //   passes     scroll: full step passes          (default 1)
 //   fast       scroll: add a fast-fling pass     (default true)
 //   zoom       scroll: zoom-settle cycles/page   (default 0)
+//   zoomDwell  scroll: ms between zoom legs      (default 600)
 //   targetPage open/scroll: page to profile      (default 0 for open)
 //   query      search: text to search for        (default "the")
 //   repeat     search: best-of-N internal runs   (default 3)
@@ -71,6 +72,7 @@
 //   previewWindow pages each side eligible for idle preview warming (default 6)
 //   domSurface    present page rasters in a DOM canvas (default false)
 //   workerRaster  paint rasters and tiles on the web worker (default false)
+//   reuseTiles    show cached tiles when a zoom returns to them (default true)
 //   directPicture present bounded retained pictures without toImage (default true)
 //   finalFirst    skip bounded intermediate vector raster (default true)
 //   outlineBatch  batch adjacent embedded-outline text fills (default true)
@@ -161,6 +163,10 @@ final int _targetPage = _qInt('targetPage', -1);
 /// (1x -> 3x -> 1x via the controller's setZoom, waiting out the viewer's
 /// settle debounce between legs) - the pan/zoom-settle workload. 0 = off.
 final int _zoomCycles = _qInt('zoom', 0);
+
+/// `?zoomDwell=MS`: how long each zoom leg is looked at. The default ends a leg
+/// before a dense page has its tiles; a reader stays longer.
+final int _zoomDwellMs = _qInt('zoomDwell', 600);
 
 /// `?query=` / `?repeat=`: the `search` scenario's needle and best-of-N count.
 final String _searchQuery = _q['query'] ??
@@ -408,6 +414,7 @@ void main() {
       '${PdfPageView.webLocalFirstPaintMaxRawContentBytes}');
   PdfPageView.webDomRasterPresentation = _qBool('domSurface', false);
   PdfPageView.webWorkerRaster = _qBool('workerRaster', false);
+  PdfPageView.reuseTilesAfterZoom = _qBool('reuseTiles', true);
   _record('[perf] HARNESS domSurface='
       '${PdfPageView.webDomRasterPresentation}');
   PdfPageView.directPicturePresentation = _qBool(
@@ -977,10 +984,10 @@ class _PerfHarnessAppState extends State<_PerfHarnessApp> {
           // Outwait the viewer's 200ms settle debounce plus refine headroom,
           // so the sharp re-raster (the settle cost being measured) lands
           // inside this window's frame timings.
-          await Future<void>.delayed(const Duration(milliseconds: 600));
+          await Future<void>.delayed(Duration(milliseconds: _zoomDwellMs));
           _record('[perf] HARNESS ZOOM page=$i cycle=$z out');
           _viewer.setZoom(1);
-          await Future<void>.delayed(const Duration(milliseconds: 600));
+          await Future<void>.delayed(Duration(milliseconds: _zoomDwellMs));
         }
       }
     }
