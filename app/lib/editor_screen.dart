@@ -5400,7 +5400,11 @@ class _EditorScreenState extends State<EditorScreen>
         ];
 
     // The popup's eight recents are a scroll of their own here; three are
-    // the ones worth a thumb, and See all opens the full screen.
+    // the ones worth a thumb, and See all opens the full screen. See all
+    // shows whenever the section does, like the popup's "View all recent
+    // files": with most recents open in tabs the inline rows can be all
+    // that's left, and the full screen (thumbnails, search, remove) is still
+    // the way to the list.
     final allRecents = _recentMenuEntries();
     final recents = [
       for (final recent in allRecents.take(3))
@@ -5424,7 +5428,7 @@ class _EditorScreenState extends State<EditorScreen>
       create: placed(_SheetPlacement.create),
       primary: placed(_SheetPlacement.primary, short: true),
       recents: recents,
-      seeAllRecents: allRecents.length > recents.length
+      seeAllRecents: recents.isNotEmpty
           ? AppMenuSheetEntry(
               key: const ValueKey('menu-recent-see-all'),
               icon: Icons.history,
