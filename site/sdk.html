@@ -341,6 +341,10 @@
       padding: 84px 0;
     }
 
+    .band-inner > * {
+      min-width: 0;
+    }
+
     .band h2 {
       font-size: clamp(26px, 3.2vw, 38px);
       color: #fff;
@@ -807,11 +811,8 @@ PdfReader(bytes: pdfBytes)</pre>
     <div class="wrap band-inner">
       <div>
         <p class="eyebrow" style="color:#6fd0ff;" data-i18n="sdk_perf_eyebrow">Performance</p>
-        <h2 style="margin-top:14px;" data-i18n="sdk_perf_h2">Pure Dart is not a compromise on speed.</h2>
-        <p data-i18n="sdk_perf_p1">On a real-world corpus of 52 files and 268 pages (CAD drawings, scans, reports, forms), the parse and
-          content-stream interpreter runs about 3× faster than PDFium, the C++ engine Chrome uses. Full Flutter
-          rasterization is currently about 1.7× slower end to end; the gap is image decoding and GPU raster, not the
-          interpreter.</p>
+        <h2 style="margin-top:14px;" data-i18n="sdk_perf_h2">How its speed compares with PDFium.</h2>
+        <p data-i18n="sdk_perf_p1">Drawing a page takes dart-pdf about 1.7× as long as PDFium, the C++ engine Chrome uses: 54.0 ms against 31.1 ms, averaged over 268 pages from 52 real files (CAD drawings, scans, reports, forms). In an October 2026 test in Chrome with a 62-page document, dart-pdf opened it sooner but took longer to finish drawing after page jumps and zooms.</p>
         <p data-i18n-html="sdk_perf_p2">The <a href="https://github.com/ben-milanko/dart-pdf/tree/main/benchmark" target="_blank"
             rel="noopener">benchmark harness</a> diffs dart-pdf against PDFium file by file, so you can check the
           numbers yourself.</p>
@@ -823,16 +824,12 @@ PdfReader(bytes: pdfBytes)</pre>
             <span class="b-pill" data-i18n="sdk_bench_pill">52 files · 268 pages</span>
           </div>
           <div class="bar-row">
-            <div class="bl"><span data-i18n="sdk_bar1">dart-pdf interpret (pure Dart)</span><span class="v">10.3 ms</span></div>
-            <div class="bar dart"><i style="width:19%"></i></div>
-          </div>
-          <div class="bar-row">
             <div class="bl"><span data-i18n="sdk_bar2">PDFium (rasterize)</span><span class="v">31.1 ms</span></div>
             <div class="bar other"><i style="width:58%"></i></div>
           </div>
           <div class="bar-row">
             <div class="bl"><span data-i18n="sdk_bar3">dart-pdf render (full Flutter raster)</span><span class="v">54.0 ms</span></div>
-            <div class="bar other"><i style="width:100%"></i></div>
+            <div class="bar dart"><i style="width:100%"></i></div>
           </div>
           <p class="b-note" data-i18n-html="sdk_bench_note">Scale 2, PDFium via pypdfium2. Methodology and per-file results in the repo's
             <code>benchmark/</code> directory.</p>
