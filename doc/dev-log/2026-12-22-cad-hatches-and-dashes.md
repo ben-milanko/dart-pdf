@@ -59,10 +59,13 @@ Headless Chromium, software raster (no GPU), base `b558d4f`:
 | zoom-dashed first page build | 797 ms | 196 ms |
 | scroll-dashed first page build | 771 ms | 245 ms |
 
-Dash raster time is unchanged. Summed UI-thread build time over a run rose
-8-9% in all four scenarios (zoom-hatch 305 to 328 ms, scroll-hatch 361 to 392,
-scroll-dashed 370 to 404, zoom-dashed 293 to 315). The new build always ran
-first in each pair, so run order may explain it; not settled yet.
+Dash raster time is unchanged.
+
+**Swap the run order before believing a small difference.** Summed UI-thread
+build time looked 8-9% worse in all four scenarios. The new build had always
+run first in each pair; with the base first (three more runs each) it came out
+7-14% better in three scenarios and 6% worse in scroll-dashed, all inside the
+run-to-run spread.
 
 `bench.mjs` does not print raster time, so its table misses all of this; the
 numbers come from the `JANK` lines (`PERF_VERBOSE=true`). Its `pagesVisited`

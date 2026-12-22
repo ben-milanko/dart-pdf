@@ -761,6 +761,8 @@ class _PerfHarnessAppState extends State<_PerfHarnessApp> {
           CanvasPdfDevice.debugGlyphLayoutCacheLength);
       _metric('pieceLayoutCacheEntries',
           CanvasPdfDevice.debugPieceLayoutCacheLength);
+      _metric('textPainterBuilds', CanvasPdfDevice.debugTextPainterBuilds);
+      _metric('textLayoutMisses', CanvasPdfDevice.debugTextShapeMiss);
       _record('[perf] HARNESS DONE scenario=$_scenario '
           'frames=${_frames.length} lines=${_lines.length}');
       _setGlobal('__perfDone', true.toJS);
