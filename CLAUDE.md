@@ -560,6 +560,10 @@ carries strip tiles dragged *out* of a window (`onPageDragOutside`/
 them into the window under the cursor - see
 doc/dev-log/2026-09-23-thumbnail-drag-between-windows.md.
 
+Drawing compare (`src/comparison/`) lines two revisions up, then lists changes
+as places on the sheet; keep anything shown while it works still, not animated -
+see doc/dev-log/2026-12-23-drawing-compare.md.
+
 ## Development session log
 
 Detailed per-session notes (gotchas, file pointers, design rationale)
