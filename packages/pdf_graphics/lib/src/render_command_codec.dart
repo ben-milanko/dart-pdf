@@ -138,6 +138,9 @@ class _UnserializableImage implements Exception {
 /// page's vector/text command stream without forcing the caller to render the
 /// whole page locally.
 ///
+/// [decodedImages] holds images already decoded for this record by
+/// [decodeCommandImage], keyed by request identity.
+///
 /// [imageDecodeFilter] can defer selected images to the consumer's platform
 /// codec while retaining worker decoding for the rest. Deferred images are
 /// excluded from the aggregate embedded-pixel budget. Null preserves the
@@ -289,6 +292,7 @@ Uint8List? serializeCommands(List<PdfRenderCommand> commands,
     int? commandLimit,
     PdfImageDecodeCache? imageCache,
     PdfCommandImageDecodeFilter? imageDecodeFilter,
+    Map<PdfImageRequest, PdfCommandImage>? decodedImages,
     bool compactStateScopes = false}) {
   final w = _Writer();
   w.u8(_formatVersion);
@@ -321,6 +325,7 @@ Uint8List? serializeCommands(List<PdfRenderCommand> commands,
         imagePlaceholders: imagePlaceholders && !decodeImages,
         imageCache: imageCache,
         imageDecodeFilter: imageDecodeFilter,
+        decodedImages: decodedImages,
         commandLimit: commandLimit,
         compact: compactStateScopes);
   } on _UnserializableImage {
@@ -616,6 +621,7 @@ void _writeCommands(
     bool imagePlaceholders = false,
     PdfImageDecodeCache? imageCache,
     PdfCommandImageDecodeFilter? imageDecodeFilter,
+    Map<PdfImageRequest, PdfCommandImage>? decodedImages,
     int? commandLimit,
     bool compact = false}) {
   final length = commandLimit == null
@@ -631,7 +637,8 @@ void _writeCommands(
           budgetScale: budgetScale,
           imagePlaceholders: imagePlaceholders,
           imageCache: imageCache,
-          imageDecodeFilter: imageDecodeFilter);
+          imageDecodeFilter: imageDecodeFilter,
+          decodedImages: decodedImages);
     }
     return;
   }
@@ -667,6 +674,7 @@ void _writeCommands(
         imagePlaceholders: imagePlaceholders,
         imageCache: imageCache,
         imageDecodeFilter: imageDecodeFilter,
+        decodedImages: decodedImages,
         compact: true);
     written++;
   }
@@ -700,6 +708,7 @@ void _writeCommand(_Writer w, PdfRenderCommand command, CosDocument? cos,
     bool imagePlaceholders = false,
     PdfImageDecodeCache? imageCache,
     PdfCommandImageDecodeFilter? imageDecodeFilter,
+    Map<PdfImageRequest, PdfCommandImage>? decodedImages,
     bool compact = false}) {
   switch (command) {
     case PdfSaveCommand():
@@ -762,15 +771,16 @@ void _writeCommand(_Writer w, PdfRenderCommand command, CosDocument? cos,
         _writeImageCommand(w, request, _imagePlaceholderStream, null, null);
       } else {
         final document = cos;
-        _CommandImage? decodedImage;
+        PdfCommandImage? decodedImage;
         if (decode &&
             (request.decoded != null ||
                 imageDecodeFilter == null ||
                 imageDecodeFilter(document, request))) {
           final imageT0 = PdfPerf.begin();
           try {
-            decodedImage = _decodeImageForCommand(document, request,
-                maxImageRatio, budgetScale, imageDecodeRegion, imageCache);
+            decodedImage = decodedImages?[request] ??
+                _decodeImageForCommand(document, request, maxImageRatio,
+                    budgetScale, imageDecodeRegion, imageCache);
           } finally {
             PdfPerf.end(PdfPerfPhase.imageDecode, imageT0);
           }
@@ -842,6 +852,7 @@ void _writeCommand(_Writer w, PdfRenderCommand command, CosDocument? cos,
           imagePlaceholders: imagePlaceholders,
           imageCache: imageCache,
           imageDecodeFilter: imageDecodeFilter,
+          decodedImages: decodedImages,
           compact: compact); // nested
     case PdfDrawTiledCellCommand(
         :final cellCommands,
@@ -859,7 +870,8 @@ void _writeCommand(_Writer w, PdfRenderCommand command, CosDocument? cos,
           budgetScale: budgetScale,
           imagePlaceholders: imagePlaceholders,
           imageCache: imageCache,
-          imageDecodeFilter: imageDecodeFilter); // nested
+          imageDecodeFilter: imageDecodeFilter,
+          decodedImages: decodedImages); // nested
   }
 }
 
@@ -937,7 +949,49 @@ List<PdfRenderCommand> _readTiledCell(_Reader r) {
 /// Marks a reader cell slot whose body is still being read.
 const List<PdfRenderCommand> _pendingCell = <PdfRenderCommand>[];
 
-_CommandImage? _decodeImageForCommand(
+/// Decodes [request] exactly as [serializeCommands] would, ahead of it.
+///
+/// The serializer is synchronous, so a producer that can inflate an image's
+/// planes asynchronously does that first, lends them to [cos] with
+/// [CosDocument.withDecodedStreams] around this call, and hands the result to
+/// `serializeCommands(decodedImages:)`. [budgetScale] is
+/// [pdfCommandImageBudgetScale] for the same record.
+PdfCommandImage? decodeCommandImage(
+  CosDocument cos,
+  PdfImageRequest request, {
+  double? maxImagePixelRatio,
+  double budgetScale = 1.0,
+  PdfRect? imageDecodeRegion,
+  PdfImageDecodeCache? imageCache,
+}) =>
+    _decodeImageForCommand(cos, request, maxImagePixelRatio, budgetScale,
+        imageDecodeRegion, imageCache);
+
+/// Whether [decodeCommandImage] would read [request]'s samples: false when
+/// the image misses [imageDecodeRegion] or [imageCache] already holds the
+/// decode, so inflating its planes ahead of time would be wasted.
+bool commandImageReadsSamples(
+  CosDocument cos,
+  PdfImageRequest request, {
+  double? maxImagePixelRatio,
+  double budgetScale = 1.0,
+  PdfRect? imageDecodeRegion,
+  PdfImageDecodeCache? imageCache,
+}) {
+  if (request.decoded != null) return false;
+  if (imageDecodeRegion != null) {
+    final plan = _imageRegionPlan(
+        cos, request, imageDecodeRegion, maxImagePixelRatio, budgetScale);
+    if (plan != null) return !plan.outside;
+  }
+  if (imageCache == null) return true;
+  final target = maxImagePixelRatio == null
+      ? null
+      : _targetDecodedSize(cos, request, maxImagePixelRatio, budgetScale);
+  return !imageCache.contains(request.stream, target?.$1, target?.$2);
+}
+
+PdfCommandImage? _decodeImageForCommand(
   CosDocument document,
   PdfImageRequest request,
   double? maxImageRatio,
@@ -1020,7 +1074,7 @@ _CommandImage? _decodeImageForCommand(
     if (decoded != null) {
       final croppedRequest = _copyImageRequest(request,
           transform: regionPlan.transform, decoded: decoded);
-      return _CommandImage(croppedRequest, decoded,
+      return PdfCommandImage._(croppedRequest, decoded,
           _regionKeyStream(request, regionPlan, decoded));
     }
   }
@@ -1052,7 +1106,8 @@ _CommandImage? _decodeImageForCommand(
                 targetWidth,
                 targetHeight,
               );
-    return _CommandImage(_copyImageRequest(request, decoded: decoded), decoded);
+    return PdfCommandImage._(
+        _copyImageRequest(request, decoded: decoded), decoded);
   }
   if (maxImageRatio != null) {
     final target =
@@ -1100,7 +1155,7 @@ _CommandImage? _decodeImageForCommand(
             reusable: false);
       }
       if (scaled != null) {
-        return _CommandImage(
+        return PdfCommandImage._(
             _copyImageRequest(request, decoded: scaled), scaled);
       }
     }
@@ -1122,7 +1177,7 @@ _CommandImage? _decodeImageForCommand(
       ? decoded
       : _capImageResolution(
           decoded, request.transform, maxImageRatio, budgetScale);
-  return _CommandImage(_copyImageRequest(request, decoded: capped), capped);
+  return PdfCommandImage._(_copyImageRequest(request, decoded: capped), capped);
 }
 
 /// A luminosity mask's native-resolution pixels, retained in [cache] under
@@ -1179,8 +1234,10 @@ PdfDecodedPixels? _luminosityMaskPixels(
   return (tw, th);
 }
 
-class _CommandImage {
-  const _CommandImage(this.request, this.decoded, [this.streamForKey]);
+/// One command's image as [serializeCommands] writes it: decoded, sized and,
+/// for a region record, cropped. Made by [decodeCommandImage].
+class PdfCommandImage {
+  const PdfCommandImage._(this.request, this.decoded, [this.streamForKey]);
 
   final PdfImageRequest request;
   final PdfDecodedPixels decoded;

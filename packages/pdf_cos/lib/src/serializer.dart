@@ -7,7 +7,11 @@ import 'objects.dart';
 /// This is the building block for the document writer (full rewrites and
 /// incremental updates), which will sit on top of it.
 class CosSerializer {
-  CosSerializer(this._out, {this.preserveRealPrecision = false});
+  CosSerializer(this._out,
+      {this.preserveRealPrecision = false,
+      this.buffered = false,
+      int bufferSize = 8192})
+      : _buf = Uint8List(bufferSize);
 
   final BytesBuilder _out;
 
@@ -15,11 +19,16 @@ class CosSerializer {
   /// Ordinary authored content retains the historical six-decimal output.
   final bool preserveRealPrecision;
 
+  /// Whether output stays in the staging buffer between top-level writes. The
+  /// caller must then [flush] before it writes to or reads the sink itself.
+  final bool buffered;
+
   // Staging buffer so writing into BytesBuilder(copy: false) emits compact
   // chunks instead of millions of 1-byte Uint8List allocations, while keeping
   // CosStream.rawBytes zero-copy.
-  static const int _bufSize = 8192;
-  final Uint8List _buf = Uint8List(_bufSize);
+  // Its cost is the allocation: a caller that writes one small object per
+  // serializer should ask for a small one.
+  final Uint8List _buf;
   int _pos = 0;
   int _depth = 0;
 
@@ -52,6 +61,21 @@ class CosSerializer {
     return out.takeBytes();
   }
 
+  /// Hands everything staged so far to the sink.
+  void flush() => _flush();
+
+  /// Writes one raw byte.
+  void writeByte(int byte) {
+    _writeByte(byte);
+    if (!buffered && _depth == 0) _flush();
+  }
+
+  /// Writes [text], one byte per code unit.
+  void writeText(String text) {
+    _writeText(text);
+    if (!buffered && _depth == 0) _flush();
+  }
+
   void _flush() {
     if (_pos == 0) return;
     _out.add(_buf.sublist(0, _pos));
@@ -59,15 +83,15 @@ class CosSerializer {
   }
 
   void _writeByte(int b) {
-    if (_pos == _bufSize) _flush();
+    if (_pos == _buf.length) _flush();
     _buf[_pos++] = b;
   }
 
   void _writeText(String text) {
     final len = text.length;
-    if (_pos + len > _bufSize) {
+    if (_pos + len > _buf.length) {
       _flush();
-      if (len >= _bufSize) {
+      if (len >= _buf.length) {
         final chunk = Uint8List(len);
         for (var i = 0; i < len; i++) {
           chunk[i] = text.codeUnitAt(i);
@@ -128,7 +152,7 @@ class CosSerializer {
       }
     } finally {
       _depth--;
-      if (_depth == 0) _flush();
+      if (_depth == 0 && !buffered) _flush();
     }
   }
 
@@ -140,7 +164,7 @@ class CosSerializer {
       _writeText('\nendobj\n');
     } finally {
       _depth--;
-      if (_depth == 0) _flush();
+      if (_depth == 0 && !buffered) _flush();
     }
   }
 
@@ -232,7 +256,7 @@ class CosSerializer {
       _writeByte(0x3C);
       for (var i = 0; i < data.length; i++) {
         final b = data[i];
-        if (_pos + 2 > _bufSize) _flush();
+        if (_pos + 2 > _buf.length) _flush();
         _buf[_pos++] = hex[b >> 4];
         _buf[_pos++] = hex[b & 0x0F];
       }
@@ -242,7 +266,7 @@ class CosSerializer {
     _writeByte(0x28);
     for (var i = 0; i < data.length; i++) {
       final b = data[i];
-      if (_pos + 2 > _bufSize) _flush();
+      if (_pos + 2 > _buf.length) _flush();
       switch (b) {
         case 0x28 || 0x29 || 0x5C:
           _buf[_pos++] = 0x5C;
@@ -268,10 +292,10 @@ class CosSerializer {
     for (var i = 0; i < len; i++) {
       final c = name.codeUnitAt(i);
       if (c < 128 && plain[c] != 0) {
-        if (_pos == _bufSize) _flush();
+        if (_pos == _buf.length) _flush();
         _buf[_pos++] = c;
       } else {
-        if (_pos + 3 > _bufSize) _flush();
+        if (_pos + 3 > _buf.length) _flush();
         _buf[_pos++] = 0x23;
         _buf[_pos++] = hex[(c >> 4) & 0x0F];
         _buf[_pos++] = hex[c & 0x0F];

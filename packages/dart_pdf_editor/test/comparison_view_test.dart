@@ -2,6 +2,7 @@ import 'dart:typed_data';
 
 import 'package:dart_pdf_editor/dart_pdf_editor.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:dart_pdf_editor/src/ui_pause.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pdf_test_fixtures/pdf_test_fixtures.dart';
 
@@ -115,6 +116,50 @@ void main() {
     );
     expect(tester.widget<PdfViewer>(find.byType(PdfViewer)).tileRasterBackend,
         same(tileBackend));
+  });
+
+  testWidgets('the change list fills in behind a progress bar', (tester) async {
+    PdfUiPause.debugSlice = Duration.zero;
+    addTearDown(() => PdfUiPause.debugSlice = null);
+    final controller = PdfComparisonController(
+      before: PdfDocument.open(buildMultiPagePdf(2)),
+      after: PdfDocument.open(buildMultiPagePdf(2)),
+    );
+    addTearDown(controller.dispose);
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(body: PdfDiffNavigatorPanel(controller: controller)),
+    ));
+    final bar = find.byKey(const ValueKey('pdf-diff-progress'));
+    // an unfinished comparison must not read as "no differences"
+    expect(bar, findsOneWidget);
+    expect(find.text('No differences between the two documents'), findsNothing);
+    await tester.runAsync(controller.buildPaced);
+    await tester.pump();
+    expect(bar, findsNothing);
+    expect(
+        find.text('No differences between the two documents'), findsOneWidget);
+  });
+
+  testWidgets('overlay mode shows a picture once its page is compared',
+      (tester) async {
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: PdfComparisonView(
+          before: _textPdf('the quick brown fox'),
+          after: _textPdf('the quick red fox'),
+          initialMode: PdfComparisonMode.overlay,
+          pixelRatio: 0.5,
+        ),
+      ),
+    ));
+    final picture = find.byWidgetPredicate((w) =>
+        w is RawImage && w.image?.width == 306 && w.image?.height == 396);
+    for (var i = 0; i < 100 && picture.evaluate().isEmpty; i++) {
+      await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 5)));
+      await tester.pump();
+    }
+    expect(picture, findsOneWidget);
   });
 }
 

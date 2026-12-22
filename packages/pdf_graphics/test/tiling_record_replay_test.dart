@@ -148,6 +148,30 @@ void main() {
     expect(replayed.strokes.length, direct.strokes.length);
   });
 
+  test('a fine hatch over a large area is not dropped', () {
+    // 900pt at 8pt steps is ~12800 repeats: more than may be replayed one by
+    // one, but a device that takes the cell whole stores only the origins.
+    PdfDrawTiledCellCommand? tiledIn(String area, CosDictionary resources) {
+      final recorder = RecordingPdfDevice();
+      PdfInterpreter(cos: CosDocument.open(buildClassicPdf()), device: recorder)
+          .run(
+        ContentStreamParser.parse(
+            Uint8List.fromList('/Pattern cs /P1 scn $area re f'.codeUnits)),
+        resources,
+      );
+      return recorder.commands.whereType<PdfDrawTiledCellCommand>().firstOrNull;
+    }
+
+    expect(tiledIn('0 0 900 900', hatchResources())!.originsX.length,
+        greaterThan(12000));
+    // Still bounded.
+    expect(tiledIn('0 0 9000 9000', hatchResources()), isNull);
+    expect(
+        run('/Pattern cs /P1 scn 0 0 900 900 re f', hatchResources()).strokes,
+        isEmpty,
+        reason: 'a device that expands per tile keeps the small cap');
+  });
+
   test('repeated Type3 glyphs share one recorded cell (#535)', () {
     final doc = CosDocument.open(buildClassicPdf());
     final charProc = CosStream(

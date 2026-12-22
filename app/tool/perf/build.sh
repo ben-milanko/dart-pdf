@@ -45,4 +45,12 @@ $FLUTTER build web $MODE \
   ${WASM_ARGS[@]+"${WASM_ARGS[@]}"} \
   "$@"
 
+# The worker resolves its substitute faces as ../fonts/ from its own URL, which
+# is the asset package's layout. Here it sits at the root, so put them there.
+FONTS="$BUILD_OUTPUT/assets/packages/dart_pdf_editor_assets/assets/fonts"
+if [ -d "$FONTS" ]; then
+  rm -rf "$BUILD_OUTPUT/fonts"
+  cp -R "$FONTS" "$BUILD_OUTPUT/fonts"
+fi
+
 echo "==> Done. Harness bundle in $BUILD_OUTPUT; worker beside index.html."

@@ -52,29 +52,55 @@ class ContentStreamSerializer {
   static Uint8List serialize(Iterable<ContentOperation> operations,
       {bool preserveRealPrecision = false}) {
     final out = BytesBuilder();
-    final serializer =
-        CosSerializer(out, preserveRealPrecision: preserveRealPrecision);
+    final writer = ContentOperationWriter(out,
+        preserveRealPrecision: preserveRealPrecision);
     for (final operation in operations) {
-      _writeOperationWith(operation, out, serializer,
-          preserveRealPrecision: preserveRealPrecision);
+      writer.write(operation);
     }
+    writer.flush();
     return out.takeBytes();
   }
 
-  /// Serializes one [operation] into [out].
+  /// Serializes one [operation] into [out]. To write many, use one
+  /// [ContentOperationWriter].
   static void writeOperation(ContentOperation operation, BytesBuilder out,
-      {bool preserveRealPrecision = false}) {
-    final serializer =
-        CosSerializer(out, preserveRealPrecision: preserveRealPrecision);
-    _writeOperationWith(operation, out, serializer,
-        preserveRealPrecision: preserveRealPrecision);
-  }
+          {bool preserveRealPrecision = false}) =>
+      ContentOperationWriter(out,
+          preserveRealPrecision: preserveRealPrecision, bufferSize: 128)
+        ..write(operation)
+        ..flush();
+}
 
-  static void _writeOperationWith(
-      ContentOperation operation, BytesBuilder out, CosSerializer serializer,
-      {required bool preserveRealPrecision}) {
+/// Writes content-stream operations one after another into a [BytesBuilder],
+/// through a single staging buffer.
+///
+/// The sink is only complete after [flush].
+class ContentOperationWriter {
+  ContentOperationWriter(this._out,
+      {this.preserveRealPrecision = false, int bufferSize = 8192})
+      : _serializer = CosSerializer(_out,
+            preserveRealPrecision: preserveRealPrecision,
+            buffered: true,
+            bufferSize: bufferSize);
+
+  final BytesBuilder _out;
+  final CosSerializer _serializer;
+
+  /// See [ContentStreamSerializer.serialize].
+  final bool preserveRealPrecision;
+
+  /// Hands everything written so far to the sink.
+  void flush() => _serializer.flush();
+
+  /// Writes raw operator [text], one byte per code unit, and a line end.
+  void writeLine(String text) => _serializer
+    ..writeText(text)
+    ..writeByte(0x0A);
+
+  /// Writes [operation] on a line of its own.
+  void write(ContentOperation operation) {
     if (operation.operator == 'BI') {
-      _writeInlineImage(operation, out, serializer);
+      _writeInlineImage(operation);
       return;
     }
 
@@ -82,31 +108,25 @@ class ContentStreamSerializer {
     if (numbers != null && operation._operands == null) {
       for (var i = 0; i < numbers.length; i++) {
         final value = numbers[i];
-        final text = value is int
-            ? '$value'
-            : (preserveRealPrecision
-                ? CosSerializer.formatRealExact(value.toDouble())
-                : CosSerializer.formatReal(value.toDouble()));
-        for (var j = 0; j < text.length; j++) {
-          out.addByte(text.codeUnitAt(j));
-        }
-        out.addByte(0x20);
+        _serializer
+          ..writeText(value is int
+              ? '$value'
+              : (preserveRealPrecision
+                  ? CosSerializer.formatRealExact(value.toDouble())
+                  : CosSerializer.formatReal(value.toDouble())))
+          ..writeByte(0x20);
       }
     } else {
       for (final operand in operation.operands) {
-        serializer.writeObject(operand);
-        out.addByte(0x20);
+        _serializer
+          ..writeObject(operand)
+          ..writeByte(0x20);
       }
     }
-    final op = operation.operator;
-    for (var i = 0; i < op.length; i++) {
-      out.addByte(op.codeUnitAt(i));
-    }
-    out.addByte(0x0A);
+    writeLine(operation.operator);
   }
 
-  static void _writeInlineImage(
-      ContentOperation operation, BytesBuilder out, CosSerializer serializer) {
+  void _writeInlineImage(ContentOperation operation) {
     if (operation.operands.length < 2 ||
         operation.operands[0] is! CosDictionary ||
         operation.operands[1] is! CosString) {
@@ -114,19 +134,22 @@ class ContentStreamSerializer {
           'BI operation must contain a dictionary and raw image data');
     }
 
-    out.add(const [0x42, 0x49]); // 'BI'
+    _serializer.writeText('BI');
     final dict = operation.operands[0] as CosDictionary;
     dict.entries.forEach((key, value) {
       // the key escaped like any name: a raw delimiter or `#` in it would
       // re-parse differently
-      out.addByte(0x20);
-      serializer.writeObject(CosName(key));
-      out.addByte(0x20);
-      serializer.writeObject(value);
+      _serializer
+        ..writeByte(0x20)
+        ..writeObject(CosName(key))
+        ..writeByte(0x20)
+        ..writeObject(value);
     });
-    out.add(const [0x20, 0x49, 0x44, 0x0A]); // ' ID\n'
-    out.add((operation.operands[1] as CosString).bytes);
-    out.add(const [0x0A, 0x45, 0x49, 0x0A]); // '\nEI\n'
+    _serializer
+      ..writeText(' ID\n')
+      ..flush();
+    _out.add((operation.operands[1] as CosString).bytes);
+    _serializer.writeText('\nEI\n');
   }
 }
 
