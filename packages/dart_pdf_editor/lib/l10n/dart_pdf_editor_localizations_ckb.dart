@@ -226,7 +226,30 @@ class DartPdfEditorLocalizationsCkb extends DartPdfEditorLocalizations {
   String get colorWholeDocument => 'تەواوی بەڵگەنامە';
 
   @override
+  String get compareAdded => 'زیادکراو';
+
+  @override
   String get compareAfter => 'دواتر';
+
+  @override
+  String get compareAlignAllPages => 'بەکارهێنان لە هەموو پەڕەکاندا';
+
+  @override
+  String get compareAlignAutomatic => 'خۆکار';
+
+  @override
+  String compareAlignDetail(double scale, double distance) {
+    final intl.NumberFormat scaleNumberFormat =
+        intl.NumberFormat.decimalPatternDigits(
+            locale: localeName, decimalDigits: 1);
+    final String scaleString = scaleNumberFormat.format(scale);
+    final intl.NumberFormat distanceNumberFormat =
+        intl.NumberFormat.decimalPatternDigits(
+            locale: localeName, decimalDigits: 1);
+    final String distanceString = distanceNumberFormat.format(distance);
+
+    return 'قەبارە $scaleString%، $distanceString مم جووڵێنرا';
+  }
 
   @override
   String get compareBefore => 'پێشتر';
@@ -243,6 +266,12 @@ class DartPdfEditorLocalizationsCkb extends DartPdfEditorLocalizations {
   }
 
   @override
+  String get compareChanged => 'گۆڕاو';
+
+  @override
+  String get compareChangeList => 'لیستی گۆڕانکارییەکان';
+
+  @override
   String compareChangePosition(int current, int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
@@ -254,7 +283,24 @@ class DartPdfEditorLocalizationsCkb extends DartPdfEditorLocalizations {
   }
 
   @override
+  String get compareComparing => 'بەراوردکردن…';
+
+  @override
   String get compareEmptyLabel => '(بەتاڵ)';
+
+  @override
+  String compareFailedPage(int page) {
+    return 'نەتوانرا پەڕەی $page بەراورد بکرێت';
+  }
+
+  @override
+  String get compareLineUp => 'ڕێککردنی پەڕەکان لەسەر یەک';
+
+  @override
+  String get compareMoveLeft => 'بردنە لای چەپ';
+
+  @override
+  String get compareMoveRight => 'بردنە لای ڕاست';
 
   @override
   String get compareNextChange => 'گۆڕانکاریی داهاتوو';
@@ -270,15 +316,56 @@ class DartPdfEditorLocalizationsCkb extends DartPdfEditorLocalizations {
   String get compareOverlay => 'سەریەککەوتوو';
 
   @override
+  String comparePageAdded(int page) {
+    return 'پەڕەی $page زیادکرا';
+  }
+
+  @override
   String comparePageHeader(int page) {
     return 'پەڕەی $page';
   }
 
   @override
+  String comparePageOnlyBefore(int page) {
+    return 'پەڕەی $page تەنها لە بەڵگەنامەی «پێشتر»دا هەیە';
+  }
+
+  @override
+  String comparePageRemoved(int page) {
+    return 'پەڕەی $page لابرا';
+  }
+
+  @override
+  String comparePickNew(int number) {
+    return 'خاڵی $number لە 2: لە «دواتر»دا دەست لە هەمان گۆشە بدە';
+  }
+
+  @override
+  String comparePickOld(int number) {
+    return 'خاڵی $number لە 2: لە «پێشتر»دا دەست لە گۆشەیەکی ڕوون بدە';
+  }
+
+  @override
+  String get comparePickPoints => 'دوو خاڵ هەڵبژێرە';
+
+  @override
+  String get comparePointsTooClose =>
+      'ئەم خاڵانە زۆر لە یەکەوە نزیکن. دوو خاڵی دوور لە یەک هەڵبژێرە.';
+
+  @override
   String get comparePreviousChange => 'گۆڕانکاریی پێشوو';
 
   @override
+  String get compareRemoved => 'لابراو';
+
+  @override
   String get compareSideBySide => 'تەنیشت بە تەنیشت';
+
+  @override
+  String get compareSwap => 'ئاڵوگۆڕی پێشتر و دواتر';
+
+  @override
+  String get compareUnchanged => 'نەگۆڕاو';
 
   @override
   String get copy => 'کۆپیکردن';

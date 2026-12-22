@@ -225,7 +225,30 @@ class DartPdfEditorLocalizationsTh extends DartPdfEditorLocalizations {
   String get colorWholeDocument => 'ทั้งเอกสาร';
 
   @override
+  String get compareAdded => 'เพิ่ม';
+
+  @override
   String get compareAfter => 'หลัง';
+
+  @override
+  String get compareAlignAllPages => 'ใช้กับทุกหน้า';
+
+  @override
+  String get compareAlignAutomatic => 'อัตโนมัติ';
+
+  @override
+  String compareAlignDetail(double scale, double distance) {
+    final intl.NumberFormat scaleNumberFormat =
+        intl.NumberFormat.decimalPatternDigits(
+            locale: localeName, decimalDigits: 1);
+    final String scaleString = scaleNumberFormat.format(scale);
+    final intl.NumberFormat distanceNumberFormat =
+        intl.NumberFormat.decimalPatternDigits(
+            locale: localeName, decimalDigits: 1);
+    final String distanceString = distanceNumberFormat.format(distance);
+
+    return 'ขนาด $scaleString% เลื่อน $distanceString มม.';
+  }
 
   @override
   String get compareBefore => 'ก่อน';
@@ -242,6 +265,12 @@ class DartPdfEditorLocalizationsTh extends DartPdfEditorLocalizations {
   }
 
   @override
+  String get compareChanged => 'เปลี่ยนแปลง';
+
+  @override
+  String get compareChangeList => 'รายการการเปลี่ยนแปลง';
+
+  @override
   String compareChangePosition(int current, int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
@@ -253,7 +282,24 @@ class DartPdfEditorLocalizationsTh extends DartPdfEditorLocalizations {
   }
 
   @override
+  String get compareComparing => 'กำลังเปรียบเทียบ…';
+
+  @override
   String get compareEmptyLabel => '(ว่าง)';
+
+  @override
+  String compareFailedPage(int page) {
+    return 'เปรียบเทียบหน้า $page ไม่ได้';
+  }
+
+  @override
+  String get compareLineUp => 'จัดแผ่นให้ตรงกัน';
+
+  @override
+  String get compareMoveLeft => 'ย้ายไปทางซ้าย';
+
+  @override
+  String get compareMoveRight => 'ย้ายไปทางขวา';
 
   @override
   String get compareNextChange => 'การเปลี่ยนแปลงถัดไป';
@@ -268,15 +314,56 @@ class DartPdfEditorLocalizationsTh extends DartPdfEditorLocalizations {
   String get compareOverlay => 'ซ้อนทับ';
 
   @override
+  String comparePageAdded(int page) {
+    return 'เพิ่มหน้า $page';
+  }
+
+  @override
   String comparePageHeader(int page) {
     return 'หน้า $page';
   }
 
   @override
+  String comparePageOnlyBefore(int page) {
+    return 'หน้า $page มีเฉพาะในเอกสาร “ก่อน”';
+  }
+
+  @override
+  String comparePageRemoved(int page) {
+    return 'ลบหน้า $page ออก';
+  }
+
+  @override
+  String comparePickNew(int number) {
+    return 'จุดที่ $number จาก 2: แตะมุมเดียวกันใน “หลัง”';
+  }
+
+  @override
+  String comparePickOld(int number) {
+    return 'จุดที่ $number จาก 2: แตะมุมที่เห็นชัดใน “ก่อน”';
+  }
+
+  @override
+  String get comparePickPoints => 'เลือกสองจุด';
+
+  @override
+  String get comparePointsTooClose =>
+      'จุดเหล่านี้อยู่ใกล้กันเกินไป เลือกสองจุดที่อยู่ห่างกัน';
+
+  @override
   String get comparePreviousChange => 'การเปลี่ยนแปลงก่อนหน้า';
 
   @override
+  String get compareRemoved => 'ลบออก';
+
+  @override
   String get compareSideBySide => 'เทียบเคียงกัน';
+
+  @override
+  String get compareSwap => 'สลับก่อนและหลัง';
+
+  @override
+  String get compareUnchanged => 'ไม่เปลี่ยนแปลง';
 
   @override
   String get copy => 'คัดลอก';

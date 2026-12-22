@@ -280,9 +280,41 @@
   "@colorWholeDocument": {
     "description": "Radio option to apply color processing to every page in the document."
   },
+  "compareAdded": "Added",
+  "@compareAdded": {
+    "description": "Legend and list label for work that is only in the newer document of a comparison."
+  },
   "compareAfter": "After",
   "@compareAfter": {
     "description": "Label over the pane showing the revised document in the comparison view."
+  },
+  "compareAlignAllPages": "Use on all pages",
+  "@compareAlignAllPages": {
+    "description": "Toggle in the comparison line-up bar: applies the chosen position to every page."
+  },
+  "compareAlignAutomatic": "Automatic",
+  "@compareAlignAutomatic": {
+    "description": "Button in the comparison line-up bar: works out from the drawings how the two sheets line up."
+  },
+  "compareAlignDetail": "Size {scale}%, moved {distance} mm",
+  "@compareAlignDetail": {
+    "description": "Status in the comparison line-up bar: the size the old sheet is drawn at, in percent, and how far it is moved, in millimetres.",
+    "placeholders": {
+      "scale": {
+        "type": "double",
+        "format": "decimalPatternDigits",
+        "optionalParameters": {
+          "decimalDigits": 1
+        }
+      },
+      "distance": {
+        "type": "double",
+        "format": "decimalPatternDigits",
+        "optionalParameters": {
+          "decimalDigits": 1
+        }
+      }
+    }
   },
   "compareBefore": "Before",
   "@compareBefore": {
@@ -297,6 +329,14 @@
       }
     }
   },
+  "compareChanged": "Changed",
+  "@compareChanged": {
+    "description": "Legend and list label for work that differs between the two documents of a comparison."
+  },
+  "compareChangeList": "List of changes",
+  "@compareChangeList": {
+    "description": "Tooltip on the button that shows or hides the list of changes in the comparison view."
+  },
   "compareChangePosition": "{current} / {count, plural, =1{1 change} other{{count} changes}}",
   "@compareChangePosition": {
     "description": "Comparison toolbar counter showing the current change position out of the total.",
@@ -309,9 +349,34 @@
       }
     }
   },
+  "compareComparing": "Comparing…",
+  "@compareComparing": {
+    "description": "Shown in the comparison view while pages are still being compared."
+  },
   "compareEmptyLabel": "(empty)",
   "@compareEmptyLabel": {
     "description": "Placeholder label for a change entry whose text is empty in the diff navigator."
+  },
+  "compareFailedPage": "Page {page} could not be compared",
+  "@compareFailedPage": {
+    "description": "Shown in the comparison list for a page that could not be compared.",
+    "placeholders": {
+      "page": {
+        "type": "int"
+      }
+    }
+  },
+  "compareLineUp": "Line up sheets",
+  "@compareLineUp": {
+    "description": "Button that opens the controls for laying the old sheet exactly over the new one."
+  },
+  "compareMoveLeft": "Move left",
+  "@compareMoveLeft": {
+    "description": "Tooltip on the button that moves the old sheet a little to the left."
+  },
+  "compareMoveRight": "Move right",
+  "@compareMoveRight": {
+    "description": "Tooltip on the button that moves the old sheet a little to the right."
   },
   "compareNextChange": "Next change",
   "@compareNextChange": {
@@ -329,6 +394,15 @@
   "@compareOverlay": {
     "description": "Segmented button label for the overlay comparison mode."
   },
+  "comparePageAdded": "Page {page} added",
+  "@comparePageAdded": {
+    "description": "Comparison list entry for a page that is only in the newer document.",
+    "placeholders": {
+      "page": {
+        "type": "int"
+      }
+    }
+  },
   "comparePageHeader": "Page {page}",
   "@comparePageHeader": {
     "description": "Page group header in the diff navigator list (1-based page number).",
@@ -338,13 +412,69 @@
       }
     }
   },
+  "comparePageOnlyBefore": "Page {page} is only in the Before document",
+  "@comparePageOnlyBefore": {
+    "description": "Notice in the overlay comparison when the current change is a page the newer document does not have. \"Before\" is the label of the older document.",
+    "placeholders": {
+      "page": {
+        "type": "int"
+      }
+    }
+  },
+  "comparePageRemoved": "Page {page} removed",
+  "@comparePageRemoved": {
+    "description": "Comparison list entry for a page that is only in the older document.",
+    "placeholders": {
+      "page": {
+        "type": "int"
+      }
+    }
+  },
+  "comparePickNew": "Point {number} of 2: tap the same corner in After",
+  "@comparePickNew": {
+    "description": "Prompt while lining sheets up: pick, in the pane labelled After, the point just picked in the Before pane. {number} is 1 or 2.",
+    "placeholders": {
+      "number": {
+        "type": "int"
+      }
+    }
+  },
+  "comparePickOld": "Point {number} of 2: tap a clear corner in Before",
+  "@comparePickOld": {
+    "description": "Prompt while lining sheets up: pick a clear corner in the pane labelled Before. {number} is 1 or 2.",
+    "placeholders": {
+      "number": {
+        "type": "int"
+      }
+    }
+  },
+  "comparePickPoints": "Pick two points",
+  "@comparePickPoints": {
+    "description": "Button in the comparison line-up bar: line the sheets up by picking the same two points on both."
+  },
+  "comparePointsTooClose": "Those points are too close together. Pick two that are far apart.",
+  "@comparePointsTooClose": {
+    "description": "Shown when the two points picked for lining sheets up are too close together to use."
+  },
   "comparePreviousChange": "Previous change",
   "@comparePreviousChange": {
     "description": "Tooltip on the button that steps to the previous change in the comparison view."
   },
+  "compareRemoved": "Removed",
+  "@compareRemoved": {
+    "description": "Legend and list label for work that is only in the older document of a comparison."
+  },
   "compareSideBySide": "Side by side",
   "@compareSideBySide": {
     "description": "Segmented button label for the side-by-side comparison mode."
+  },
+  "compareSwap": "Swap before and after",
+  "@compareSwap": {
+    "description": "Button that swaps which of the two compared documents is the older one."
+  },
+  "compareUnchanged": "Unchanged",
+  "@compareUnchanged": {
+    "description": "Legend label for work that is the same in both compared documents."
   },
   "copy": "Copy",
   "@copy": {

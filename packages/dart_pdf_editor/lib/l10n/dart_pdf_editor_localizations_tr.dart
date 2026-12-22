@@ -225,7 +225,30 @@ class DartPdfEditorLocalizationsTr extends DartPdfEditorLocalizations {
   String get colorWholeDocument => 'Tüm belge';
 
   @override
+  String get compareAdded => 'Eklendi';
+
+  @override
   String get compareAfter => 'Sonra';
+
+  @override
+  String get compareAlignAllPages => 'Tüm sayfalarda kullan';
+
+  @override
+  String get compareAlignAutomatic => 'Otomatik';
+
+  @override
+  String compareAlignDetail(double scale, double distance) {
+    final intl.NumberFormat scaleNumberFormat =
+        intl.NumberFormat.decimalPatternDigits(
+            locale: localeName, decimalDigits: 1);
+    final String scaleString = scaleNumberFormat.format(scale);
+    final intl.NumberFormat distanceNumberFormat =
+        intl.NumberFormat.decimalPatternDigits(
+            locale: localeName, decimalDigits: 1);
+    final String distanceString = distanceNumberFormat.format(distance);
+
+    return 'Boyut %$scaleString, $distanceString mm kaydırıldı';
+  }
 
   @override
   String get compareBefore => 'Önce';
@@ -242,6 +265,12 @@ class DartPdfEditorLocalizationsTr extends DartPdfEditorLocalizations {
   }
 
   @override
+  String get compareChanged => 'Değişti';
+
+  @override
+  String get compareChangeList => 'Değişiklik listesi';
+
+  @override
   String compareChangePosition(int current, int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
@@ -253,7 +282,24 @@ class DartPdfEditorLocalizationsTr extends DartPdfEditorLocalizations {
   }
 
   @override
+  String get compareComparing => 'Karşılaştırılıyor…';
+
+  @override
   String get compareEmptyLabel => '(boş)';
+
+  @override
+  String compareFailedPage(int page) {
+    return 'Sayfa $page karşılaştırılamadı';
+  }
+
+  @override
+  String get compareLineUp => 'Paftaları hizala';
+
+  @override
+  String get compareMoveLeft => 'Sola taşı';
+
+  @override
+  String get compareMoveRight => 'Sağa taşı';
 
   @override
   String get compareNextChange => 'Sonraki değişiklik';
@@ -268,15 +314,56 @@ class DartPdfEditorLocalizationsTr extends DartPdfEditorLocalizations {
   String get compareOverlay => 'Bindirme';
 
   @override
+  String comparePageAdded(int page) {
+    return 'Sayfa $page eklendi';
+  }
+
+  @override
   String comparePageHeader(int page) {
     return 'Sayfa $page';
   }
 
   @override
+  String comparePageOnlyBefore(int page) {
+    return 'Sayfa $page yalnızca “Önce” belgesinde var';
+  }
+
+  @override
+  String comparePageRemoved(int page) {
+    return 'Sayfa $page kaldırıldı';
+  }
+
+  @override
+  String comparePickNew(int number) {
+    return 'Nokta $number/2: “Sonra” bölmesinde aynı köşeye dokunun';
+  }
+
+  @override
+  String comparePickOld(int number) {
+    return 'Nokta $number/2: “Önce” bölmesinde belirgin bir köşeye dokunun';
+  }
+
+  @override
+  String get comparePickPoints => 'İki nokta seç';
+
+  @override
+  String get comparePointsTooClose =>
+      'Bu noktalar birbirine çok yakın. Birbirinden uzak iki nokta seçin.';
+
+  @override
   String get comparePreviousChange => 'Önceki değişiklik';
 
   @override
+  String get compareRemoved => 'Kaldırıldı';
+
+  @override
   String get compareSideBySide => 'Yan yana';
+
+  @override
+  String get compareSwap => 'Önce ve sonrayı değiştir';
+
+  @override
+  String get compareUnchanged => 'Değişmedi';
 
   @override
   String get copy => 'Kopyala';

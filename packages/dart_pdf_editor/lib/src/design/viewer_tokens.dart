@@ -45,8 +45,9 @@ abstract final class PdfViewerDefaults {
   /// Selection handle diameter at 100% zoom.
   static const handleSize = 8.0;
 
-  /// Comparison diff accents.
-  static const diffInserted = Color(0xFF2E7D32);
+  /// Comparison diff accents. Blue against red rather than green against red:
+  /// the two stay apart for readers who do not see red and green.
+  static const diffInserted = Color(0xFF1565C0);
   static const diffDeleted = Color(0xFFE53935);
   static const diffReplaced = Color(0xFFF57C00);
 }

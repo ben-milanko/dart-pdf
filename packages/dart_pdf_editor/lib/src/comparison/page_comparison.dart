@@ -2,15 +2,17 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
-import 'package:flutter/foundation.dart' show visibleForTesting;
+import 'package:flutter/foundation.dart' show immutable, visibleForTesting;
 import 'package:flutter/painting.dart';
 import 'package:pdf_document/pdf_document.dart';
 import 'package:pdf_graphics/pdf_graphics.dart'
     show PdfCancellationToken, PdfCancelledException;
 
+import '../design/viewer_tokens.dart';
 import '../page_geometry.dart';
 import '../renderer.dart';
 import '../ui_pause.dart';
+import 'page_alignment.dart';
 
 /// How a diff map colors its pixels.
 enum PdfDiffStyle {
@@ -24,9 +26,94 @@ enum PdfDiffStyle {
 
   /// Before/after semantics for document comparison: content only in the
   /// "before" page is red (removed), content only in the "after" page is
-  /// green (added), content that changed in place is amber, and unchanged
+  /// blue (added), content that changed in place is amber, and unchanged
   /// content is dimmed toward white so the changes stand out.
   beforeAfter,
+
+  /// Not colours but one channel per kind of change, for painting through
+  /// [PdfDiffLayers.colorFilter]: which kinds show, and in which colours, can
+  /// then change without comparing the pages again.
+  layers,
+}
+
+/// What became of a pixel, as [PdfPixelDiff.kindAt] reports it.
+enum PdfPixelChange {
+  /// The same on both pages.
+  none,
+
+  /// Drawn only on the after page.
+  inserted,
+
+  /// Drawn only on the before page.
+  deleted,
+
+  /// Drawn on both, in different colours.
+  replaced,
+}
+
+/// Which kinds of work a [PdfDiffStyle.layers] picture shows, and how.
+@immutable
+class PdfDiffLayers {
+  const PdfDiffLayers({
+    required this.inserted,
+    required this.deleted,
+    required this.replaced,
+    this.showInserted = true,
+    this.showDeleted = true,
+    this.showReplaced = true,
+    this.showUnchanged = true,
+  });
+
+  final Color inserted;
+  final Color deleted;
+  final Color replaced;
+  final bool showInserted;
+  final bool showDeleted;
+  final bool showReplaced;
+
+  /// Unchanged work shows in light grey. Off, only the changes are left.
+  final bool showUnchanged;
+
+  /// How dark unchanged black work is drawn, 0 (black) to 255 (paper).
+  static const int unchangedGrey = 176;
+
+  /// Paints a [PdfDiffStyle.layers] picture on white paper.
+  ColorFilter get colorFilter {
+    List<double> row(double Function(Color) channel) {
+      double toward(bool show, Color color) => show ? channel(color) - 1 : 0;
+      // paper is opaque, unchanged work is stored as down to half see-through
+      final fade = showUnchanged ? 2 * (255 - unchangedGrey) / 255 : 0.0;
+      return [
+        toward(showInserted, inserted),
+        toward(showDeleted, deleted),
+        toward(showReplaced, replaced),
+        fade,
+        255 - fade * 255,
+      ];
+    }
+
+    return ColorFilter.matrix([
+      ...row((c) => c.r),
+      ...row((c) => c.g),
+      ...row((c) => c.b),
+      0, 0, 0, 0, 255, //
+    ]);
+  }
+
+  @override
+  bool operator ==(Object other) =>
+      other is PdfDiffLayers &&
+      other.inserted == inserted &&
+      other.deleted == deleted &&
+      other.replaced == replaced &&
+      other.showInserted == showInserted &&
+      other.showDeleted == showDeleted &&
+      other.showReplaced == showReplaced &&
+      other.showUnchanged == showUnchanged;
+
+  @override
+  int get hashCode => Object.hash(inserted, deleted, replaced, showInserted,
+      showDeleted, showReplaced, showUnchanged);
 }
 
 /// Default per-channel difference treated as identical, matching the
@@ -42,6 +129,7 @@ class PdfPixelDiff {
     required this.totalPixels,
     required Uint8List diffMap,
     required Uint8List changedMask,
+    this.style = PdfDiffStyle.beforeAfter,
   })  : _diffMap = diffMap,
         _changedMask = changedMask;
 
@@ -53,8 +141,14 @@ class PdfPixelDiff {
   /// RGBA pixels of the colored diff (see [PdfDiffStyle]); 4 bytes/pixel.
   final Uint8List _diffMap;
 
-  /// One byte per pixel: 1 where the pixel differs, 0 elsewhere.
+  /// One [PdfPixelChange] index per pixel: 0 where nothing differs.
   final Uint8List _changedMask;
+
+  /// The [PdfPixelChange] index of every pixel, row by row.
+  Uint8List get changes => _changedMask;
+
+  PdfPixelChange kindAt(int x, int y) =>
+      PdfPixelChange.values[_changedMask[y * width + x]];
 
   double get differenceFraction =>
       totalPixels == 0 ? 0 : differingPixels / totalPixels;
@@ -66,8 +160,35 @@ class PdfPixelDiff {
   @visibleForTesting
   Uint8List get debugDiffMap => _diffMap;
 
-  /// Decodes the colored diff into an image. The caller disposes it.
-  Future<ui.Image> toImage() => _imageFromRgba(_diffMap, width, height);
+  /// How the diff map is coloured.
+  final PdfDiffStyle style;
+
+  /// Decodes the colored diff into an image. The caller disposes it. A
+  /// [PdfDiffStyle.layers] diff comes out in the [PdfDiffStyle.beforeAfter]
+  /// colours; [toLayerImage] is the picture to paint with a colour filter.
+  Future<ui.Image> toImage() {
+    if (style != PdfDiffStyle.layers) {
+      return _imageFromRgba(_diffMap, width, height);
+    }
+    final colors = Uint32List(width * height);
+    for (var p = 0; p < colors.length; p++) {
+      final kind = _changedMask[p];
+      if (kind != 0) {
+        colors[p] = _PixelComparer._colors[kind];
+      } else {
+        final v = 204 + ((2 * _diffMap[p * 4 + 3] - 255).clamp(0, 255) ~/ 5);
+        colors[p] = _PixelComparer._word(v, v, v);
+      }
+    }
+    return _imageFromRgba(Uint8List.sublistView(colors), width, height);
+  }
+
+  /// The [PdfDiffStyle.layers] picture, to be painted through
+  /// [PdfDiffLayers.colorFilter]. The caller disposes it.
+  Future<ui.Image> toLayerImage() {
+    assert(style == PdfDiffStyle.layers);
+    return _imageFromRgba(_diffMap, width, height);
+  }
 
   /// Bounding boxes (raster-pixel coordinates) of clusters of changed
   /// pixels, top-to-bottom - the navigation stops a diff viewer steps
@@ -88,6 +209,11 @@ class PdfPageComparison {
   ///
   /// A pixel differs when the largest absolute per-channel difference over
   /// R, G, B exceeds [channelTolerance].
+  ///
+  /// With an [edgeTolerance] of one, a pixel also counts as unchanged when the
+  /// other page draws the same thing up to a pixel away. A line that landed a
+  /// fraction of a pixel over is smoothed differently, and without this both
+  /// of its edges read as changes. A flat fill is still compared exactly.
   static PdfPixelDiff comparePixels(
     Uint8List before,
     Uint8List after, {
@@ -95,10 +221,12 @@ class PdfPageComparison {
     required int height,
     int channelTolerance = kPdfDiffChannelTolerance,
     PdfDiffStyle style = PdfDiffStyle.beforeAfter,
+    int edgeTolerance = 0,
   }) {
     assert(before.length == after.length);
-    final comparer = _PixelComparer(width, height, channelTolerance, style)
-      ..add(before, after);
+    final comparer =
+        _PixelComparer(width, height, channelTolerance, style, edgeTolerance)
+          ..add(before, after, height);
     return comparer.finish();
   }
 
@@ -132,6 +260,12 @@ class PdfPageComparison {
   /// The pages are rasterized and compared a band at a time, with pauses for
   /// frames and input: a drawing sheet at the default ratio is 9 million
   /// pixels a side. Throws [PdfCancelledException] once [cancellation] fires.
+  ///
+  /// The before page is laid over the after page by [alignment], or, with
+  /// [autoAlign], by what [PdfAlignmentEstimator] makes of the two drawings.
+  /// [edgeTolerance] is described at [comparePixels]. A page that would come
+  /// to more than [maxPixels] is compared at a lower ratio, which the result
+  /// carries.
   static Future<PdfPageDiff> comparePages(
     PdfPage? before,
     PdfPage? after, {
@@ -140,28 +274,61 @@ class PdfPageComparison {
     PdfDiffStyle style = PdfDiffStyle.beforeAfter,
     Color pageColor = const Color(0xFFFFFFFF),
     PdfCancellationToken? cancellation,
+    PdfPageAlignment alignment = PdfPageAlignment.identity,
+    bool autoAlign = false,
+    int edgeTolerance = 0,
+    int maxPixels = 24 << 20,
   }) async {
+    assert(edgeTolerance == 0 || edgeTolerance == 1);
     final token = cancellation ?? PdfCancellationToken();
     final pause = PdfUiPause();
     _PageSide? a, b;
     try {
+      var widest = 1.0, tallest = 1.0;
+      for (final page in [before, after]) {
+        if (page == null) continue;
+        final size = PdfPageRenderer.pageSize(page);
+        widest = math.max(widest, size.width);
+        tallest = math.max(tallest, size.height);
+      }
+      pixelRatio =
+          math.min(pixelRatio, math.sqrt(maxPixels / (widest * tallest)));
       // An inserted or removed page compares against a blank of the other's
       // size, so the whole page reads as added/removed.
       a = await _PageSide.of(before, pixelRatio, pageColor, token);
       b = await _PageSide.of(after, pixelRatio, pageColor, token);
+      var match = double.nan;
+      if (before != null && after != null) {
+        if (autoAlign) {
+          final ratio = math.min(pixelRatio,
+              PdfAlignmentEstimator.mapSide / math.max(widest, tallest));
+          final estimate = await PdfAlignmentEstimator(
+                  await a.inkMap(ratio), await b.inkMap(ratio),
+                  cancellation: token)
+              .estimate();
+          alignment = estimate.alignment;
+          match = estimate.match;
+        }
+        a.place(alignment);
+      } else {
+        alignment = PdfPageAlignment.identity;
+      }
       final width = math.max(math.max(a.width, b.width), 1);
       final height = math.max(math.max(a.height, b.height), 1);
-      final comparer = _PixelComparer(width, height, channelTolerance, style);
+      final comparer =
+          _PixelComparer(width, height, channelTolerance, style, edgeTolerance);
       final bandHeight = math.max(1, _bandPixels ~/ width);
       for (var top = 0; top < height; top += bandHeight) {
         final rows = math.min(bandHeight, height - top);
         await pause();
-        final beforeBand = await a.band(top, width, rows);
+        // the pixels around a row take part in its comparison
+        final from = top - edgeTolerance, across = rows + 2 * edgeTolerance;
+        final beforeBand = await a.band(from, width, across);
         await pause();
-        final afterBand = await b.band(top, width, rows);
+        final afterBand = await b.band(from, width, across);
         if (token.cancelled) throw const PdfCancelledException();
         await pause();
-        comparer.add(beforeBand, afterBand);
+        comparer.add(beforeBand, afterBand, rows, margin: edgeTolerance);
       }
       final pixels = comparer.finish();
       await pause();
@@ -169,9 +336,16 @@ class PdfPageComparison {
       return PdfPageDiff(
         pixels: pixels,
         pixelRatio: pixelRatio,
+        alignment: alignment,
+        match: match,
         regionsBefore: before == null
             ? const []
-            : _toPageRects(regionsPixels, before, pixelRatio),
+            : _toPageRects(
+                alignment.isIdentity
+                    ? regionsPixels
+                    : _moveBack(regionsPixels, alignment, pixelRatio),
+                before,
+                pixelRatio),
         regionsAfter: after == null
             ? const []
             : _toPageRects(regionsPixels, after, pixelRatio),
@@ -180,6 +354,32 @@ class PdfPageComparison {
       a?.picture?.dispose();
       b?.picture?.dispose();
     }
+  }
+}
+
+/// Works out how [before] lies on [after] from the two drawings, or, given
+/// [from], fine-tunes an alignment picked by hand.
+Future<PdfPageAlignment> estimatePageAlignment(PdfPage before, PdfPage after,
+    {PdfPageAlignment? from, PdfCancellationToken? cancellation}) async {
+  final token = cancellation ?? PdfCancellationToken();
+  final sizes = [
+    PdfPageRenderer.pageSize(before),
+    PdfPageRenderer.pageSize(after)
+  ];
+  final longest = sizes.map((s) => s.longestSide).fold<double>(1, math.max);
+  final ratio = math.min(1.5, PdfAlignmentEstimator.mapSide / longest);
+  _PageSide? a, b;
+  try {
+    a = await _PageSide.of(before, ratio, const Color(0xFFFFFFFF), token);
+    b = await _PageSide.of(after, ratio, const Color(0xFFFFFFFF), token);
+    final estimate = await PdfAlignmentEstimator(
+            await a.inkMap(ratio), await b.inkMap(ratio),
+            cancellation: token)
+        .estimate(from: from);
+    return estimate.alignment;
+  } finally {
+    a?.picture?.dispose();
+    b?.picture?.dispose();
   }
 }
 
@@ -208,10 +408,31 @@ class _PageSide {
   }
 
   final ui.Picture? picture;
-  final int width;
-  final int height;
+
+  /// How far the page reaches on the shared canvas, in pixels.
+  int width;
+  int height;
+  PdfPageAlignment _alignment = PdfPageAlignment.identity;
   final double ratio;
   final Color color;
+
+  /// Lays the page on the shared canvas by [alignment].
+  void place(PdfPageAlignment alignment) {
+    if (alignment.isIdentity) return;
+    _alignment = alignment;
+    final box =
+        alignment.applyRect(Offset.zero & Size(width / ratio, height / ratio));
+    width = (box.right * ratio).ceil().clamp(1, 1 << 14);
+    height = (box.bottom * ratio).ceil().clamp(1, 1 << 14);
+  }
+
+  /// How dark the page is, at [at] pixels per point.
+  Future<PdfInkMap> inkMap(double at) async {
+    final w = math.max(1, (width / ratio * at).round());
+    final h = math.max(1, (height / ratio * at).round());
+    final small = _PageSide(picture, w, h, at, color);
+    return PdfInkMap.fromRgba(await small.band(0, w, h), w, h, at);
+  }
 
   /// RGBA pixels of [rows] rows from [top], [across] pixels wide. What the
   /// page does not reach is [color].
@@ -226,6 +447,7 @@ class _PageSide {
       ..clipRect(Rect.fromLTWH(0, 0, width.toDouble(), (height - top) * 1.0))
       ..translate(0, -top.toDouble())
       ..scale(ratio)
+      ..transform(_alignment.toMatrix())
       ..drawPicture(picture);
     final recorded = recorder.endRecording();
     final ui.Image image;
@@ -252,7 +474,8 @@ class _PageSide {
 
 /// Builds a [PdfPixelDiff] from consecutive bands of two rasters.
 class _PixelComparer {
-  _PixelComparer(this.width, this.height, this.tolerance, this.style)
+  _PixelComparer(this.width, this.height, this.tolerance, this.style,
+      [this.edge = 0])
       : _diffMap = Uint8List(width * height * 4),
         _changed = Uint8List(width * height);
 
@@ -260,17 +483,23 @@ class _PixelComparer {
   final int height;
   final int tolerance;
   final PdfDiffStyle style;
+
+  /// Pixels a line may sit over and still be the same line, 0 or 1.
+  final int edge;
   final Uint8List _diffMap;
   final Uint8List _changed;
   int _next = 0;
   int _differing = 0;
 
   // Diff colours as RGBA words in memory order.
-  static final int _removed = _word(0xE5, 0x39, 0x35);
-  static final int _added = _word(0x2E, 0x7D, 0x32);
-  static final int _edited = _word(0xF5, 0x7C, 0x00);
+  static final int _removed = _ofColor(PdfViewerDefaults.diffDeleted);
+  static final int _added = _ofColor(PdfViewerDefaults.diffInserted);
+  static final int _edited = _ofColor(PdfViewerDefaults.diffReplaced);
   static final int _red = _word(255, 0, 0);
   static final int _white = _word(255, 255, 255);
+
+  static int _ofColor(Color c) =>
+      _word((c.r * 255).round(), (c.g * 255).round(), (c.b * 255).round());
 
   static int _word(int r, int g, int b) =>
       Uint32List.sublistView(Uint8List.fromList([r, g, b, 255]))[0];
@@ -282,36 +511,68 @@ class _PixelComparer {
   static Uint32List _words(Uint8List bytes) => Uint32List.sublistView(
       bytes.offsetInBytes & 3 == 0 ? bytes : Uint8List.fromList(bytes));
 
-  void add(Uint8List before, Uint8List after) {
+  // Layer words: one channel per kind of change (see [PdfDiffStyle.layers]).
+  static final List<int> _layers = [
+    _white,
+    _word(255, 0, 0),
+    _word(0, 255, 0),
+    _word(0, 0, 255),
+  ];
+  static final int _layerPaper = _word(0, 0, 0);
+  static final List<int> _colors = [_white, _added, _removed, _edited];
+
+  static const int _inserted = 1, _deleted = 2, _replaced = 3;
+
+  /// Darkness below which a pixel is as good as paper.
+  static const int _faint = 24;
+
+  /// Compares the next [rows] rows. The buffers carry [margin] more rows on
+  /// either side, for the pixels around the first and last.
+  void add(Uint8List before, Uint8List after, int rows, {int margin = 0}) {
     final a = _words(before), b = _words(after);
     final out = Uint32List.sublistView(_diffMap);
-    final count = math.min(a.length, out.length - _next);
-    final white = _white;
-    for (var k = 0, p = _next; k < count; k++, p++) {
+    final skip = margin * width;
+    final count = math.min(rows * width, out.length - _next);
+    final layered = style == PdfDiffStyle.layers;
+    final white = _white, paper = layered ? _layerPaper : white;
+    for (var k = skip, p = _next; k < skip + count; k++, p++) {
       final wa = a[k], wb = b[k];
       // most of a drawing is paper on both sides
       if (wa == white && wb == white) {
-        out[p] = white;
+        out[p] = paper;
         continue;
       }
       final i = k * 4;
-      if (wa != wb &&
+      if (edge > 0) {
+        final kind = wa == wb ? 0 : _kindNear(before, after, k);
+        if (kind != 0) {
+          _differing++;
+          _changed[p] = kind;
+          out[p] = layered
+              ? _layers[kind]
+              : style == PdfDiffStyle.beforeAfter
+                  ? _colors[kind]
+                  : _red;
+          continue;
+        }
+      } else if (wa != wb &&
           (_far(before[i], after[i]) ||
               _far(before[i + 1], after[i + 1]) ||
               _far(before[i + 2], after[i + 2]))) {
         _differing++;
-        _changed[p] = 1;
-        if (style != PdfDiffStyle.beforeAfter) {
-          out[p] = _red;
-          continue;
-        }
         final beforeInk = _isInk(before, i);
         final afterInk = _isInk(after, i);
-        out[p] = beforeInk == afterInk
-            ? _edited
+        final kind = beforeInk == afterInk
+            ? _replaced
             : beforeInk
-                ? _removed
-                : _added;
+                ? _deleted
+                : _inserted;
+        _changed[p] = kind;
+        out[p] = layered
+            ? _layers[kind]
+            : style == PdfDiffStyle.beforeAfter
+                ? _colors[kind]
+                : _red;
         continue;
       }
       final o = p * 4;
@@ -328,10 +589,69 @@ class _PixelComparer {
           _diffMap[o + 1] = _dim[after[i + 1]];
           _diffMap[o + 2] = _dim[after[i + 2]];
           _diffMap[o + 3] = 255;
+        case PdfDiffStyle.layers:
+          final dark = 255 -
+              (after[i] * 54 + after[i + 1] * 183 + after[i + 2] * 19 >> 8);
+          _diffMap[o + 3] = 255 - (dark >> 1);
       }
     }
     _next += count;
   }
+
+  /// What became of pixel [k], judged against the three by three pixels
+  /// around it on the other page.
+  int _kindNear(Uint8List a, Uint8List b, int k) {
+    final x = k % width;
+    final left = x > 0 ? -4 : 0, right = x + 1 < width ? 4 : 0;
+    final stride = width * 4;
+    final i = k * 4;
+    var gone = false, came = false;
+    var flat = true;
+    var apart = 0;
+    // darkest anything gets on each side, and here
+    var beforeAny = 0, afterAny = 0, beforeHere = 0, afterHere = 0;
+    for (var c = 0; c < 3; c++) {
+      var beforeLow = 255, beforeHigh = 0, afterLow = 255, afterHigh = 0;
+      for (var row = i + c - stride; row <= i + c + stride; row += stride) {
+        if (row < 0 || row >= a.length) continue;
+        for (var q = row + left; q <= row + right; q += 4) {
+          final va = a[q], vb = b[q];
+          if (va < beforeLow) beforeLow = va;
+          if (va > beforeHigh) beforeHigh = va;
+          if (vb < afterLow) afterLow = vb;
+          if (vb > afterHigh) afterHigh = vb;
+        }
+      }
+      final here = 255 - a[i + c], there = 255 - b[i + c];
+      final beforeInk = 255 - beforeLow, afterInk = 255 - afterLow;
+      if (here > beforeHere) beforeHere = here;
+      if (there > afterHere) afterHere = there;
+      if (beforeInk > beforeAny) beforeAny = beforeInk;
+      if (afterInk > afterAny) afterAny = afterInk;
+      if (here > _faint && !_shows(afterInk, here)) gone = true;
+      if (there > _faint && !_shows(beforeInk, there)) came = true;
+      if (beforeHigh - beforeLow > 16 || afterHigh - afterLow > 16) {
+        flat = false;
+      }
+      final d = here > there ? here - there : there - here;
+      if (d > apart) apart = d;
+    }
+    if (gone && came) return _replaced;
+    if (gone) return _shows(afterAny, beforeHere) ? _replaced : _deleted;
+    if (came) return _shows(beforeAny, afterHere) ? _replaced : _inserted;
+    if (flat && apart > math.max(tolerance, 16)) {
+      return beforeHere < 8
+          ? _inserted
+          : afterHere < 8
+              ? _deleted
+              : _replaced;
+    }
+    return 0;
+  }
+
+  /// Whether [nearby] ink can be the same line as [ink]: a thin line split
+  /// over two pixels is half as dark in each.
+  static bool _shows(int nearby, int ink) => nearby * 20 >= ink * 7 - 80;
 
   bool _far(int a, int b) => a - b > tolerance || b - a > tolerance;
 
@@ -342,6 +662,7 @@ class _PixelComparer {
         totalPixels: width * height,
         diffMap: _diffMap,
         changedMask: _changed,
+        style: style,
       );
 }
 
@@ -353,10 +674,19 @@ class PdfPageDiff {
     required this.pixelRatio,
     required this.regionsBefore,
     required this.regionsAfter,
+    this.alignment = PdfPageAlignment.identity,
+    this.match = double.nan,
   });
 
   final PdfPixelDiff pixels;
   final double pixelRatio;
+
+  /// How the before page was laid over the after page.
+  final PdfPageAlignment alignment;
+
+  /// How well the drawings coincide under [alignment], 0 to 1. NaN when they
+  /// were not measured.
+  final double match;
 
   /// Changed regions on the before page, PDF page space.
   final List<PdfRect> regionsBefore;
@@ -408,6 +738,17 @@ Future<ui.Image> _imageFromRgba(Uint8List rgba, int width, int height) async {
       width: width, height: height, pixelFormat: ui.PixelFormat.rgba8888);
   final codec = await descriptor.instantiateCodec();
   return (await codec.getNextFrame()).image;
+}
+
+/// [rects] on the shared canvas, as pixels of the before page.
+List<Rect> _moveBack(
+    List<Rect> rects, PdfPageAlignment alignment, double ratio) {
+  final back = alignment.inverse;
+  Rect scaled(Rect r, double by) =>
+      Rect.fromPoints(r.topLeft * by, r.bottomRight * by);
+  return [
+    for (final r in rects) scaled(back.applyRect(scaled(r, 1 / ratio)), ratio)
+  ];
 }
 
 List<PdfRect> _toPageRects(List<Rect> pixelRects, PdfPage page, double ratio) {

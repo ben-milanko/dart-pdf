@@ -12,6 +12,7 @@ export 'src/ocr_accuracy.dart';
 export 'src/ocr_drawing_sheet.dart';
 export 'src/pkix_ltv.dart';
 export 'src/raster_underlay_sheet.dart';
+export 'src/revised_drawing.dart';
 export 'src/rtl_text.dart';
 export 'src/signer_identity.dart';
 export 'src/tab_order_form.dart';

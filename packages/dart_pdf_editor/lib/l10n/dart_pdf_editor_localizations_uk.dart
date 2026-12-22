@@ -227,7 +227,30 @@ class DartPdfEditorLocalizationsUk extends DartPdfEditorLocalizations {
   String get colorWholeDocument => 'Весь документ';
 
   @override
+  String get compareAdded => 'Додано';
+
+  @override
   String get compareAfter => 'Після';
+
+  @override
+  String get compareAlignAllPages => 'Застосувати до всіх сторінок';
+
+  @override
+  String get compareAlignAutomatic => 'Автоматично';
+
+  @override
+  String compareAlignDetail(double scale, double distance) {
+    final intl.NumberFormat scaleNumberFormat =
+        intl.NumberFormat.decimalPatternDigits(
+            locale: localeName, decimalDigits: 1);
+    final String scaleString = scaleNumberFormat.format(scale);
+    final intl.NumberFormat distanceNumberFormat =
+        intl.NumberFormat.decimalPatternDigits(
+            locale: localeName, decimalDigits: 1);
+    final String distanceString = distanceNumberFormat.format(distance);
+
+    return 'Розмір $scaleString%, зсув $distanceString мм';
+  }
 
   @override
   String get compareBefore => 'До';
@@ -246,6 +269,12 @@ class DartPdfEditorLocalizationsUk extends DartPdfEditorLocalizations {
   }
 
   @override
+  String get compareChanged => 'Змінено';
+
+  @override
+  String get compareChangeList => 'Список змін';
+
+  @override
   String compareChangePosition(int current, int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
@@ -259,7 +288,24 @@ class DartPdfEditorLocalizationsUk extends DartPdfEditorLocalizations {
   }
 
   @override
+  String get compareComparing => 'Порівняння…';
+
+  @override
   String get compareEmptyLabel => '(порожньо)';
+
+  @override
+  String compareFailedPage(int page) {
+    return 'Не вдалося порівняти сторінку $page';
+  }
+
+  @override
+  String get compareLineUp => 'Сумістити аркуші';
+
+  @override
+  String get compareMoveLeft => 'Зсунути ліворуч';
+
+  @override
+  String get compareMoveRight => 'Зсунути праворуч';
 
   @override
   String get compareNextChange => 'Наступна зміна';
@@ -274,15 +320,56 @@ class DartPdfEditorLocalizationsUk extends DartPdfEditorLocalizations {
   String get compareOverlay => 'Накладання';
 
   @override
+  String comparePageAdded(int page) {
+    return 'Сторінку $page додано';
+  }
+
+  @override
   String comparePageHeader(int page) {
     return 'Сторінка $page';
   }
 
   @override
+  String comparePageOnlyBefore(int page) {
+    return 'Сторінка $page є лише в документі «До»';
+  }
+
+  @override
+  String comparePageRemoved(int page) {
+    return 'Сторінку $page вилучено';
+  }
+
+  @override
+  String comparePickNew(int number) {
+    return 'Точка $number з 2: торкніться того самого кута в «Після»';
+  }
+
+  @override
+  String comparePickOld(int number) {
+    return 'Точка $number з 2: торкніться чіткого кута в «До»';
+  }
+
+  @override
+  String get comparePickPoints => 'Вказати дві точки';
+
+  @override
+  String get comparePointsTooClose =>
+      'Ці точки надто близько одна до одної. Виберіть дві віддалені.';
+
+  @override
   String get comparePreviousChange => 'Попередня зміна';
 
   @override
+  String get compareRemoved => 'Вилучено';
+
+  @override
   String get compareSideBySide => 'Поруч';
+
+  @override
+  String get compareSwap => 'Поміняти місцями «до» і «після»';
+
+  @override
+  String get compareUnchanged => 'Без змін';
 
   @override
   String get copy => 'Копіювати';

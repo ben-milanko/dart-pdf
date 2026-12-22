@@ -225,7 +225,30 @@ class DartPdfEditorLocalizationsKo extends DartPdfEditorLocalizations {
   String get colorWholeDocument => '문서 전체';
 
   @override
+  String get compareAdded => '추가됨';
+
+  @override
   String get compareAfter => '이후';
+
+  @override
+  String get compareAlignAllPages => '모든 페이지에 사용';
+
+  @override
+  String get compareAlignAutomatic => '자동';
+
+  @override
+  String compareAlignDetail(double scale, double distance) {
+    final intl.NumberFormat scaleNumberFormat =
+        intl.NumberFormat.decimalPatternDigits(
+            locale: localeName, decimalDigits: 1);
+    final String scaleString = scaleNumberFormat.format(scale);
+    final intl.NumberFormat distanceNumberFormat =
+        intl.NumberFormat.decimalPatternDigits(
+            locale: localeName, decimalDigits: 1);
+    final String distanceString = distanceNumberFormat.format(distance);
+
+    return '크기 $scaleString%, ${distanceString}mm 이동';
+  }
 
   @override
   String get compareBefore => '이전';
@@ -242,6 +265,12 @@ class DartPdfEditorLocalizationsKo extends DartPdfEditorLocalizations {
   }
 
   @override
+  String get compareChanged => '변경됨';
+
+  @override
+  String get compareChangeList => '변경 목록';
+
+  @override
   String compareChangePosition(int current, int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
@@ -253,7 +282,24 @@ class DartPdfEditorLocalizationsKo extends DartPdfEditorLocalizations {
   }
 
   @override
+  String get compareComparing => '비교 중…';
+
+  @override
   String get compareEmptyLabel => '(비어 있음)';
+
+  @override
+  String compareFailedPage(int page) {
+    return '$page페이지를 비교할 수 없습니다';
+  }
+
+  @override
+  String get compareLineUp => '도면 맞추기';
+
+  @override
+  String get compareMoveLeft => '왼쪽으로 이동';
+
+  @override
+  String get compareMoveRight => '오른쪽으로 이동';
 
   @override
   String get compareNextChange => '다음 변경';
@@ -268,15 +314,55 @@ class DartPdfEditorLocalizationsKo extends DartPdfEditorLocalizations {
   String get compareOverlay => '오버레이';
 
   @override
+  String comparePageAdded(int page) {
+    return '$page페이지 추가됨';
+  }
+
+  @override
   String comparePageHeader(int page) {
     return '$page페이지';
   }
 
   @override
+  String comparePageOnlyBefore(int page) {
+    return '$page페이지는 ‘이전’ 문서에만 있습니다';
+  }
+
+  @override
+  String comparePageRemoved(int page) {
+    return '$page페이지 삭제됨';
+  }
+
+  @override
+  String comparePickNew(int number) {
+    return '점 $number/2: ‘이후’에서 같은 모서리를 탭하세요';
+  }
+
+  @override
+  String comparePickOld(int number) {
+    return '점 $number/2: ‘이전’에서 뚜렷한 모서리를 탭하세요';
+  }
+
+  @override
+  String get comparePickPoints => '두 점 선택';
+
+  @override
+  String get comparePointsTooClose => '두 점이 너무 가깝습니다. 서로 멀리 떨어진 두 점을 선택하세요.';
+
+  @override
   String get comparePreviousChange => '이전 변경';
 
   @override
+  String get compareRemoved => '삭제됨';
+
+  @override
   String get compareSideBySide => '나란히 보기';
+
+  @override
+  String get compareSwap => '이전과 이후 바꾸기';
+
+  @override
+  String get compareUnchanged => '변경 없음';
 
   @override
   String get copy => '복사';
