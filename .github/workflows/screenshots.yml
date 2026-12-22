@@ -118,10 +118,10 @@ jobs:
           force-avd-creation: true
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
           disable-animations: true
+          # One command per line: the action runs each line in its own shell.
           script: |
             adb wait-for-device
-            packages/dart_pdf_editor/example/tool/screenshots.sh \
-              ${{ github.event.inputs.targets }} android
+            packages/dart_pdf_editor/example/tool/screenshots.sh ${{ github.event.inputs.targets }} android
       - uses: actions/upload-artifact@v7
         with:
           name: marketing-android
