@@ -92,7 +92,8 @@ Thin filled rules get the engine's one-pixel floor here as well.
   column, whatever the angle. 1.002 pixels takes the ordinary stroker, and mean
   ink is then within 0.6% of the engine's.
 - **Clips** are always antialiased in Canvas2D and never in our engine painter.
-  Only axis-aligned rectangles are admitted, moved to whole device pixels.
+  Axis-aligned rectangles are moved to whole device pixels, where the two agree;
+  see Hatches for the others.
 - **Embedded fonts** are filled from their own outlines. On the 17 PDF.js files
   compared at 2x that the painter covers, files with embedded fonts and clips
   differ by more than 8 levels in at most 0.2% of pixels.
@@ -102,12 +103,22 @@ Thin filled rules get the engine's one-pixel floor here as well.
 
 ## Why it is off
 
-- Text without an embedded font is drawn by the browser, which smooths it
-  differently: same positions, 6-10% more ink. Visible when compared side by
-  side, and on a page that switches between the two painters.
+- Text without an embedded font has 6-14% more ink than the engine's: same
+  positions, visibly darker side by side, and on a page that switches between
+  the two painters. It is the engine that is light. Filling the same bundled
+  face's own outlines in the worker gives the browser's weight, not the
+  engine's (mean ink on `letterhead-report-40p` at 3x: engine 29.1, browser
+  text 32.3, outlines 33.1), so that experiment was dropped: it cannot make the
+  two match. CanvasKit presumably thins dark text through its glyph gamma;
+  embedded fonts, which both sides fill as paths, agree.
 - No GPU here. On real hardware the worker's canvas is GPU-backed and so is
   CanvasKit; the gain and the look both need checking there.
 - Not covered yet, in order of what drawings need: stencil images, large
   images, gradients, soft masks.
 - The bitmap path has no CI test, because CI does not run the worker in a
   browser. The decline path and the profile do.
+- The perf bundle keeps the worker beside `index.html`, where its
+  `../fonts/` lookup found nothing, so before this note its worker drew
+  unembedded text in the host's own face. `build.sh` now copies the bundled
+  faces there. Shipped apps load the worker from the asset package and were
+  never affected.
