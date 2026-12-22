@@ -52,8 +52,11 @@ int pdfCommandsPathSegmentCount(
     switch (command) {
       case PdfFillPathCommand(:final path):
         total += path.segmentCount;
-      case PdfStrokePathCommand(:final path):
+      case PdfStrokePathCommand(:final path, :final stroke):
         total += path.segmentCount;
+        if (stroke.dashArray.isNotEmpty) {
+          total += _dashSegmentCount(path, stroke.dashArray);
+        }
       case PdfFillPathGradientCommand(:final path):
         total += path.segmentCount;
       case PdfClipPathCommand(:final path):
@@ -69,6 +72,52 @@ int pdfCommandsPathSegmentCount(
     if (stopAfter != null && total > stopAfter) return total;
   }
   return total;
+}
+
+/// How many path verbs dashing adds to a stroke of [path]: a move and a line
+/// for every painted dash.
+///
+/// A dashed line is one short path in the transcript but is painted as one
+/// piece per dash, every time it is replayed. A sheet of long dashed grid
+/// lines counted as 3,000 segments used to pass for a simple page and was
+/// re-stroked in full on every frame of a pan. Curves are measured along their
+/// control polygon, which is close enough for a cost estimate.
+int _dashSegmentCount(PdfPath path, List<double> dashes) {
+  var period = 0.0;
+  for (final dash in dashes) {
+    period += dash;
+  }
+  if (!period.isFinite || period <= 0) return 0;
+  var length = 0.0;
+  var x = 0.0, y = 0.0, startX = 0.0, startY = 0.0;
+  void to(double nextX, double nextY) {
+    final dx = nextX - x, dy = nextY - y;
+    length += math.sqrt(dx * dx + dy * dy);
+    x = nextX;
+    y = nextY;
+  }
+
+  final cursor = path.cursor();
+  while (cursor.moveNext()) {
+    switch (cursor.verb) {
+      case PdfPathVerb.moveTo:
+        x = startX = cursor.x1;
+        y = startY = cursor.y1;
+      case PdfPathVerb.lineTo:
+        to(cursor.x1, cursor.y1);
+      case PdfPathVerb.cubicTo:
+        to(cursor.x1, cursor.y1);
+        to(cursor.x2, cursor.y2);
+        to(cursor.x3, cursor.y3);
+      case PdfPathVerb.close:
+        to(startX, startY);
+    }
+  }
+  // Half the entries are dashes and each costs two verbs. An odd array swaps
+  // dashes and gaps on every pass, which averages out to the same.
+  final count = length / period * dashes.length;
+  // Off-page garbage coordinates must not overflow the sum.
+  return count.isFinite ? math.min(count, 1 << 30).round() : 1 << 30;
 }
 
 class PdfSceneBuildTiming {
