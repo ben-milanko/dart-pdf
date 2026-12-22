@@ -1,17 +1,18 @@
 # DartPDF privacy policy
 
-_Last updated: 14 June 2026_
+_Last updated: 22 December 2026_
 
 DartPDF is a PDF viewer and editor published by Railway Engineering Solutions
 Pty Ltd ("we", "us"). This policy explains how the app handles your
-information. The short version: **DartPDF does its work entirely on your
-device and does not collect, transmit, or share any personal data.**
+information. The short version: **DartPDF does its work on your device. It
+never uploads your documents, and we do not collect any personal data. Some
+features connect to the internet, and this policy lists them.**
 
 ## What we collect
 
-**Nothing.** DartPDF has no analytics, no advertising, no accounts, and no
-backend servers. We do not collect, log, or transmit any personal information,
-usage data, or device identifiers.
+**Nothing.** DartPDF has no analytics, no advertising, and no accounts, and we
+run no servers that receive your data. We do not collect or log any personal
+information, usage data, or device identifiers.
 
 ## Your documents and OCR
 
@@ -26,30 +27,62 @@ use, then recognition runs on your device. The web build downloads browser OCR
 model/runtime files on first use and runs recognition in the browser process.
 Your PDF pages and recognized text are not sent to a DartPDF OCR server.
 
+## When DartPDF connects to the internet
+
+These connections never include your PDF, its pages, or its text. As with any
+internet request, the service that answers can see your IP address.
+
+- **Updates.** The Mac, Windows, and Linux versions you download directly,
+  rather than from an app store, check GitHub for a new version about once a
+  day. An update is downloaded only when you choose to install it. Nightly
+  builds also load release notes from GitHub when you open What's new.
+- **Opening a signed PDF.** The installed apps download the European Union's
+  lists of trusted signing authorities from the European Commission and
+  national authorities, and refresh them weekly. When you view the signatures,
+  DartPDF asks each certificate's issuer whether the certificate is still
+  valid. The issuer receives the certificate's serial number, not the
+  document. If you turn on Adobe's list, it is downloaded from Adobe.
+- **Signing with your email.** This is optional. You sign in through Sigstore,
+  and your email address goes into a certificate that is stored in the signed
+  PDF and in Sigstore's permanent public log. DigiCert adds the time and
+  receives a fingerprint of the signature, not the document.
+- **Text recognition (OCR).** On first use, the installed apps ask before
+  downloading the recognition model from GitHub. The web version loads the
+  model from its own site and the software that runs it from jsDelivr.
+- **Scanning on Android.** The scanner is Google ML Kit. Google says it
+  processes images on your device and [sends Google
+  metrics](https://developers.google.com/ml-kit/terms) about its performance
+  and use.
+- **On the web.** The web version is hosted on Google's Firebase Hosting and
+  may load fonts and components from Google. The DartPDF website loads its
+  fonts from Google. PDFs you open stay in your browser.
+
 ## Device permissions
 
-DartPDF requests access to files only so it can open the PDFs you choose and
-save your changes back. This access is used solely to perform the action you
-requested and for no other purpose.
+DartPDF asks for file access only so it can open the PDFs you choose and save
+your changes back. On phones and tablets, it uses the camera only when you
+scan a document or take a picture to place in one.
 
-When you digitally sign a PDF, the private-key and certificate files you
-choose are read into memory only. The private key is not saved in preferences,
-embedded in the PDF, uploaded, or sent to a server; only the public certificate
-chain and cryptographic signature are written to the signed document.
+Private keys you choose from a file are used to sign and are never saved. If
+you create a signing identity in DartPDF, its private key is kept in your
+device's secure storage, or in the browser's storage on the web. Private keys
+are never uploaded or put in the PDF.
 
 ## App preferences
 
-Settings such as your theme, recent-file list, and tool styles are stored
-locally on your device using the operating system's standard preference
-storage. They never leave your device and are removed when you uninstall the
-app or clear its data.
+Settings such as your theme, recent-file list, and tool styles are stored on
+your device, along with copies of recent PDFs and unsaved changes so you can
+reopen them. We never receive them. If you back up your device, for example to
+iCloud or Google, the backup may include them. Clearing the app's data removes
+them.
 
 ## Third parties
 
 DartPDF does not embed third-party analytics, advertising, or tracking SDKs.
-The app may open external links (such as its source-code repository) in your
-browser when you explicitly tap them; those destinations have their own
-privacy policies.
+The Android scanner is a Google component, described above. The app may open
+external links (such as its source-code repository) in your browser when you
+explicitly tap them. The services named in this policy have their own privacy
+policies.
 
 ## Children
 

@@ -2,6 +2,7 @@
 // for a moment, so a sheet with hundreds of markups does not replay them all on
 // every frame. The image must look like the pictures it replaces, highlights
 // must keep blending with the page, and any change must drop it at once.
+import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:dart_pdf_editor/dart_pdf_editor.dart';
@@ -31,8 +32,8 @@ void main() {
 
   final boundary = GlobalKey();
 
-  Uint8List markedUp(int count) {
-    final editor = PdfEditor(PdfDocument.open(buildMultiPagePdf(1)));
+  Uint8List markedUp(int count, {int pages = 1}) {
+    final editor = PdfEditor(PdfDocument.open(buildMultiPagePdf(pages)));
     for (var i = 0; i < count; i++) {
       final x = 40.0 + (i % 10) * 50, y = 60.0 + (i ~/ 10) * 40;
       if (i.isEven) {
@@ -153,6 +154,28 @@ void main() {
     controller.setZoom(8);
     await advance(tester, settle: true);
     expect(events.last, (null, null));
+  });
+
+  testWidgets('memory pressure drops an off-screen image, not a visible one',
+      (tester) async {
+    final controller = PdfViewerController();
+    addTearDown(controller.dispose);
+    await pumpViewer(tester, markedUp(100, pages: 2), controller: controller);
+    await advance(tester, settle: true);
+    expect(events, [(100, 0)]);
+
+    PdfLiveRasterBudget.instance.evictReclaimable();
+    expect(events, [(100, 0)], reason: 'the page is on screen');
+
+    unawaited(controller.jumpToPage(1));
+    await advance(tester, settle: true);
+    events.clear();
+    PdfLiveRasterBudget.instance.evictReclaimable();
+    expect(events, [(null, null)]);
+
+    unawaited(controller.jumpToPage(0));
+    await advance(tester, settle: true);
+    expect(events.last, (100, 0));
   });
 
   testWidgets('a lightly marked page never spends an image', (tester) async {

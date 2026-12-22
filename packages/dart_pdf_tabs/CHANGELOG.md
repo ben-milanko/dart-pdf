@@ -1,3 +1,7 @@
+## Unreleased
+
+- Add an example and shorten the package description.
+
 ## 0.1.1
 
 - `DocumentTabs.add(background: true)` appends a tab without moving the

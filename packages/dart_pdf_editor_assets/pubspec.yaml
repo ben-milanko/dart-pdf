@@ -1,11 +1,7 @@
 name: dart_pdf_editor_assets
 description: >-
-  Optional bundled assets for dart_pdf_editor - the six editor fonts, the
-  metric-compatible faces the renderer substitutes into unembedded text (TeX
-  Gyre for the standard 14, Carlito for Calibri), and the prebuilt web render
-  worker. Depend on it (and call registerBundledEditorAssets) for the
-  full-featured editor; omit it for a size-minimal viewer that ships none of
-  them.
+  Optional assets for dart_pdf_editor: editor fonts, metric-compatible
+  stand-ins for Helvetica, Times, Courier and Calibri, and the web render worker.
 version: 16.6.0
 repository: https://github.com/ben-milanko/dart-pdf/tree/main/packages/dart_pdf_editor_assets
 issue_tracker: https://github.com/ben-milanko/dart-pdf/issues
@@ -31,6 +27,8 @@ dev_dependencies:
   flutter_test:
     sdk: flutter
   flutter_lints: ^6.0.0
+  # The example app's Material widgets.
+  material_ui: ^1.11.1
   # substitute_metrics_test.dart reads the bundled faces with pdf_graphics' own
   # OpenType parser and checks them against pdf_document's AFM tables - the
   # contract that makes them safe to substitute at all.
