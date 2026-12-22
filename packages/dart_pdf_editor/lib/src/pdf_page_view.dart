@@ -742,6 +742,12 @@ class PdfPageView extends StatefulWidget {
   /// win of batching adjacent tiles.
   static const int stripTileMaxNewTilesPerPaint = 4;
 
+  /// Maximum tiles one paint admits while the exact visible patch already shows
+  /// everything on screen, so the tiles only prepare the next pan. The usual
+  /// eight-tile slab held a frame for 400-600 ms on a dense drawing right
+  /// after each zoom settled, which is when a pan starts.
+  static const int tileHeadroomMaxNewTilesPerPaint = 2;
+
   /// Quiet time after useful page pixels land before an optional tile session
   /// prepares scene geometry and uploads. A real idle window prevents a large
   /// accepted page's one-pixel preparation pass from entering the GPU queue as
@@ -5608,7 +5614,10 @@ class _PdfPageViewState extends State<PdfPageView>
     final stripCap = _stripReplayScene(tileDetailScene ?? scene)
         ? PdfPageView.stripTileMaxNewTilesPerPaint
         : null;
-    final caps = [sessionCap, sceneCap, stripCap].whereType<int>();
+    final headroomCap = _detailPatchSuffices(fraction, desired)
+        ? PdfPageView.tileHeadroomMaxNewTilesPerPaint
+        : null;
+    final caps = [sessionCap, sceneCap, stripCap, headroomCap].whereType<int>();
     final maxNewTiles = caps.isEmpty ? null : caps.reduce(math.min);
     // Per-paint admission alone is not a queue bound: any unrelated frame can
     // paint the layer again before the first raster lands. Ordinary unpaced
@@ -5680,6 +5689,26 @@ class _PdfPageViewState extends State<PdfPageView>
         ),
       ),
     );
+  }
+
+  /// Whether the exact visible patch already shows [visible] as sharply as the
+  /// zoom wants, so every tile underneath it is headroom for the next pan and
+  /// nothing on screen waits for one.
+  ///
+  /// Not while a region-decoded image scene is in play: those tiles carry
+  /// sharper image samples than the patch and are about to replace it
+  /// ([_promoteSharpTileForeground]).
+  bool _detailPatchSuffices(Rect visible, double desired) {
+    final fraction = _detailFraction;
+    final ratio = _detailPixelRatio;
+    return _detailImage != null &&
+        fraction != null &&
+        ratio != null &&
+        ratio >= desired * 0.99 &&
+        !_tileDetailWanted &&
+        _tileDetailScene == null &&
+        _detailContentIsCurrent() &&
+        _detailPatchCovers(fraction, visible);
   }
 
   /// The tile-store identity of this page's current pixels.
