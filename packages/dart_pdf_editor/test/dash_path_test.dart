@@ -79,6 +79,15 @@ void main() {
         [0, 0, 3, 0, 6, 0, 9, 0]);
   });
 
+  test('a dash that turns a corner and meets the end stays one stroke', () {
+    // Off from 5 to 8, then on across the corner at 10 to the end at 12.
+    final dashes =
+        dashStraightLines(_polyline([0, 0, 10, 0, 10, 2]), [5, 3], 0)!;
+    expect(dashes.pairs, [0, 0, 5, 0]);
+    expect(dashes.joined!.getBounds(), const Rect.fromLTRB(8, 0, 10, 2));
+    expect(dashes.joined!.computeMetrics().single.length, closeTo(4, 1e-6));
+  });
+
   test('each subpath restarts the pattern', () {
     final path = PdfPath(const [
       PdfMoveTo(0, 0),

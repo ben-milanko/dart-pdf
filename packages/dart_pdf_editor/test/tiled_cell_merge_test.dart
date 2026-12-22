@@ -58,6 +58,19 @@ PdfStrokePathCommand _line(List<double> xy,
     PdfStrokePathCommand(
         _path(xy, turn: turn), _ink, PdfStroke(width: width, cap: cap), alpha);
 
+/// A circle round (5, 5), the middle of the cell.
+PdfPath _circle(double r) {
+  final k = r * 0.5522847498;
+  return PdfPath([
+    PdfMoveTo(5 + r, 5),
+    PdfCubicTo(5 + r, 5 + k, 5 + k, 5 + r, 5, 5 + r),
+    PdfCubicTo(5 - k, 5 + r, 5 - r, 5 + k, 5 - r, 5),
+    PdfCubicTo(5 - r, 5 - k, 5 - k, 5 - r, 5, 5 - r),
+    PdfCubicTo(5 + k, 5 - r, 5 + r, 5 - k, 5 + r, 5),
+    const PdfClosePath(),
+  ]);
+}
+
 PdfMergedCell? _merge(PdfDrawTiledCellCommand command, {double ratio = 8}) {
   final device =
       CanvasPdfDevice(Canvas(ui.PictureRecorder()), pixelRatio: ratio);
@@ -134,7 +147,29 @@ void main() {
     'turned 30 degrees': _cell([
       _line([0, 0, 10, 10], turn: math.pi / 6),
     ], turn: math.pi / 6),
+    'circle outlines and dots': _cell([
+      PdfStrokePathCommand(
+          _circle(3), _ink, const PdfStroke(width: 1, join: 1), 1),
+      PdfFillPathCommand(_circle(1.5), _red, PdfFillRule.nonzero, 1),
+    ]),
+    'stroke clear of the box, translucent': _cell([
+      _line([3, 3, 7, 6], cap: 1, alpha: 0.5),
+    ]),
   };
+
+  test('a curve that leaves the box is stamped', () {
+    expect(
+        _merge(_cell([
+          PdfStrokePathCommand(
+              _circle(6), _ink, const PdfStroke(width: 1, join: 1), 1),
+        ])),
+        isNull);
+    expect(
+        _merge(_cell([
+          PdfFillPathCommand(_circle(6), _red, PdfFillRule.nonzero, 1),
+        ])),
+        isNull);
+  });
 
   for (final MapEntry(:key, :value) in fixtures.entries) {
     testWidgets('merged = stamped: $key', (tester) async {
