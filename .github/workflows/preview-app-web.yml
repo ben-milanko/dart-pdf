@@ -416,7 +416,7 @@ jobs:
       # No channelId -> the action creates an ephemeral preview channel keyed
       # to this PR and comments the URL on it. The channel expires on its own.
       - id: deploy
-        uses: FirebaseExtended/action-hosting-deploy@500ac625ca2dd40cbd15f7659af953801858032a
+        uses: FirebaseExtended/action-hosting-deploy@29553fc0f0df023a63adbadd02d89f8e4011932a
         continue-on-error: true
         with:
           repoToken: ${{ secrets.GITHUB_TOKEN }}
