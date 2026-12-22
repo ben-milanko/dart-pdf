@@ -136,6 +136,11 @@ class PdfImageDecodeCache {
     return decoded;
   }
 
+  /// Whether a decode of [stream] at this exact size is retained. Neither
+  /// counts as a lookup nor touches the eviction order.
+  bool contains(CosStream stream, int? width, int? height) =>
+      _entries.containsKey(_Key(stream, width, height, false));
+
   /// A retained decode for [stream] at this exact size, or null. For callers
   /// whose decode is asynchronous (the web worker's browser-codec pass), which
   /// cannot run through [decode]'s synchronous callback.

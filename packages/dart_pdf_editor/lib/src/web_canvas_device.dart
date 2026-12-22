@@ -7,6 +7,8 @@ import 'package:pdf_graphics/pdf_graphics.dart';
 import 'package:web/web.dart' as web;
 
 import 'font_substitution.dart';
+import 'region_replay_index.dart';
+import 'tiled_cell_merge.dart';
 import 'web_surface_profile.dart';
 
 bool _sameDoubles(List<double>? a, List<double> b) {
@@ -93,8 +95,20 @@ bool paintPdfBrowserPageSurface({
     ..resetTransform()
     ..globalAlpha = 1
     ..globalCompositeOperation = 'source-over'
-    ..fillStyle = _argbCss(pageColor).toJS
-    ..fillRect(0, 0, width, height);
+    ..fillStyle = _argbCss(pageColor).toJS;
+  if (region == null) {
+    context.fillRect(0, 0, width, height);
+  } else {
+    // The paper ends where the page does, which is inside the last row and
+    // column of pixels when the page is not a whole number of them.
+    final (pageWidth, pageHeight) = _displayedSize(page, rotation);
+    context.fillRect(
+      -region.left * region.pixelRatio,
+      -region.top * region.pixelRatio,
+      pageWidth * region.pixelRatio,
+      pageHeight * region.pixelRatio,
+    );
+  }
 
   final matrix = region == null
       ? _pageToDevice(page, width, height, rotation)
@@ -120,20 +134,57 @@ bool paintPdfBrowserPageSurface({
     commands,
     _BrowserCanvasDevice(
       context,
-      scale > 0 ? 1 / scale : 1,
+      matrix,
+      // Just over one device pixel: at one or less, Skia's software canvas
+      // switches to a hairline blitter that covers one pixel per row or column
+      // whatever the angle, so a diagonal comes out up to 30% too light. On a
+      // dense drawing that was 9% less ink than the engine's own raster.
+      scale > 0 ? 1.002 / scale : 1,
       browserImages,
+      region == null ? null : pdfBrowserSurfacePageRect(page, region, rotation),
     ),
   );
   return true;
 }
 
-PdfMatrix _pageToDevice(
-    PdfPage page, int width, int height, int? rotationOverride) {
+/// The page-space rectangle a surface [region] shows, grown by two device
+/// pixels so strokes that only reach it with their width are kept.
+PdfRect? pdfBrowserSurfacePageRect(
+  PdfPage page,
+  ({
+    double left,
+    double top,
+    double right,
+    double bottom,
+    double pixelRatio
+  }) region,
+  int? rotation,
+) {
+  final inverse =
+      _pageToDeviceAtRatio(page, region.pixelRatio, rotation).inverted();
+  if (inverse == null) return null;
+  final left = region.left * region.pixelRatio - 2;
+  final top = region.top * region.pixelRatio - 2;
+  final right = region.right * region.pixelRatio + 2;
+  final bottom = region.bottom * region.pixelRatio + 2;
+  final x0 = inverse.transformX(left, top), y0 = inverse.transformY(left, top);
+  final x1 = inverse.transformX(right, bottom);
+  final y1 = inverse.transformY(right, bottom);
+  return PdfRect(
+      math.min(x0, x1), math.min(y0, y1), math.max(x0, x1), math.max(y0, y1));
+}
+
+/// The width and height of [page] as shown, in points.
+(double, double) _displayedSize(PdfPage page, int? rotationOverride) {
   final box = page.cropBox;
   final rotation = rotationOverride ?? page.rotation;
   final swap = rotation == 90 || rotation == 270;
-  final pageWidth = swap ? box.height : box.width;
-  final pageHeight = swap ? box.width : box.height;
+  return swap ? (box.height, box.width) : (box.width, box.height);
+}
+
+PdfMatrix _pageToDevice(
+    PdfPage page, int width, int height, int? rotationOverride) {
+  final (pageWidth, pageHeight) = _displayedSize(page, rotationOverride);
   final ratio = pageWidth > 0 && pageHeight > 0
       ? (width / pageWidth + height / pageHeight) / 2
       : 1.0;
@@ -144,9 +195,7 @@ PdfMatrix _pageToDeviceAtRatio(
     PdfPage page, double ratio, int? rotationOverride) {
   final box = page.cropBox;
   final rotation = rotationOverride ?? page.rotation;
-  final swap = rotation == 90 || rotation == 270;
-  final pageWidth = swap ? box.height : box.width;
-  final pageHeight = swap ? box.width : box.height;
+  final (pageWidth, pageHeight) = _displayedSize(page, rotationOverride);
   var matrix = PdfMatrix.translation(-box.left, -box.bottom)
       .concat(const PdfMatrix(1, 0, 0, -1, 0, 0))
       .concat(PdfMatrix.translation(0, box.height));
@@ -167,12 +216,22 @@ PdfMatrix _pageToDeviceAtRatio(
   return matrix.concat(PdfMatrix.scaled(ratio, ratio));
 }
 
-class _BrowserCanvasDevice implements PdfDevice {
-  _BrowserCanvasDevice(this.context, this.hairlineWidth, this.browserImages);
+class _BrowserCanvasDevice implements PdfDevice, PdfTiledCellSink {
+  _BrowserCanvasDevice(
+    this.context,
+    this.pageToDevice,
+    this.hairlineWidth,
+    this.browserImages,
+    this.visible,
+  );
 
   final web.OffscreenCanvasRenderingContext2D context;
+  final PdfMatrix pageToDevice;
   final double hairlineWidth;
   final Map<Object, web.CanvasImageSource> browserImages;
+
+  /// What the surface shows, in page space; null for a whole page.
+  final PdfRect? visible;
   final Map<PdfDecodedPixels, web.OffscreenCanvas> _images = {};
   final Map<String, double> _textWidths = {};
 
@@ -209,16 +268,20 @@ class _BrowserCanvasDevice implements PdfDevice {
 
   void _path(PdfPath path) {
     context.beginPath();
+    _addPath(path, 0, 0);
+  }
+
+  void _addPath(PdfPath path, double dx, double dy) {
     final cursor = path.cursor();
     while (cursor.moveNext()) {
       switch (cursor.verb) {
         case PdfPathVerb.moveTo:
-          context.moveTo(cursor.x1, cursor.y1);
+          context.moveTo(cursor.x1 + dx, cursor.y1 + dy);
         case PdfPathVerb.lineTo:
-          context.lineTo(cursor.x1, cursor.y1);
+          context.lineTo(cursor.x1 + dx, cursor.y1 + dy);
         case PdfPathVerb.cubicTo:
-          context.bezierCurveTo(
-              cursor.x1, cursor.y1, cursor.x2, cursor.y2, cursor.x3, cursor.y3);
+          context.bezierCurveTo(cursor.x1 + dx, cursor.y1 + dy, cursor.x2 + dx,
+              cursor.y2 + dy, cursor.x3 + dx, cursor.y3 + dy);
         case PdfPathVerb.close:
           context.closePath();
       }
@@ -243,6 +306,39 @@ class _BrowserCanvasDevice implements PdfDevice {
   @override
   void fillPath(PdfPath path, PdfColor color, PdfFillRule rule, double alpha) {
     _path(path);
+    _fillCurrentPath(color, rule, alpha);
+    _floorThinRectFill(path, color, alpha);
+  }
+
+  /// The engine's floor for thin filled rules
+  /// ([CanvasPdfDevice]'s method of the same name): a one-pixel line down the
+  /// middle, so a table border narrower than a pixel does not fade.
+  void _floorThinRectFill(PdfPath path, PdfColor color, double alpha) {
+    if (alpha < 1) return;
+    final rects = pdfThinRectFill(path, pdfThinRectFillMaxThickness);
+    if (rects == null) return;
+    context.beginPath();
+    var any = false;
+    for (var i = 0; i < rects.length; i += 4) {
+      final l = rects[i], b = rects[i + 1], r = rects[i + 2], t = rects[i + 3];
+      if (!pdfRectIsRule(r - l, t - b)) continue;
+      any = true;
+      if (r - l > t - b) {
+        context
+          ..moveTo(l, (b + t) / 2)
+          ..lineTo(r, (b + t) / 2);
+      } else {
+        context
+          ..moveTo((l + r) / 2, b)
+          ..lineTo((l + r) / 2, t);
+      }
+    }
+    if (any) _strokeCurrentPath(color, _hairline, 1);
+  }
+
+  static const _hairline = PdfStroke(width: 0);
+
+  void _fillCurrentPath(PdfColor color, PdfFillRule rule, double alpha) {
     final fillStyle = _rgbCss(color);
     if (_fillStyle != fillStyle) {
       context.fillStyle = fillStyle.toJS;
@@ -264,6 +360,10 @@ class _BrowserCanvasDevice implements PdfDevice {
     double alpha,
   ) {
     _path(path);
+    _strokeCurrentPath(color, stroke, alpha);
+  }
+
+  void _strokeCurrentPath(PdfColor color, PdfStroke stroke, double alpha) {
     final strokeStyle = _rgbCss(color);
     if (_strokeStyle != strokeStyle) {
       context.strokeStyle = strokeStyle.toJS;
@@ -310,8 +410,61 @@ class _BrowserCanvasDevice implements PdfDevice {
   }
 
   @override
+  void drawTiledCell(PdfDrawTiledCellCommand command) {
+    final xs = command.originsX, ys = command.originsY;
+    final clip = visible == null ? null : tiledCellClip(command.cellCommands);
+    final box = clip == null ? null : pdfRenderPathBounds(clip.path);
+    bool shows(int t) =>
+        box == null ||
+        (xs[t] + box.right >= visible!.left &&
+            xs[t] + box.left <= visible!.right &&
+            ys[t] + box.top >= visible!.bottom &&
+            ys[t] + box.bottom <= visible!.top);
+
+    final cell = pdfCanvas2dMergedCell(command);
+    if (cell == null) {
+      for (var t = 0; t < xs.length; t++) {
+        if (!shows(t)) continue;
+        replayCommands(
+            command.cellCommands,
+            xs[t] == 0 && ys[t] == 0
+                ? this
+                : TranslatingPdfDevice(this, xs[t], ys[t]));
+      }
+      return;
+    }
+    for (final layer in cell.layers) {
+      final stroke = layer.strokeStyle;
+      context.beginPath();
+      final segments = layer.segments;
+      if (segments != null) {
+        final lines = repeatHairlines(segments, command, cell.columns);
+        for (var i = 0; i < lines.length; i += 4) {
+          context
+            ..moveTo(lines[i], lines[i + 1])
+            ..lineTo(lines[i + 2], lines[i + 3]);
+        }
+      } else {
+        for (var t = 0; t < xs.length; t++) {
+          if (shows(t)) _addPath(layer.path!, xs[t], ys[t]);
+        }
+      }
+      if (stroke == null) {
+        _fillCurrentPath(layer.color, layer.rule, layer.alpha);
+      } else {
+        _strokeCurrentPath(layer.color, stroke, layer.alpha);
+      }
+    }
+  }
+
+  @override
   void drawText(PdfTextRun run) {
-    if (run.invisible || run.text.isEmpty) return;
+    if (run.invisible) return;
+    if (run.glyphs != null) {
+      _fillGlyphOutlines(run);
+      return;
+    }
+    if (run.text.isEmpty) return;
     const renderSize = 100.0;
     final name = run.fontName ?? '';
     final family = pdfCanvas2dSubstituteFamily(name, serif: run.serif);
@@ -379,6 +532,48 @@ class _BrowserCanvasDevice implements PdfDevice {
     context.restore();
   }
 
+  /// Fills an embedded run's own outlines as one path, so overlapping glyphs
+  /// of a translucent run do not darken each other.
+  void _fillGlyphOutlines(PdfTextRun run) {
+    final transform = run.transform;
+    context.beginPath();
+    for (final glyph in run.glyphs!) {
+      final outline = glyph.outline;
+      if (outline == null) continue;
+      final a = transform.a, b = transform.b, c = transform.c, d = transform.d;
+      final e = glyph.offset * a + glyph.offsetY * c + transform.e;
+      final f = glyph.offset * b + glyph.offsetY * d + transform.f;
+      final cursor = outline.cursor();
+      while (cursor.moveNext()) {
+        final x1 = cursor.x1 * a + cursor.y1 * c + e;
+        final y1 = cursor.x1 * b + cursor.y1 * d + f;
+        switch (cursor.verb) {
+          case PdfPathVerb.moveTo:
+            context.moveTo(x1, y1);
+          case PdfPathVerb.lineTo:
+            context.lineTo(x1, y1);
+          case PdfPathVerb.cubicTo:
+            context.bezierCurveTo(
+              x1,
+              y1,
+              cursor.x2 * a + cursor.y2 * c + e,
+              cursor.x2 * b + cursor.y2 * d + f,
+              cursor.x3 * a + cursor.y3 * c + e,
+              cursor.x3 * b + cursor.y3 * d + f,
+            );
+          case PdfPathVerb.close:
+            context.closePath();
+        }
+      }
+    }
+    final fillStyle = _rgbCss(run.color);
+    if (_fillStyle != fillStyle) {
+      context.fillStyle = fillStyle.toJS;
+      _fillStyle = fillStyle;
+    }
+    _paintWithAlpha(run.fillAlpha, () => context.fill('nonzero'.toJS));
+  }
+
   @override
   void fillPathGradient(
           PdfPath path, PdfFillRule rule, PdfGradient gradient, double alpha) =>
@@ -387,8 +582,31 @@ class _BrowserCanvasDevice implements PdfDevice {
   void fillMesh(PdfMesh mesh, double alpha) =>
       throw UnsupportedError('text surface mesh');
   @override
-  void clipPath(PdfPath path, PdfFillRule rule) =>
-      throw UnsupportedError('text surface clip');
+  void clipPath(PdfPath path, PdfFillRule rule) {
+    final rects = pdfCanvas2dClipRects(path, rule);
+    if (rects == null) {
+      _path(path);
+      context.clip((rule == PdfFillRule.evenOdd ? 'evenodd' : 'nonzero').toJS);
+      return;
+    }
+    // Move every edge to the device pixel an unantialiased clip would cut at,
+    // so abutting clipped pieces meet without a seam.
+    final m = pageToDevice;
+    context
+      ..resetTransform()
+      ..beginPath();
+    for (var i = 0; i < rects.length; i += 4) {
+      final x0 = m.transformX(rects[i], rects[i + 1]).round();
+      final y0 = m.transformY(rects[i], rects[i + 1]).round();
+      final x1 = m.transformX(rects[i + 2], rects[i + 3]).round();
+      final y1 = m.transformY(rects[i + 2], rects[i + 3]).round();
+      context.rect(
+          math.min(x0, x1), math.min(y0, y1), (x1 - x0).abs(), (y1 - y0).abs());
+    }
+    context.clip('nonzero'.toJS);
+    context.setTransform(m.a.toJS, m.b, m.c, m.d, m.e, m.f);
+  }
+
   @override
   void drawImage(PdfImageRequest request) {
     final browserImage = browserImages[request.stream];
@@ -452,12 +670,18 @@ class _BrowserCanvasDevice implements PdfDevice {
   }
 
   @override
-  void setBlendMode(PdfBlendMode mode) =>
+  void setBlendMode(PdfBlendMode mode) {
+    if (mode != PdfBlendMode.normal) {
       throw UnsupportedError('text surface blend');
+    }
+  }
+
   @override
   void setOverprint(
-          {required bool fill, required bool stroke, required int mode}) =>
-      throw UnsupportedError('text surface overprint');
+      {required bool fill, required bool stroke, required int mode}) {
+    if (fill || stroke) throw UnsupportedError('text surface overprint');
+  }
+
   @override
   void beginGroup(double alpha, {bool knockout = false}) =>
       throw UnsupportedError('text surface group');

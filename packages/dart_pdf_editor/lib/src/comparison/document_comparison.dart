@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:pdf_document/pdf_document.dart';
 import 'package:pdf_graphics/pdf_graphics.dart';
 
+import '../ui_pause.dart';
 import 'page_comparison.dart';
 
 /// How two documents' pages line up.
@@ -36,7 +37,13 @@ class PdfPagePair {
 }
 
 /// What a [PdfDiffChange] is.
-enum PdfDiffChangeKind { inserted, deleted, replaced, pageInserted, pageRemoved }
+enum PdfDiffChangeKind {
+  inserted,
+  deleted,
+  replaced,
+  pageInserted,
+  pageRemoved
+}
 
 /// A single navigation stop in the diff - a text hunk on a page, or a whole
 /// inserted/removed page. Carries the page-space bounds on each side so a
@@ -95,10 +102,13 @@ class PdfComparisonController extends ChangeNotifier {
   late final List<PdfPagePair> pairs = _pairPages();
 
   List<PdfDiffChange> _changes = const [];
-  bool _built = false;
+  int _built = 0;
+  bool _building = false;
+  bool _disposed = false;
   int _current = -1;
 
-  /// The ordered change list. Empty until [build] runs.
+  /// The ordered change list. Empty until [build] runs; grows page by page
+  /// during [buildPaced].
   List<PdfDiffChange> get changes => _changes;
 
   /// Index into [changes] of the active stop, or -1.
@@ -106,14 +116,62 @@ class PdfComparisonController extends ChangeNotifier {
 
   bool get hasChanges => _changes.isNotEmpty;
 
+  /// Whether every page pair has been compared, so an empty [changes] means
+  /// the documents' text does not differ.
+  bool get isComplete => _built >= pairs.length;
+
+  /// The share of page pairs compared so far, 0 to 1.
+  double get progress => pairs.isEmpty ? 1 : _built / pairs.length;
+
   /// Computes the text- and structure-level change list. Synchronous (no
   /// rasterization); interprets each matched page once per side. Idempotent.
   void build() {
-    if (_built) return;
-    _built = true;
-    _changes = _buildChanges();
-    _current = _changes.isEmpty ? -1 : 0;
+    if (isComplete) return;
+    _changes = [..._changes];
+    while (!isComplete) {
+      _buildNext();
+    }
+    _changesFound();
+  }
+
+  /// [build], pausing between pages so frames and input run. Listeners hear
+  /// about changes as they are found.
+  Future<void> buildPaced() async {
+    if (isComplete || _building) return;
+    _building = true;
+    final pause = PdfUiPause();
+    while (!_disposed && !isComplete) {
+      _changes = [..._changes];
+      Future<void>? wait;
+      while (wait == null && !isComplete) {
+        try {
+          _buildNext();
+        } catch (error, stack) {
+          // one unreadable page does not cost the rest of the list
+          FlutterError.reportError(FlutterErrorDetails(
+            exception: error,
+            stack: stack,
+            library: 'dart_pdf_editor',
+            context: ErrorDescription('while comparing page text'),
+          ));
+        }
+        wait = pause();
+      }
+      _changesFound();
+      await wait;
+    }
+    _building = false;
+  }
+
+  void _changesFound() {
+    if (_current < 0 && _changes.isNotEmpty) _current = 0;
     notifyListeners();
+  }
+
+  @override
+  void dispose() {
+    _disposed = true;
+    super.dispose();
   }
 
   void goToChange(int index) {
@@ -134,20 +192,34 @@ class PdfComparisonController extends ChangeNotifier {
     notifyListeners();
   }
 
-  final Map<int, PdfPageDiff> _pixelCache = {};
+  /// Pixel diffs by pair, least recently used first. An entry holds five
+  /// bytes per pixel - 45 MB for a drawing sheet at the default ratio - so
+  /// only the last few are kept.
+  final Map<int, Future<PdfPageDiff>> _pixelCache = {};
+  static const int _maxPixelDiffs = 2;
 
-  /// The pixel diff for pair [pairIndex], rendered once and cached.
+  /// The pixel diff for pair [pairIndex]. The last few are cached.
   Future<PdfPageDiff> pixelDiff(int pairIndex) async {
-    final cached = _pixelCache[pairIndex];
-    if (cached != null) return cached;
     final pair = pairs[pairIndex];
-    final diff = await PdfPageComparison.comparePages(
-      pair.beforeIndex == null ? null : before.page(pair.beforeIndex!),
-      pair.afterIndex == null ? null : after.page(pair.afterIndex!),
-      pixelRatio: pixelRatio,
-    );
+    final diff = _pixelCache.remove(pairIndex) ??
+        PdfPageComparison.comparePages(
+          pair.beforeIndex == null ? null : before.page(pair.beforeIndex!),
+          pair.afterIndex == null ? null : after.page(pair.afterIndex!),
+          pixelRatio: pixelRatio,
+        );
     _pixelCache[pairIndex] = diff;
-    return diff;
+    if (_pixelCache.length > _maxPixelDiffs) {
+      _pixelCache.remove(_pixelCache.keys.first);
+    }
+    try {
+      return await diff;
+    } catch (_) {
+      // a failure is not worth remembering
+      if (identical(_pixelCache[pairIndex], diff)) {
+        _pixelCache.remove(pairIndex);
+      }
+      rethrow;
+    }
   }
 
   /// The pair index that displays after-document page [afterIndex], or -1.
@@ -170,44 +242,42 @@ class PdfComparisonController extends ChangeNotifier {
     ];
   }
 
-  List<PdfDiffChange> _buildChanges() {
-    final changes = <PdfDiffChange>[];
-    for (final pair in pairs) {
-      switch (pair.kind) {
-        case PdfPagePairKind.inserted:
+  /// Adds the changes of the next page pair to [_changes].
+  void _buildNext() {
+    final pair = pairs[_built++];
+    final changes = _changes;
+    switch (pair.kind) {
+      case PdfPagePairKind.inserted:
+        changes.add(PdfDiffChange(
+          kind: PdfDiffChangeKind.pageInserted,
+          afterPage: pair.afterIndex,
+          label: 'Page ${pair.afterIndex! + 1} added',
+        ));
+      case PdfPagePairKind.removed:
+        changes.add(PdfDiffChange(
+          kind: PdfDiffChangeKind.pageRemoved,
+          beforePage: pair.beforeIndex,
+          label: 'Page ${pair.beforeIndex! + 1} removed',
+        ));
+      case PdfPagePairKind.matched:
+        final beforeText = PdfTextExtractor.extract(before, pair.beforeIndex!);
+        final afterText = PdfTextExtractor.extract(after, pair.afterIndex!);
+        final diff = PdfTextDiff.between(beforeText, afterText);
+        for (final hunk in diff.hunks) {
           changes.add(PdfDiffChange(
-            kind: PdfDiffChangeKind.pageInserted,
-            afterPage: pair.afterIndex,
-            label: 'Page ${pair.afterIndex! + 1} added',
-          ));
-        case PdfPagePairKind.removed:
-          changes.add(PdfDiffChange(
-            kind: PdfDiffChangeKind.pageRemoved,
+            kind: hunk.isInsertion
+                ? PdfDiffChangeKind.inserted
+                : hunk.isDeletion
+                    ? PdfDiffChangeKind.deleted
+                    : PdfDiffChangeKind.replaced,
             beforePage: pair.beforeIndex,
-            label: 'Page ${pair.beforeIndex! + 1} removed',
+            afterPage: pair.afterIndex,
+            beforeBounds: _unionTokens(hunk.before),
+            afterBounds: _unionTokens(hunk.after),
+            label: _hunkLabel(hunk),
           ));
-        case PdfPagePairKind.matched:
-          final beforeText =
-              PdfTextExtractor.extract(before, pair.beforeIndex!);
-          final afterText = PdfTextExtractor.extract(after, pair.afterIndex!);
-          final diff = PdfTextDiff.between(beforeText, afterText);
-          for (final hunk in diff.hunks) {
-            changes.add(PdfDiffChange(
-              kind: hunk.isInsertion
-                  ? PdfDiffChangeKind.inserted
-                  : hunk.isDeletion
-                      ? PdfDiffChangeKind.deleted
-                      : PdfDiffChangeKind.replaced,
-              beforePage: pair.beforeIndex,
-              afterPage: pair.afterIndex,
-              beforeBounds: _unionTokens(hunk.before),
-              afterBounds: _unionTokens(hunk.after),
-              label: _hunkLabel(hunk),
-            ));
-          }
-      }
+        }
     }
-    return changes;
   }
 }
 
@@ -229,8 +299,7 @@ PdfRect? _unionTokens(List<PdfTextToken> tokens) {
 }
 
 String _hunkLabel(PdfTextDiffHunk hunk) {
-  String text(List<PdfTextToken> tokens) =>
-      tokens.map((t) => t.text).join(' ');
+  String text(List<PdfTextToken> tokens) => tokens.map((t) => t.text).join(' ');
   if (hunk.isInsertion) return _cap(text(hunk.after));
   if (hunk.isDeletion) return _cap(text(hunk.before));
   return '${_cap(text(hunk.before))} → ${_cap(text(hunk.after))}';

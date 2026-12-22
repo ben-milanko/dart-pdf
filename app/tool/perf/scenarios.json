@@ -91,6 +91,24 @@
       "params": { "query": "Page", "repeat": 3 },
       "note": "Full-document text search latency + match count on a 40p text report (best-of-3). 'Page' hits ~1.1k times, spread across every page - a stable, comparable workload."
     },
+    "grab-plan": {
+      "kind": "editlat",
+      "pdf": "test_corpora/dartpdf/plan-set-16p.pdf",
+      "params": { "ops": 4, "gap": 4000, "mode": "grab" },
+      "note": "Select four drawing elements in turn with the content tool on a dense vector sheet; nothing is moved. grabLongestMsMedian is the longest time the UI thread stops answering while the drag's page pictures are prepared, grabBlockedMsMedian the sum of stops over 50 ms."
+    },
+    "compare-plan": {
+      "kind": "compare",
+      "pdf": "test_corpora/dartpdf/plan-set-16p.pdf",
+      "params": { "gap": 6000 },
+      "note": "Opens two versions of a drawing set side by side (one label moved on each of the first two pages). compareListMs is the wait for the change list, compareLongestStopMs the longest time the UI thread stops answering."
+    },
+    "compare-overlay": {
+      "kind": "compare",
+      "pdf": "test_corpora/dartpdf/plan-set-16p.pdf",
+      "params": { "gap": 6000, "mode": "overlay" },
+      "note": "The same comparison opened in overlay mode; compareOverlayMs is the wait for the first page's difference picture."
+    },
     "hover-ink": {
    "kind": "hover",
    "pdf": "test_corpora/dartpdf/plan-set-16p.pdf",
@@ -237,6 +255,24 @@
       "pdf": "test_corpora/dartpdf/hatch-sections-4p.pdf",
       "params": { "passes": 2, "fast": 0 },
       "note": "4p A1 sheets, ~70 tiling-pattern-hatched regions each (~300k device commands/page under per-tile re-execution). The #524 record-once/replay anchor: interpret cost, record size, build/raster."
+    },
+    "zoom-hatch": {
+      "kind": "scroll",
+      "pdf": "test_corpora/dartpdf/hatch-sections-4p.pdf",
+      "params": { "passes": 1, "fast": 0, "maxPages": 2, "zoom": 2 },
+      "note": "Zoom settle cycles on the hatched sheets: every settle redraws each visible region's pattern grid."
+    },
+    "scroll-dashed": {
+      "kind": "scroll",
+      "pdf": "test_corpora/dartpdf/dashed-linework-4p.pdf",
+      "params": { "passes": 2, "fast": 0 },
+      "note": "4p A1 sheets of 2500 dashed strokes each (~100k dashes): cutting strokes into dashes on the UI thread."
+    },
+    "zoom-dashed": {
+      "kind": "scroll",
+      "pdf": "test_corpora/dartpdf/dashed-linework-4p.pdf",
+      "params": { "passes": 1, "fast": 0, "maxPages": 2, "zoom": 2 },
+      "note": "Zoom settle cycles on the dashed sheets: each settle cuts the visible dashes again."
     }
   }
 }
