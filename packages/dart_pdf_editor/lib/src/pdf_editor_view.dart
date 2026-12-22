@@ -2208,6 +2208,8 @@ class _PdfEditorViewState extends State<PdfEditorView> {
                 ),
                 trailingPanels: dockedPanels(PdfPanelDock.right),
                 bottomSheets: sheets,
+                // a list to work down: keep each markup it opens in sight
+                bottomSheetsInsetViewer: showMarkupsPanel,
                 overlays: [
                   // the page grid covers the (still-mounted) viewer: a tap can
                   // scroll the live viewer underneath, then the grid closes to

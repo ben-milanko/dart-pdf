@@ -136,10 +136,11 @@ class PdfStatusPill extends StatelessWidget {
         child: Text(label,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: Theme.of(context)
-                .textTheme
-                .labelSmall
-                ?.copyWith(color: color, fontWeight: FontWeight.w600)),
+            style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                // the plain colour on its own tint is too faint to read
+                color: Color.lerp(
+                    color, Theme.of(context).colorScheme.onSurface, 0.5),
+                fontWeight: FontWeight.w600)),
       );
 }
 

@@ -625,6 +625,34 @@ void main() {
     }
   });
 
+  testWidgets('on a phone the page keeps clear of the sheet', (tester) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final preferences = PdfEditingPreferences()..showMarkupsPanel = true;
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: PdfEditorView(
+            bytes: buildMarkedUpDrawing(), preferences: preferences),
+      ),
+    ));
+    await tester.pumpAndSettle();
+    double viewerBottom() => tester.getBottomLeft(find.byType(PdfViewer)).dy;
+    double sheetTop() => tester.getTopLeft(find.byType(PdfPanelBottomSheet)).dy;
+    // tucked under the rounded corners, no further
+    expect(viewerBottom() - sheetTop(), closeTo(16, 0.01));
+    final before = sheetTop();
+    await tester.drag(find.text('Markups list').last, const Offset(0, -120));
+    await tester.pumpAndSettle();
+    expect(sheetTop(), lessThan(before - 60));
+    expect(viewerBottom() - sheetTop(), closeTo(16, 0.01));
+    final state = tester.state(find.byType(PdfViewer));
+    preferences.showMarkupsPanel = false;
+    await tester.pumpAndSettle();
+    expect(viewerBottom(), greaterThan(700));
+    expect(tester.state(find.byType(PdfViewer)), same(state));
+  });
+
   test('the layout is remembered', () async {
     final a = PdfEditingPreferences();
     await a.ready;

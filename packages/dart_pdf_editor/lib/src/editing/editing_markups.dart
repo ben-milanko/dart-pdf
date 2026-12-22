@@ -261,8 +261,11 @@ class _PdfMarkupsPanelState extends State<PdfMarkupsPanel> {
     _setFilter(const PdfMarkupFilter());
   }
 
-  void _sortBy(PdfMarkupColumn column) => setState(() =>
-      _preferences.markupsSort = _preferences.markupsSort.toggled(column));
+  void _sortBy(PdfMarkupColumn column) => setState(() {
+        _preferences.markupsSort = _preferences.markupsSort.toggled(column);
+        // a new order is asked for to see what comes first
+        if (_scroll.hasClients) _scroll.jumpTo(0);
+      });
 
   bool _isSelected(PdfMarkup markup) => markup.slots
       .any((slot) => _controller.isAnnotationSelected(markup.pageIndex, slot));
@@ -506,8 +509,26 @@ class _PdfMarkupsPanelState extends State<PdfMarkupsPanel> {
         ),
       ),
     );
+    final oneRow = width >= 1080 * _scale(context);
+    // beside the count rather than at the end of the filters, which scroll
+    // out of reach when there are more of them than fit
     final actions = [
+      if (oneRow && !_filter.isEmpty)
+        TextButton.icon(
+          key: const ValueKey('pdf-markups-filter-clear'),
+          onPressed: _clearFilter,
+          icon: const Icon(Icons.filter_alt_off_outlined, size: 18),
+          label: Text(l10n.sidebarFilterClear),
+        ),
       count,
+      if (!oneRow && !_filter.isEmpty)
+        IconButton(
+          key: const ValueKey('pdf-markups-filter-clear'),
+          tooltip: l10n.sidebarFilterClear,
+          visualDensity: VisualDensity.compact,
+          onPressed: _clearFilter,
+          icon: const Icon(Icons.filter_alt_off_outlined, size: 20),
+        ),
       if (table) _columnsButton(context),
       if (widget.onExport != null) _exportButton(context, rows),
       if (geometry.moveHandle(key: const ValueKey('pdf-markups-panel-move'))
@@ -523,16 +544,8 @@ class _PdfMarkupsPanelState extends State<PdfMarkupsPanel> {
       child: Row(children: [
         if (!table) _sortButton(context),
         ..._filterButtons(context),
-        if (!_filter.isEmpty)
-          TextButton.icon(
-            key: const ValueKey('pdf-markups-filter-clear'),
-            onPressed: _clearFilter,
-            icon: const Icon(Icons.filter_alt_off_outlined, size: 18),
-            label: Text(l10n.sidebarFilterClear),
-          ),
       ]),
     );
-    final oneRow = width >= 1080 * _scale(context);
     return Padding(
       padding: const EdgeInsetsDirectional.fromSTEB(12, 4, 4, 4),
       child: oneRow
@@ -874,6 +887,8 @@ class _PdfMarkupsPanelState extends State<PdfMarkupsPanel> {
     final label = _columnLabel(context, column);
     return Tooltip(
       message: label,
+      // above, clear of the first rows
+      preferBelow: false,
       waitDuration: const Duration(milliseconds: 700),
       excludeFromSemantics: true,
       child: Semantics(
@@ -952,15 +967,8 @@ class _PdfMarkupsPanelState extends State<PdfMarkupsPanel> {
       PdfMarkupColumn.page => text('${markup.pageIndex + 1}'),
       PdfMarkupColumn.pageLabel =>
         text(_source.pageLabels.labelFor(markup.pageIndex)),
-      PdfMarkupColumn.comment => markup.comment.isEmpty
-          ? null
-          : Tooltip(
-              message: markup.comment,
-              constraints: const BoxConstraints(maxWidth: 420),
-              waitDuration: const Duration(milliseconds: 500),
-              excludeFromSemantics: true,
-              child: text(markup.comment.replaceAll('\n', ' ')),
-            ),
+      PdfMarkupColumn.comment =>
+        markup.comment.isEmpty ? null : _Comment(markup.comment, style: style),
       PdfMarkupColumn.author => text(markup.author ?? ''),
       PdfMarkupColumn.status => _status(context, markup),
       PdfMarkupColumn.measurement => text(markup.measurement?.text ?? '',
@@ -1187,7 +1195,7 @@ String _columnLabel(BuildContext context, PdfMarkupColumn column) {
 double _columnWidth(PdfMarkupColumn column) => switch (column) {
       PdfMarkupColumn.type => 140,
       PdfMarkupColumn.subject => 116,
-      PdfMarkupColumn.page => 62,
+      PdfMarkupColumn.page => 78,
       PdfMarkupColumn.pageLabel => 92,
       PdfMarkupColumn.comment => 180,
       PdfMarkupColumn.author => 112,
@@ -1204,6 +1212,42 @@ bool _alignsEnd(PdfMarkupColumn column) =>
     column == PdfMarkupColumn.page ||
     column == PdfMarkupColumn.measurement ||
     column == PdfMarkupColumn.replies;
+
+/// A comment on one line, with the whole of it on hover when that line leaves
+/// something out.
+class _Comment extends StatelessWidget {
+  const _Comment(this.comment, {required this.style});
+
+  final String comment;
+  final TextStyle? style;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+        builder: (context, constraints) {
+          final line = comment.replaceAll('\n', ' ');
+          final text = Text(line,
+              maxLines: 1, overflow: TextOverflow.ellipsis, style: style);
+          final painter = TextPainter(
+            text: TextSpan(
+                text: line,
+                style: DefaultTextStyle.of(context).style.merge(style)),
+            textDirection: Directionality.of(context),
+            textScaler: MediaQuery.textScalerOf(context),
+            maxLines: 1,
+          )..layout(maxWidth: constraints.maxWidth);
+          final whole = !painter.didExceedMaxLines;
+          painter.dispose();
+          if (whole) return text;
+          return Tooltip(
+            message: comment,
+            constraints: const BoxConstraints(maxWidth: 420),
+            waitDuration: const Duration(milliseconds: 500),
+            excludeFromSemantics: true,
+            child: text,
+          );
+        },
+      );
+}
 
 /// One row or card: its press, selection fill, keyboard cursor and rule.
 class _RowFrame extends StatelessWidget {
