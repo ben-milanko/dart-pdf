@@ -1,7 +1,9 @@
+import 'dart:async';
 import 'dart:math' as math;
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
+import 'package:flutter/foundation.dart' show internal;
 import 'package:flutter/painting.dart';
 import 'package:pdf_cos/pdf_cos.dart' show CosInteger;
 import 'package:pdf_document/pdf_document.dart';
@@ -652,6 +654,19 @@ class PdfPageRenderer {
   /// bounded rather than becoming quadratic in the quad count.
   static Future<List<ui.Picture>> renderAnnotationPictures(
           PdfPage page, PdfAnnotation annotation,
+          {int? rotation}) async =>
+      renderAnnotationPicturesEager(page, annotation, rotation: rotation);
+
+  /// [renderAnnotationPictures] for a caller that batches many annotations
+  /// against a time budget.
+  ///
+  /// Returns the list itself, not a future, when the appearance draws no
+  /// images - which is nearly every markup. Such a caller must not `await`
+  /// that case: on the web an `await` lets the engine raster the pending frame
+  /// before the continuation runs, so the frame's cost lands in the budget.
+  @internal
+  static FutureOr<List<ui.Picture>> renderAnnotationPicturesEager(
+          PdfPage page, PdfAnnotation annotation,
           {int? rotation}) =>
       _renderAnnotationPictures(
         page,
@@ -660,21 +675,40 @@ class PdfPageRenderer {
         splitWrappedHighlight: true,
       );
 
-  static Future<List<ui.Picture>> _renderAnnotationPictures(
+  static FutureOr<List<ui.Picture>> _renderAnnotationPictures(
     PdfPage page,
     PdfAnnotation annotation, {
     required bool splitWrappedHighlight,
     int? rotation,
-  }) async {
+  }) {
     if (annotation.normalAppearance == null) return const [];
     final cos = page.document.cos;
 
     final collector = ImageCollector();
     PdfInterpreter(cos: cos, device: collector, scanImagesOnly: true)
         .drawAnnotation(page, annotation);
-    final images = await decodeImages(cos, collector.streams,
-        cache: PdfImageCache.instance);
+    List<ui.Picture> record(Map<Object, ui.Image> images) =>
+        _recordAnnotationPictures(
+          page,
+          annotation,
+          images,
+          splitWrappedHighlight: splitWrappedHighlight,
+          rotation: rotation,
+        );
+    if (collector.streams.isEmpty) return record(const {});
+    return decodeImages(cos, collector.streams, cache: PdfImageCache.instance)
+        .then(record);
+  }
 
+  /// Records [annotation] with its [images] already decoded, and disposes them.
+  static List<ui.Picture> _recordAnnotationPictures(
+    PdfPage page,
+    PdfAnnotation annotation,
+    Map<Object, ui.Image> images, {
+    required bool splitWrappedHighlight,
+    int? rotation,
+  }) {
+    final cos = page.document.cos;
     final box = page.cropBox;
     final effectiveRotation = rotation ?? page.rotation;
     final size = pageSize(page, rotation: effectiveRotation);
