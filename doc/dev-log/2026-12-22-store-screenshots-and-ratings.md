@@ -52,3 +52,7 @@ Things that went wrong on the way:
 The hand-drawn red and yellow strokes the composer used to lay over the captures
 are gone. The documents carry real markup now, and a stroke across a bank statement
 reads as part of it.
+
+The Android capture builds the app in debug, so it needs the same `onnxruntime`
+compile SDK patch as `release-app.yml` (`:onnxruntime:checkDebugAarMetadata` fails
+without it). `android_only` re-runs that job without queueing for a macOS runner.
