@@ -229,8 +229,10 @@ this cert, it is freely swappable.) Generate a replacement with:
    to **Play App Signing** (Google holds the app signing key; our keystore is
    the *upload* key).
 3. Complete the required declarations to roll out: **privacy policy URL** (host
-   `app/PRIVACY.md`), **Data safety** = *no data collected, no data shared*
-   (DartPDF is fully on-device), content-rating questionnaire, target audience,
+   `app/PRIVACY.md`), **Data safety** (keep it in step with "When DartPDF
+   connects to the internet" in that policy; Google ML Kit's scanner metrics
+   and the optional email signing both need a decision there),
+   content-rating questionnaire, target audience,
    ads = *no ads*, app access = *no login required*.
 
 **Automated uploads (later releases).** Trax already drives Play via the
