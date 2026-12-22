@@ -36,7 +36,12 @@ image, as it does the page raster, and redoes it when the zoom settles.
 The cost no longer grows with the number of markups. "Before" is the branch
 with cold-markup batching (2026-12-22-cold-markups-web-batching.md).
 
-Screenshots of the marked-up plan at device pixel ratios 1, 1.5 and 2 differ
+On a real GPU (M1 Pro, Chrome 159, Metal), 300 markups per sheet, three runs
+each: median raster per frame 5.1-5.4 ms before, 0.33-0.35 ms after. In
+CanvasKit that is the time spent issuing the drawing, not the GPU's own time.
+Screenshots there differ by at most 3 levels in 255.
+
+In software, screenshots of the marked-up plan at device pixel ratios 1, 1.5 and 2 differ
 from the picture-drawn layer by at most 10 levels in 255 on any channel. A page
 resting at a fractional pixel offset resamples the image, exactly as the page
 raster under it is resampled.
