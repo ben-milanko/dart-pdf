@@ -14,6 +14,11 @@ on:
       apple_platforms:
         description: 'Apple platforms: ios ipad macos'
         default: 'ios macos'
+      apple_runner:
+        description: 'Runner for the Apple platforms; Intel is slower but often free when Apple silicon is not'
+        type: choice
+        options: [macos-15, macos-15-intel]
+        default: macos-15
       locales:
         description: 'Caption locales to frame (en de ja ...); blank frames English only'
         default: ''
@@ -40,8 +45,8 @@ jobs:
   # iOS (simctl) + macOS (window crop) on a macOS runner with a GUI session.
   apple:
     if: ${{ !inputs.windows_only && !inputs.app_preview_only && !inputs.android_only }}
-    runs-on: macos-15
-    timeout-minutes: 60
+    runs-on: ${{ inputs.apple_runner || 'macos-15' }}
+    timeout-minutes: 120
     steps:
       - uses: actions/checkout@v7
       - uses: subosito/flutter-action@v2
