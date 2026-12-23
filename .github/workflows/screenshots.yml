@@ -67,6 +67,19 @@ jobs:
           xib=app/macos/Runner/Base.lproj/MainMenu.xib
           grep -q 'width="800" height="600"' "$xib"
           sed -i '' 's/width="800" height="600"/width="1280" height="800"/' "$xib"
+      - name: Sign the Mac app ad hoc
+        # The project signs with a developer account, which this runner does not
+        # have. preview-app-web.yml patches it the same way. The keychain group
+        # needs that account too: macOS refuses to launch an ad-hoc app that
+        # asks for one.
+        run: |
+          sed -i '' \
+            -e 's/"Apple Development"/"-"/g' \
+            -e 's/CODE_SIGN_STYLE = Automatic;/CODE_SIGN_STYLE = Manual;/g' \
+            -e 's/DEVELOPMENT_TEAM = N5K9GK8B27;/DEVELOPMENT_TEAM = "";/g' \
+            app/macos/Runner.xcodeproj/project.pbxproj
+          /usr/libexec/PlistBuddy -c 'Delete :keychain-access-groups' \
+            app/macos/Runner/DebugProfile.entitlements
       - name: Capture + compose (iOS, macOS)
         env:
           LOCALES: ${{ inputs.locales || 'en' }}
@@ -78,6 +91,8 @@ jobs:
           packages/dart_pdf_editor/example/tool/screenshots.sh \
             ${{ github.event.inputs.targets }} ${{ github.event.inputs.apple_platforms }}
       - uses: actions/upload-artifact@v7
+        # Keep the platforms that finished when a later one fails.
+        if: ${{ !cancelled() }}
         with:
           name: marketing-apple
           path: |

@@ -151,6 +151,14 @@ Future<void> main() async {
     }
   });
 
+  // A failed build ends `flutter run` long before the timeout.
+  unawaited(proc.exitCode.then((code) {
+    if (!done.isCompleted) {
+      stderr.writeln('[capture] flutter run ended early (exit $code).');
+      done.complete();
+    }
+  }));
+
   await Future.any([done.future, timeout]);
   await chain; // let the last queued capture finish
 
