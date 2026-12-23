@@ -15,7 +15,7 @@ on:
         description: 'Apple platforms: ios ipad macos'
         default: 'ios macos'
       apple_runner:
-        description: 'Runner for the Apple platforms; Intel is slower but often free when Apple silicon is not'
+        description: 'Runner for the Apple platforms; Intel is often free when Apple silicon is not, but uploads unframed captures'
         type: choice
         options: [macos-15, macos-15-intel]
         default: macos-15
@@ -55,6 +55,10 @@ jobs:
           channel: stable
           cache: true
       - name: Install rsvg-convert (marketing compose)
+        # Homebrew builds librsvg from source on Intel, which took over an hour.
+        # Those runs upload the raw captures only; frame them on any machine
+        # with `LOCALES=... screenshots.sh app compose ios ipad macos`.
+        if: runner.arch == 'ARM64'
         run: brew install librsvg
       - name: Enable macOS desktop
         run: flutter config --enable-macos-desktop

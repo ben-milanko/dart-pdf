@@ -143,8 +143,8 @@ Future<void> main() async {
       .transform(const LineSplitter())
       .listen(stderr.writeln);
 
-  // Bail if the run wedges (build failure, device never settles).
-  final timeout = Future<void>.delayed(const Duration(minutes: 15), () {
+  // Bail if the run wedges. An Intel Mac needs well over 10 minutes to build.
+  final timeout = Future<void>.delayed(const Duration(minutes: 30), () {
     if (!done.isCompleted) {
       stderr.writeln('[capture] timed out waiting for scenes.');
       done.complete();
@@ -172,7 +172,7 @@ Future<void> main() async {
   });
 
   stdout.writeln('[capture] $captured screenshot(s) → $outRoot/$platformDir/');
-  // Terminate now. The 8-minute fallback timer and the flutter-run output
+  // Terminate now. The fallback timer and the flutter-run output
   // streams would otherwise keep the VM alive long after the work is done,
   // stalling the shell that waits on us (and the compose step that follows it).
   exit(captured == 0 ? 1 : 0);
