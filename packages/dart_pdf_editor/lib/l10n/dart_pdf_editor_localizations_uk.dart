@@ -56,7 +56,7 @@ class DartPdfEditorLocalizationsUk extends DartPdfEditorLocalizations {
   String get annotPolyline => 'Ламана лінія';
 
   @override
-  String get annotRedact => 'Редагування';
+  String get annotRedact => 'Приховування';
 
   @override
   String get annotSquare => 'Квадрат';
@@ -1720,10 +1720,11 @@ class DartPdfEditorLocalizationsUk extends DartPdfEditorLocalizations {
       'Позначений вміст буде остаточно вилучено з документа. Це не можна скасувати.';
 
   @override
-  String get tbApplyRedactionsTitle => 'Застосувати редагування?';
+  String get tbApplyRedactionsTitle => 'Застосувати приховування?';
 
   @override
-  String get tbApplyRedactionsTooltip => 'Застосувати редагування (незворотно)';
+  String get tbApplyRedactionsTooltip =>
+      'Застосувати приховування (незворотно)';
 
   @override
   String get tbFindToRedact => 'Знайти текст для приховування';
@@ -2055,7 +2056,7 @@ class DartPdfEditorLocalizationsUk extends DartPdfEditorLocalizations {
   String get tbNoFormFieldsToFlatten => 'Немає полів форми для зведення';
 
   @override
-  String get tbNoRedactionsToApply => 'Немає редагувань для застосування';
+  String get tbNoRedactionsToApply => 'Немає позначок для приховування';
 
   @override
   String get tbNoteTitle => 'Нотатка';
@@ -2073,14 +2074,15 @@ class DartPdfEditorLocalizationsUk extends DartPdfEditorLocalizations {
   String get tbPickColorFromPage => 'Вибрати колір зі сторінки';
 
   @override
-  String get tbRedactAsImages => 'Замінити відредаговані сторінки зображеннями';
+  String get tbRedactAsImages =>
+      'Замінити сторінки з прихованим вмістом зображеннями';
 
   @override
   String get tbRedactAsImagesDetail =>
-      'Найнадійніше: від кожної відредагованої сторінки залишається лише зображення. Текст на цих сторінках більше не можна буде виділити чи знайти, а файл стане більшим.';
+      'Найнадійніше: від цих сторінок залишаться лише зображення. Текст на них не можна буде виділити чи знайти. Файл збільшиться.';
 
   @override
-  String get tbRedactionsApplied => 'Редагування застосовано';
+  String get tbRedactionsApplied => 'Приховування застосовано';
 
   @override
   String get tbRedoShortcut => 'Повторити (⇧⌘Z)';
@@ -2218,7 +2220,7 @@ class DartPdfEditorLocalizationsUk extends DartPdfEditorLocalizations {
 
   @override
   String get tbTipRedact =>
-      'Редагувати — перетягніть область, потім застосуйте';
+      'Приховати — виділіть ділянку перетягуванням і застосуйте приховування';
 
   @override
   String get tbTipSignature =>
@@ -2235,7 +2237,7 @@ class DartPdfEditorLocalizationsUk extends DartPdfEditorLocalizations {
   String get tbToolForm => 'Форма';
 
   @override
-  String get tbToolRedact => 'Редагувати';
+  String get tbToolRedact => 'Приховати';
 
   @override
   String get tbToolSnapshot => 'Знімок';
