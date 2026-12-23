@@ -140,7 +140,7 @@ to fix, all confirmed with a failing test first (`comparison_review_test.dart`):
 
 A retest found one more: **an index into `pairs` goes stale when the pairing
 lands**, one to four seconds into a long set. Line up opened before that threw,
-or dropped the line-up on Done. `isPairingSettled` now holds Line up sheets back
+dropped the line-up on Done, or put it on the sheet next to the one lined up. `isPairingSettled` now holds Line up sheets back
 until the pairs are final; before that there is no right sheet to line up
 against. Checking everything else that keeps an index over that moment found two
 more: swapping a set that had shifted lost its hand line-ups (the swapped
@@ -160,6 +160,11 @@ Checked by tests: 200% text, right to left, 360 px wide, 40 px targets.
 
 - A set plotted turned without /Rotate is not turned back, and gives false
   changes. A noisy scan gives false stops.
+- About 300 text-heavy sheets hold the app up for about 1 s while they are
+  paired.
+- Two neighbouring sheets that swap places show as one removed and one added.
+- Scans without text pair by position, also when one sheet is removed and
+  another added.
 - More than 60 changes on one sheet are merged into fewer.
 - A change of line weight alone is not detected.
 - Hiding Changed takes those places off the list, but their ink still shows

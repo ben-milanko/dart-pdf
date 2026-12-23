@@ -529,6 +529,36 @@ void main() {
       });
     }
 
+    testWidgets('lining up does not land on the sheet next to it',
+        (tester) async {
+      // the second sheet gone and one added near the end, read at the seventh
+      final c = await _open(tester,
+          before: buildDrawingRevision(DrawingRevision.a, sheets: 9),
+          after: _without(
+              buildDrawingRevision(DrawingRevision.b,
+                  sheets: 9, revisedSheets: const {}, insertedAt: 8),
+              1),
+          finish: false);
+      expect(c.before.pageCount, c.after.pageCount);
+      unawaited(_pane(tester, 'overlay').jumpToPage(6));
+      await tester.pumpAndSettle();
+      await tester.tap(_key('pdf-compare-line-up'));
+      await tester.pump();
+      await _pumpUntil(tester, () => c.isComplete);
+      if (_key('pdf-compare-align-bar').evaluate().isEmpty) {
+        await tester.tap(_key('pdf-compare-line-up'));
+        await tester.pumpAndSettle();
+      }
+      for (var i = 0; i < 9; i++) {
+        await tester.tap(_key('pdf-compare-nudge-right'));
+        await tester.pump();
+      }
+      await tester.tap(_key('pdf-compare-align-done'));
+      await _pumpUntil(tester, () => c.isComplete);
+      expect(byHand(c), [(7, 6)]);
+      expect({for (final e in c.changes) e.afterPage}, isNot(contains(5)));
+    });
+
     testWidgets('lining up waits on a phone too', (tester) async {
       final c = await _open(tester,
           before: six,
