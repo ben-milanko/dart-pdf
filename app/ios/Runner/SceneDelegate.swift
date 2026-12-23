@@ -9,9 +9,18 @@ import UniformTypeIdentifiers
 class SceneDelegate: FlutterSceneDelegate {
   private var channel: FlutterMethodChannel?
 
-  /// Files received before the channel was wired (cold start). Drained by the
-  /// Dart side's `getInitialFile` call.
+  /// Files received before Dart was listening (cold start), handed over once
+  /// it calls `getInitialFile`.
   private var pending: [[String: Any]] = []
+
+  /// True once Dart has installed its `openFile` handler and called
+  /// `getInitialFile`. Files pushed over the channel before then can be lost.
+  private var dartIncomingReady = false
+
+  /// Reads files other apps hand over. Separate from `fileIoQueue` so a slow
+  /// iCloud download doesn't hold up the reads of a document already open.
+  private let incomingQueue = DispatchQueue(
+    label: "dev.milanko.dartpdf.incomingfile", qos: .userInitiated)
 
   private var pencilChannel: FlutterMethodChannel?
   private var pencilInteraction: AnyObject?
@@ -76,12 +85,7 @@ class SceneDelegate: FlutterSceneDelegate {
       binaryMessenger: controller.binaryMessenger)
     ch.setMethodCallHandler { [weak self] (call, result) in
       if call.method == "getInitialFile" {
-        if let first = self?.pending.first {
-          self?.pending.removeFirst()
-          result(first)
-        } else {
-          result(nil)
-        }
+        result(self?.takeInitialFile())
       } else {
         result(FlutterMethodNotImplemented)
       }
@@ -335,7 +339,10 @@ class SceneDelegate: FlutterSceneDelegate {
   }
 
   /// Reads `[offset, offset+length)` from the token's file through a coordinated
-  /// read + `FileHandle` seek, letting the File Provider fetch just that range.
+  /// read, letting the File Provider fetch just that range. `FileRangeReader`
+  /// rather than `FileHandle`: `readData(ofLength:)` raises an Objective-C
+  /// exception when a read fails (a provider going offline), which Swift can't
+  /// catch, so the app would abort.
   private func readRange(_ token: String, offset: Int64, length: Int) -> Data? {
     guard let url = resolveToken(token) else { return nil }
     let scoped = url.startAccessingSecurityScopedResource()
@@ -345,10 +352,8 @@ class SceneDelegate: FlutterSceneDelegate {
     NSFileCoordinator().coordinate(
       readingItemAt: url, options: [], error: &coordError
     ) { readURL in
-      guard let handle = try? FileHandle(forReadingFrom: readURL) else { return }
-      defer { try? handle.close() }
-      handle.seek(toFileOffset: UInt64(offset))
-      result = handle.readData(ofLength: length)
+      result = try? FileRangeReader.read(
+        url: readURL, offset: Int(offset), length: length)
     }
     return result
   }
@@ -437,19 +442,43 @@ class SceneDelegate: FlutterSceneDelegate {
     pencilInteraction = interaction
   }
 
+  /// Reads each file off the main thread, then delivers it. The app opens
+  /// documents in place, so a file can be an iCloud placeholder that downloads
+  /// on first read. Waiting for that on the main thread freezes the app, and
+  /// iOS terminates an app that takes too long to launch.
   private func handle(_ contexts: Set<UIOpenURLContext>) {
-    for ctx in contexts {
-      guard let payload = readPayload(ctx.url) else { continue }
-      if let channel = channel {
-        channel.invokeMethod("openFile", arguments: payload)
-      } else {
-        pending.append(payload)
+    for url in contexts.map(\.url) {
+      incomingQueue.async { [weak self] in
+        guard let payload = Self.readPayload(url) else { return }
+        DispatchQueue.main.async { self?.deliver(payload) }
       }
     }
   }
 
+  private func deliver(_ payload: [String: Any]) {
+    guard dartIncomingReady, let channel = channel else {
+      pending.append(payload)
+      return
+    }
+    channel.invokeMethod("openFile", arguments: payload)
+  }
+
+  /// Marks Dart ready and returns the first file queued before then. Any others
+  /// follow as `openFile` calls, after this reply.
+  private func takeInitialFile() -> [String: Any]? {
+    dartIncomingReady = true
+    guard !pending.isEmpty else { return nil }
+    let first = pending.removeFirst()
+    let rest = pending
+    pending.removeAll()
+    DispatchQueue.main.async { [weak self] in
+      rest.forEach { self?.deliver($0) }
+    }
+    return first
+  }
+
   /// Reads a (possibly security-scoped) file URL into a Dart-friendly payload.
-  private func readPayload(_ url: URL) -> [String: Any]? {
+  private static func readPayload(_ url: URL) -> [String: Any]? {
     let scoped = url.startAccessingSecurityScopedResource()
     defer { if scoped { url.stopAccessingSecurityScopedResource() } }
     guard let data = try? Data(contentsOf: url) else { return nil }
