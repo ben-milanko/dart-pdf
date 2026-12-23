@@ -154,8 +154,9 @@ class _PdfComparisonViewState extends State<PdfComparisonView> {
     _start();
   }
 
-  /// Compares the open documents from scratch.
-  void _start() {
+  /// Compares the open documents from scratch, or with the pairs [reversed]
+  /// found for them the other way round.
+  void _start({PdfComparisonController? reversed}) {
     _framedVisit = 0;
     _missingPage = null;
     final comparison = _comparison = PdfComparisonController(
@@ -163,6 +164,7 @@ class _PdfComparisonViewState extends State<PdfComparisonView> {
       after: _afterDoc,
       pixelRatio: widget.pixelRatio,
     );
+    if (reversed != null) comparison.startFromReverse(reversed);
     comparison
       ..readingPage = (() => _afterCtl.currentPage)
       ..addListener(_onComparison);
@@ -233,7 +235,7 @@ class _PdfComparisonViewState extends State<PdfComparisonView> {
       final older = _beforeDoc;
       _beforeDoc = _afterDoc;
       _afterDoc = older;
-      _start();
+      _start(reversed: was);
       for (final kind in hidden) {
         _comparison.setKindShown(kind, false);
       }
@@ -452,7 +454,8 @@ class _PdfComparisonViewState extends State<PdfComparisonView> {
   String? _alignMessage;
 
   /// The pair being lined up, and how it is so far. Nothing is compared again
-  /// until the reader is done.
+  /// until the reader is done. The index holds, since lining up starts only
+  /// once the pairs are final.
   int _alignPair = -1;
   PdfPageAlignment _draft = PdfPageAlignment.identity;
   bool _draftByHand = false;
@@ -475,7 +478,7 @@ class _PdfComparisonViewState extends State<PdfComparisonView> {
   }
 
   void _startAligning() {
-    if (_aligning) return;
+    if (_aligning || !_comparison.isPairingSettled) return;
     var pair =
         _comparison.pairForAfterPage(_readPage(_afterCtl, onAfter: true));
     if (pair < 0 || _comparison.pairs[pair].kind != PdfPagePairKind.matched) {
@@ -882,12 +885,12 @@ class _PdfComparisonViewState extends State<PdfComparisonView> {
   List<Widget> _overlayBuilder(
       BuildContext context, int pageIndex, PdfPageGeometry geometry) {
     final theme = PdfViewerTheme.of(context);
-    final pair = _comparison.pairForAfterPage(pageIndex);
-    if (pair < 0) return const [];
+    if (_comparison.pairForAfterPage(pageIndex) < 0) return const [];
     if (_aligning) {
       final image = _alignImage;
       return [
-        if (pair == _alignPair && image != null)
+        if (pageIndex == _comparison.pairs[_alignPair].afterIndex &&
+            image != null)
           Positioned.fill(
             child: IgnorePointer(
               child: CustomPaint(
@@ -913,8 +916,10 @@ class _PdfComparisonViewState extends State<PdfComparisonView> {
               key: ValueKey((_comparison, pageIndex)),
               view: this,
               page: pageIndex,
-              pair: pair,
-              revision: _comparison.alignmentRevision(pair),
+              // asked each time: the pairs may have changed since the page
+              // was laid out
+              revision: _comparison
+                  .alignmentRevision(_comparison.pairForAfterPage(pageIndex)),
               layers: PdfDiffLayers(
                 inserted: theme.diffInserted,
                 deleted: theme.diffDeleted,

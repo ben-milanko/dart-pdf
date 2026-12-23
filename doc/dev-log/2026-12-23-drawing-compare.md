@@ -138,6 +138,17 @@ to fix, all confirmed with a failing test first (`comparison_review_test.dart`):
 | "No changes" after a page failed, or with every kind hidden | a message says which |
 | A mis-pick blew the sheet up to 9,849% and used up memory | refused, with a plain message; the canvas is capped after placing too |
 
+A retest found one more: **an index into `pairs` goes stale when the pairing
+lands**, one to four seconds into a long set. Line up opened before that threw,
+or dropped the line-up on Done. `isPairingSettled` now holds Line up sheets back
+until the pairs are final; before that there is no right sheet to line up
+against. Checking everything else that keeps an index over that moment found two
+more: swapping a set that had shifted lost its hand line-ups (the swapped
+comparison now starts from the pairs already found), and a difference picture
+waiting its turn was made of the wrong two sheets (`pixelDiff` looks its pair up
+again). The current change is kept by its pages, the panes follow the new pairs,
+and picked points and Use on all pages only exist once the pairs are final.
+
 Also from that review: while lining up, the signs next to the names show what
 the two colours stand for and the change filters step aside; a locked or
 damaged file gives a message and leaves no dead tab; swapping keeps the legend

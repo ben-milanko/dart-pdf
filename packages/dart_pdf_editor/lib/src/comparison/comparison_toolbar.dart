@@ -226,6 +226,8 @@ class _PdfComparisonToolbar extends StatelessWidget {
                 PopupMenuItem(
                   key: const ValueKey('pdf-compare-line-up'),
                   value: view._startAligning,
+                  // which sheets to line up is not known yet
+                  enabled: view._comparison.isPairingSettled,
                   child: ListTile(
                     leading: const Icon(Icons.straighten),
                     title: Text(l10n.compareLineUp),
@@ -278,21 +280,27 @@ class _PdfComparisonToolbar extends StatelessWidget {
                   alignment: AlignmentDirectional.centerEnd, child: stepping),
             ),
           const SizedBox(width: 4),
-          if (room >= 900)
-            TextButton.icon(
-              key: const ValueKey('pdf-compare-line-up'),
-              icon: const Icon(Icons.straighten, size: 20),
-              label: Text(l10n.compareLineUp),
-              onPressed: lineUp,
-            )
-          else
-            IconButton(
-              key: const ValueKey('pdf-compare-line-up'),
-              tooltip: l10n.compareLineUp,
-              isSelected: view._aligning,
-              icon: const Icon(Icons.straighten),
-              onPressed: lineUp,
-            ),
+          ListenableBuilder(
+            listenable: view._comparison,
+            builder: (context, _) {
+              // which sheets to line up is known once they are paired
+              final run = view._comparison.isPairingSettled ? lineUp : null;
+              return room >= 900
+                  ? TextButton.icon(
+                      key: const ValueKey('pdf-compare-line-up'),
+                      icon: const Icon(Icons.straighten, size: 20),
+                      label: Text(l10n.compareLineUp),
+                      onPressed: run,
+                    )
+                  : IconButton(
+                      key: const ValueKey('pdf-compare-line-up'),
+                      tooltip: l10n.compareLineUp,
+                      isSelected: view._aligning,
+                      icon: const Icon(Icons.straighten),
+                      onPressed: run,
+                    );
+            },
+          ),
           IconButton(
             key: const ValueKey('pdf-compare-swap'),
             tooltip: l10n.compareSwap,

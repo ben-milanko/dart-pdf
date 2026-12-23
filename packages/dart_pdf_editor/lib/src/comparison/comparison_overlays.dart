@@ -6,14 +6,12 @@ class _PdfDiffOverlay extends StatefulWidget {
     super.key,
     required this.view,
     required this.page,
-    required this.pair,
     required this.revision,
     required this.layers,
   });
 
   final _PdfComparisonViewState view;
   final int page;
-  final int pair;
 
   /// Changes when the page is lined up differently, and asks for a new
   /// picture.

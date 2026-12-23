@@ -9,6 +9,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:pdf_cos/pdf_cos.dart';
 import 'package:pdf_document/pdf_document.dart';
+import 'package:pdf_graphics/pdf_graphics.dart' show PdfCancelledException;
 import 'package:pdf_test_fixtures/pdf_test_fixtures.dart';
 
 import 'render_smoke_test.dart' show loadSystemFonts;
@@ -483,6 +484,120 @@ void main() {
       expect(_key('pdf-compare-align-bar'), findsNothing);
       expect(c.alignmentOf(0), was);
       expect(c.isAlignedByHand(0), isFalse);
+    });
+  });
+
+  group('while a set is still being paired', () {
+    final six = buildDrawingRevision(DrawingRevision.a, sheets: 6);
+    // the same number of sheets, all but one of them a place further on
+    final added = _without(
+        buildDrawingRevision(DrawingRevision.b, sheets: 6, insertedAt: 0), 6);
+    final removed =
+        _without(buildDrawingRevision(DrawingRevision.b, sheets: 6), 0);
+
+    setUp(() => PdfUiPause.debugSlice = Duration.zero);
+    tearDown(() => PdfUiPause.debugSlice = null);
+
+    List<(int?, int?)> byHand(PdfComparisonController c) => [
+          for (final (i, p) in c.pairs.indexed)
+            if (c.isAlignedByHand(i)) (p.beforeIndex, p.afterIndex)
+        ];
+
+    for (final (name, after, pair) in [
+      ('added', added, (0, 1)),
+      ('removed', removed, (1, 0)),
+    ]) {
+      testWidgets('lining up reaches the right sheet, first one $name',
+          (tester) async {
+        final c = await _open(tester, before: six, after: after, finish: false);
+        expect(c.pairForBeforePage(0), c.pairForAfterPage(0));
+        await tester.tap(_key('pdf-compare-line-up'));
+        await tester.pump();
+        await _pumpUntil(tester, () => c.isComplete);
+        expect(tester.takeException(), isNull);
+        expect(c.pairForBeforePage(0), isNot(c.pairForAfterPage(0)));
+        if (_key('pdf-compare-align-bar').evaluate().isEmpty) {
+          await tester.tap(_key('pdf-compare-line-up'));
+          await tester.pumpAndSettle();
+        }
+        await tester.tap(_key('pdf-compare-nudge-right'));
+        await tester.pump();
+        await tester.tap(_key('pdf-compare-align-done'));
+        await _pumpUntil(tester, () => c.isComplete);
+        expect(tester.takeException(), isNull);
+        expect(byHand(c), [pair]);
+      });
+    }
+
+    testWidgets('lining up waits on a phone too', (tester) async {
+      final c = await _open(tester,
+          before: six,
+          after: removed,
+          size: const Size(390, 780),
+          finish: false);
+      PopupMenuItem<VoidCallback> item() =>
+          tester.widget(_key('pdf-compare-line-up'));
+      await tester.tap(_key('pdf-compare-more'));
+      await tester.pump(const Duration(seconds: 1));
+      expect(item().enabled, isFalse);
+      await tester.tapAt(const Offset(20, 700));
+      await _pumpUntil(tester, () => c.isComplete);
+      await tester.pumpAndSettle();
+      await tester.tap(_key('pdf-compare-more'));
+      await tester.pumpAndSettle();
+      expect(item().enabled, isTrue);
+    });
+
+    testWidgets('side by side moves to the sheet it was paired with',
+        (tester) async {
+      final c = await _open(tester,
+          before: six,
+          after: removed,
+          mode: PdfComparisonMode.sideBySide,
+          finish: false);
+      unawaited(_pane(tester, 'after').jumpToPage(2));
+      await tester.pumpAndSettle();
+      expect(_pane(tester, 'before').visiblePageRegion(2), isNotNull);
+      await _pumpUntil(tester, () => c.isComplete);
+      await tester.pumpAndSettle();
+      final before = _pane(tester, 'before').visiblePageRegion(3);
+      final after = _pane(tester, 'after').visiblePageRegion(2);
+      expect(before, isNotNull);
+      expect((before!.center - after!.center).distance, lessThan(.02));
+    });
+
+    testWidgets('a hand line-up outlives a swap in a set that shifted',
+        (tester) async {
+      final c = await _open(tester, before: six, after: removed);
+      final at = c.pairForAfterPage(2);
+      expect(c.pairs[at].beforeIndex, 3);
+      final moved = PdfPageAlignment(dx: 12, dy: 5);
+      c.setAlignment(at, moved);
+      await _pumpUntil(tester, () => c.isComplete);
+      await tester.tap(_key('pdf-compare-swap'));
+      await tester.pump();
+      final now = tester
+          .widget<PdfDiffNavigatorPanel>(find.byType(PdfDiffNavigatorPanel))
+          .controller;
+      expect(now, isNot(same(c)));
+      await _pumpUntil(tester, () => now.isComplete);
+      expect(byHand(now), [(2, 3)]);
+      expect(now.alignmentOf(now.pairForAfterPage(3)), moved.inverse);
+    });
+
+    testWidgets('a picture asked for before is never of other sheets',
+        (tester) async {
+      final c = PdfComparisonController(
+          before: PdfDocument.open(six), after: PdfDocument.open(removed));
+      addTearDown(c.dispose);
+      await tester.runAsync(() async {
+        Future<Object?> outcome(int pair) =>
+            c.pixelDiff(pair).then<Object?>((d) => d, onError: (Object e) => e);
+        final first = outcome(3), queued = outcome(4);
+        c.build();
+        expect(await first, isA<PdfCancelledException>());
+        expect(await queued, isA<PdfCancelledException>());
+      });
     });
   });
 

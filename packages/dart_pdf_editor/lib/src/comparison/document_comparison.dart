@@ -121,6 +121,23 @@ class PdfComparisonController extends ChangeNotifier {
   List<PdfPagePair>? _pairs;
   List<PdfPagePair> get pairs => _pairs ??= _pairByPosition();
   bool _pairingSettled = false;
+
+  /// Whether [pairs] is final. Until then an index into it may come to mean
+  /// other pages, and a page's alignment may be against the wrong sheet.
+  bool get isPairingSettled => _pairingSettled;
+
+  /// Starts from the pairs of [other], which compares the same two documents
+  /// the other way round, if it has them.
+  @internal
+  void startFromReverse(PdfComparisonController other) {
+    if (!other._pairingSettled) return;
+    _pairs = [
+      for (final p in other.pairs)
+        PdfPagePair(beforeIndex: p.afterIndex, afterIndex: p.beforeIndex)
+    ];
+    _pairingSettled = true;
+  }
+
   late List<_PairWork> _work = [for (final _ in pairs) _PairWork()];
 
   List<PdfDiffChange> _changes = const [];
@@ -238,6 +255,8 @@ class PdfComparisonController extends ChangeNotifier {
           }
         }
         _pairingSettled = true;
+        // with text still to compare, the list coming next says so
+        if (!_disposed && _work.every((w) => w.textDone)) notifyListeners();
       }
       while (!_disposed && !isComplete) {
         // The text list comes first: it is quick, and the reader can start on
@@ -523,8 +542,12 @@ class PdfComparisonController extends ChangeNotifier {
   /// One pair is compared at a time. A call for a page the background has not
   /// reached stops what it is doing, so the reader does not wait for a page
   /// they are not looking at.
+  ///
+  /// Throws [PdfCancelledException] when the pages were paired differently
+  /// while it waited.
   Future<PdfPageDiff> pixelDiff(int pairIndex) async {
     _picturesWanted = true;
+    final asked = pairs[pairIndex];
     final cached = _pixelCache.remove(pairIndex);
     if (cached != null) {
       _pixelCache[pairIndex] = cached;
@@ -536,7 +559,11 @@ class PdfComparisonController extends ChangeNotifier {
     try {
       _running?.token.cancelled = true;
       await earlier;
-      return await (_pixelCache[pairIndex] ?? _compare(pairIndex));
+      final now = pairs.indexWhere((p) =>
+          p.beforeIndex == asked.beforeIndex &&
+          p.afterIndex == asked.afterIndex);
+      if (now < 0) throw const PdfCancelledException();
+      return await (_pixelCache[now] ?? _compare(now));
     } finally {
       if (identical(_foreground, done.future)) _foreground = null;
       done.complete();
