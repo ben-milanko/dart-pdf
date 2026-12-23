@@ -67,16 +67,22 @@ shared machine, so only the ratios mean anything:
 
 | | Before | Now |
 | --- | --- | --- |
-| Side by side: change list shows | 761 ms | 929 ms |
-| Side by side: longest stop | 1146 ms | 990 ms |
+| Side by side: change list shows | 591 ms | 913 ms |
+| Side by side: longest single frame build | 161 ms | 202 ms |
+| Side by side: longest stop | 822 ms | 767 ms |
 | Overlay: change list shows | 670 ms | 768 ms |
 | Overlay: first difference picture | 8227 ms | 6940 ms |
 | Overlay: longest stop | 927 ms | 782 ms |
-| Memory (side by side / overlay) | | -10% / -3% |
+| Memory (side by side / overlay) | | -12% / -3% |
 
-The list shows later than before the change. The changes themselves are known
-about 0.5 s after opening; the rest is the wait for the frame that also paints
-the sheets for the first time. Listing them before that paint starts was tried
+Side by side was measured on the final code; an earlier run of the same
+scenario, before identical pages were matched in steps, gave 761 to 929 ms for
+the list. The overlay rows are from that earlier code and were not repeated.
+
+The list shows 0.1 to 0.3 s later than before the change, and this is not
+fixed. In two traced runs the first changes were known about 0.5 s after
+opening; most of the rest is the wait for the frame that also paints the sheets
+for the first time. Listing them before that paint starts was tried
 and is slower still (about 0.95 s), because the list then shares its frame with
 both sheets. The longest single frame build is up too (overlay: 143 to 194 ms).
 A 60-sheet A1 set, every sheet changed, took about 4.4 s a sheet in the
