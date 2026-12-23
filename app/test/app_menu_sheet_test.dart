@@ -3,12 +3,15 @@
 // and More tools. Tablets and desktops keep the sectioned popup
 // (app_menu_sections_test.dart).
 import 'package:dart_pdf_editor/dart_pdf_editor.dart';
+import 'dart:convert';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:pdf_test_fixtures/pdf_test_fixtures.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:dart_pdf_editor_app/editor_screen.dart';
+import 'package:dart_pdf_editor_app/welcome_screen.dart';
 
 void main() {
   late PdfEditingPreferences prefs;
@@ -158,6 +161,39 @@ void main() {
 
     await openMenu(tester);
     expect(tester.getSemantics(row), isSemantics(isToggled: true));
+  });
+
+  testWidgets('See all opens the recents screen even with one recent left',
+      (tester) async {
+    // With most recents open in tabs, the sheet may have a single row to
+    // show; the full list must still be one tap away.
+    SharedPreferences.setMockInitialValues({
+      'dart_pdf_editor_app.recents': jsonEncode([
+        {'t': 'Guide.pdf', 'p': '/docs/Guide.pdf', 'o': 1},
+      ]),
+    });
+    phoneSize(tester);
+    // The store loads through real async work, which only progresses under
+    // runAsync.
+    await tester.runAsync(() async {
+      await pump(tester, withDoc: true);
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+    });
+    await openMenu(tester);
+
+    expect(key('menu-recent-/docs/Guide.pdf'), findsOneWidget);
+    await tester.tap(key('menu-recent-see-all'));
+    await tester.pumpAndSettle();
+    expect(key('app-menu-sheet'), findsNothing);
+    expect(find.byType(RecentFilesScreen), findsOneWidget);
+  });
+
+  testWidgets('no recents, no Recent section', (tester) async {
+    phoneSize(tester);
+    await pump(tester, withDoc: true);
+    await openMenu(tester);
+
+    expect(key('menu-recent-see-all'), findsNothing);
   });
 
   testWidgets('a tablet-width touch screen keeps the popup', (tester) async {

@@ -60,8 +60,8 @@ extension PdfHeaderFooterEditing on PdfEditor {
     DateTime? date,
   }) {
     if (header == null && footer == null) return;
-    final last = (toPage ?? document.pageCount - 1)
-        .clamp(0, document.pageCount - 1);
+    final last =
+        (toPage ?? document.pageCount - 1).clamp(0, document.pageCount - 1);
     final first = fromPage.clamp(0, document.pageCount - 1);
     final when = date ?? DateTime.now();
     final pageCount = document.pageCount;
@@ -105,8 +105,8 @@ extension PdfHeaderFooterEditing on PdfEditor {
   }) {
     void slot(String? template, _SlotAlign align) {
       if (template == null || template.isEmpty) return;
-      final text = _expandHeaderTokens(
-          template, pageIndex, pageCount, labels, date);
+      final text =
+          _expandHeaderTokens(template, pageIndex, pageCount, labels, date);
       if (text.isEmpty) return;
       final width = stamp.measureText(text, size: hf.size, bold: hf.bold);
       final double x;
@@ -129,7 +129,8 @@ extension PdfHeaderFooterEditing on PdfEditor {
 
   String _expandHeaderTokens(String template, int pageIndex, int pageCount,
       PdfPageLabels labels, DateTime date) {
-    final label = labels.isEmpty ? '${pageIndex + 1}' : labels.labelFor(pageIndex);
+    final label =
+        labels.isEmpty ? '${pageIndex + 1}' : labels.labelFor(pageIndex);
     String two(int v) => v.toString().padLeft(2, '0');
     final dateText = '${date.year.toString().padLeft(4, '0')}-'
         '${two(date.month)}-${two(date.day)}';

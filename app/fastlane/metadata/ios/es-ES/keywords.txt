@@ -1,1 +1,1 @@
-ocr,markup,resaltar,notas,sellos,formularios,unir,lector,contraseña,comparar,escaneo,páginas,tinta
+ocr,editor,firma,firmar,censurar,markup,resaltar,notas,sellos,formularios,unir,lector,contraseña

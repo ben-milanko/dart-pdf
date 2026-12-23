@@ -17,16 +17,16 @@ dependencies:
   flutter_localizations:
     sdk: flutter
   intl: ^0.20.2
-  material_ui: ^1.11.1
-  pdf_document: ^16.6.0
-  pdf_graphics: ^16.6.0
-  dart_pdf_editor: ^16.6.0
-  dart_pdf_editor_flutter_gpu: ^0.14.2
+  material_ui: ^1.14.0
+  pdf_document: ^16.7.0
+  pdf_graphics: ^16.7.0
+  dart_pdf_editor: ^16.7.0
+  dart_pdf_editor_flutter_gpu: ^0.14.3
   # Optional bundled editor fonts + web render worker (registered in main()).
-  dart_pdf_editor_assets: ^16.6.0
+  dart_pdf_editor_assets: ^16.7.0
   # Keychain-backed signing identities (SecureIdentityStore).
-  dart_pdf_editor_secure_storage: ^0.1.0
-  pdf_ocr_vlm: ^16.6.0
+  dart_pdf_editor_secure_storage: ^0.1.1
+  pdf_ocr_vlm: ^16.7.0
   share_plus: ^13.3.1
   url_launcher: ^6.3.3
   web: ^1.1.2

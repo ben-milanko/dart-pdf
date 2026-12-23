@@ -24,6 +24,7 @@ import 'app_menu_sheet.dart';
 import 'autosave.dart';
 import 'combine_incoming.dart';
 import 'command_palette.dart';
+import 'compare_documents.dart';
 import 'devtools.dart';
 import 'devtools_panel.dart';
 import 'digital_signature.dart';
@@ -45,6 +46,7 @@ import 'ocr_status_chip.dart';
 import 'ocr_status_label.dart';
 import 'open_error.dart';
 import 'pdf_cache.dart';
+import 'rating_prompt.dart';
 import 'recent_thumbnails.dart';
 import 'recents.dart';
 import 'rename_document.dart';
@@ -160,6 +162,7 @@ class EditorScreen extends StatefulWidget {
     this.recentThumbnails,
     this.ocr,
     this.autoOcr,
+    this.ratingPrompt,
   });
 
   final PdfEditingPreferences prefs;
@@ -355,6 +358,10 @@ class EditorScreen extends StatefulWidget {
   /// [AutoOcrSetting.instance]; tests inject their own.
   final AutoOcrSetting? autoOcr;
 
+  /// Asks for a store rating after a completed save. Null builds the real one;
+  /// tests inject one with a fake store.
+  final RatingPrompt? ratingPrompt;
+
   @override
   State<EditorScreen> createState() => _EditorScreenState();
 }
@@ -367,6 +374,8 @@ class _EditorScreenState extends State<EditorScreen>
   // A repeated shortcut must not open competing save dialogs/share sheets for
   // one tab. Other documents can still save independently.
   final Set<DocumentTab> _savingTabs = {};
+
+  late final RatingPrompt _ratingPrompt = widget.ratingPrompt ?? RatingPrompt();
 
   /// This window's view mode (pages / reflow / page grid).
   ///
@@ -828,6 +837,7 @@ class _EditorScreenState extends State<EditorScreen>
 
   @override
   void dispose() {
+    _ratingPrompt.cancelPending();
     _lineArtSurveyTimer?.cancel();
     _lineArtSurveyTask?.cancel();
     _library.dispose();
@@ -1225,9 +1235,15 @@ class _EditorScreenState extends State<EditorScreen>
       'open failure: $title - $error',
       level: DevLogLevel.error,
     );
-    return appL10n(context).editorCouldNotOpenDetail(
+    final l10n = appL10n(context);
+    return l10n.editorCouldNotOpenDetail(
       pdfDisplayName(title),
-      openErrorSummary(error),
+      // A runner's own error text can carry the file's address in another app.
+      switch (error) {
+        PlatformException(code: 'no_space') => l10n.editorOpenNoSpace,
+        PlatformException(code: 'read_failed') => l10n.editorOpenUnreadable,
+        _ => openErrorSummary(error),
+      },
     );
   }
 
@@ -1418,6 +1434,7 @@ class _EditorScreenState extends State<EditorScreen>
     String? errorTitle,
     bool defer = false,
     DocumentTab? into,
+    bool Function(Object error)? onOpenFailed,
   }) async {
     final loading = into ??
         _openLoading(
@@ -1474,6 +1491,10 @@ class _EditorScreenState extends State<EditorScreen>
       if (opened) unawaited(_library.recordOpened(tab, bytes));
     } catch (e) {
       if (!mounted) return;
+      if (onOpenFailed?.call(e) ?? false) {
+        await _closeTabs([loading]);
+        return;
+      }
       _replaceLoadingTab(
         loading,
         DocumentTab.error(
@@ -1555,20 +1576,15 @@ class _EditorScreenState extends State<EditorScreen>
   }
 
   /// Reads an origin whole (the fallback behind a progressive open): a desktop
-  /// [path] through the normal path read, or a mobile [token] by draining its
-  /// ranged source. Both yield the complete bytes the edit session needs.
+  /// [path] through the normal path read, or a mobile [token] through
+  /// [readMobileReferenceWhole]. Both yield the complete bytes the edit session needs.
   Future<Uint8List> _readOriginFully({
     String? path,
     String? bookmark,
     String? token,
   }) async {
     if (token != null && token.isNotEmpty) {
-      final source = pdfByteSourceForMobileToken(token);
-      try {
-        return await readSourceFully(source);
-      } finally {
-        await source.close();
-      }
+      return readMobileReferenceWhole(token);
     }
     return readPdfAtPath(path!, bookmark: bookmark);
   }
@@ -2099,48 +2115,65 @@ class _EditorScreenState extends State<EditorScreen>
       if (pick.writable && supportsMobileInPlaceSave) {
         loading.originUri = pick.token;
       }
-      // The probe can take as long as the whole download, so it runs here,
-      // behind the placeholder, not in the picker reply. A batch never opens
-      // progressively, so it doesn't need to know.
-      final seekable = pick.seekable ??
-          (defer ? null : await probeMobileSeekable(pick.token));
-      if (!mounted) return;
-      if (!_tabs.contains(loading)) continue;
-      final progressive = !defer && seekable == true;
-      final reason = progressive
-          ? 'single-seekable'
-          : defer
-              ? 'batch'
-              : 'non-seekable';
-      AppDevTools.instance.addLog(
-        'open-trace: mobile-pick '
-        'platform=${defaultTargetPlatform.name} '
-        'provider="${_openTraceLabel(pick.provider)}" '
-        'name="${_openTraceLabel(pick.name)}" '
-        'declaredBytes=${pick.length ?? "unknown"} '
-        'seekable=${seekable ?? "unprobed"} '
-        'mode=${progressive ? "progressive" : "whole"} '
-        'reason=$reason',
+      await _openMobileReference(pick, loading,
+          origin: 'mobile-pick', defer: defer);
+    }
+  }
+
+  /// Opens one [pick] - from the reference picker, or a file another Android
+  /// app handed over - into its [loading] tab: progressively when it is a
+  /// single file the provider can seek in, whole otherwise. [origin] names the
+  /// route in the trace log.
+  Future<void> _openMobileReference(
+    MobilePickedPdf pick,
+    DocumentTab loading, {
+    required String origin,
+    bool defer = false,
+    bool Function(Object error)? onOpenFailed,
+  }) async {
+    // The probe can take as long as the whole download, so it runs here,
+    // behind the placeholder, not in the picker reply. A batch never opens
+    // progressively, so it doesn't need to know.
+    final seekable =
+        pick.seekable ?? (defer ? null : await probeMobileSeekable(pick.token));
+    if (!mounted) return;
+    if (!_tabs.contains(loading)) return;
+    final progressive = !defer && seekable == true;
+    final reason = progressive
+        ? 'single-seekable'
+        : defer
+            ? 'batch'
+            : 'non-seekable';
+    AppDevTools.instance.addLog(
+      'open-trace: $origin '
+      'platform=${defaultTargetPlatform.name} '
+      'provider="${_openTraceLabel(pick.provider)}" '
+      'name="${_openTraceLabel(pick.name)}" '
+      'declaredBytes=${pick.length ?? "unknown"} '
+      'seekable=${seekable ?? "unprobed"} '
+      'mode=${progressive ? "progressive" : "whole"} '
+      'reason=$reason',
+    );
+    if (progressive) {
+      await _openProgressive(
+        title: pick.name,
+        token: pick.token,
+        declaredBytes: pick.length,
+        provider: pick.provider,
+        into: loading,
+        onOpenFailed: onOpenFailed,
       );
-      if (progressive) {
-        await _openProgressive(
-          title: pick.name,
-          token: pick.token,
-          declaredBytes: pick.length,
-          provider: pick.provider,
-          into: loading,
-        );
-      } else {
-        // Non-seekable, or a batch we won't fan out into concurrent streams:
-        // drain the reference whole (still one read of the original, no OS
-        // copy) and open it like any other loaded document.
-        await _openLoadedBytes(
-          _readMobileOriginFullyWithTrace(pick, reason: reason),
-          title: pick.name,
-          defer: defer,
-          into: loading,
-        );
-      }
+    } else {
+      // Non-seekable, or a batch we won't fan out into concurrent streams:
+      // drain the reference whole (still one read of the original, no OS
+      // copy) and open it like any other loaded document.
+      await _openLoadedBytes(
+        _readMobileOriginFullyWithTrace(pick, reason: reason),
+        title: pick.name,
+        defer: defer,
+        into: loading,
+        onOpenFailed: onOpenFailed,
+      );
     }
   }
 
@@ -2307,8 +2340,19 @@ class _EditorScreenState extends State<EditorScreen>
         return;
       }
     }
+    // Android hands over a reference to the other app's file. It is read only
+    // once its loading tab is up, a piece at a time.
+    if (file.token case final token?) {
+      await _openMobileReference(
+        MobilePickedPdf(token: token, name: file.name, provider: file.provider),
+        _openLoading(file.name),
+        origin: 'mobile-incoming',
+        onOpenFailed: file.replayed ? (_) => true : null,
+      );
+      return;
+    }
     // An OS-handed file with a real path opens progressively; one delivered as
-    // raw bytes (Android content://, web handle) is already fully in memory.
+    // raw bytes (web handle) is already fully in memory.
     if (file.bytes == null && progressiveOpenSupported(file.path)) {
       await _openProgressive(
           title: file.name, path: file.path!, bookmark: file.bookmark);
@@ -2370,7 +2414,8 @@ class _EditorScreenState extends State<EditorScreen>
         for (final file in files)
           file.bytes != null
               ? Future<Uint8List>.value(file.bytes!)
-              : readPdfAtPath(file.path!, bookmark: file.bookmark),
+              : _readOriginFully(
+                  path: file.path, bookmark: file.bookmark, token: file.token),
       ]));
       if (!mounted) return;
       final tab = DocumentTab.document(
@@ -2859,22 +2904,39 @@ class _EditorScreenState extends State<EditorScreen>
     unawaited(_openRecent(recents.first));
   }
 
-  /// Opens a second PDF and compares it against the active document. The
-  /// active document is the "before".
+  /// Compares the active document with another: an open one, or a file. See
+  /// [ComparisonSetup] for which of them counts as the older.
   Future<void> _compareWith() async {
     final tab = _active;
     final current = tab?.session?.bytes;
-    if (current == null) return;
+    if (tab == null || current == null) return;
     final l10n = appL10n(context);
+    ComparedDocument? other;
     try {
-      final other = await pickPdfBytes(l10n.fileTypePdf);
-      if (other == null) return;
+      other = await chooseComparedDocument(context, [
+        for (final open in _tabs)
+          if (!identical(open, tab))
+            if (open.session?.bytes ?? open.deferredBytes case final bytes?)
+              (title: open.title, bytes: bytes)
+      ]);
+      if (other == null || !mounted) return;
+      final setup =
+          ComparisonSetup.of((title: tab.title, bytes: current), other);
       _tabsModel.add(DocumentTab.comparison(
-        title: l10n.editorCompareTitle(tab!.title),
-        before: current,
-        after: other,
+        title: l10n.editorCompareTitle(tab.title),
+        before: setup.before.bytes,
+        after: setup.after.bytes,
+        beforeName: setup.before.title,
+        afterName: setup.after.title,
+        overlay: setup.overlay,
       ));
     } catch (e) {
+      if (!mounted) return;
+      if (other != null) {
+        // a damaged or locked file: no tab to be left with, just say so
+        _toast(pdfL10n(context).insertPagesOpenFailed(other.title));
+        return;
+      }
       _openError(l10n.editorCompareFailedTitle,
           l10n.editorCouldNotOpenSecond(openErrorSummary(e)));
     }
@@ -3313,15 +3375,20 @@ class _EditorScreenState extends State<EditorScreen>
   /// `saveAs`, it prompts for a location (save dialog / browser download /
   /// share sheet). An in-place write that fails (e.g. permissions) falls back
   /// to save-as.
-  Future<void> _save(DocumentTab tab, {bool saveAs = false}) async {
-    if (!_savingTabs.add(tab)) return;
+  ///
+  /// Returns whether the document was saved. A save that had changes to write
+  /// may lead to a rating request, unless [mayAskForRating] is false.
+  Future<bool> _save(DocumentTab tab,
+      {bool saveAs = false, bool mayAskForRating = true}) async {
+    if (!_savingTabs.add(tab)) return false;
     WindowsActivityJournal.record(WindowsActivity.saveDocument);
     try {
       FocusManager.instance.primaryFocus?.unfocus();
       FocusManager.instance.applyFocusChangesIfNeeded();
       tab.session?.finishInk();
       final session = tab.session;
-      if (session == null) return;
+      if (session == null) return false;
+      final hadChanges = tab.isDirty;
       // the file on disk may carry the page colour; the session never does,
       // so the next save bakes over the same base again
       final savedLength = session.bytes.length;
@@ -3345,7 +3412,7 @@ class _EditorScreenState extends State<EditorScreen>
                   bookmark: tab.originBookmark,
                 )
               : await _saveAsDocument(context, bytes, tab.title);
-      if (!mounted || !_tabs.contains(tab)) return;
+      if (!mounted || !_tabs.contains(tab)) return false;
       if (inPlace && !result.succeeded) {
         // The origin couldn't be written (moved, read-only) - say so, then offer
         // save-as rather than stopping at the error. The edits stay in the tab
@@ -3359,7 +3426,7 @@ class _EditorScreenState extends State<EditorScreen>
           duration: const Duration(seconds: 5),
         );
         result = await _saveAsDocument(context, bytes, tab.title);
-        if (!mounted || !_tabs.contains(tab)) return;
+        if (!mounted || !_tabs.contains(tab)) return false;
       }
       if (result.succeeded) {
         final path = result.path;
@@ -3368,7 +3435,7 @@ class _EditorScreenState extends State<EditorScreen>
         final bookmark = path == null
             ? null
             : (await securityBookmarkForPath(path)) ?? existingBookmark;
-        if (!mounted || !_tabs.contains(tab)) return;
+        if (!mounted || !_tabs.contains(tab)) return false;
         // The runner re-minted a stale destination (an iOS bookmark to a file
         // that moved): adopt it before anything below records the tab, so the
         // session, Recent files and the recovery mirror all carry the new one.
@@ -3415,11 +3482,34 @@ class _EditorScreenState extends State<EditorScreen>
         }
       }
       if (result.message != null) _toast(result.message!);
+      if (result.succeeded && hadChanges && mayAskForRating) {
+        _recordRatingWin(tab);
+      }
+      return result.succeeded;
     } catch (error) {
       if (mounted) _toast(SaveResult.failed(error).message!);
+      return false;
     } finally {
       _savingTabs.remove(tab);
     }
+  }
+
+  /// Counts a finished task towards a rating request, which only appears if
+  /// the user is still looking at the saved document when [delay] is up: no
+  /// dialog open, no new edit started, the app in front.
+  void _recordRatingWin(DocumentTab tab,
+      {Duration delay = RatingPrompt.settleDelay}) {
+    unawaited(_ratingPrompt.recordWin(
+      delay: delay,
+      canInterrupt: () =>
+          mounted &&
+          _active == tab &&
+          !tab.isDirty &&
+          (ModalRoute.of(context)?.isCurrent ?? true) &&
+          (WidgetsBinding.instance.lifecycleState ??
+                  AppLifecycleState.resumed) ==
+              AppLifecycleState.resumed,
+    ));
   }
 
   /// The picked mobile file a plain Save writes [tab] back into (#1304), or
@@ -3640,8 +3730,14 @@ class _EditorScreenState extends State<EditorScreen>
   /// fresh OIDC sign-in.
   final _keylessCache = KeylessIdentityCache();
 
+  /// Who a keyless signature would be from, without requesting a certificate.
+  Future<String?> _keylessAccount(
+          BuildContext context, OidcTokenProvider tokenProvider) async =>
+      _keylessCache.fresh?.name ??
+      await keylessAccount(context, tokenProvider: tokenProvider);
+
   /// A keyless identity for signing: the cached one while its cert is valid,
-  /// else freshly minted via [tokenProvider] (interactive or silent).
+  /// else freshly minted via [tokenProvider].
   Future<PdfSigningIdentity?> _obtainKeyless(
           BuildContext context, OidcTokenProvider tokenProvider) =>
       _keylessCache.obtain(
@@ -3665,6 +3761,9 @@ class _EditorScreenState extends State<EditorScreen>
       final options = await (widget.digitalSignatureOptionsProvider ??
           (context) => showDigitalSigningDialog(
                 context,
+                signInKeyless: tokenProvider == null
+                    ? null
+                    : (context) => _keylessAccount(context, tokenProvider),
                 createKeylessIdentity: tokenProvider == null
                     ? null
                     : (context) => _obtainKeyless(context, tokenProvider),
@@ -3674,13 +3773,11 @@ class _EditorScreenState extends State<EditorScreen>
                 // so keyless is native-only; tell the user where to find it.
                 keylessUnavailable: kIsWeb,
                 // Pre-select keyless on open only via the silent provider, so
-                // opening the dialog never launches the browser. It reuses the
-                // cached Fulcio identity while its cert is valid (~10 min), so
-                // most boxes need no OIDC token at all.
-                autoCreateKeylessIdentity:
+                // opening the dialog never launches the browser.
+                silentSignInKeyless:
                     (tokenProvider == null || silentProvider == null)
                         ? null
-                        : (context) => _obtainKeyless(context, silentProvider),
+                        : (context) => _keylessAccount(context, silentProvider),
                 placement: placement,
                 logoPicker: placement == null ? null : pickImageBytesFromSource,
                 pageCount: session.document.pageCount,
@@ -3724,9 +3821,16 @@ class _EditorScreenState extends State<EditorScreen>
       // Signing is a document revision, then follows the normal save path so
       // an existing origin is overwritten and an untitled document gets a
       // Save As destination. Cancelling Save As leaves the signed tab dirty.
-      await _save(tab);
+      final saved = await _save(tab, mayAskForRating: false);
       // Offer an immediate undo, in case the signature was placed by accident.
-      if (mounted && _tabs.contains(tab)) _offerSignatureUndo(tab);
+      if (mounted && _tabs.contains(tab)) {
+        _offerSignatureUndo(tab);
+        // A rating request waits until that offer has gone.
+        if (saved) {
+          _recordRatingWin(tab,
+              delay: _signatureUndoDuration + RatingPrompt.settleDelay);
+        }
+      }
     } on FormatException catch (error) {
       if (mounted) {
         _toast(appL10n(context).editorCouldNotSign(error.message));
@@ -3737,6 +3841,8 @@ class _EditorScreenState extends State<EditorScreen>
       if (mounted) setState(() => _digitallySigning = false);
     }
   }
+
+  static const _signatureUndoDuration = Duration(seconds: 6);
 
   /// Shows a snackbar offering to undo a signature just placed (its revision
   /// sits on the undo stack), removing it and re-saving without it.
@@ -3749,7 +3855,7 @@ class _EditorScreenState extends State<EditorScreen>
         content: Text(appL10n(context).editorDocumentSigned),
         behavior: SnackBarBehavior.floating,
         margin: pdfFloatingToastMargin(context),
-        duration: const Duration(seconds: 6),
+        duration: _signatureUndoDuration,
         action: SnackBarAction(
           label: appL10n(context).undo,
           onPressed: () => unawaited(_undoSignature(tab)),
@@ -3762,9 +3868,10 @@ class _EditorScreenState extends State<EditorScreen>
   Future<void> _undoSignature(DocumentTab tab) async {
     final session = tab.session;
     if (session == null || !session.canUndo || !_tabs.contains(tab)) return;
+    _ratingPrompt.cancelPending();
     session.undo();
     if (!mounted || !_tabs.contains(tab)) return;
-    await _save(tab);
+    await _save(tab, mayAskForRating: false);
     if (mounted) _toast(appL10n(context).editorSignatureRemoved);
   }
 
@@ -4033,12 +4140,31 @@ class _EditorScreenState extends State<EditorScreen>
             'application/vnd.adobe.xdp+xml',
           ),
       };
-      final result = await saveFormDataAs(
+      final result = await saveDataFileAs(
           context, bytes, '$stem.$extension', mimeType,
-          extension: extension, typeLabel: l10n.fileTypeFormData);
+          extension: extension,
+          typeGroup: formDataTypeGroup(l10n.fileTypeFormData));
       if (mounted && result.message != null) _toast(result.message!);
     } catch (e) {
       AppDevTools.instance.addLog('form data export failed: ${tab.title} - $e',
+          level: DevLogLevel.error);
+      if (mounted) _toast(l10n.editorCouldNotExport(tab.title));
+    }
+  }
+
+  /// Saves the markups list's CSV next to where [tab]'s document would go.
+  Future<void> _exportMarkups(
+      BuildContext exportContext, DocumentTab tab, Uint8List csv) async {
+    final l10n = appL10n(context);
+    final pdfName = ensurePdfName(tab.title);
+    final stem = pdfName.substring(0, pdfName.length - '.pdf'.length);
+    try {
+      final result = await saveDataFileAs(
+          exportContext, csv, '$stem-markups.csv', 'text/csv',
+          extension: 'csv', typeGroup: csvTypeGroup(l10n.fileTypeCsv));
+      if (mounted && result.message != null) _toast(result.message!);
+    } catch (e) {
+      AppDevTools.instance.addLog('markups export failed: ${tab.title} - $e',
           level: DevLogLevel.error);
       if (mounted) _toast(l10n.editorCouldNotExport(tab.title));
     }
@@ -4535,6 +4661,17 @@ class _EditorScreenState extends State<EditorScreen>
           run: () => unawaited(_runOcr()),
         ),
       _MenuAction(
+        id: 'markups-list',
+        requiresDocument: true,
+        sheet: _SheetPlacement.moreTools,
+        icon: PdfDockablePanel.markups.icon,
+        title: PdfDockablePanel.markups.label(context),
+        // it sets statuses, and view mode has no editing panels
+        hiddenWhenReadOnly: true,
+        editorCommand: 'panel-markups',
+        run: () => _prefs.showMarkupsPanel = !_prefs.showMarkupsPanel,
+      ),
+      _MenuAction(
         id: 'compare',
         requiresDocument: true,
         sheet: _SheetPlacement.moreTools,
@@ -4723,6 +4860,9 @@ class _EditorScreenState extends State<EditorScreen>
           'menu-reduce-file-size' => l.paletteTermsReduceFileSize.split(';'),
           'tool-freeText' => l.paletteTermsAddText.split(';'),
           'tool-signature' => l.paletteTermsSignature.split(';'),
+          'panel-markups' ||
+          'menu-markups-list' =>
+            l.paletteTermsMarkupsList.split(';'),
           _ => const [],
         };
 
@@ -4731,6 +4871,7 @@ class _EditorScreenState extends State<EditorScreen>
       ..._documentActions(),
       ..._appActions(),
     ]) {
+      if (action.editorCommand != null && tab?.commands != null) continue;
       final needsDocument = action.requiresDocument && !hasDocument;
       final blockedByReadOnly = action.hiddenWhenReadOnly && _readOnly;
       commands.add(AppCommand(
@@ -5187,6 +5328,13 @@ class _EditorScreenState extends State<EditorScreen>
         key: ValueKey(tab),
         before: tab.compareBefore!,
         after: tab.compareAfter!,
+        beforeName: tab.compareBeforeName,
+        afterName: tab.compareAfterName,
+        // two panes on a phone are too small to start with
+        initialMode:
+            tab.compareOverlay || MediaQuery.sizeOf(context).shortestSide < 600
+                ? PdfComparisonMode.overlay
+                : PdfComparisonMode.sideBySide,
         pageRasterCachePolicy: pageRasterCachePolicy,
         pageRasterWarmPolicy: pageRasterWarmPolicy,
         tileRasterBackend: tileRasterBackend,
@@ -5299,6 +5447,7 @@ class _EditorScreenState extends State<EditorScreen>
       onExportSelectedContentImage: (context, image) =>
           _exportSelectedContentImage(context, tab, image),
       onExportCustomStamps: _exportCustomStamps,
+      onExportMarkups: (context, csv) => _exportMarkups(context, tab, csv),
       onImportCustomStamps: _importCustomStamps,
       // The Snapshot tool keeps a vector copy on the in-app clipboard for
       // paste-back; desktop also offers PDF and PNG on the system clipboard.
@@ -5400,7 +5549,11 @@ class _EditorScreenState extends State<EditorScreen>
         ];
 
     // The popup's eight recents are a scroll of their own here; three are
-    // the ones worth a thumb, and See all opens the full screen.
+    // the ones worth a thumb, and See all opens the full screen. See all
+    // shows whenever the section does, like the popup's "View all recent
+    // files": with most recents open in tabs the inline rows can be all
+    // that's left, and the full screen (thumbnails, search, remove) is still
+    // the way to the list.
     final allRecents = _recentMenuEntries();
     final recents = [
       for (final recent in allRecents.take(3))
@@ -5424,7 +5577,7 @@ class _EditorScreenState extends State<EditorScreen>
       create: placed(_SheetPlacement.create),
       primary: placed(_SheetPlacement.primary, short: true),
       recents: recents,
-      seeAllRecents: allRecents.length > recents.length
+      seeAllRecents: recents.isNotEmpty
           ? AppMenuSheetEntry(
               key: const ValueKey('menu-recent-see-all'),
               icon: Icons.history,
@@ -6913,6 +7066,7 @@ class _MenuAction {
     this.hiddenWhenReadOnly = false,
     required this.sheet,
     this.sheetTitle,
+    this.editorCommand,
   });
 
   /// Stable identity: also the menu row's key (`menu-<id>`).
@@ -6932,6 +7086,10 @@ class _MenuAction {
 
   /// Edits the document, so it goes away in read-only mode.
   final bool hiddenWhenReadOnly;
+
+  /// The id of the editor command this row repeats. With a document open the
+  /// palette lists that command alone, rather than the same thing twice.
+  final String? editorCommand;
 
   /// Where the phone menu sheet puts it (see app_menu_sheet.dart).
   final _SheetPlacement sheet;

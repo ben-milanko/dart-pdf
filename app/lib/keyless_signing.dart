@@ -68,6 +68,18 @@ Future<Uint8List> defaultTimestampClient(
   }
 }
 
+/// Signs in through [tokenProvider] and returns the address (or other subject)
+/// a keyless signature will carry, or null if the user cancels. This does not
+/// contact Fulcio, so nothing reaches its public log.
+Future<String?> keylessAccount(
+  BuildContext context, {
+  required OidcTokenProvider tokenProvider,
+}) async {
+  final token = await tokenProvider(context);
+  if (token == null || token.isEmpty) return null;
+  return oidcTokenSubject(token);
+}
+
 /// Mints a keyless [PdfSigningIdentity]: runs [tokenProvider] to get an OIDC
 /// token, then exchanges it with Fulcio through [transport] (the production
 /// HTTPS transport by default) for a short-lived certificate. Returns null if

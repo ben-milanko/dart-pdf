@@ -228,7 +228,33 @@ class DartPdfEditorLocalizationsAr extends DartPdfEditorLocalizations {
   String get colorWholeDocument => 'المستند بالكامل';
 
   @override
+  String get compareAdded => 'مضاف';
+
+  @override
   String get compareAfter => 'بعد';
+
+  @override
+  String get compareAlignAllPages => 'استخدام في كل الصفحات';
+
+  @override
+  String get compareAlignAutomatic => 'تلقائي';
+
+  @override
+  String compareAlignDetail(double scale, double distance) {
+    final intl.NumberFormat scaleNumberFormat =
+        intl.NumberFormat.decimalPatternDigits(
+            locale: localeName, decimalDigits: 1);
+    final String scaleString = scaleNumberFormat.format(scale);
+    final intl.NumberFormat distanceNumberFormat =
+        intl.NumberFormat.decimalPatternDigits(
+            locale: localeName, decimalDigits: 1);
+    final String distanceString = distanceNumberFormat.format(distance);
+
+    return 'الحجم $scaleString%، والإزاحة $distanceString مم';
+  }
+
+  @override
+  String get compareAllHidden => 'كل التغييرات مخفية';
 
   @override
   String get compareBefore => 'قبل';
@@ -248,6 +274,12 @@ class DartPdfEditorLocalizationsAr extends DartPdfEditorLocalizations {
   }
 
   @override
+  String get compareChanged => 'معدّل';
+
+  @override
+  String get compareChangeList => 'قائمة التغييرات';
+
+  @override
   String compareChangePosition(int current, int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
@@ -262,7 +294,24 @@ class DartPdfEditorLocalizationsAr extends DartPdfEditorLocalizations {
   }
 
   @override
+  String get compareComparing => 'جارٍ المقارنة…';
+
+  @override
   String get compareEmptyLabel => '(فارغ)';
+
+  @override
+  String compareFailedPage(int page) {
+    return 'تعذّرت مقارنة الصفحة $page';
+  }
+
+  @override
+  String get compareLineUp => 'محاذاة اللوحات';
+
+  @override
+  String get compareMoveLeft => 'نقل إلى اليسار';
+
+  @override
+  String get compareMoveRight => 'نقل إلى اليمين';
 
   @override
   String get compareNextChange => 'التغيير التالي';
@@ -277,15 +326,56 @@ class DartPdfEditorLocalizationsAr extends DartPdfEditorLocalizations {
   String get compareOverlay => 'تراكب';
 
   @override
+  String comparePageAdded(int page) {
+    return 'أُضيفت الصفحة $page';
+  }
+
+  @override
   String comparePageHeader(int page) {
     return 'صفحة $page';
   }
 
   @override
+  String comparePageOnlyBefore(int page) {
+    return 'الصفحة $page موجودة فقط في مستند «قبل»';
+  }
+
+  @override
+  String comparePageRemoved(int page) {
+    return 'حُذفت الصفحة $page';
+  }
+
+  @override
+  String comparePickNew(int number) {
+    return 'النقطة $number من 2: اضغط على الزاوية نفسها في «بعد»';
+  }
+
+  @override
+  String comparePickOld(int number) {
+    return 'النقطة $number من 2: اضغط على زاوية واضحة في «قبل»';
+  }
+
+  @override
+  String get comparePickPoints => 'اختيار نقطتين';
+
+  @override
+  String get comparePointsDoNotFit =>
+      'هذه النقاط لا تحاذي الورقتين. اختر الموضعين نفسيهما على كلتا الورقتين، متباعدين.';
+
+  @override
   String get comparePreviousChange => 'التغيير السابق';
 
   @override
+  String get compareRemoved => 'محذوف';
+
+  @override
   String get compareSideBySide => 'جنبًا إلى جنب';
+
+  @override
+  String get compareSwap => 'تبديل قبل وبعد';
+
+  @override
+  String get compareUnchanged => 'دون تغيير';
 
   @override
   String get copy => 'نسخ';
@@ -1347,6 +1437,87 @@ class DartPdfEditorLocalizationsAr extends DartPdfEditorLocalizations {
 
   @override
   String get sidebarWriteReplyHint => 'اكتب ردًا…';
+
+  @override
+  String get markupsTitle => 'قائمة العلامات';
+
+  @override
+  String get markupsSearchHint => 'البحث في العلامات';
+
+  @override
+  String get markupsEmpty => 'لا توجد علامات بعد';
+
+  @override
+  String get markupsNoMatches => 'لا توجد علامات مطابقة';
+
+  @override
+  String markupsCount(int shown, int total) {
+    return '$shown من $total';
+  }
+
+  @override
+  String get markupsReading => 'جارٍ قراءة العلامات…';
+
+  @override
+  String get markupsSubject => 'الموضوع';
+
+  @override
+  String get markupsPageLabel => 'تسمية الصفحة';
+
+  @override
+  String get markupsComment => 'التعليق';
+
+  @override
+  String get markupsStatus => 'الحالة';
+
+  @override
+  String get markupsMeasurement => 'القياس';
+
+  @override
+  String get markupsReplies => 'الردود';
+
+  @override
+  String get markupsLocked => 'مقفلة';
+
+  @override
+  String get markupsCreated => 'تاريخ الإنشاء';
+
+  @override
+  String get markupsModified => 'تاريخ التعديل';
+
+  @override
+  String get markupsValue => 'القيمة';
+
+  @override
+  String get markupsUnit => 'الوحدة';
+
+  @override
+  String get markupsCurrentPage => 'الصفحة الحالية';
+
+  @override
+  String get markupsSort => 'فرز';
+
+  @override
+  String get markupsSortAscending => 'تصاعدي';
+
+  @override
+  String get markupsSortDescending => 'تنازلي';
+
+  @override
+  String get markupsSetStatus => 'تعيين الحالة';
+
+  @override
+  String get markupsExport => 'تصدير CSV';
+
+  @override
+  String markupsExportShown(int count) {
+    return 'العلامات المعروضة ($count)';
+  }
+
+  @override
+  String markupsExportAll(int count) {
+    return 'كل العلامات ($count)';
+  }
 
   @override
   String get sigTitle => 'التوقيع';

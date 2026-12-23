@@ -119,6 +119,10 @@ class AppLocalizationsJa extends AppLocalizations {
   String get appSigKeylessIdentity => 'キーレス ID';
 
   @override
+  String get appSigKeylessPublicLogNote =>
+      'メールアドレスは、署名済みPDFとSigstoreの恒久的な公開ログに保存されます。';
+
+  @override
   String get appSigKeylessSignInExpired =>
       'キーレスサインインの有効期限が切れました。もう一度サインインしてください。';
 
@@ -155,9 +159,6 @@ class AppLocalizationsJa extends AppLocalizations {
   String appSigReasonLine(String reason) {
     return '理由: $reason';
   }
-
-  @override
-  String get appSigRefreshingSignIn => 'サインインを更新中…';
 
   @override
   String get appSigRemoveLogo => 'ロゴを削除';
@@ -323,6 +324,13 @@ class AppLocalizationsJa extends AppLocalizations {
     );
     return '$_temp0';
   }
+
+  @override
+  String get editorOpenNoSpace => 'このデバイスの空き容量が足りません。空き容量を増やしてから、もう一度お試しください。';
+
+  @override
+  String get editorOpenUnreadable =>
+      'DartPDF でファイルを読み取れませんでした。オンラインに保存されている場合は、接続を確認してから、もう一度開くか共有してください。';
 
   @override
   String editorCouldNotOpenDetail(String title, String error) {
@@ -1352,6 +1360,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get fileTypeFormData => 'フォームデータ (FDF、XFDF、XDP)';
 
   @override
+  String get fileTypeCsv => 'CSV スプレッドシート';
+
+  @override
   String get fileTypeXdp => 'XDP フォームパッケージ';
 
   @override
@@ -1375,6 +1386,10 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get paletteTermsAddText => 'テキストを追加;文字を入力;テキストボックス';
+
+  @override
+  String get paletteTermsMarkupsList =>
+      'コメント;レビュー;台帳;表;フィルター;CSV 書き出し;スプレッドシート;Excel';
 
   @override
   String get paletteTermsSignature => '署名;署名を描く;手書き署名';

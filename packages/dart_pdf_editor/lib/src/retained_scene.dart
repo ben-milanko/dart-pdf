@@ -13,10 +13,11 @@
 /// runs after [record] returns.
 library;
 
-import 'dart:isolate';
+import 'dart:async';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:flutter/painting.dart';
 import 'package:pdf_cos/pdf_cos.dart' show CosInteger, CosStream;
 import 'package:pdf_document/pdf_document.dart';
@@ -26,6 +27,7 @@ import 'banded_transcript.dart';
 import 'canvas_device.dart';
 import 'canvas_path_cache.dart';
 import 'image_decoder.dart';
+import 'overprint_rerecord_worker.dart';
 import 'perf_log.dart';
 import 'renderer.dart';
 import 'render_worker.dart';
@@ -52,8 +54,11 @@ int pdfCommandsPathSegmentCount(
     switch (command) {
       case PdfFillPathCommand(:final path):
         total += path.segmentCount;
-      case PdfStrokePathCommand(:final path):
+      case PdfStrokePathCommand(:final path, :final stroke):
         total += path.segmentCount;
+        if (stroke.dashArray.isNotEmpty) {
+          total += _dashSegmentCount(path, stroke.dashArray);
+        }
       case PdfFillPathGradientCommand(:final path):
         total += path.segmentCount;
       case PdfClipPathCommand(:final path):
@@ -69,6 +74,52 @@ int pdfCommandsPathSegmentCount(
     if (stopAfter != null && total > stopAfter) return total;
   }
   return total;
+}
+
+/// How many path verbs dashing adds to a stroke of [path]: a move and a line
+/// for every painted dash.
+///
+/// A dashed line is one short path in the transcript but is painted as one
+/// piece per dash, every time it is replayed. A sheet of long dashed grid
+/// lines counted as 3,000 segments used to pass for a simple page and was
+/// re-stroked in full on every frame of a pan. Curves are measured along their
+/// control polygon, which is close enough for a cost estimate.
+int _dashSegmentCount(PdfPath path, List<double> dashes) {
+  var period = 0.0;
+  for (final dash in dashes) {
+    period += dash;
+  }
+  if (!period.isFinite || period <= 0) return 0;
+  var length = 0.0;
+  var x = 0.0, y = 0.0, startX = 0.0, startY = 0.0;
+  void to(double nextX, double nextY) {
+    final dx = nextX - x, dy = nextY - y;
+    length += math.sqrt(dx * dx + dy * dy);
+    x = nextX;
+    y = nextY;
+  }
+
+  final cursor = path.cursor();
+  while (cursor.moveNext()) {
+    switch (cursor.verb) {
+      case PdfPathVerb.moveTo:
+        x = startX = cursor.x1;
+        y = startY = cursor.y1;
+      case PdfPathVerb.lineTo:
+        to(cursor.x1, cursor.y1);
+      case PdfPathVerb.cubicTo:
+        to(cursor.x1, cursor.y1);
+        to(cursor.x2, cursor.y2);
+        to(cursor.x3, cursor.y3);
+      case PdfPathVerb.close:
+        to(startX, startY);
+    }
+  }
+  // Half the entries are dashes and each costs two verbs. An odd array swaps
+  // dashes and gaps on every pass, which averages out to the same.
+  final count = length / period * dashes.length;
+  // Off-page garbage coordinates must not overflow the sum.
+  return count.isFinite ? math.min(count, 1 << 30).round() : 1 << 30;
 }
 
 class PdfSceneBuildTiming {
@@ -523,7 +574,8 @@ class PdfRetainedScene {
   /// Repeats a complete scene with a denser overprint colorant grid.
   ///
   /// The pure-Dart page walk and image-command serialization run on a temporary
-  /// isolate so a difficult overprint page cannot stall the UI isolate. The
+  /// isolate so a difficult overprint page cannot stall the UI isolate (inline
+  /// on the web, which has none and no tile backend that asks for this). The
   /// ordinary page walk never retries by itself; an optional tile backend can
   /// use this only after conservatively rejecting the default transcript.
   ///
@@ -557,39 +609,19 @@ class PdfRetainedScene {
     int maxDimension,
     ({double? maxImagePixelRatio, double imageDecodeHeadroom}) options,
   ) async {
-    final source = TransferableTypedData.fromList([page.document.cos.bytes]);
-    final populatedRanges = page.document.cos.populatedRanges;
-    final annotations = plan.annotations;
-    final hiddenSubtypes = plan.hiddenAnnotationSubtypes;
-    final decodeRatio = options.maxImagePixelRatio == null
-        ? null
-        : options.maxImagePixelRatio! * options.imageDecodeHeadroom;
-    final encoded = await Isolate.run(() {
-      final document = PdfDocument.open(source.materialize().asUint8List(),
-          populatedRanges: populatedRanges);
-      if (pageIndex >= document.pageCount) return null;
-      final retryPage = document.page(pageIndex);
-      final recorder = RecordingPdfDevice();
-      final interpreter = PdfInterpreter(
-        cos: document.cos,
-        device:
-            ClipCompactingPdfDevice.wrap(recorder, cropBox: retryPage.cropBox),
-        overprintMaxDimension: maxDimension,
-      )..drawPageContent(retryPage, retryPage.contentBytes());
-      if (annotations) {
-        interpreter.drawAnnotations(retryPage, skipSubtypes: hiddenSubtypes);
-      }
-      return serializeCommands(
-        recorder.commands,
-        cos: document.cos,
-        decodeImages: true,
-        maxImagePixelRatio: decodeRatio,
-        pageRasterPixels: pdfPageRasterPixels(
-          retryPage.cropBox,
-          decodeRatio,
-        ),
-      );
-    });
+    final encoded = await recordOverprintPageOffThread(
+      page.document.cos.bytes,
+      (
+        populatedRanges: page.document.cos.populatedRanges,
+        pageIndex: pageIndex,
+        maxDimension: maxDimension,
+        annotations: plan.annotations,
+        hiddenSubtypes: plan.hiddenAnnotationSubtypes,
+        decodeRatio: options.maxImagePixelRatio == null
+            ? null
+            : options.maxImagePixelRatio! * options.imageDecodeHeadroom,
+      ),
+    );
     if (encoded == null) {
       throw StateError('overprint retry command buffer is not transferable');
     }
@@ -730,6 +762,59 @@ class PdfRetainedScene {
     _replayOnto(canvas);
     return recorder.endRecording();
   }
+
+  /// Scenes with fewer commands than this replay in one go.
+  static const int _pacedReplayMinCommands = 2000;
+
+  /// How long one slice of [replayPaced] may hold the UI thread.
+  @visibleForTesting
+  static Duration debugPacedReplaySlice = const Duration(milliseconds: 40);
+
+  /// [replay] with pauses: a dense sheet's replay (hundreds of milliseconds on
+  /// CanvasKit, much of it shaping labels) is cut into slices so frames and
+  /// input run in between. The picture is the one [replay] records.
+  ///
+  /// Returns null once [abandoned] says nobody wants the result any more, or
+  /// the scene was disposed during a pause.
+  Future<ui.Picture?> replayPaced({
+    required double pixelRatio,
+    bool Function()? abandoned,
+  }) async {
+    if (!pacedReplay || commands.length < _pacedReplayMinCommands) {
+      return replay(pixelRatio: pixelRatio);
+    }
+    assert(!_disposed, 'replay after dispose');
+    final recorder = ui.PictureRecorder();
+    final canvas = Canvas(recorder)..scale(pixelRatio);
+    PdfPageRenderer.preparePageCanvas(canvas, page, plan);
+    final device = CanvasPdfDevice(
+      canvas,
+      images: _images,
+      pathCache: _pathCache ??= PdfCanvasPathCache(),
+    );
+    debugLastRegionReplayWasSelective = false;
+    debugLastRegionReplayCommandCount = commands.length;
+    final clock = Stopwatch()..start();
+    for (var start = 0; start < commands.length;) {
+      final end = math.min(start + 64, commands.length);
+      replayCommands(commands, device, start: start, end: end);
+      start = end;
+      if (start < commands.length && clock.elapsed >= debugPacedReplaySlice) {
+        // In the root zone, so that a widget test which closes the page
+        // mid-replay is not left with a pending fake timer.
+        await Zone.root.run(() => Future<void>.delayed(Duration.zero));
+        if (_disposed || (abandoned?.call() ?? false)) {
+          recorder.endRecording().dispose();
+          return null;
+        }
+        clock.reset();
+      }
+    }
+    return recorder.endRecording();
+  }
+
+  /// Whether [replayPaced] pauses. False is the A/B baseline.
+  static bool pacedReplay = true;
 
   /// Region variant of [replay]: only [region] (page points, y-down raster
   /// space - the same space [PdfPageRenderer.rasterizeRegion] takes) lands at

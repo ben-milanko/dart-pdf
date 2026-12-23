@@ -609,6 +609,25 @@ class PdfTileStore extends ChangeNotifier {
     );
   }
 
+  /// Whether every exact-rung tile this view needs is retained. A pure peek.
+  bool hasCompleteView({
+    required PdfTilePageIdentity id,
+    required Size pageSize,
+    required double desiredRatio,
+    required Rect visiblePageRect,
+  }) {
+    final grid = _tileGrid(pageSize, desiredRatio, visiblePageRect);
+    if (grid == null) return false;
+    for (var ty = grid.ty0; ty <= grid.ty1; ty++) {
+      for (var tx = grid.tx0; tx <= grid.tx1; tx++) {
+        if (!_cache.containsKey(PdfTileKey(id, grid.rung, tx, ty))) {
+          return false;
+        }
+      }
+    }
+    return true;
+  }
+
   /// Diagnostic coverage of one view's exact-rung tiles: how many of the
   /// visible grid cells are retained or in flight, and the page-point regions
   /// of the ones that are neither. A pure peek - no LRU touch, no scheduling -

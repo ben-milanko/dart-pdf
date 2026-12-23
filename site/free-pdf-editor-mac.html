@@ -1,0 +1,315 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Free PDF editor for Mac, with no subscription | DartPDF</title>
+  <meta name="description"
+    content="A free PDF editor for Mac. Edit text, fill in forms, sign, redact, merge files, and run OCR on your own machine. No subscription, no ads, and no account." />
+  <link rel="canonical" href="https://dart-pdf.com/free-pdf-editor-mac" />
+
+  <!-- Open Graph -->
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="DartPDF" />
+  <meta property="og:url" content="https://dart-pdf.com/free-pdf-editor-mac" />
+  <meta property="og:title" content="A free PDF editor for Mac" />
+  <meta property="og:description"
+    content="A free PDF editor for Mac. Edit text, fill in forms, sign, redact, merge files, and run OCR on your own machine. No subscription, no ads, and no account." />
+  <meta property="og:image" content="https://dart-pdf.com/assets/og-image.png" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="A free PDF editor for Mac" />
+  <meta name="twitter:description"
+    content="A free PDF editor for Mac. Edit text, fill in forms, sign, redact, merge files, and run OCR on your own machine. No subscription, no ads, and no account." />
+  <meta name="twitter:image" content="https://dart-pdf.com/assets/og-image.png" />
+
+  <link rel="icon" href="/favicon.ico" sizes="any" />
+  <link rel="icon" type="image/svg+xml" href="/assets/favicon.svg" />
+  <meta name="theme-color" content="#0169b4" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+
+  <style>
+    :root {
+      --paper: #ffffff;
+      --bg: #fbfcfd;
+      --ink: #202124;
+      --ink-soft: #3c4043;
+      --grey: #6b7177;
+      --grey-muted: #9aa0a6;
+      --line: #e7ebee;
+      --line-soft: #eef2f5;
+      --tint: #c6e3f8;
+      --tint-soft: #eaf5fe;
+      --blue-2: #0169b4;
+      --amber: #ffc93c;
+      --dark: #202124;
+      --radius: 14px;
+      --radius-lg: 22px;
+      --maxw: 1080px;
+      --grad: linear-gradient(135deg, #16bafd 0%, #0169b4 100%);
+      --shadow-sm: 0 1px 2px rgba(32, 33, 36, .06), 0 1px 3px rgba(32, 33, 36, .05);
+      --shadow-md: 0 6px 16px rgba(32, 33, 36, .08), 0 2px 6px rgba(32, 33, 36, .05);
+    }
+
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; scroll-padding-top: 70px; }
+    body {
+      margin: 0;
+      font-family: "Manrope", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      color: var(--ink); background: var(--bg);
+      -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; line-height: 1.6;
+    }
+    h1, h2, h3 { line-height: 1.1; letter-spacing: -0.02em; margin: 0; font-weight: 800; }
+    p { margin: 0; text-wrap: pretty; }
+    a { color: var(--blue-2); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    ::selection { background: rgba(255, 201, 60, .5); }
+
+    .wrap { width: 100%; max-width: var(--maxw); margin: 0 auto; padding: 0 28px; }
+    .eyebrow { font-size: 13px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: var(--blue-2); }
+
+    /* header */
+    header {
+      position: sticky; top: 0; z-index: 50;
+      background: rgba(251, 252, 253, .82); backdrop-filter: saturate(180%) blur(14px);
+      border-bottom: 1px solid var(--line);
+    }
+    .nav { width: 100%; max-width: var(--maxw); margin: 0 auto; padding: 0 28px; height: 70px; display: flex; align-items: center; justify-content: space-between; }
+    .brand { display: inline-flex; align-items: center; gap: 11px; font-weight: 800; font-size: 19px; letter-spacing: -.02em; color: var(--ink); }
+    .brand:hover { text-decoration: none; }
+    .mark { width: 30px; height: 30px; flex: none; }
+    .back { font-size: 15px; font-weight: 600; color: var(--ink-soft); display: inline-flex; align-items: center; gap: 7px; }
+    .back:hover { color: var(--blue-2); text-decoration: none; }
+
+    /* buttons */
+    .btn { display: inline-flex; align-items: center; gap: 8px; font-family: inherit; font-size: 15px; font-weight: 700; padding: 12px 20px; border-radius: 11px; border: 1px solid transparent; cursor: pointer; transition: transform .15s ease, box-shadow .2s ease; white-space: nowrap; }
+    .btn-primary { background: var(--grad); color: #fff; box-shadow: 0 6px 18px -6px rgba(1, 105, 180, .6); }
+    .btn-primary:hover { transform: translateY(-1px); text-decoration: none; }
+    .btn-ghost { background: var(--paper); color: var(--ink); border-color: var(--line); box-shadow: var(--shadow-sm); }
+    .btn-ghost:hover { border-color: var(--tint); background: var(--tint-soft); transform: translateY(-1px); text-decoration: none; }
+
+    /* hero */
+    .hero { position: relative; overflow: hidden; padding: 72px 0 40px; }
+    .hero::before { content: ""; position: absolute; inset: 0; background: radial-gradient(60% 55% at 82% 4%, rgba(22, 186, 253, .10), transparent 70%), radial-gradient(48% 42% at 6% 0%, rgba(198, 227, 248, .35), transparent 70%); pointer-events: none; }
+    .hero-inner { position: relative; }
+    .hero h1 { font-size: clamp(34px, 4.4vw, 50px); max-width: 15ch; }
+    .hero .hl { background-image: linear-gradient(var(--amber), var(--amber)); background-repeat: no-repeat; background-position: 0 92%; background-size: 100% .28em; }
+    .hero p.sub { margin-top: 22px; font-size: 18.5px; color: var(--grey); max-width: 46ch; }
+    .hero-cta { margin-top: 30px; display: flex; gap: 14px; flex-wrap: wrap; }
+    .hero-note { margin-top: 18px; font-size: 14px; color: var(--grey-muted); display: flex; align-items: center; gap: 8px; }
+    .dot { width: 6px; height: 6px; border-radius: 50%; background: #2bb673; display: inline-block; }
+
+    /* sections */
+    .section { padding-block: 62px; }
+    .section h2 { font-size: clamp(26px, 3vw, 34px); }
+    .section .lede { margin-top: 14px; font-size: 17px; color: var(--grey); max-width: 62ch; }
+
+    /* feature grid */
+    .features { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin-top: 34px; }
+    .feature { background: var(--paper); border: 1px solid var(--line); border-radius: var(--radius); padding: 22px; box-shadow: var(--shadow-sm); }
+    .feature h3 { font-size: 16px; font-weight: 700; }
+    .feature p { margin-top: 6px; font-size: 14px; color: var(--grey); }
+
+    /* hero picture */
+    .hero-grid { display: grid; grid-template-columns: 1fr auto; gap: 48px; align-items: center; }
+    .shot { display: block; height: auto; border: 1px solid var(--line); box-shadow: var(--shadow-md); background: var(--paper); }
+    .shot.phone { width: 270px; border-radius: 28px; }
+    .shot.desk { width: 100%; border-radius: 12px; }
+    .hero .shot.desk { margin-top: 40px; }
+
+    /* steps */
+    .steps { list-style: none; counter-reset: s; margin: 34px 0 0; padding: 0; max-width: 760px; }
+    .steps li { counter-increment: s; position: relative; padding: 0 0 26px 54px; }
+    .steps li::before { content: counter(s); position: absolute; left: 0; top: 0; width: 34px; height: 34px; border-radius: 50%; background: var(--tint-soft); color: var(--blue-2); font-weight: 800; font-size: 15px; display: grid; place-items: center; }
+    .steps strong { display: block; font-size: 16.5px; }
+    .steps span { display: block; margin-top: 3px; font-size: 15px; color: var(--grey); }
+    .note { max-width: 760px; margin-top: 6px; padding: 16px 20px; border-left: 3px solid var(--amber); background: var(--paper); font-size: 15px; color: var(--ink-soft); }
+
+    /* closing links */
+    .more { margin-top: 26px; font-size: 15px; color: var(--grey); }
+
+    /* faq */
+    details { border: 1px solid var(--line); border-radius: var(--radius); background: var(--paper); padding: 4px 20px; margin-top: 12px; box-shadow: var(--shadow-sm); }
+    details summary { cursor: pointer; font-weight: 700; font-size: 16px; padding: 14px 0; list-style: none; display: flex; justify-content: space-between; gap: 14px; }
+    details summary::-webkit-details-marker { display: none; }
+    details summary::after { content: "+"; color: var(--grey-muted); font-weight: 700; }
+    details[open] summary::after { content: "\2013"; }
+    details .a { padding: 0 0 16px; font-size: 15px; color: var(--ink-soft); }
+
+    /* footer */
+    footer { background: var(--paper); border-top: 1px solid var(--line); padding: 40px 0; }
+    .foot { width: 100%; max-width: var(--maxw); margin: 0 auto; padding: 0 28px; display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap; font-size: 14px; color: var(--grey-muted); }
+    .foot a { color: var(--ink-soft); font-weight: 600; }
+
+    @media (max-width: 820px) {
+      .hero-grid { grid-template-columns: 1fr; gap: 36px; }
+      .hero-grid .shot.phone { margin: 0 auto; }
+      .features { grid-template-columns: 1fr; }
+    }
+  </style>
+
+  <script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "SoftwareApplication",
+  "name": "DartPDF",
+  "applicationCategory": "BusinessApplication",
+  "operatingSystem": "macOS",
+  "offers": {
+    "@type": "Offer",
+    "price": "0",
+    "priceCurrency": "USD"
+  },
+  "url": "https://dart-pdf.com/free-pdf-editor-mac",
+  "downloadUrl": "https://apps.apple.com/app/dartpdf/id6780083686?platform=mac",
+  "license": "https://www.apache.org/licenses/LICENSE-2.0",
+  "description": "A free PDF editor for Mac. Edit text, fill in forms, sign, redact, merge files, and run OCR on your own machine. No subscription, no ads, and no account."
+}
+  </script>
+  <script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  "mainEntity": [
+    {
+      "@type": "Question",
+      "name": "Is DartPDF really free on Mac?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Yes. There is no subscription, no in-app purchase, and no trial. The app is open source under Apache-2.0."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Does it add a watermark?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "No. The saved PDF contains your changes and nothing about DartPDF is printed on the page."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Does it work on Apple silicon and Intel Macs?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Yes. It runs on both, on macOS 12 or later."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Are my files uploaded?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "No. Editing, OCR, and signing run on your Mac. DartPDF uses the network only for things like checking a certificate or downloading the OCR models, and never sends your document."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Can I edit the text in any PDF?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Most text can be edited in place. Scanned pages are pictures, so their text can be made searchable but not edited, and some unusual fonts limit what you can type."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Is there an iPhone version?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Yes. The same app is on iPhone and iPad. See how to sign a PDF on iPhone."
+      }
+    }
+  ]
+}
+  </script>
+</head>
+
+<body>
+
+  <header>
+    <div class="nav">
+      <a class="brand" href="/" aria-label="DartPDF home">
+        <span class="mark" aria-hidden="true">
+          <svg viewBox="0 0 32 32" width="30" height="30" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <defs><linearGradient id="g-ink" x1="6" y1="20" x2="26" y2="26" gradientUnits="userSpaceOnUse"><stop stop-color="#16BAFD"/><stop offset="1" stop-color="#0169B4"/></linearGradient></defs>
+            <path d="M7 3.5h12.5L26 10v17.2A1.3 1.3 0 0 1 24.7 28.5H7A1.3 1.3 0 0 1 5.7 27.2V4.8A1.3 1.3 0 0 1 7 3.5Z" fill="#fff" stroke="#d8dde1" stroke-width="1.2"/>
+            <path d="M19.5 3.5 26 10h-5.2A1.3 1.3 0 0 1 19.5 8.7V3.5Z" fill="#eef2f5" stroke="#d8dde1" stroke-width="1.2"/>
+            <rect x="9.4" y="12.2" width="13.2" height="3.5" rx="1.2" fill="#FFC93C"/>
+            <path d="M9.6 21.4c2.2-1.5 4.1-1.5 6.2 0 2.1 1.5 4 1.5 6.2-.2" stroke="url(#g-ink)" stroke-width="2.1" stroke-linecap="round"/>
+          </svg>
+        </span>
+        DartPDF
+      </a>
+      <a class="back" href="/">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>
+        <span>Back to DartPDF</span>
+      </a>
+    </div>
+  </header>
+
+  <section class="hero">
+    <div class="wrap hero-inner">
+      <p class="eyebrow">PDF editor for Mac</p>
+      <h1 style="margin-top:14px;">A free PDF editor for Mac. <span class="hl" style="white-space:nowrap;">No subscription.</span></h1>
+      <p class="sub">DartPDF is a free PDF editor for Mac. Change the text on a page, fill in and sign forms, redact, merge files, and make scans searchable, all on your own machine.</p>
+      <div class="hero-cta">
+        <a class="btn btn-primary" href="https://apps.apple.com/app/dartpdf/id6780083686?platform=mac">Get it on the Mac App Store</a>
+        <a class="btn btn-ghost" href="https://app.dart-pdf.com" target="_blank" rel="noopener">Try it in your browser</a>
+      </div>
+      <p class="hero-note"><span class="dot"></span> No ads and no account. Needs macOS 12 or later.</p>
+      <img class="shot desk" src="/assets/task-fill-mac.webp" width="1440" height="900" alt="A tax form being filled in with DartPDF" />
+    </div>
+  </section>
+
+  <section class="section wrap">
+    <h2>When Preview isn&rsquo;t enough</h2>
+    <p class="lede">Preview comes with every Mac, and it is good for reading, highlighting, and adding a signature. DartPDF is for the jobs that need more.</p>
+    <div class="features">
+      <div class="feature"><h3>Edit the text on the page</h3><p>Fix a typo or change a date in the PDF&rsquo;s own text, and reflow the paragraph around it.</p></div>
+      <div class="feature"><h3>Redact for good</h3><p>Covered text and images are removed from the file. <a href="/redact-pdf-offline">How redaction works</a>.</p></div>
+      <div class="feature"><h3>Make scans searchable</h3><p>OCR runs on your Mac, so you can search, select, and copy text from a scanned page.</p></div>
+      <div class="feature"><h3>Sign with a certificate</h3><p>Add a PAdES digital signature, or draw one on your trackpad.</p></div>
+      <div class="feature"><h3>Merge and arrange</h3><p>Drop one PDF into another, drag pages into order, or export some of them to a new file.</p></div>
+      <div class="feature"><h3>Compare two versions</h3><p>See what changed between two copies of the same document.</p></div>
+    </div>
+  </section>
+
+  <section class="section wrap" id="steps">
+    <h2>Start with the file you have</h2>
+    <ol class="steps">
+      <li><strong>Open it</strong><span>Drop a PDF onto the window, or choose Open With in Finder. Each document gets its own tab.</span></li>
+      <li><strong>Make the change</strong><span>The tools sit in one bar at the bottom: Markup, Draw, Shapes, Insert, Measure, and Edit. Click a form field to type in it.</span></li>
+      <li><strong>Save</strong><span><b>Save</b> writes back to the same file. <b>Save as&hellip;</b> keeps the original and makes a copy.</span></li>
+    </ol>
+  </section>
+
+  <section class="section wrap">
+    <h2>Questions</h2>
+    <details><summary>Is DartPDF really free on Mac?</summary>
+      <div class="a">Yes. There is no subscription, no in-app purchase, and no trial. The app is open source under Apache-2.0.</div></details>
+    <details><summary>Does it add a watermark?</summary>
+      <div class="a">No. The saved PDF contains your changes and nothing about DartPDF is printed on the page.</div></details>
+    <details><summary>Does it work on Apple silicon and Intel Macs?</summary>
+      <div class="a">Yes. It runs on both, on macOS 12 or later.</div></details>
+    <details><summary>Are my files uploaded?</summary>
+      <div class="a">No. Editing, OCR, and signing run on your Mac. DartPDF uses the network only for things like checking a certificate or downloading the OCR models, and never sends your document.</div></details>
+    <details><summary>Can I edit the text in any PDF?</summary>
+      <div class="a">Most text can be edited in place. Scanned pages are pictures, so their text can be made searchable but not edited, and some unusual fonts limit what you can type.</div></details>
+    <details><summary>Is there an iPhone version?</summary>
+      <div class="a">Yes. The same app is on iPhone and iPad. See <a href="/sign-pdf-iphone">how to sign a PDF on iPhone</a>.</div></details>
+    <p class="more">Also useful: <a href="/sign-pdf-iphone">Sign a PDF on iPhone</a> &middot; <a href="/redact-pdf-offline">Redact a PDF offline</a> &middot; <a href="/guides/fill-pdf-forms">Fill a PDF form</a></p>
+  </section>
+
+  <footer>
+    <div class="foot">
+      <span>&copy; Ben Milanko</span>
+      <span><a href="https://github.com/ben-milanko/dart-pdf" target="_blank" rel="noopener">GitHub</a> &middot; <a href="/privacy">Privacy</a> &middot; <a href="/">DartPDF</a></span>
+    </div>
+  </footer>
+
+</body>
+</html>

@@ -298,7 +298,8 @@ class Type0Font {
   }
 
   static CosObject _numberObject(double value) {
-    final rounded = double.parse(value.toStringAsFixed(3));
+    final rounded =
+        double.parse(CosSerializer.finiteReal(value).toStringAsFixed(3));
     return rounded == rounded.roundToDouble()
         ? CosInteger(rounded.toInt())
         : CosReal(rounded);
@@ -328,8 +329,8 @@ Map<int, String> parseToUnicodeCmap(List<int> data) {
   }
 
   final tokenRe = RegExp(r'<([0-9A-Fa-f]+)>|(\[)|(\])');
-  for (final block
-      in RegExp(r'beginbfrange(.*?)endbfrange', dotAll: true).allMatches(text)) {
+  for (final block in RegExp(r'beginbfrange(.*?)endbfrange', dotAll: true)
+      .allMatches(text)) {
     final toks = tokenRe.allMatches(block.group(1)!).toList();
     var i = 0;
     while (i + 1 < toks.length) {
@@ -386,7 +387,8 @@ Map<int, double> parseCidWidths(CosDocument cos, CosDictionary cidFont) {
         map[cid++] = _num(cos.resolve(wv));
       }
       i += 2;
-    } else if ((next is CosInteger || next is CosReal) && i + 2 < items.length) {
+    } else if ((next is CosInteger || next is CosReal) &&
+        i + 2 < items.length) {
       final last = _num(next).round();
       final width = _num(cos.resolve(items[i + 2]));
       for (var cid = first.value; cid <= last; cid++) {

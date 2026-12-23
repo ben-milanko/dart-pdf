@@ -534,12 +534,7 @@ CosObject _real(double v) => v == v.roundToDouble() && v.abs() < 1e15
 CosArray _reals(List<double> values) =>
     CosArray([for (final v in values) _real(v)]);
 
-String _formatNumber(double v) {
-  if (v == v.roundToDouble() && v.abs() < 1e15) return '${v.toInt()}';
-  var s = v.toStringAsFixed(4);
-  s = s.replaceFirst(RegExp(r'0+$'), '');
-  return s.endsWith('.') ? s.substring(0, s.length - 1) : s;
-}
+String _formatNumber(double v) => ContentWriter.fmt(v, 4);
 
 String _numberList(List<double> values) => values.map(_formatNumber).join(',');
 

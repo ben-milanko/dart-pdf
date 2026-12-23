@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.1
+
+- Add an example that signs with an identity kept in the platform keychain.
+
 ## 0.1.0
 
 - Initial release. `SecureIdentityStore` (signing identities) and

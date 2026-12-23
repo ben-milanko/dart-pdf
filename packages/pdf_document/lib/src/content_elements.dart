@@ -1,4 +1,3 @@
-import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:pdf_cos/pdf_cos.dart';
@@ -622,18 +621,20 @@ class PdfPageElements {
     Map<int, String> after = const {},
   }) {
     final out = BytesBuilder();
+    final writer = ContentOperationWriter(out);
     for (var i = 0; i < operations.length; i++) {
       final prefix = before[i];
-      if (prefix != null) out.add(latin1.encode('$prefix\n'));
+      if (prefix != null) writer.writeLine(prefix);
       if (drop.contains(i)) {
         final replacement = replacements[i];
-        if (replacement != null) out.add(latin1.encode('$replacement\n'));
+        if (replacement != null) writer.writeLine(replacement);
       } else {
-        ContentStreamSerializer.writeOperation(operations[i], out);
+        writer.write(operations[i]);
       }
       final suffix = after[i];
-      if (suffix != null) out.add(latin1.encode('$suffix\n'));
+      if (suffix != null) writer.writeLine(suffix);
     }
+    writer.flush();
     return out.takeBytes();
   }
 }

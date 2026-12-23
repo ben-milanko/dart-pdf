@@ -83,8 +83,8 @@ class CtcDecoder {
   /// The probability of the winning class at timestep row [base] whose score
   /// is [bestVal]: the raw score when the model already emits probabilities,
   /// or the softmax of the row (numerically stable) when [applySoftmax].
-  double _probability(Float32List predictions, int base, int vocab,
-      double bestVal) {
+  double _probability(
+      Float32List predictions, int base, int vocab, double bestVal) {
     if (!applySoftmax) return bestVal;
     var sum = 0.0;
     for (var v = 0; v < vocab; v++) {
@@ -111,7 +111,8 @@ List<String> parseDictionary(String contents, {bool addSpace = true}) {
   // Drop a single trailing empty line from the final newline.
   if (lines.isNotEmpty && lines.last.isEmpty) lines.removeLast();
   final out = [
-    for (final line in lines) line.endsWith('\r') ? line.substring(0, line.length - 1) : line,
+    for (final line in lines)
+      line.endsWith('\r') ? line.substring(0, line.length - 1) : line,
   ];
   if (addSpace && (out.isEmpty || out.last != ' ')) out.add(' ');
   return out;

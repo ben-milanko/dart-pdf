@@ -606,6 +606,27 @@ abstract class PdfRenderWorker {
   }) =>
       null;
 
+  /// Whether [rasterizeRegion] can answer: a live Web Worker, or a wrapper or
+  /// pool holding one.
+  bool get supportsRegionRaster => false;
+
+  /// Paints one page slice on the worker and returns the finished pixels as a
+  /// browser `ImageBitmap`, behind the opaque [Object] seam.
+  ///
+  /// Null when the backend has no browser canvas or the page uses a command
+  /// its Canvas2D painter does not cover; the caller then rasterizes the slice
+  /// itself. The caller owns the returned bitmap.
+  Future<Object?> rasterizeRegion(
+    int pageIndex, {
+    required bool annotations,
+    Set<String> hiddenAnnotationSubtypes = const {},
+    required PdfPageSurfaceRegion region,
+    required int pageColor,
+    int? rotation,
+    int priority = 0,
+  }) =>
+      Future.value();
+
   /// Drops any QUEUED (not yet started) [binStrips] request for [pageIndex]
   /// at [priority], completing its future with null - and, on the native
   /// isolate backend, also preempts a matching IN-FLIGHT bin cooperatively
@@ -1059,6 +1080,32 @@ class PdfPooledRenderWorker extends PdfRenderWorker {
       if (_surfaceLoads[worker] > 0) _surfaceLoads[worker]--;
     });
   }
+
+  @override
+  bool get supportsRegionRaster =>
+      _workers.any((worker) => worker.supportsRegionRaster);
+
+  /// Follows the page's stable affinity like [binStrips]: the worker that
+  /// recorded the page holds its transcript and decoded images.
+  @override
+  Future<Object?> rasterizeRegion(
+    int pageIndex, {
+    required bool annotations,
+    Set<String> hiddenAnnotationSubtypes = const {},
+    required PdfPageSurfaceRegion region,
+    required int pageColor,
+    int? rotation,
+    int priority = 0,
+  }) =>
+      _workers[_workerForPage(pageIndex, priority: priority)].rasterizeRegion(
+        pageIndex,
+        annotations: annotations,
+        hiddenAnnotationSubtypes: hiddenAnnotationSubtypes,
+        region: region,
+        pageColor: pageColor,
+        rotation: rotation,
+        priority: priority,
+      );
 
   /// The most recent trace across the pool's workers. Best-effort: a pool
   /// serves pages on several workers at once, so this is whichever worker most
@@ -1559,6 +1606,29 @@ class PdfCachingRenderWorker extends PdfRenderWorker
     int? pageIndex,
   }) =>
       _inner.createPageSurface(surface, pageIndex: pageIndex);
+
+  @override
+  bool get supportsRegionRaster => _inner.supportsRegionRaster;
+
+  @override
+  Future<Object?> rasterizeRegion(
+    int pageIndex, {
+    required bool annotations,
+    Set<String> hiddenAnnotationSubtypes = const {},
+    required PdfPageSurfaceRegion region,
+    required int pageColor,
+    int? rotation,
+    int priority = 0,
+  }) =>
+      _inner.rasterizeRegion(
+        pageIndex,
+        annotations: annotations,
+        hiddenAnnotationSubtypes: hiddenAnnotationSubtypes,
+        region: region,
+        pageColor: pageColor,
+        rotation: rotation,
+        priority: priority,
+      );
 
   @override
   PdfRenderTrace? get lastRenderTrace => _inner.lastRenderTrace;

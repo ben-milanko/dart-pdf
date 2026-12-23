@@ -1,5 +1,13 @@
 # Changelog
 
+## 16.7.0
+
+- Add `PdfEditor.repairDamagedImages`, which rewrites damaged CCITT images so Acrobat can print the file.
+- Add the markups list model: `PdfMarkup`, `PdfMarkupFilter`, `PdfMarkupSort` and `pdfMarkupsCsv`.
+- Keep the reading order of left-to-right values in right-aligned form fields.
+- Never write NaN, Infinity or exponents into page content, and speed up moving or deleting content on dense pages.
+- List the package under the `merge` and `compress` topics on pub.dev.
+
 ## 16.6.0
 
 - Crop pages to their content, match page dimensions and process wide rounded scans in bounded tiles.

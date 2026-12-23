@@ -226,7 +226,33 @@ class DartPdfEditorLocalizationsVi extends DartPdfEditorLocalizations {
   String get colorWholeDocument => 'Toàn bộ tài liệu';
 
   @override
+  String get compareAdded => 'Đã thêm';
+
+  @override
   String get compareAfter => 'Sau';
+
+  @override
+  String get compareAlignAllPages => 'Dùng cho tất cả các trang';
+
+  @override
+  String get compareAlignAutomatic => 'Tự động';
+
+  @override
+  String compareAlignDetail(double scale, double distance) {
+    final intl.NumberFormat scaleNumberFormat =
+        intl.NumberFormat.decimalPatternDigits(
+            locale: localeName, decimalDigits: 1);
+    final String scaleString = scaleNumberFormat.format(scale);
+    final intl.NumberFormat distanceNumberFormat =
+        intl.NumberFormat.decimalPatternDigits(
+            locale: localeName, decimalDigits: 1);
+    final String distanceString = distanceNumberFormat.format(distance);
+
+    return 'Cỡ $scaleString%, dịch $distanceString mm';
+  }
+
+  @override
+  String get compareAllHidden => 'Mọi thay đổi đang bị ẩn';
 
   @override
   String get compareBefore => 'Trước';
@@ -243,6 +269,12 @@ class DartPdfEditorLocalizationsVi extends DartPdfEditorLocalizations {
   }
 
   @override
+  String get compareChanged => 'Đã thay đổi';
+
+  @override
+  String get compareChangeList => 'Danh sách thay đổi';
+
+  @override
   String compareChangePosition(int current, int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
@@ -254,7 +286,24 @@ class DartPdfEditorLocalizationsVi extends DartPdfEditorLocalizations {
   }
 
   @override
+  String get compareComparing => 'Đang so sánh…';
+
+  @override
   String get compareEmptyLabel => '(trống)';
+
+  @override
+  String compareFailedPage(int page) {
+    return 'Không thể so sánh trang $page';
+  }
+
+  @override
+  String get compareLineUp => 'Căn khớp các tờ';
+
+  @override
+  String get compareMoveLeft => 'Di chuyển sang trái';
+
+  @override
+  String get compareMoveRight => 'Di chuyển sang phải';
 
   @override
   String get compareNextChange => 'Thay đổi tiếp theo';
@@ -269,15 +318,56 @@ class DartPdfEditorLocalizationsVi extends DartPdfEditorLocalizations {
   String get compareOverlay => 'Lớp phủ';
 
   @override
+  String comparePageAdded(int page) {
+    return 'Đã thêm trang $page';
+  }
+
+  @override
   String comparePageHeader(int page) {
     return 'Trang $page';
   }
 
   @override
+  String comparePageOnlyBefore(int page) {
+    return 'Trang $page chỉ có trong tài liệu “Trước”';
+  }
+
+  @override
+  String comparePageRemoved(int page) {
+    return 'Đã xóa trang $page';
+  }
+
+  @override
+  String comparePickNew(int number) {
+    return 'Điểm $number/2: nhấn vào đúng góc đó trong “Sau”';
+  }
+
+  @override
+  String comparePickOld(int number) {
+    return 'Điểm $number/2: nhấn vào một góc rõ trong “Trước”';
+  }
+
+  @override
+  String get comparePickPoints => 'Chọn hai điểm';
+
+  @override
+  String get comparePointsDoNotFit =>
+      'Các điểm này không căn khớp hai tờ. Hãy chọn cùng hai vị trí trên cả hai tờ, cách xa nhau.';
+
+  @override
   String get comparePreviousChange => 'Thay đổi trước';
 
   @override
+  String get compareRemoved => 'Đã xóa';
+
+  @override
   String get compareSideBySide => 'Cạnh nhau';
+
+  @override
+  String get compareSwap => 'Hoán đổi trước và sau';
+
+  @override
+  String get compareUnchanged => 'Không đổi';
 
   @override
   String get copy => 'Sao chép';
@@ -1325,6 +1415,87 @@ class DartPdfEditorLocalizationsVi extends DartPdfEditorLocalizations {
 
   @override
   String get sidebarWriteReplyHint => 'Viết câu trả lời…';
+
+  @override
+  String get markupsTitle => 'Danh sách đánh dấu';
+
+  @override
+  String get markupsSearchHint => 'Tìm đánh dấu';
+
+  @override
+  String get markupsEmpty => 'Chưa có đánh dấu nào';
+
+  @override
+  String get markupsNoMatches => 'Không có đánh dấu khớp';
+
+  @override
+  String markupsCount(int shown, int total) {
+    return '$shown trên $total';
+  }
+
+  @override
+  String get markupsReading => 'Đang đọc các đánh dấu…';
+
+  @override
+  String get markupsSubject => 'Chủ đề';
+
+  @override
+  String get markupsPageLabel => 'Nhãn trang';
+
+  @override
+  String get markupsComment => 'Bình luận';
+
+  @override
+  String get markupsStatus => 'Trạng thái';
+
+  @override
+  String get markupsMeasurement => 'Số đo';
+
+  @override
+  String get markupsReplies => 'Trả lời';
+
+  @override
+  String get markupsLocked => 'Đã khóa';
+
+  @override
+  String get markupsCreated => 'Ngày tạo';
+
+  @override
+  String get markupsModified => 'Ngày sửa';
+
+  @override
+  String get markupsValue => 'Giá trị';
+
+  @override
+  String get markupsUnit => 'Đơn vị';
+
+  @override
+  String get markupsCurrentPage => 'Trang hiện tại';
+
+  @override
+  String get markupsSort => 'Sắp xếp';
+
+  @override
+  String get markupsSortAscending => 'Tăng dần';
+
+  @override
+  String get markupsSortDescending => 'Giảm dần';
+
+  @override
+  String get markupsSetStatus => 'Đặt trạng thái';
+
+  @override
+  String get markupsExport => 'Xuất CSV';
+
+  @override
+  String markupsExportShown(int count) {
+    return 'Đánh dấu đang hiển thị ($count)';
+  }
+
+  @override
+  String markupsExportAll(int count) {
+    return 'Tất cả đánh dấu ($count)';
+  }
 
   @override
   String get sigTitle => 'Chữ ký';

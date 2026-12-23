@@ -10,9 +10,8 @@ class _Lcg {
   _Lcg(this._state);
   int _state;
 
-  int _next() =>
-      _state = (_state * 6364136223846793005 + 1442695040888963407) &
-          0x7FFFFFFFFFFFFFFF;
+  int _next() => _state =
+      (_state * 6364136223846793005 + 1442695040888963407) & 0x7FFFFFFFFFFFFFFF;
 
   /// Uniform in [0, 1). Top 52 bits of the 63-bit state; never divide by
   /// 0x8000000000000000 - that literal is int64-negative on the VM.
@@ -104,7 +103,8 @@ Uint8List buildSyntheticCadStrip({
         // line width across long runs, so only set /w occasionally.
         final x = rng.range(30, pageW - 200);
         final y = rng.range(30, pageH - 120);
-        final segments = 1 + rng.intBelow(2); // 2-3 vertices, like the real file
+        final segments =
+            1 + rng.intBelow(2); // 2-3 vertices, like the real file
         if (rng.intBelow(4) == 0) {
           content.write('${rng.range(0.2, 1.0).toStringAsFixed(2)} w ');
         }

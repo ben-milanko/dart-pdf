@@ -86,8 +86,7 @@ class PdfPencilInteraction {
   /// `UIPencilInteraction` whose delegate calls the `pencilDoubleTap` method
   /// on a `FlutterMethodChannel` with this name, passing
   /// `{'preferredAction': <name>}`.
-  static const MethodChannel channel =
-      MethodChannel('dart_pdf_editor/pencil');
+  static const MethodChannel channel = MethodChannel('dart_pdf_editor/pencil');
 
   /// The method name the native side invokes for a double-tap.
   static const String doubleTapMethod = 'pencilDoubleTap';

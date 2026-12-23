@@ -10,6 +10,7 @@ import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 import 'package:pdf_cos/pdf_cos.dart';
 import 'package:pdf_document/pdf_document.dart';
+import 'package:pdf_graphics/pdf_graphics.dart' show PdfCancellationToken;
 
 import '../annotation_display_filter.dart';
 import '../debug_overlays.dart';
@@ -971,6 +972,19 @@ class _EditingPageOverlayState extends State<EditingPageOverlay>
   ui.Picture? _elementClean;
   ui.Picture? _elementOnly;
   Object? _elementLiftKey;
+
+  /// The preparation in flight for [_elementLiftKey], which yields to frames
+  /// and input; null when nothing is being prepared.
+  PdfCancellationToken? _elementLiftWork;
+
+  /// A move committed while its pictures were still being prepared. They
+  /// become its afterimage when they arrive, unless the new raster beat them.
+  ({
+    Rect from,
+    Offset offset,
+    bool elementStays,
+    int revision
+  })? _lateElementHold;
 
   // Edge auto-scroll: while a region/selection drag is in flight the ticker
   // runs every frame, scrolling the viewer when the pointer rests against a
@@ -2679,6 +2693,8 @@ class _EditingPageOverlayState extends State<EditingPageOverlay>
   /// Cached per revision and element: a drag, a nudge, and another drag all
   /// render once.
   Future<void> _ensureElementLift() async {
+    // the pictures of a move just committed come first
+    if (_lateElementHold != null) return;
     final element = _tool == PdfEditTool.content &&
             _controller.selectedElementPage == widget.pageIndex
         ? _controller.selectedElement
@@ -2686,13 +2702,13 @@ class _EditingPageOverlayState extends State<EditingPageOverlay>
     if (element == null) {
       // nothing selected here: let the pair go rather than hold two page
       // pictures for a selection the user has moved on from
-      if (_elementClean != null || _elementOnly != null) {
-        _elementClean?.dispose();
-        _elementOnly?.dispose();
-        _elementClean = null;
-        _elementOnly = null;
-        _elementLiftKey = null;
-      }
+      _elementLiftWork?.cancelled = true;
+      _elementLiftWork = null;
+      _elementClean?.dispose();
+      _elementOnly?.dispose();
+      _elementClean = null;
+      _elementOnly = null;
+      _elementLiftKey = null;
       return;
     }
     final key = (
@@ -2704,20 +2720,27 @@ class _EditingPageOverlayState extends State<EditingPageOverlay>
       annotations: widget.showAnnotations,
       hidden: hiddenAnnotationSubtypesKey(widget.hiddenAnnotationSubtypes),
     );
-    if (_elementLiftKey == key &&
-        _elementClean != null &&
-        _elementOnly != null) {
-      return;
-    }
+    // ready, or on its way: a rebuild must not restart it
+    if (_elementLiftKey == key) return;
     _elementLiftKey = key;
+    // A drag that starts before the new pair lands must not float the old one.
+    _elementClean?.dispose();
+    _elementOnly?.dispose();
+    _elementClean = null;
+    _elementOnly = null;
+    // Whatever was being prepared is for a selection the user has left.
+    _elementLiftWork?.cancelled = true;
+    final work = _elementLiftWork = PdfCancellationToken();
     // the press-to-first-frame path must not wait on a page interpretation
     await SchedulerBinding.instance.endOfFrame;
-    if (!mounted || _elementLiftKey != key) return;
+    if (!mounted || work.cancelled) return;
+    ui.Picture? clean;
+    ui.Picture? only;
     try {
       final elements = _controller.elementsOn(widget.pageIndex);
       final page = _controller.pageAt(widget.pageIndex);
       final id = element.id;
-      final clean = await PdfPageRenderer.renderPictureWithPlan(
+      clean = await PdfPageRenderer.renderPictureWithPlan(
         page,
         PdfPageRenderPlan(
           pageColor: widget.pageColor,
@@ -2725,31 +2748,51 @@ class _EditingPageOverlayState extends State<EditingPageOverlay>
           hiddenAnnotationSubtypes: widget.hiddenAnnotationSubtypes,
         ),
         operations: elements.operationsRetaining((e) => e.id != id),
+        pacedUntil: work,
       );
-      final only = await PdfPageRenderer.renderPictureWithPlan(
+      only = await PdfPageRenderer.renderPictureWithPlan(
         page,
         // no paper and no annotations: this picture is composited over the
         // live page, so anything but the drawing itself would occlude it
         const PdfPageRenderPlan(annotations: false, paper: false),
         operations: elements.operationsRetaining((e) => e.id == id),
+        pacedUntil: work,
       );
-      if (!mounted || _elementLiftKey != key) {
-        clean.dispose();
-        only.dispose();
-        return;
-      }
-      setState(() {
-        _elementClean?.dispose();
-        _elementOnly?.dispose();
-        _elementClean = clean;
-        _elementOnly = only;
-      });
-      if (_elementMoveStart != null) _reportElementMovePreview();
     } catch (_) {
       // no lift: the drag still moves its chrome box, and the commit
       // re-renders the page either way
-      _elementLiftKey = null;
+      only?.dispose();
+      only = null;
     }
+    if (!mounted || work.cancelled || clean == null || only == null) {
+      clean?.dispose();
+      only?.dispose();
+      if (identical(_elementLiftWork, work)) {
+        _elementLiftWork = null;
+        _elementLiftKey = null;
+        _lateElementHold = null;
+      }
+      return;
+    }
+    _elementLiftWork = null;
+    final late = _lateElementHold;
+    _lateElementHold = null;
+    setState(() {
+      _elementClean?.dispose();
+      _elementOnly?.dispose();
+      _elementClean = clean;
+      _elementOnly = only;
+      if (late == null) return;
+      if (late.revision != _controller.revisionId || widget.rasterCurrent) {
+        // too late to be of use; the next build prepares the new revision's
+        _elementLiftKey = null;
+      } else if (late.elementStays) {
+        _holdElementAfterimage(late.from, late.offset);
+      } else {
+        _holdElementSourceAfterimage(late.from);
+      }
+    });
+    if (_elementMoveStart != null) _reportElementMovePreview();
   }
 
   /// Pushes a content-element drag's isolated drawing up to the viewer when
@@ -2789,7 +2832,10 @@ class _EditingPageOverlayState extends State<EditingPageOverlay>
   void _holdElementAfterimage(Rect from, Offset offset) {
     final clean = _elementClean;
     final only = _elementOnly;
-    if (clean == null || only == null) return;
+    if (clean == null || only == null) {
+      _holdElementLate(from, offset, elementStays: true);
+      return;
+    }
     _elementClean = null;
     _elementOnly = null;
     _elementLiftKey = null;
@@ -2801,12 +2847,26 @@ class _EditingPageOverlayState extends State<EditingPageOverlay>
     _holdAfterimage(after, revision: _controller.revisionId);
   }
 
+  void _holdElementLate(Rect from, Offset offset,
+      {required bool elementStays}) {
+    if (_elementLiftWork == null) return;
+    _lateElementHold = (
+      from: from,
+      offset: offset,
+      elementStays: elementStays,
+      revision: _controller.revisionId,
+    );
+  }
+
   /// Holds the clean source page after a cross-page drop. The isolated
   /// drawing now belongs to the destination, so only the clean half remains
   /// on this page while its new raster catches up.
   void _holdElementSourceAfterimage(Rect from) {
     final clean = _elementClean;
-    if (clean == null) return;
+    if (clean == null) {
+      _holdElementLate(from, Offset.zero, elementStays: false);
+      return;
+    }
     _elementClean = null;
     _elementOnly?.dispose();
     _elementOnly = null;
@@ -3051,6 +3111,7 @@ class _EditingPageOverlayState extends State<EditingPageOverlay>
     _clearSavedAnnotationPicture();
     _releaseAfterimage();
     _resizeCleanPicture?.dispose();
+    _elementLiftWork?.cancelled = true;
     _elementClean?.dispose();
     _elementOnly?.dispose();
     _flashController.dispose();

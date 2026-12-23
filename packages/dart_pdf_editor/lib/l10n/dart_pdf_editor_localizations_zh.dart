@@ -225,7 +225,33 @@ class DartPdfEditorLocalizationsZh extends DartPdfEditorLocalizations {
   String get colorWholeDocument => '整个文档';
 
   @override
+  String get compareAdded => '新增';
+
+  @override
   String get compareAfter => '之后';
+
+  @override
+  String get compareAlignAllPages => '用于所有页面';
+
+  @override
+  String get compareAlignAutomatic => '自动';
+
+  @override
+  String compareAlignDetail(double scale, double distance) {
+    final intl.NumberFormat scaleNumberFormat =
+        intl.NumberFormat.decimalPatternDigits(
+            locale: localeName, decimalDigits: 1);
+    final String scaleString = scaleNumberFormat.format(scale);
+    final intl.NumberFormat distanceNumberFormat =
+        intl.NumberFormat.decimalPatternDigits(
+            locale: localeName, decimalDigits: 1);
+    final String distanceString = distanceNumberFormat.format(distance);
+
+    return '大小 $scaleString%，移动 $distanceString 毫米';
+  }
+
+  @override
+  String get compareAllHidden => '所有更改均已隐藏';
 
   @override
   String get compareBefore => '之前';
@@ -242,6 +268,12 @@ class DartPdfEditorLocalizationsZh extends DartPdfEditorLocalizations {
   }
 
   @override
+  String get compareChanged => '更改';
+
+  @override
+  String get compareChangeList => '更改列表';
+
+  @override
   String compareChangePosition(int current, int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
@@ -253,7 +285,24 @@ class DartPdfEditorLocalizationsZh extends DartPdfEditorLocalizations {
   }
 
   @override
+  String get compareComparing => '正在比较…';
+
+  @override
   String get compareEmptyLabel => '（空）';
+
+  @override
+  String compareFailedPage(int page) {
+    return '无法比较第 $page 页';
+  }
+
+  @override
+  String get compareLineUp => '对齐图纸';
+
+  @override
+  String get compareMoveLeft => '左移';
+
+  @override
+  String get compareMoveRight => '右移';
 
   @override
   String get compareNextChange => '下一处更改';
@@ -268,15 +317,55 @@ class DartPdfEditorLocalizationsZh extends DartPdfEditorLocalizations {
   String get compareOverlay => '叠加';
 
   @override
+  String comparePageAdded(int page) {
+    return '新增第 $page 页';
+  }
+
+  @override
   String comparePageHeader(int page) {
     return '第 $page 页';
   }
 
   @override
+  String comparePageOnlyBefore(int page) {
+    return '第 $page 页仅存在于“之前”文档中';
+  }
+
+  @override
+  String comparePageRemoved(int page) {
+    return '删除第 $page 页';
+  }
+
+  @override
+  String comparePickNew(int number) {
+    return '第 $number 个点（共 2 个）：在“之后”中点按同一个角';
+  }
+
+  @override
+  String comparePickOld(int number) {
+    return '第 $number 个点（共 2 个）：在“之前”中点按一个清晰的角';
+  }
+
+  @override
+  String get comparePickPoints => '选取两个点';
+
+  @override
+  String get comparePointsDoNotFit => '这些点无法对齐两张图纸。请在两张图纸上选取相同且相距较远的两个位置。';
+
+  @override
   String get comparePreviousChange => '上一处更改';
 
   @override
+  String get compareRemoved => '删除';
+
+  @override
   String get compareSideBySide => '并排';
+
+  @override
+  String get compareSwap => '交换之前和之后';
+
+  @override
+  String get compareUnchanged => '未更改';
 
   @override
   String get copy => '复制';
@@ -1315,6 +1404,87 @@ class DartPdfEditorLocalizationsZh extends DartPdfEditorLocalizations {
 
   @override
   String get sidebarWriteReplyHint => '写回复…';
+
+  @override
+  String get markupsTitle => '标记列表';
+
+  @override
+  String get markupsSearchHint => '搜索标记';
+
+  @override
+  String get markupsEmpty => '还没有标记';
+
+  @override
+  String get markupsNoMatches => '没有匹配的标记';
+
+  @override
+  String markupsCount(int shown, int total) {
+    return '$shown / $total';
+  }
+
+  @override
+  String get markupsReading => '正在读取标记…';
+
+  @override
+  String get markupsSubject => '主题';
+
+  @override
+  String get markupsPageLabel => '页面标签';
+
+  @override
+  String get markupsComment => '评论';
+
+  @override
+  String get markupsStatus => '状态';
+
+  @override
+  String get markupsMeasurement => '测量值';
+
+  @override
+  String get markupsReplies => '回复';
+
+  @override
+  String get markupsLocked => '已锁定';
+
+  @override
+  String get markupsCreated => '创建时间';
+
+  @override
+  String get markupsModified => '修改时间';
+
+  @override
+  String get markupsValue => '数值';
+
+  @override
+  String get markupsUnit => '单位';
+
+  @override
+  String get markupsCurrentPage => '当前页';
+
+  @override
+  String get markupsSort => '排序';
+
+  @override
+  String get markupsSortAscending => '升序';
+
+  @override
+  String get markupsSortDescending => '降序';
+
+  @override
+  String get markupsSetStatus => '设置状态';
+
+  @override
+  String get markupsExport => '导出 CSV';
+
+  @override
+  String markupsExportShown(int count) {
+    return '显示的标记（$count）';
+  }
+
+  @override
+  String markupsExportAll(int count) {
+    return '全部标记（$count）';
+  }
 
   @override
   String get sigTitle => '签名';
@@ -2935,7 +3105,33 @@ class DartPdfEditorLocalizationsZhHant extends DartPdfEditorLocalizationsZh {
   String get colorWholeDocument => '整份文件';
 
   @override
+  String get compareAdded => '新增';
+
+  @override
   String get compareAfter => '之後';
+
+  @override
+  String get compareAlignAllPages => '用於所有頁面';
+
+  @override
+  String get compareAlignAutomatic => '自動';
+
+  @override
+  String compareAlignDetail(double scale, double distance) {
+    final intl.NumberFormat scaleNumberFormat =
+        intl.NumberFormat.decimalPatternDigits(
+            locale: localeName, decimalDigits: 1);
+    final String scaleString = scaleNumberFormat.format(scale);
+    final intl.NumberFormat distanceNumberFormat =
+        intl.NumberFormat.decimalPatternDigits(
+            locale: localeName, decimalDigits: 1);
+    final String distanceString = distanceNumberFormat.format(distance);
+
+    return '大小 $scaleString%，移動 $distanceString 公釐';
+  }
+
+  @override
+  String get compareAllHidden => '所有變更皆已隱藏';
 
   @override
   String get compareBefore => '之前';
@@ -2952,6 +3148,12 @@ class DartPdfEditorLocalizationsZhHant extends DartPdfEditorLocalizationsZh {
   }
 
   @override
+  String get compareChanged => '變更';
+
+  @override
+  String get compareChangeList => '變更清單';
+
+  @override
   String compareChangePosition(int current, int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
@@ -2963,7 +3165,24 @@ class DartPdfEditorLocalizationsZhHant extends DartPdfEditorLocalizationsZh {
   }
 
   @override
+  String get compareComparing => '正在比較…';
+
+  @override
   String get compareEmptyLabel => '（空白）';
+
+  @override
+  String compareFailedPage(int page) {
+    return '無法比較第 $page 頁';
+  }
+
+  @override
+  String get compareLineUp => '對齊圖紙';
+
+  @override
+  String get compareMoveLeft => '左移';
+
+  @override
+  String get compareMoveRight => '右移';
 
   @override
   String get compareNextChange => '下一項變更';
@@ -2978,15 +3197,55 @@ class DartPdfEditorLocalizationsZhHant extends DartPdfEditorLocalizationsZh {
   String get compareOverlay => '疊加';
 
   @override
+  String comparePageAdded(int page) {
+    return '新增第 $page 頁';
+  }
+
+  @override
   String comparePageHeader(int page) {
     return '第 $page 頁';
   }
 
   @override
+  String comparePageOnlyBefore(int page) {
+    return '第 $page 頁只在「之前」文件中';
+  }
+
+  @override
+  String comparePageRemoved(int page) {
+    return '移除第 $page 頁';
+  }
+
+  @override
+  String comparePickNew(int number) {
+    return '第 $number 個點（共 2 個）：在「之後」中點同一個角';
+  }
+
+  @override
+  String comparePickOld(int number) {
+    return '第 $number 個點（共 2 個）：在「之前」中點一個清楚的角';
+  }
+
+  @override
+  String get comparePickPoints => '選取兩個點';
+
+  @override
+  String get comparePointsDoNotFit => '這些點無法對齊兩張圖紙。請在兩張圖紙上選取相同且相距較遠的兩個位置。';
+
+  @override
   String get comparePreviousChange => '上一項變更';
 
   @override
+  String get compareRemoved => '移除';
+
+  @override
   String get compareSideBySide => '並排';
+
+  @override
+  String get compareSwap => '交換之前和之後';
+
+  @override
+  String get compareUnchanged => '未變更';
 
   @override
   String get copy => '複製';
@@ -4025,6 +4284,87 @@ class DartPdfEditorLocalizationsZhHant extends DartPdfEditorLocalizationsZh {
 
   @override
   String get sidebarWriteReplyHint => '撰寫回覆…';
+
+  @override
+  String get markupsTitle => '標記清單';
+
+  @override
+  String get markupsSearchHint => '搜尋標記';
+
+  @override
+  String get markupsEmpty => '尚無標記';
+
+  @override
+  String get markupsNoMatches => '沒有相符的標記';
+
+  @override
+  String markupsCount(int shown, int total) {
+    return '$shown / $total';
+  }
+
+  @override
+  String get markupsReading => '正在讀取標記…';
+
+  @override
+  String get markupsSubject => '主旨';
+
+  @override
+  String get markupsPageLabel => '頁面標籤';
+
+  @override
+  String get markupsComment => '評論';
+
+  @override
+  String get markupsStatus => '狀態';
+
+  @override
+  String get markupsMeasurement => '測量值';
+
+  @override
+  String get markupsReplies => '回覆';
+
+  @override
+  String get markupsLocked => '已鎖定';
+
+  @override
+  String get markupsCreated => '建立時間';
+
+  @override
+  String get markupsModified => '修改時間';
+
+  @override
+  String get markupsValue => '數值';
+
+  @override
+  String get markupsUnit => '單位';
+
+  @override
+  String get markupsCurrentPage => '目前頁面';
+
+  @override
+  String get markupsSort => '排序';
+
+  @override
+  String get markupsSortAscending => '遞增';
+
+  @override
+  String get markupsSortDescending => '遞減';
+
+  @override
+  String get markupsSetStatus => '設定狀態';
+
+  @override
+  String get markupsExport => '匯出 CSV';
+
+  @override
+  String markupsExportShown(int count) {
+    return '顯示的標記（$count）';
+  }
+
+  @override
+  String markupsExportAll(int count) {
+    return '全部標記（$count）';
+  }
 
   @override
   String get sigTitle => '簽名';

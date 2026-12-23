@@ -1,7 +1,9 @@
+import 'dart:async';
 import 'dart:math' as math;
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
+import 'package:flutter/foundation.dart' show internal;
 import 'package:flutter/painting.dart';
 import 'package:pdf_cos/pdf_cos.dart' show CosInteger;
 import 'package:pdf_document/pdf_document.dart';
@@ -13,6 +15,7 @@ import 'image_decoder.dart';
 import 'page_geometry.dart';
 import 'render_worker.dart';
 import 'strips/strip_device.dart';
+import 'ui_pause.dart';
 
 /// Which device family [PdfPageRenderer.renderImageWithPlan] paints with.
 enum PdfRenderDeviceMode {
@@ -205,6 +208,9 @@ class PdfPageRenderer {
     );
   }
 
+  /// Operators between checks of the clock in a paced render.
+  static const int _pacedCheckInterval = 32;
+
   /// Renders [page] using a pre-computed display [plan].
   ///
   /// [maxImagePixelRatio] (screen px per page point) caps each image decode to
@@ -215,12 +221,18 @@ class PdfPageRenderer {
   /// content stream - the page still supplies resources, boxes and
   /// annotations. Callers pass a filtered list to paint a subset of the page
   /// (see `PdfPageElements.operationsRetaining`); null parses the page.
+  ///
+  /// With [pacedUntil] the walk pauses for frames and input instead of holding
+  /// the UI thread for a dense page's whole interpretation, and throws
+  /// [PdfCancelledException] once the token is cancelled.
   static Future<ui.Picture> renderPictureWithPlan(
       PdfPage page, PdfPageRenderPlan plan,
       {bool Function(PdfAnnotation)? skipAnnotation,
       double? maxImagePixelRatio,
-      List<ContentOperation>? operations}) async {
+      List<ContentOperation>? operations,
+      PdfCancellationToken? pacedUntil}) async {
     final cos = page.document.cos;
+    final pause = pacedUntil == null ? null : PdfUiPause().call;
 
     // Parsing the content stream (and decompressing it) dominates rendering on
     // graphics-rich pages, and the page is interpreted twice here - once to
@@ -233,9 +245,17 @@ class PdfPageRenderer {
     // Type3 glyphs and tiling patterns) but skips the path/text/colour/shading
     // build work, so the collect walk is a fraction of the paint walk.
     final collector = ImageCollector();
-    final collecting =
-        PdfInterpreter(cos: cos, device: collector, scanImagesOnly: true)
-          ..drawPageOperations(page, pageOps);
+    final collecting = PdfInterpreter(
+        cos: cos,
+        device: collector,
+        scanImagesOnly: true,
+        cancellation: pacedUntil);
+    if (pause == null) {
+      collecting.drawPageOperations(page, pageOps);
+    } else {
+      await collecting.drawPageOperationsAsync(page, pageOps,
+          yieldInterval: _pacedCheckInterval, pause: pause);
+    }
     if (plan.annotations) {
       collecting.drawAnnotations(page,
           skip: skipAnnotation, skipSubtypes: plan.hiddenAnnotationSubtypes);
@@ -253,13 +273,27 @@ class PdfPageRenderer {
 
     final painting = PdfInterpreter(
         cos: cos,
+        cancellation: pacedUntil,
         device: ClipCompactingPdfDevice.wrap(
             CanvasPdfDevice(canvas, images: images),
-            cropBox: box))
-      ..drawPageOperations(page, pageOps);
-    if (plan.annotations) {
-      painting.drawAnnotations(page,
-          skip: skipAnnotation, skipSubtypes: plan.hiddenAnnotationSubtypes);
+            cropBox: box));
+    try {
+      if (pause == null) {
+        painting.drawPageOperations(page, pageOps);
+      } else {
+        await painting.drawPageOperationsAsync(page, pageOps,
+            yieldInterval: _pacedCheckInterval, pause: pause);
+      }
+      if (plan.annotations) {
+        painting.drawAnnotations(page,
+            skip: skipAnnotation, skipSubtypes: plan.hiddenAnnotationSubtypes);
+      }
+    } on PdfCancelledException {
+      recorder.endRecording().dispose();
+      for (final image in images.values) {
+        disposePdfDecodedImage(image);
+      }
+      rethrow;
     }
     final picture = recorder.endRecording();
     // The picture retains its own reference to every drawn image, so the
@@ -620,29 +654,67 @@ class PdfPageRenderer {
   /// bounded rather than becoming quadratic in the quad count.
   static Future<List<ui.Picture>> renderAnnotationPictures(
           PdfPage page, PdfAnnotation annotation,
-          {int? rotation}) =>
+          {int? rotation}) async =>
+      renderAnnotationPicturesEager(page, annotation, rotation: rotation);
+
+  /// [renderAnnotationPictures] for a caller that batches many annotations
+  /// against a time budget.
+  ///
+  /// Returns the list itself, not a future, when the appearance draws no
+  /// images - which is nearly every markup. Such a caller must not `await`
+  /// that case: on the web an `await` lets the engine raster the pending frame
+  /// before the continuation runs, so the frame's cost lands in the budget.
+  ///
+  /// [onReadsBackdrop] is called, before this returns, when the appearance
+  /// blends or overprints with what is under it.
+  @internal
+  static FutureOr<List<ui.Picture>> renderAnnotationPicturesEager(
+          PdfPage page, PdfAnnotation annotation,
+          {int? rotation, void Function()? onReadsBackdrop}) =>
       _renderAnnotationPictures(
         page,
         annotation,
         rotation: rotation,
         splitWrappedHighlight: true,
+        onReadsBackdrop: onReadsBackdrop,
       );
 
-  static Future<List<ui.Picture>> _renderAnnotationPictures(
+  static FutureOr<List<ui.Picture>> _renderAnnotationPictures(
     PdfPage page,
     PdfAnnotation annotation, {
     required bool splitWrappedHighlight,
     int? rotation,
-  }) async {
+    void Function()? onReadsBackdrop,
+  }) {
     if (annotation.normalAppearance == null) return const [];
     final cos = page.document.cos;
 
     final collector = ImageCollector();
     PdfInterpreter(cos: cos, device: collector, scanImagesOnly: true)
         .drawAnnotation(page, annotation);
-    final images = await decodeImages(cos, collector.streams,
-        cache: PdfImageCache.instance);
+    if (collector.readsBackdrop) onReadsBackdrop?.call();
+    List<ui.Picture> record(Map<Object, ui.Image> images) =>
+        _recordAnnotationPictures(
+          page,
+          annotation,
+          images,
+          splitWrappedHighlight: splitWrappedHighlight,
+          rotation: rotation,
+        );
+    if (collector.streams.isEmpty) return record(const {});
+    return decodeImages(cos, collector.streams, cache: PdfImageCache.instance)
+        .then(record);
+  }
 
+  /// Records [annotation] with its [images] already decoded, and disposes them.
+  static List<ui.Picture> _recordAnnotationPictures(
+    PdfPage page,
+    PdfAnnotation annotation,
+    Map<Object, ui.Image> images, {
+    required bool splitWrappedHighlight,
+    int? rotation,
+  }) {
+    final cos = page.document.cos;
     final box = page.cropBox;
     final effectiveRotation = rotation ?? page.rotation;
     final size = pageSize(page, rotation: effectiveRotation);

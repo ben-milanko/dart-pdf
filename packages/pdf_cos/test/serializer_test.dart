@@ -52,6 +52,100 @@ void main() {
     }
   });
 
+  group('non-finite reals', () {
+    // §7.3.3: a real is an optional sign, digits and one period - nothing
+    // else. Every spelling a writer produces must parse back as a number.
+    final realSyntax = RegExp(r'^[+-]?(\d+\.?\d*|\.\d+)$');
+
+    String serialized(double value, {bool exact = false}) =>
+        String.fromCharCodes(CosSerializer.serialize(CosReal(value),
+            preserveRealPrecision: exact));
+
+    test('NaN writes as zero', () {
+      expect(CosSerializer.formatReal(double.nan), '0.0');
+      expect(CosSerializer.formatRealExact(double.nan), '0.0');
+      expect(serialized(double.nan), '0.0');
+      expect(serialized(double.nan, exact: true), '0.0');
+    });
+
+    test('+Infinity clamps to the conservative real limit', () {
+      expect(CosSerializer.formatReal(double.infinity), '32767.0');
+      expect(CosSerializer.formatRealExact(double.infinity), '32767.0');
+      expect(serialized(double.infinity), '32767.0');
+      expect(serialized(double.infinity, exact: true), '32767.0');
+    });
+
+    test('-Infinity clamps to the negative limit', () {
+      expect(CosSerializer.formatReal(double.negativeInfinity), '-32767.0');
+      expect(
+          CosSerializer.formatRealExact(double.negativeInfinity), '-32767.0');
+      expect(serialized(double.negativeInfinity), '-32767.0');
+    });
+
+    test('-0.0 and tiny negatives write as unsigned zero', () {
+      expect(CosSerializer.formatReal(-0.0), '0.0');
+      expect(CosSerializer.formatRealExact(-0.0), '0.0');
+      expect(CosSerializer.formatReal(-0.0000001), '0');
+      expect(CosSerializer.formatReal(-5.0000001), '-5');
+    });
+
+    test('the clamp matches infinityLimit and finiteReal', () {
+      expect(double.parse(CosSerializer.formatReal(double.infinity)),
+          CosSerializer.infinityLimit);
+      expect(CosSerializer.finiteReal(double.infinity),
+          CosSerializer.infinityLimit);
+      expect(CosSerializer.finiteReal(double.negativeInfinity),
+          -CosSerializer.infinityLimit);
+      expect(CosSerializer.finiteReal(double.nan), 0);
+      expect(CosSerializer.finiteReal(1.5), 1.5);
+      // Finite values are never clamped.
+      expect(CosSerializer.formatReal(50000.5), '50000.5');
+      expect(CosSerializer.finiteReal(1e30), 1e30);
+    });
+
+    test('large integral reals keep every digit as a real token', () {
+      expect(CosSerializer.formatReal(1e21), '1000000000000000000000.0');
+      expect(CosSerializer.formatReal(-2e22), '-20000000000000000000000.0');
+      expect(CosSerializer.formatReal(1e15), '1000000000000000.0');
+    });
+
+    test('every spelling is valid PDF syntax and reparses', () {
+      for (final value in [
+        double.nan,
+        double.infinity,
+        double.negativeInfinity,
+        -0.0,
+        -0.0000001,
+        1e21,
+        -1e300,
+        1e-300,
+      ]) {
+        for (final exact in [false, true]) {
+          final text = serialized(value, exact: exact);
+          expect(text, matches(realSyntax), reason: '$value exact=$exact');
+          final parsed = CosParser(CosSerializer.serialize(CosReal(value),
+                  preserveRealPrecision: exact))
+              .parseObject();
+          expect(parsed, anyOf(isA<CosReal>(), isA<CosInteger>()));
+        }
+      }
+    });
+
+    test('a NaN inside a dictionary leaves the object parseable', () {
+      final dict = CosDictionary({
+        'Rect': CosArray([
+          const CosReal(0),
+          const CosReal(double.nan),
+          const CosReal(double.infinity),
+          const CosReal(double.negativeInfinity),
+        ]),
+      });
+      final text = String.fromCharCodes(CosSerializer.serialize(dict));
+      expect(text, '<< /Rect [0.0 0.0 32767.0 -32767.0] >>');
+      expectRoundTrip(dict);
+    });
+  });
+
   test('strings escape delimiters', () {
     final out = String.fromCharCodes(
         CosSerializer.serialize(CosString.fromText(r'a(b)c\d')));

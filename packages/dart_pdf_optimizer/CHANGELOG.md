@@ -1,3 +1,7 @@
+## 0.1.2
+
+- Add an example and shorten the package description.
+
 ## 0.1.1
 
 - Allow hosts to enable scanned line art conversion when opening the optimizer dialog.

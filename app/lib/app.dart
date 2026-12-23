@@ -78,6 +78,10 @@ class _DartPdfEditorAppState extends State<DartPdfEditorApp> {
     // owned OffscreenCanvas path against PDFium with the identical journey.
     PdfPageView.webDomRasterPresentation =
         Uri.base.queryParameters['domSurface'] == '1';
+    // `?workerRaster=1` paints dense drawings on the web worker instead of the
+    // UI thread. URL-gated so it can be judged on real hardware first.
+    PdfPageView.webWorkerRaster =
+        Uri.base.queryParameters['workerRaster'] == '1';
     // Log/frame-timing capture for the F12 developer tools.
     if (kDevToolsEnabled) AppDevTools.instance.install();
     // A small pool gives native heavy CAD/image pages real overlap without

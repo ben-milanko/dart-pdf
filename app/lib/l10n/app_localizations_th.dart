@@ -120,6 +120,10 @@ class AppLocalizationsTh extends AppLocalizations {
   String get appSigKeylessIdentity => 'ข้อมูลระบุตัวตนแบบไร้คีย์';
 
   @override
+  String get appSigKeylessPublicLogNote =>
+      'ที่อยู่อีเมลของคุณจะถูกบันทึกไว้ใน PDF ที่ลงนามแล้ว และในบันทึกสาธารณะถาวรของ Sigstore';
+
+  @override
   String get appSigKeylessSignInExpired =>
       'การลงชื่อเข้าใช้แบบไร้คีย์ของคุณหมดอายุแล้ว โปรดลงชื่อเข้าใช้อีกครั้ง';
 
@@ -158,9 +162,6 @@ class AppLocalizationsTh extends AppLocalizations {
   String appSigReasonLine(String reason) {
     return 'เหตุผล: $reason';
   }
-
-  @override
-  String get appSigRefreshingSignIn => 'กำลังรีเฟรชการลงชื่อเข้าใช้…';
 
   @override
   String get appSigRemoveLogo => 'นำโลโก้ออก';
@@ -328,6 +329,14 @@ class AppLocalizationsTh extends AppLocalizations {
     );
     return '$_temp0';
   }
+
+  @override
+  String get editorOpenNoSpace =>
+      'พื้นที่เก็บข้อมูลว่างในอุปกรณ์นี้ไม่เพียงพอ โปรดเพิ่มพื้นที่ว่างแล้วลองอีกครั้ง';
+
+  @override
+  String get editorOpenUnreadable =>
+      'DartPDF อ่านไฟล์ไม่ได้ หากไฟล์จัดเก็บอยู่ออนไลน์ โปรดตรวจสอบการเชื่อมต่อ แล้วเปิดหรือแชร์ไฟล์อีกครั้ง';
 
   @override
   String editorCouldNotOpenDetail(String title, String error) {
@@ -1370,6 +1379,9 @@ class AppLocalizationsTh extends AppLocalizations {
   String get fileTypeFormData => 'ข้อมูลฟอร์ม (FDF, XFDF, XDP)';
 
   @override
+  String get fileTypeCsv => 'สเปรดชีต CSV';
+
+  @override
   String get fileTypeXdp => 'แพ็กเกจฟอร์ม XDP';
 
   @override
@@ -1394,6 +1406,10 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String get paletteTermsAddText => 'เพิ่มข้อความ;พิมพ์ข้อความ;กล่องข้อความ';
+
+  @override
+  String get paletteTermsMarkupsList =>
+      'ความคิดเห็น;ตรวจทาน;ทะเบียน;ตาราง;ตัวกรอง;ส่งออก CSV;สเปรดชีต;Excel';
 
   @override
   String get paletteTermsSignature =>

@@ -2,17 +2,37 @@
   "locale": "pl",
   "_comment": "Zlokalizowane podpisy do zrzutów marketingowych. Klucz <target>/<basename> odpowiada nazwom surowych plików PNG. Każdy wpis to nagłówek i podtytuł nakładane na oprawiony zrzut sklepowy przez tool/compose_marketing.dart. Nagłówki mają być krótkie (składane są w dużym rozmiarze) i zgodne z zasadą App Store Guideline 2.3.10: w podpisach app/* nie wolno wymieniać nazw innych platform.",
   "captions": {
-    "app/01-welcome": {
-      "headline": "Prywatna edycja PDF",
-      "subtitle": "Bez konta. Bez przesyłania. Pliki zostają na Twoim urządzeniu."
+    "app/01-free": {
+      "headline": "Darmowy edytor PDF.\nBez subskrypcji.",
+      "subtitle": "Wszystkie narzędzia dostępne. Bez reklam."
     },
-    "app/02-editor": {
-      "headline": "Oznaczaj, podpisuj, wymazuj",
-      "subtitle": "Wypełniaj formularze, dodawaj notatki i przenoś strony."
+    "app/02-private": {
+      "headline": "Bez konta. Bez przesyłania.",
+      "subtitle": "Twoje pliki zostają na urządzeniu."
     },
-    "app/03-dark": {
-      "headline": "Stworzony do prawdziwych dokumentów",
-      "subtitle": "Przeszukuj tekst, uruchamiaj OCR, porównuj wersje\ni otwieraj chronione pliki."
+    "app/03-sign": {
+      "headline": "Podpisz umowę najmu",
+      "subtitle": "Narysuj podpis raz\ni wstaw go na linii."
+    },
+    "app/04-fill": {
+      "headline": "Wypełnij formularz podatkowy",
+      "subtitle": "Wpisz dane w pola i zaznacz kratki."
+    },
+    "app/05-redact": {
+      "headline": "Wymaż dane z wyciągu",
+      "subtitle": "Tekst pod każdym prostokątem\njest usuwany z pliku."
+    },
+    "app/06-merge": {
+      "headline": "Połącz dwa pliki",
+      "subtitle": "Zobacz wszystkie strony i ułóż je w kolejności."
+    },
+    "app/07-markup": {
+      "headline": "Opisz plan mieszkania",
+      "subtitle": "Wyróżniaj, zakreślaj, stempluj i notuj."
+    },
+    "app/08-dark": {
+      "headline": "Przyjazny dla oczu",
+      "subtitle": "Tryb ciemny zgodny z ustawieniem systemu."
     },
     "example/01-document": {
       "headline": "Otwórz dowolny PDF",

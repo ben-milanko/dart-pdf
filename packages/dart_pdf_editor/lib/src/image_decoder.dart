@@ -307,6 +307,10 @@ class PdfImageCache {
 class ImageCollector implements PdfDevice, PdfTiledCellSink {
   final List<PdfImageRequest> streams = [];
 
+  /// Whether anything selected a blend mode other than Normal, or overprint,
+  /// so the drawing depends on what is already underneath it.
+  bool readsBackdrop = false;
+
   @override
   void drawImage(PdfImageRequest request) => streams.add(request);
 
@@ -333,10 +337,16 @@ class ImageCollector implements PdfDevice, PdfTiledCellSink {
   @override
   void drawText(PdfTextRun run) {}
   @override
-  void setBlendMode(PdfBlendMode mode) {}
+  void setBlendMode(PdfBlendMode mode) {
+    if (mode != PdfBlendMode.normal) readsBackdrop = true;
+  }
+
   @override
   void setOverprint(
-      {required bool fill, required bool stroke, required int mode}) {}
+      {required bool fill, required bool stroke, required int mode}) {
+    if (fill || stroke) readsBackdrop = true;
+  }
+
   @override
   void beginGroup(double alpha, {bool knockout = false}) {}
   @override
@@ -423,14 +433,20 @@ Future<Map<Object, ui.Image>> decodeImages(
     if (!seen.add(key)) continue;
     final sourceRequest = _resolveReferencedImage(cos, request);
     // Worker-decoded pixels are already sized; only a local decode is capped.
+    // Once they have been handed to an engine image and released, the request
+    // still names the size they had. That size, not this isolate's own cap, is
+    // what the image was cached at: the worker caps by its own budget, so the
+    // two can differ, and asking for ours missed the live image and decoded a
+    // whole scanned sheet again on the UI thread.
     final target = sourceRequest.decoded != null
         ? null
-        : _decodeTarget(
-            cos,
-            sourceRequest,
-            maxImagePixelRatio,
-            imageDecodeHeadroom,
-          );
+        : _releasedWorkerSize(cos, request, sourceRequest) ??
+            _decodeTarget(
+              cos,
+              sourceRequest,
+              maxImagePixelRatio,
+              imageDecodeHeadroom,
+            );
     // The returned map keys by the ratio-independent [pdfImageKey] so the paint
     // side (which has no ratio) always matches.
     //
@@ -629,6 +645,18 @@ final class _DctGrayBatchCache {
     }
     _masters.clear();
   }
+}
+
+/// The size a worker decoded [request] at before its pixels were released, or
+/// null when none did or that was the image's native size (which needs no cap).
+/// [source] is [request] with its stream resolved.
+(int, int)? _releasedWorkerSize(
+    CosDocument cos, PdfImageRequest request, PdfImageRequest source) {
+  final width = request.decodedWidth;
+  final height = request.decodedHeight;
+  if (request.decoded != null || width == null || height == null) return null;
+  final size = (width, height);
+  return size == _compositeNativeSize(cos, source) ? null : size;
 }
 
 /// The resolution [request]'s image ends up at, whichever path produced it:

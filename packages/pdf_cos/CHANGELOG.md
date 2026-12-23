@@ -1,5 +1,10 @@
 # Changelog
 
+## 16.7.0
+
+- `CcittDecoder` reports `damaged` and `decodedRows`, so a caller can tell a sound CCITT image from a broken one.
+- Never write NaN, Infinity or exponents as PDF numbers. NaN becomes `0`, infinities are clamped to `CosSerializer.infinityLimit`, and very large whole values are written as reals.
+
 ## 16.6.0
 
 - Align with the DartPDF 16.6.0 SDK release.

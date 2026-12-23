@@ -121,6 +121,10 @@ class AppLocalizationsHi extends AppLocalizations {
   String get appSigKeylessIdentity => 'कुंजी-रहित पहचान';
 
   @override
+  String get appSigKeylessPublicLogNote =>
+      'आपका ईमेल पता हस्ताक्षरित PDF और Sigstore के स्थायी सार्वजनिक लॉग में सहेजा जाएगा।';
+
+  @override
   String get appSigKeylessSignInExpired =>
       'आपका कुंजी-रहित साइन-इन समाप्त हो गया। कृपया फिर से साइन इन करें।';
 
@@ -159,9 +163,6 @@ class AppLocalizationsHi extends AppLocalizations {
   String appSigReasonLine(String reason) {
     return 'कारण: $reason';
   }
-
-  @override
-  String get appSigRefreshingSignIn => 'साइन-इन रीफ़्रेश किया जा रहा है…';
 
   @override
   String get appSigRemoveLogo => 'लोगो हटाएँ';
@@ -329,6 +330,14 @@ class AppLocalizationsHi extends AppLocalizations {
     );
     return '$_temp0';
   }
+
+  @override
+  String get editorOpenNoSpace =>
+      'इस डिवाइस पर पर्याप्त खाली स्टोरेज नहीं है। कुछ जगह खाली करें, फिर दोबारा कोशिश करें।';
+
+  @override
+  String get editorOpenUnreadable =>
+      'DartPDF फ़ाइल नहीं पढ़ सका। अगर यह ऑनलाइन सेव है, तो अपना कनेक्शन जाँचें, फिर इसे दोबारा खोलें या शेयर करें।';
 
   @override
   String editorCouldNotOpenDetail(String title, String error) {
@@ -1383,6 +1392,9 @@ class AppLocalizationsHi extends AppLocalizations {
   String get fileTypeFormData => 'फ़ॉर्म डेटा (FDF, XFDF, XDP)';
 
   @override
+  String get fileTypeCsv => 'CSV स्प्रेडशीट';
+
+  @override
   String get fileTypeXdp => 'XDP फ़ॉर्म पैकेज';
 
   @override
@@ -1409,6 +1421,10 @@ class AppLocalizationsHi extends AppLocalizations {
   @override
   String get paletteTermsAddText =>
       'टेक्स्ट जोड़ें;पाठ जोड़ें;टेक्स्ट लिखें;टेक्स्ट बॉक्स';
+
+  @override
+  String get paletteTermsMarkupsList =>
+      'टिप्पणियाँ;समीक्षा;रजिस्टर;तालिका;फ़िल्टर;CSV निर्यात;स्प्रेडशीट;Excel';
 
   @override
   String get paletteTermsSignature =>

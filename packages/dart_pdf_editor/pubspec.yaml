@@ -2,7 +2,7 @@ name: dart_pdf_editor
 description: >-
   Flutter PDF editor and viewer for Dart: native rendering, text selection,
   search, annotations, forms, signatures, page editing, and document comparison.
-version: 16.6.0
+version: 16.7.0
 homepage: https://dart-pdf.com/flutter-pdf-editor
 repository: https://github.com/ben-milanko/dart-pdf/tree/main/packages/dart_pdf_editor
 issue_tracker: https://github.com/ben-milanko/dart-pdf/issues
@@ -32,15 +32,15 @@ dependencies:
   intl: ^0.20.2
   # The Material design library (the stock chrome). 7.0 moved off
   # package:flutter/material.dart; see doc/MIGRATING-7.0.0.md.
-  material_ui: ^1.11.1
+  material_ui: ^1.14.0
   # Cross-platform HTTP client (VM + web via fetch) for the progressive remote
   # PDF byte source (PdfHttpByteSource); uses Range requests, no dart:io in our
   # code. See src/http_byte_source.dart.
   http: ^1.7.0
   image: ^4.13.1
-  pdf_cos: ^16.6.0
-  pdf_document: ^16.6.0
-  pdf_graphics: ^16.6.0
+  pdf_cos: ^16.7.0
+  pdf_document: ^16.7.0
+  pdf_graphics: ^16.7.0
   shared_preferences: ^2.5.6
   # Opens hyperlink (/URI) actions the viewer follows itself; see
   # PdfViewer.onLaunchUrl. Web-safe, no dart:io.

@@ -1,7 +1,6 @@
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
-import 'package:flutter/services.dart' show HardwareKeyboard;
 import 'package:pdf_document/pdf_document.dart';
 import 'package:pdf_graphics/pdf_graphics.dart';
 
@@ -9,7 +8,7 @@ import '../design/editor_theme.dart';
 import '../design/material_host.dart';
 import '../l10n/pdf_l10n.dart';
 import '../pdf_viewer.dart';
-import '../search_field_style.dart';
+import 'annotation_list.dart';
 import 'annotation_presentation.dart';
 import 'annotation_preview.dart';
 import 'digital_signature_removal.dart';
@@ -125,10 +124,7 @@ class _PdfAnnotationSidebarState extends State<PdfAnnotationSidebar> {
   (int, int)? _hoveredSlot;
   bool _selecting = false;
 
-  /// The slot a shift-click range extends from - set on a plain or
-  /// ⌘/Ctrl-click. Cleared with the selection on every revision (slots
-  /// shift under edits).
-  (int, int)? _anchor;
+  final PdfAnnotationRowSelector _selector = PdfAnnotationRowSelector();
 
   final ScrollController _scroll = ScrollController();
 
@@ -191,7 +187,7 @@ class _PdfAnnotationSidebarState extends State<PdfAnnotationSidebar> {
       _checked.clear();
       _hoveredSlot = null;
       _selecting = false;
-      _anchor = null;
+      _selector.anchor = null;
       _collapsedPages.clear();
       _pageTexts.clear();
       _replyingTo = null;
@@ -359,26 +355,12 @@ class _PdfAnnotationSidebarState extends State<PdfAnnotationSidebar> {
       if (moveHandle != null) moveHandle,
       if (closeButton != null) closeButton,
     ];
-    final field = TextField(
-      key: const ValueKey('pdf-annotation-search'),
+    final field = PdfPanelSearchField(
+      fieldKey: const ValueKey('pdf-annotation-search'),
+      clearKey: const ValueKey('pdf-annotation-search-clear'),
       controller: _search,
-      onChanged: (_) => setState(() {}),
-      decoration: InputDecoration(
-        hintText: pdfL10n(context).sidebarSearchHint,
-        isDense: true,
-        prefixIcon: const Icon(Icons.search, size: 18),
-        suffixIcon: _search.text.isEmpty
-            ? null
-            : IconButton(
-                key: const ValueKey('pdf-annotation-search-clear'),
-                icon: const Icon(Icons.close, size: 18),
-                tooltip: pdfL10n(context).sidebarClearSearch,
-                onPressed: () => setState(_search.clear),
-              ),
-        border:
-            const OutlineInputBorder(borderRadius: pdfSearchFieldBorderRadius),
-      ),
-      contextMenuBuilder: pdfTextContextMenu,
+      hint: pdfL10n(context).sidebarSearchHint,
+      onChanged: () => setState(() {}),
     );
     return Padding(
       padding: EdgeInsets.fromLTRB(12, 8, trailing.isNotEmpty ? 4 : 12, 4),
@@ -530,7 +512,10 @@ class _PdfAnnotationSidebarState extends State<PdfAnnotationSidebar> {
             widget.controller.isAnnotationSelected(pageIndex, index),
         onTap: _selecting
             ? (editable ? () => _toggle(slot) : null)
-            : () => _onTileTap(pageIndex, index, annotation, editable, ordered),
+            : () => _selector.tap(slot,
+                controller: widget.controller,
+                viewer: widget.viewerController,
+                ordered: () => ordered),
         onLongPress: editable && !_selecting
             ? () => setState(() {
                   _selecting = true;
@@ -660,7 +645,7 @@ class _PdfAnnotationSidebarState extends State<PdfAnnotationSidebar> {
           padding: const EdgeInsets.fromLTRB(56, 0, 12, 8),
           child: Align(
             alignment: Alignment.centerLeft,
-            child: _Pill(
+            child: PdfStatusPill(
               label: l10n.sidebarSignatureChecking,
               color: cs.outline,
             ),
@@ -763,7 +748,7 @@ class _PdfAnnotationSidebarState extends State<PdfAnnotationSidebar> {
         padding: const EdgeInsets.fromLTRB(56, 0, 12, 2),
         child: Align(
           alignment: Alignment.centerLeft,
-          child: _Pill(label: status.$1, color: status.$2),
+          child: PdfStatusPill(label: status.$1, color: status.$2),
         ),
       ),
       for (final (text, color) in details)
@@ -969,60 +954,8 @@ class _PdfAnnotationSidebarState extends State<PdfAnnotationSidebar> {
         Flexible(child: Text(label)),
       ]);
 
-  /// A plain / ⌘-Ctrl / shift click on a row (outside checkbox mode).
-  /// Plain click navigates the viewer to the annotation, selects it, and
-  /// flashes it. ⌘/Ctrl-click toggles it in the selection; shift-click
-  /// selects the range from the [_anchor] to it. Both modifier gestures
-  /// leave the viewport put.
-  void _onTileTap(int pageIndex, int index, PdfAnnotation annotation,
-      bool editable, List<(int, int)> ordered) {
-    final slot = (pageIndex, index);
-    final keys = HardwareKeyboard.instance;
-    final toggle = keys.isControlPressed || keys.isMetaPressed;
-    final range = keys.isShiftPressed;
-
-    if (editable && range && _anchor != null) {
-      final from = ordered.indexOf(_anchor!);
-      final to = ordered.indexOf(slot);
-      if (from != -1 && to != -1) {
-        final lo = from < to ? from : to;
-        final hi = from < to ? to : from;
-        widget.controller.selectAnnotationSlots(ordered.sublist(lo, hi + 1));
-        return;
-      }
-    }
-    if (editable && toggle) {
-      widget.controller.toggleAnnotationSelection(pageIndex, index);
-      _anchor = slot;
-      return;
-    }
-    // plain click: frame it, select it, and pulse it on the page so the
-    // eye lands right
-    unawaited(widget.viewerController.showRect(pageIndex, annotation.rect));
-    if (editable) {
-      widget.controller.selectAnnotation(pageIndex, index);
-      _anchor = slot;
-    }
-    widget.controller.flashAnnotation(pageIndex, index);
-  }
-
   /// A short local-time stamp for a comment, or '' when undated.
   static String _formatTime(DateTime? t) => pdfPanelTimestamp(t);
-
-  /// The label and accent color for a review state chip, or null when the
-  /// state is `None` (an open/unresolved thread shows no chip).
-  (String, Color)? _stateChip(PdfReviewState state, ColorScheme cs) {
-    final l = pdfL10n(context);
-    return switch (state) {
-      PdfReviewState.completed => (l.sbarStateResolved, _status.success!),
-      PdfReviewState.accepted => (l.sbarStateAccepted, _status.success!),
-      PdfReviewState.rejected => (l.sbarStateRejected, _status.danger!),
-      PdfReviewState.cancelled => (l.sbarStateCancelled, _status.warning!),
-      PdfReviewState.marked => (l.sbarStateMarked, _status.info!),
-      PdfReviewState.unmarked => (l.sbarStateUnmarked, cs.outline),
-      PdfReviewState.none => null,
-    };
-  }
 
   /// Each comment in [root]'s reply tree with its depth (root = 0), in
   /// document/pre-order.
@@ -1052,12 +985,11 @@ class _PdfAnnotationSidebarState extends State<PdfAnnotationSidebar> {
     // current review state chip
     final entry = thread?.state;
     if (entry != null) {
-      final chip = _stateChip(entry.state, cs);
-      if (chip != null) {
+      if (entry.state != PdfReviewState.none) {
         widgets.add(Padding(
           padding: const EdgeInsets.fromLTRB(56, 0, 12, 2),
           child: Row(children: [
-            _Pill(label: chip.$1, color: chip.$2),
+            PdfReviewStatePill(state: entry.state),
             if (entry.author != null && entry.author!.isNotEmpty)
               Expanded(
                 child: Padding(
@@ -1213,7 +1145,7 @@ class _PdfAnnotationSidebarState extends State<PdfAnnotationSidebar> {
               _checked.clear();
               _hoveredSlot = null;
               _selecting = false;
-              _anchor = null;
+              _selector.anchor = null;
               _pageTexts.clear();
               // a revision closes any open reply field (the sent reply
               // is what produced the new revision)
@@ -1504,28 +1436,3 @@ class _AnnotationPageHeaderDelegate extends SliverPersistentHeaderDelegate {
 
 /// The actions a markup row's "more" menu offers on its comment thread.
 enum _RowAction { reply, resolve, lock, delete }
-
-/// A small rounded status chip used for a thread's review state.
-class _Pill extends StatelessWidget {
-  const _Pill({required this.label, required this.color});
-
-  final String label;
-  final Color color;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.15),
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: color.withValues(alpha: 0.5)),
-      ),
-      child: Text(label,
-          style: Theme.of(context)
-              .textTheme
-              .labelSmall
-              ?.copyWith(color: color, fontWeight: FontWeight.w600)),
-    );
-  }
-}

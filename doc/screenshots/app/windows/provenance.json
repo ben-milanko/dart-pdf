@@ -1,29 +1,59 @@
 {
-  "source_sha": "4495e229559809280c210c9aef23423f3199cbe0",
-  "capture": "running Windows app render surface via RenderRepaintBoundary.toImage at 2x",
+  "captured_at": "2026-12-22T20:43:09.2978689Z",
+  "platform": "windows",
   "screenshots": [
     {
-      "height": 1458,
-      "file": "01-welcome.png",
+      "sha256": "9aacb70a7e82041e4d26f4639c56fff20be30bb399754a2dddd98727be0f0f5f",
+      "file": "01-free.png",
       "width": 2016,
-      "sha256": "553a3b3216f86eaf761f5812e6196fff257205eeadd2ed08bb73be0a0b6c40c4"
+      "height": 1458
     },
     {
-      "height": 1458,
-      "file": "02-editor.png",
+      "sha256": "c6a13f042aa138bc4bbe73a8f2de43b9e0daf7e9a1d4f8075eed9b2502fff68a",
+      "file": "02-private.png",
       "width": 2016,
-      "sha256": "350697effaf753796d04dbace2d5982dce342fda573cb8daa2995edebaefe5d4"
+      "height": 1458
     },
     {
-      "height": 1458,
-      "file": "03-dark.png",
+      "sha256": "ce5942482aada6fd499133cc7e6ea0bc64b05a9d34cb9d2a979931502b274259",
+      "file": "03-sign.png",
       "width": 2016,
-      "sha256": "2d074d03166149d6c8e8199c81cd59aaeae2a9b0caa6a7b1366e64cb92ec399f"
+      "height": 1458
+    },
+    {
+      "sha256": "98313c793c6410cac51dc4cc53f85f8a721a9856570cbe17737ecd53a4d8486e",
+      "file": "04-fill.png",
+      "width": 2016,
+      "height": 1458
+    },
+    {
+      "sha256": "867db8f4ab266020c5a7d96eba8aa94d4007a71ad2f906bc225fc6cfe47e078b",
+      "file": "05-redact.png",
+      "width": 2016,
+      "height": 1458
+    },
+    {
+      "sha256": "5f420e347981c82d5097b288c65d9a03ce6d7a0a8ce6d70a8bd6921ca16b6e15",
+      "file": "06-merge.png",
+      "width": 2016,
+      "height": 1458
+    },
+    {
+      "sha256": "30a7b47a4798405e9e50fe2d80cfa953f9465acc5f5fb634ce1e0cd414d0e70c",
+      "file": "07-markup.png",
+      "width": 2016,
+      "height": 1458
+    },
+    {
+      "sha256": "8e0af57aa1e0f9ff242a7c488263bb8eb16defc745e51e250600c60808250696",
+      "file": "08-dark.png",
+      "width": 2016,
+      "height": 1458
     }
   ],
-  "platform": "windows",
-  "workflow_run": "https://github.com/ben-milanko/dart-pdf/actions/runs/35702267605",
-  "harness_sha": "a9ed97e59b52947a7cf904d55597293e77f0cf63",
-  "app_version": "version: 4.5.0+38",
-  "captured_at": "2026-09-22T08:03:59.5911267Z"
+  "workflow_run": "https://github.com/ben-milanko/dart-pdf/actions/runs/51163714899",
+  "app_version": "version: 16.6.0+63",
+  "source_sha": "2903e7ceb41ab85a8e36d2b8d4828ec772a60f7e",
+  "harness_sha": "2903e7ceb41ab85a8e36d2b8d4828ec772a60f7e",
+  "capture": "running Windows app render surface via RenderRepaintBoundary.toImage at 2x"
 }

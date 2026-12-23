@@ -122,6 +122,10 @@ class AppLocalizationsId extends AppLocalizations {
   String get appSigKeylessIdentity => 'Identitas tanpa kunci';
 
   @override
+  String get appSigKeylessPublicLogNote =>
+      'Alamat email Anda akan disimpan di PDF yang ditandatangani dan di log publik permanen Sigstore.';
+
+  @override
   String get appSigKeylessSignInExpired =>
       'Masuk tanpa kunci Anda telah kedaluwarsa. Silakan masuk lagi.';
 
@@ -160,9 +164,6 @@ class AppLocalizationsId extends AppLocalizations {
   String appSigReasonLine(String reason) {
     return 'Alasan: $reason';
   }
-
-  @override
-  String get appSigRefreshingSignIn => 'Menyegarkan masuk…';
 
   @override
   String get appSigRemoveLogo => 'Hapus logo';
@@ -333,6 +334,14 @@ class AppLocalizationsId extends AppLocalizations {
     );
     return '$_temp0';
   }
+
+  @override
+  String get editorOpenNoSpace =>
+      'Penyimpanan kosong di perangkat ini tidak cukup. Kosongkan sebagian ruang, lalu coba lagi.';
+
+  @override
+  String get editorOpenUnreadable =>
+      'DartPDF tidak dapat membaca file. Jika file disimpan secara online, periksa koneksi Anda, lalu buka atau bagikan lagi.';
 
   @override
   String editorCouldNotOpenDetail(String title, String error) {
@@ -1384,6 +1393,9 @@ class AppLocalizationsId extends AppLocalizations {
   String get fileTypeFormData => 'Data formulir (FDF, XFDF, XDP)';
 
   @override
+  String get fileTypeCsv => 'Spreadsheet CSV';
+
+  @override
   String get fileTypeXdp => 'Paket formulir XDP';
 
   @override
@@ -1409,6 +1421,10 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get paletteTermsAddText => 'tambah teks;ketik teks;kotak teks';
+
+  @override
+  String get paletteTermsMarkupsList =>
+      'komentar;tinjauan;daftar;tabel;filter;ekspor CSV;spreadsheet;Excel';
 
   @override
   String get paletteTermsSignature =>

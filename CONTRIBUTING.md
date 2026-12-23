@@ -84,6 +84,13 @@ then assumes its latest language version and can rewrite the Dart 3.5 codebase
 into a different formatting style. The wrapper reads the workspace SDK lower
 bound from the root `pubspec.yaml` and passes it explicitly.
 
+CI fails if a file in any package's `lib/` or `bin/` is not formatted. To fix
+them all at once:
+
+```bash
+fvm dart tool/format.dart packages/*/lib packages/*/bin
+```
+
 `dart analyze` must be clean with `--fatal-infos`; CI fails on any info,
 warning, or error.
 

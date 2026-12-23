@@ -169,8 +169,10 @@ ships the network transports (`fulcioHttpTransport`, DigiCert
 PAdES B-T editor path.
 
 So the flow is: **DartPDF menu → Digitally sign → "Sign in with your email
-(keyless)…"** → the system browser opens, you sign in, and DartPDF mints a
-short-lived certificate and signs B-T with a DigiCert timestamp.
+(keyless)…"** → the system browser opens and you sign in → **Sign** → DartPDF
+mints a short-lived certificate and signs B-T with a DigiCert timestamp. The
+certificate waits for Sign because Fulcio records each one, email address
+included, in a permanent public log.
 
 Two knobs:
 

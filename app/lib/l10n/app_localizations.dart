@@ -301,6 +301,12 @@ abstract class AppLocalizations {
   /// **'Keyless identity'**
   String get appSigKeylessIdentity;
 
+  /// Notice under the keyless email signing button, shown before signing in. Sigstore is a service name; its log cannot be edited or deleted.
+  ///
+  /// In en, this message translates to:
+  /// **'Your email address will be saved in the signed PDF and in Sigstore\'s permanent public log.'**
+  String get appSigKeylessPublicLogNote;
+
   /// Error shown when a short-lived keyless certificate has expired and re-signing is needed.
   ///
   /// In en, this message translates to:
@@ -360,12 +366,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Reason: {reason}'**
   String appSigReasonLine(String reason);
-
-  /// Busy label on the Sign button while re-minting an about-to-expire keyless certificate.
-  ///
-  /// In en, this message translates to:
-  /// **'Refreshing sign-in…'**
-  String get appSigRefreshingSignIn;
 
   /// Button that clears the logo backdrop from the appearance preview.
   ///
@@ -630,6 +630,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{count, plural, =1{Could not insert the dropped PDF} other{Could not insert the dropped PDFs}}'**
   String editorCouldNotInsertDropped(int count);
+
+  /// Detail under 'Could not open {title}' in a failed document tab: the device has too little free storage to open the file.
+  ///
+  /// In en, this message translates to:
+  /// **'There isn\'t enough free storage on this device. Free up some space, then try again.'**
+  String get editorOpenNoSpace;
+
+  /// Detail under 'Could not open {title}' in a failed document tab: another app or a storage provider did not let DartPDF read the file it handed over.
+  ///
+  /// In en, this message translates to:
+  /// **'DartPDF couldn\'t read the file. If it\'s stored online, check your connection, then open or share it again.'**
+  String get editorOpenUnreadable;
 
   /// Error shown in a failed document tab: could not open the named file, with the underlying error detail.
   ///
@@ -2245,6 +2257,12 @@ abstract class AppLocalizations {
   /// **'Form data (FDF, XFDF, XDP)'**
   String get fileTypeFormData;
 
+  /// File-picker filter label for a CSV file. CSV is a format name; keep it untranslated.
+  ///
+  /// In en, this message translates to:
+  /// **'CSV spreadsheets'**
+  String get fileTypeCsv;
+
   /// Open-dialog filter label for XDP form packages (a PDF embedded with XFA form data). XDP is a format name.
   ///
   /// In en, this message translates to:
@@ -2286,6 +2304,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'add text;type text;text box;write text'**
   String get paletteTermsAddText;
+
+  /// Extra words that find the markups list in the command palette, separated by semicolons. Translate each into what people would type.
+  ///
+  /// In en, this message translates to:
+  /// **'comments;review;register;schedule;table;filter;export CSV;spreadsheet;Excel'**
+  String get paletteTermsMarkupsList;
 
   /// Semicolon-separated command search aliases for placing a handwritten signature, distinct from certificate-based digital signing. Translate task words; keep semicolons.
   ///

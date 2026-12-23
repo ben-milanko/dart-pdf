@@ -2,17 +2,37 @@
   "locale": "id",
   "_comment": "Localized marketing-screenshot captions. Keyed <target>/<basename>, matching the raw capture PNG names. Each entry is the headline and subtitle overlaid on the framed store shot by tool/compose_marketing.dart. Keep headlines short (they set at a large size) and honour the App Store Guideline 2.3.10 rule: no other-platform names in app/* captions.",
   "captions": {
-    "app/01-welcome": {
-      "headline": "Edit PDF yang privat",
-      "subtitle": "Tanpa akun. Tanpa unggahan. Berkas tetap di perangkat Anda."
+    "app/01-free": {
+      "headline": "Editor PDF gratis.\nTanpa langganan.",
+      "subtitle": "Semua alat tersedia. Tanpa iklan."
     },
-    "app/02-editor": {
-      "headline": "Anotasi, tanda tangan, redaksi",
-      "subtitle": "Isi formulir, tambah catatan, dan pindahkan halaman."
+    "app/02-private": {
+      "headline": "Tanpa akun. Tanpa unggahan.",
+      "subtitle": "Berkas Anda tetap di perangkat Anda."
     },
-    "app/03-dark": {
-      "headline": "Dibuat untuk dokumen nyata",
-      "subtitle": "Cari teks, jalankan OCR, bandingkan versi,\ndan buka berkas terproteksi."
+    "app/03-sign": {
+      "headline": "Tanda tangani kontrak sewa",
+      "subtitle": "Gambar tanda tangan sekali,\nlalu letakkan di garis."
+    },
+    "app/04-fill": {
+      "headline": "Isi formulir pajak",
+      "subtitle": "Ketik di kolom dan centang kotaknya."
+    },
+    "app/05-redact": {
+      "headline": "Redaksi rekening koran",
+      "subtitle": "Teks di bawah setiap kotak\ndihapus dari berkas."
+    },
+    "app/06-merge": {
+      "headline": "Gabungkan dua berkas",
+      "subtitle": "Lihat semua halaman dan seret urutannya."
+    },
+    "app/07-markup": {
+      "headline": "Anotasi denah rumah",
+      "subtitle": "Sorot, lingkari, beri stempel dan catatan."
+    },
+    "app/08-dark": {
+      "headline": "Nyaman di mata",
+      "subtitle": "Mode gelap mengikuti pengaturan sistem."
     },
     "example/01-document": {
       "headline": "Buka PDF apa pun",

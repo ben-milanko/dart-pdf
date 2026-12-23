@@ -2,17 +2,37 @@
   "locale": "hi",
   "_comment": "Localized marketing-screenshot captions. Keyed <target>/<basename>, matching the raw capture PNG names. Each entry is the headline and subtitle overlaid on the framed store shot by tool/compose_marketing.dart. Keep headlines short (they set at a large size) and honour the App Store Guideline 2.3.10 rule: no other-platform names in app/* captions.",
   "captions": {
-    "app/01-welcome": {
-      "headline": "निजी PDF संपादन",
-      "subtitle": "कोई खाता नहीं। कोई अपलोड नहीं। फ़ाइलें आपके डिवाइस पर रहती हैं।"
+    "app/01-free": {
+      "headline": "मुफ़्त PDF संपादक।\nकोई सब्सक्रिप्शन नहीं।",
+      "subtitle": "सभी टूल शामिल। कोई विज्ञापन नहीं।"
     },
-    "app/02-editor": {
-      "headline": "मार्कअप, हस्ताक्षर, रिडैक्ट",
-      "subtitle": "फ़ॉर्म भरें, नोट जोड़ें और पृष्ठ ले जाएँ।"
+    "app/02-private": {
+      "headline": "कोई खाता नहीं।\nकोई अपलोड नहीं।",
+      "subtitle": "आपकी फ़ाइलें आपके डिवाइस पर रहती हैं।"
     },
-    "app/03-dark": {
-      "headline": "असली दस्तावेज़ों के लिए बना",
-      "subtitle": "टेक्स्ट खोजें, OCR चलाएँ, संस्करणों की तुलना करें,\nऔर सुरक्षित फ़ाइलें खोलें।"
+    "app/03-sign": {
+      "headline": "किराये के अनुबंध पर हस्ताक्षर",
+      "subtitle": "हस्ताक्षर एक बार बनाएँ,\nफिर उसे लाइन पर रखें।"
+    },
+    "app/04-fill": {
+      "headline": "टैक्स फ़ॉर्म भरें",
+      "subtitle": "फ़ील्ड में लिखें और बॉक्स पर निशान लगाएँ।"
+    },
+    "app/05-redact": {
+      "headline": "बैंक स्टेटमेंट रिडैक्ट करें",
+      "subtitle": "हर बॉक्स के नीचे का टेक्स्ट\nफ़ाइल से हटा दिया जाता है।"
+    },
+    "app/06-merge": {
+      "headline": "दो फ़ाइलें मिलाएँ",
+      "subtitle": "सभी पृष्ठ देखें और खींचकर क्रम बदलें।"
+    },
+    "app/07-markup": {
+      "headline": "नक्शे पर मार्कअप करें",
+      "subtitle": "हाइलाइट करें, घेरें, मुहर और नोट लगाएँ।"
+    },
+    "app/08-dark": {
+      "headline": "आँखों के लिए आरामदायक",
+      "subtitle": "डार्क मोड सिस्टम सेटिंग के अनुसार चलता है।"
     },
     "example/01-document": {
       "headline": "कोई भी PDF खोलें",

@@ -22,6 +22,13 @@ Future<ui.Image?> decodeJpegWithBrowser(
 }) async =>
     null;
 
+/// Wraps the bitmap a web render worker painted. Off the web no backend
+/// returns one; a test's fake worker hands over a finished image instead.
+Future<ui.Image> imageFromWorkerBitmap(Object bitmap) async =>
+    bitmap is ui.Image
+        ? bitmap
+        : throw UnsupportedError('worker bitmaps are web only');
+
 /// Decodes a grayscale JPEG to its one-byte luminance plane with the browser
 /// codec. Native platforms return null and use their portable/engine path.
 Future<({Uint8List alpha, int width, int height, int sampleStride})?>

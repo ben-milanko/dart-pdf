@@ -406,6 +406,7 @@ class _WebRenderWorker extends PdfRenderWorker {
       return;
     }
     request.trace?.receive(data, _perfClock!.elapsedMicroseconds);
+    request.bitmap = data.getProperty('bitmap'.toJS);
     final buffer = data.getProperty('buffer'.toJS) as JSArrayBuffer?;
     final planBuffer = data.getProperty('planBuffer'.toJS) as JSArrayBuffer?;
     final buffers = buffer == null
@@ -754,6 +755,46 @@ class _WebRenderWorker extends PdfRenderWorker {
     return ok;
   }
 
+  @override
+  bool get supportsRegionRaster => isActive;
+
+  @override
+  Future<Object?> rasterizeRegion(
+    int pageIndex, {
+    required bool annotations,
+    Set<String> hiddenAnnotationSubtypes = const {},
+    required PdfPageSurfaceRegion region,
+    required int pageColor,
+    int? rotation,
+    int priority = 0,
+  }) async {
+    if (_disposed || _failed) return null;
+    final request = _WebPending.surface(
+      priority,
+      _seq++,
+      pageIndex,
+      PdfAnnotationLayerSpec(annotations, hiddenAnnotationSubtypes),
+      -1,
+      null,
+      (region.width * region.pixelRatio).ceil().clamp(1, 1 << 14),
+      (region.height * region.pixelRatio).ceil().clamp(1, 1 << 14),
+      pageColor,
+      region,
+      rotation,
+    );
+    _trace(request);
+    _queue.add(request);
+    _pump();
+    await request.completer.future;
+    final bitmap = request.bitmap;
+    request.trace?.log(
+      _workerNumber,
+      request,
+      outcome: bitmap == null ? 'declined' : 'bitmap',
+    );
+    return bitmap;
+  }
+
   void _releasePageSurface(int id) {
     final worker = _worker;
     if (worker == null || _disposed || _failed) return;
@@ -911,6 +952,8 @@ class _WebRenderWorker extends PdfRenderWorker {
     if (request.kind == _WebRequestKind.surface) {
       message
         ..setProperty('surfaceId'.toJS, request.surfaceId.toJS)
+        // No canvas of the page's own: the worker sends the pixels back.
+        ..setProperty('bitmap'.toJS, (request.surfaceId < 0).toJS)
         ..setProperty('deviceWidth'.toJS, request.deviceWidth.toJS)
         ..setProperty('deviceHeight'.toJS, request.deviceHeight.toJS)
         ..setProperty('pageColor'.toJS, request.pageColor.toJS);
@@ -1293,6 +1336,8 @@ class _WebPending {
   final bool regionBuildGrid;
   final int surfaceId;
   Object? surface;
+  // Surface requests without a canvas: the pixels the worker sent back.
+  Object? bitmap;
   final int pageColor;
   final PdfPageSurfaceRegion? surfaceRegion;
   final int? rotation;

@@ -11,8 +11,8 @@ import 'png.dart';
 /// re-compressed as FlateDecode samples, with any alpha channel split
 /// into a /SMask. Use [PdfEmbeddableImage.decode] to sniff the format.
 class PdfEmbeddableImage {
-  PdfEmbeddableImage._(this.width, this.height, this._dict, this._data,
-      this._smask);
+  PdfEmbeddableImage._(
+      this.width, this.height, this._dict, this._data, this._smask);
 
   /// Pixel dimensions, for aspect-ratio math.
   final int width;
@@ -76,8 +76,7 @@ class PdfEmbeddableImage {
       png.width,
       png.height,
       CosDictionary({
-        'ColorSpace':
-            CosName(png.components == 1 ? 'DeviceGray' : 'DeviceRGB'),
+        'ColorSpace': CosName(png.components == 1 ? 'DeviceGray' : 'DeviceRGB'),
         'BitsPerComponent': const CosInteger(8),
         'Filter': const CosName('FlateDecode'),
       }),
@@ -127,7 +126,9 @@ JpegInfo readJpegInfo(Uint8List bytes) {
     }
     final marker = bytes[p + 1];
     // standalone markers without a length
-    if (marker == 0xD8 || marker == 0x01 || (marker >= 0xD0 && marker <= 0xD7)) {
+    if (marker == 0xD8 ||
+        marker == 0x01 ||
+        (marker >= 0xD0 && marker <= 0xD7)) {
       p += 2;
       continue;
     }

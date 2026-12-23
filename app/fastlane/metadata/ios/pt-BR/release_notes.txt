@@ -1,3 +1,3 @@
-DartPDF 16.6.0
+DartPDF 16.7.0
 
-Recorte as páginas conforme o conteúdo, iguale os tamanhos e divida um desenho grande em várias folhas. Corrigimos a posição do texto na impressão e melhoramos a exportação de páginas largas em PNG de alta resolução.
+Alinhe duas versões de um desenho, veja o que foi adicionado, removido ou alterado e percorra cada mudança. A nova lista de marcações permite ordenar, filtrar e exportar todas elas. Desenhos detalhados estão mais rápidos e corrigimos a ordem de leitura dos valores alinhados à direita em formulários.

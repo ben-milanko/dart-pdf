@@ -1,1 +1,1 @@
-ocr,marcação,realce,notas,carimbos,formulários,mesclar,senha,comparar,scan,páginas,tinta,exportar
+ocr,editor,assinatura,assinar,tarjar,marcação,realce,notas,carimbos,formulários,mesclar,senha,scan

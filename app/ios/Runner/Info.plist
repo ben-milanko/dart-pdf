@@ -12,8 +12,6 @@
 	     camera is opened without this string, so it must stay for as long as
 	     lib/camera_capture.dart exists. Only the camera is used - captures are
 	     never written to the photo library, so no photo-library key is needed. -->
-	<key>NSCameraUsageDescription</key>
-	<string>DartPDF uses the camera to photograph a picture to place in your document.</string>
 	<key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
 	<key>CFBundleDisplayName</key>
@@ -24,6 +22,31 @@
 	<string>$(PRODUCT_BUNDLE_IDENTIFIER)</string>
 	<key>CFBundleInfoDictionaryVersion</key>
 	<string>6.0</string>
+	<key>CFBundleLocalizations</key>
+	<array>
+		<string>en</string>
+		<string>en-AU</string>
+		<string>en-GB</string>
+		<string>ar</string>
+		<string>de</string>
+		<string>es</string>
+		<string>fr</string>
+		<string>hi</string>
+		<string>id</string>
+		<string>it</string>
+		<string>ja</string>
+		<string>ko</string>
+		<string>nl</string>
+		<string>pl</string>
+		<string>pt</string>
+		<string>ru</string>
+		<string>th</string>
+		<string>tr</string>
+		<string>uk</string>
+		<string>vi</string>
+		<string>zh-Hans</string>
+		<string>zh-Hant</string>
+	</array>
 	<key>CFBundleName</key>
 	<string>DartPDF</string>
 	<key>CFBundlePackageType</key>
@@ -100,6 +123,6 @@
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
 	<key>NSCameraUsageDescription</key>
-	<string>DartPDF uses the camera to scan documents into a PDF.</string>
+	<string>DartPDF uses the camera to scan documents into a PDF and to photograph a picture to place in your document.</string>
 </dict>
 </plist>

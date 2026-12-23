@@ -79,6 +79,9 @@
   footer { border-top: 1px solid var(--line); background: var(--paper); }
   .foot { max-width: 1140px; margin: 0 auto; padding: 28px; display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap; font-size: 13.5px; color: var(--grey-muted); }
   .foot a { color: var(--ink-soft); font-weight: 600; }
+  @media (max-width: 480px) {
+    .back span { display: none; }
+  }
 </style>
 </head>
 <body>
@@ -99,7 +102,7 @@
     </a>
     <div style="display:flex;align-items:center;gap:14px;">
       <span data-i18n-switcher></span>
-      <a class="back" href="/">
+      <a class="back" href="/" aria-label="Back to DartPDF" data-i18n-attr="aria-label:back_to">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>
         <span data-i18n="back_to">Back to DartPDF</span>
       </a>

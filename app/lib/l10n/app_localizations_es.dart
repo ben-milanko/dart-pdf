@@ -121,6 +121,10 @@ class AppLocalizationsEs extends AppLocalizations {
   String get appSigKeylessIdentity => 'Identidad sin clave';
 
   @override
+  String get appSigKeylessPublicLogNote =>
+      'Tu dirección de correo electrónico se guardará en el PDF firmado y en el registro público permanente de Sigstore.';
+
+  @override
   String get appSigKeylessSignInExpired =>
       'Tu sesión sin clave ha caducado. Vuelve a iniciar sesión.';
 
@@ -159,9 +163,6 @@ class AppLocalizationsEs extends AppLocalizations {
   String appSigReasonLine(String reason) {
     return 'Motivo: $reason';
   }
-
-  @override
-  String get appSigRefreshingSignIn => 'Actualizando la sesión…';
 
   @override
   String get appSigRemoveLogo => 'Quitar logotipo';
@@ -331,6 +332,14 @@ class AppLocalizationsEs extends AppLocalizations {
     );
     return '$_temp0';
   }
+
+  @override
+  String get editorOpenNoSpace =>
+      'No hay suficiente espacio libre en este dispositivo. Libera espacio e inténtalo de nuevo.';
+
+  @override
+  String get editorOpenUnreadable =>
+      'DartPDF no pudo leer el archivo. Si está guardado en línea, comprueba tu conexión y vuelve a abrirlo o compartirlo.';
 
   @override
   String editorCouldNotOpenDetail(String title, String error) {
@@ -1395,6 +1404,9 @@ class AppLocalizationsEs extends AppLocalizations {
   String get fileTypeFormData => 'Datos de formulario (FDF, XFDF, XDP)';
 
   @override
+  String get fileTypeCsv => 'Hojas de cálculo CSV';
+
+  @override
   String get fileTypeXdp => 'Paquetes de formulario XDP';
 
   @override
@@ -1421,6 +1433,10 @@ class AppLocalizationsEs extends AppLocalizations {
   @override
   String get paletteTermsAddText =>
       'añadir texto;agregar texto;escribir texto;cuadro de texto';
+
+  @override
+  String get paletteTermsMarkupsList =>
+      'comentarios;revisión;registro;tabla;filtrar;exportar CSV;hoja de cálculo;Excel';
 
   @override
   String get paletteTermsSignature => 'firmar;dibujar firma;firma manuscrita';

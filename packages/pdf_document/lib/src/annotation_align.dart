@@ -57,8 +57,7 @@ enum PdfAlignment {
 List<({double dx, double dy})> alignmentOffsets(
     List<PdfRect> rects, PdfAlignment alignment) {
   final n = rects.length;
-  final offsets =
-      List<({double dx, double dy})>.filled(n, (dx: 0.0, dy: 0.0));
+  final offsets = List<({double dx, double dy})>.filled(n, (dx: 0.0, dy: 0.0));
   if (n < alignment.minimumCount) return offsets;
 
   // The group's overall bounding box.

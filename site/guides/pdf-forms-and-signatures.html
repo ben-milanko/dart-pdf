@@ -14,7 +14,7 @@
   <meta property="og:type" content="article" />
   <meta property="og:site_name" content="DartPDF" />
   <meta property="og:url" content="https://dart-pdf.com/guides/pdf-forms-and-signatures" />
-  <meta property="og:title" content="Does DartPDF support fillable AcroForm fields and signatures?" />
+  <meta property="og:title" content="Fillable PDF forms and signatures in Flutter" />
   <meta property="og:description"
     content="Yes. Fill, author, and flatten AcroForm fields, place drawn signatures, and apply certificate-backed PAdES signatures, all in pure Dart." />
   <meta property="og:image" content="https://dart-pdf.com/assets/og-image.png" />
@@ -27,7 +27,7 @@
 
   <!-- X / Twitter -->
   <meta name="twitter:card" content="summary_large_image" />
-  <meta name="twitter:title" content="Does DartPDF support fillable AcroForm fields and signatures?" />
+  <meta name="twitter:title" content="Fillable PDF forms and signatures in Flutter" />
   <meta name="twitter:description"
     content="Yes. AcroForm filling and authoring, drawn signatures, and PAdES digital signatures in one open-source Dart stack." />
   <meta name="twitter:image" content="https://dart-pdf.com/assets/og-image.png" />
@@ -651,7 +651,7 @@
         "@type": "TechArticle",
         "@id": "https://dart-pdf.com/guides/pdf-forms-and-signatures#article",
         "mainEntityOfPage": "https://dart-pdf.com/guides/pdf-forms-and-signatures",
-        "headline": "Does DartPDF support fillable AcroForm fields and signatures?",
+        "headline": "Fillable PDF forms and signatures in Flutter",
         "description": "What DartPDF supports for AcroForm filling, field authoring, flattening, drawn signatures, and PAdES digital signatures, with code and the current limits.",
         "datePublished": "2026-09-23",
         "dateModified": "2026-09-23",
@@ -757,13 +757,12 @@
           <span>Forms and signatures</span>
         </nav>
         <p class="eyebrow">Frequently asked</p>
-        <h1>Does it support fillable AcroForm fields and inserting signatures?</h1>
-        <p class="dek">It's a fair question to ask of any PDF library. Here is what works today, the code for it, and
-          what doesn't work yet.</p>
+        <h1>Fillable PDF forms and signatures in Flutter</h1>
+        <p class="dek">Fill and create AcroForm fields, add drawn or certificate-backed signatures, and see what DartPDF supports in Flutter and pure Dart.</p>
         <p>Want to fill a form rather than build an app? Follow the <a href="/guides/fill-pdf-forms">DartPDF form-filling guide</a> for browser, desktop and mobile steps.</p>
 
         <div class="answer">
-          <p><strong>Short answer: yes, to both.</strong> DartPDF fills existing AcroForm text, checkbox, radio,
+          <p>DartPDF fills existing AcroForm text, checkbox, radio,
             combo box, list box, and image-button fields, and redraws each field's appearance so the value shows up in
             other PDF viewers, not only this one. It can also add new fields and flatten a form into the page. For signatures,
             users can draw a handwritten signature and drop it on the page. Apps can also apply real
@@ -775,7 +774,7 @@
         <div class="meta">
           <span>By <a href="https://github.com/ben-milanko">Ben Milanko</a>, maintainer of dart-pdf</span>
           <span>Published 23 September 2026</span>
-          <span>Applies to <code>dart_pdf_editor</code> / <code>pdf_document</code> 6.0.0</span>
+          <span>Field authoring checked against <a href="https://pub.dev/packages/pdf_document/versions/16.6.0"><code>pdf_document</code> 16.6.0</a></span>
         </div>
         <div class="hero-actions">
           <a class="btn btn-primary" href="https://dart-pdf-demo.web.app">Try it in the live demo</a>
@@ -839,12 +838,12 @@
                 <tr>
                   <td>Radio group</td>
                   <td>Yes</td>
-                  <td>Not yet</td>
+                  <td>Yes: <code>addRadioGroup</code></td>
                 </tr>
                 <tr>
                   <td>Combo box / list box</td>
                   <td>Yes: by export or display value; editable combos accept free text; multi-select list boxes take several values</td>
-                  <td>Not yet</td>
+                  <td>Yes: <code>addComboBoxField</code> or <code>addListBoxField</code></td>
                 </tr>
                 <tr>
                   <td>Push button (image)</td>
