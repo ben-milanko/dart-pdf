@@ -1,6 +1,8 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
+import 'package:pdf_cos/pdf_cos.dart';
+
 /// Logical text direction for text appearances authored by this package.
 ///
 /// [auto] uses the first strong directional character in the text. When no
@@ -314,15 +316,36 @@ class ContentWriter {
       ];
 
   /// Formats a number the way content streams like them: no exponent,
-  /// no trailing zeros.
-  static String fmt(double value) {
-    if (value == value.roundToDouble() && value.abs() < 1e9) {
-      return value.toInt().toString();
+  /// no trailing zeros, [decimals] places at most (1 or more).
+  ///
+  /// Never writes `NaN`, `Infinity` or `-0`: NaN becomes `0` and ±infinity
+  /// ±32767, the policy [CosSerializer.infinityLimit] documents for COS
+  /// objects. Finite values are written as they are, however large; an
+  /// integral one past 1e9 keeps a `.0` so it stays a real token.
+  static String fmt(double value, [int decimals = 3]) {
+    if (value == value.roundToDouble()) {
+      // Integral or infinite - NaN fails the comparison. -0.0 lands here
+      // and prints as "0".
+      if (value.abs() < 1e9) return value.toInt().toString();
+      if (value.isInfinite) return value > 0 ? '32767' : '-32767';
+      // toStringAsFixed switches to exponent notation at 1e21, and an
+      // integer token this large overflows a reader's integer (int64 for
+      // ours; Annex C only promises 2^31 - 1), so write a real token.
+      return '${BigInt.from(value)}.0';
     }
-    var s = value.toStringAsFixed(3);
-    s = s.replaceFirst(RegExp(r'0+$'), '');
-    if (s.endsWith('.')) s = s.substring(0, s.length - 1);
-    return s;
+    if (value.isNaN) return '0';
+    assert(decimals > 0, 'the zero-trimming below needs a decimal point');
+    final s = value.toStringAsFixed(decimals);
+    var end = s.length;
+    while (s.codeUnitAt(end - 1) == 0x30) {
+      end--;
+    }
+    if (s.codeUnitAt(end - 1) == 0x2E) end--;
+    // A tiny negative rounds to "-0.000".
+    if (end == 2 && s.codeUnitAt(0) == 0x2D && s.codeUnitAt(1) == 0x30) {
+      return '0';
+    }
+    return end == s.length ? s : s.substring(0, end);
   }
 }
 

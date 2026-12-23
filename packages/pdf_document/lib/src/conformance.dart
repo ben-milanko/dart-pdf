@@ -60,8 +60,10 @@ class PdfConformanceReport {
   final List<PdfConformanceIssue> issues;
 
   /// Findings of [PdfConformanceSeverity.error] severity.
-  List<PdfConformanceIssue> get errors =>
-      [for (final i in issues) if (i.severity == PdfConformanceSeverity.error) i];
+  List<PdfConformanceIssue> get errors => [
+        for (final i in issues)
+          if (i.severity == PdfConformanceSeverity.error) i
+      ];
 
   /// Findings of [PdfConformanceSeverity.warning] severity.
   List<PdfConformanceIssue> get warnings => [

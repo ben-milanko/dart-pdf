@@ -1,0 +1,3 @@
+DartPDF 16.7.0
+
+Bir çizimin iki sürümünü hizalayın, nelerin eklendiğini, kaldırıldığını veya değiştiğini görün ve değişiklikleri tek tek inceleyin. Yeni işaretleme listesiyle tüm işaretlemeleri sıralayabilir, filtreleyebilir ve dışa aktarabilirsiniz. Ayrıntılı çizimler hızlandı ve formlarda sağa hizalı değerlerin okuma sırası düzeltildi.

@@ -2,17 +2,37 @@
   "locale": "de",
   "_comment": "Localized marketing-screenshot captions. Keyed <target>/<basename>, matching the raw capture PNG names. Each entry is the headline and subtitle overlaid on the framed store shot by tool/compose_marketing.dart. Keep headlines short (they set at a large size) and honour the App Store Guideline 2.3.10 rule: no other-platform names in app/* captions.",
   "captions": {
-    "app/01-welcome": {
-      "headline": "Private PDF-Bearbeitung",
-      "subtitle": "Kein Konto. Keine Uploads. Dateien bleiben auf dem Gerät."
+    "app/01-free": {
+      "headline": "Kostenloser PDF-Editor.\nOhne Abo.",
+      "subtitle": "Alle Werkzeuge inklusive. Keine Werbung."
     },
-    "app/02-editor": {
-      "headline": "Anmerken, signieren, schwärzen",
-      "subtitle": "Formulare ausfüllen, Notizen hinzufügen und Seiten verschieben."
+    "app/02-private": {
+      "headline": "Kein Konto. Keine Uploads.",
+      "subtitle": "Ihre Dateien bleiben auf Ihrem Gerät."
     },
-    "app/03-dark": {
-      "headline": "Für echte Dokumente gemacht",
-      "subtitle": "Text durchsuchen, OCR ausführen, Versionen vergleichen,\nund geschützte Dateien öffnen."
+    "app/03-sign": {
+      "headline": "Mietvertrag signieren",
+      "subtitle": "Unterschrift einmal zeichnen\nund auf die Linie setzen."
+    },
+    "app/04-fill": {
+      "headline": "Steuerformular ausfüllen",
+      "subtitle": "Felder ausfüllen und Kästchen ankreuzen."
+    },
+    "app/05-redact": {
+      "headline": "Kontoauszug schwärzen",
+      "subtitle": "Der Text unter jedem Balken\nwird aus der Datei entfernt."
+    },
+    "app/06-merge": {
+      "headline": "Zwei Dateien zusammenfügen",
+      "subtitle": "Alle Seiten sehen und in Reihenfolge ziehen."
+    },
+    "app/07-markup": {
+      "headline": "Grundriss kommentieren",
+      "subtitle": "Markieren, einkreisen, stempeln, notieren."
+    },
+    "app/08-dark": {
+      "headline": "Angenehm für die Augen",
+      "subtitle": "Der Dunkelmodus folgt der Systemeinstellung."
     },
     "example/01-document": {
       "headline": "Jedes PDF öffnen",

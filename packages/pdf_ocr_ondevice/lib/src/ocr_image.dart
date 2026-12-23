@@ -50,8 +50,8 @@ class OcrImage {
     final out = Uint8List(w * h * 4);
     for (var y = 0; y < h; y++) {
       final srcRow = ((t + y) * width + l) * 4;
-      out.setRange(y * w * 4, (y + 1) * w * 4,
-          rgba.sublist(srcRow, srcRow + w * 4));
+      out.setRange(
+          y * w * 4, (y + 1) * w * 4, rgba.sublist(srcRow, srcRow + w * 4));
     }
     return OcrImage(rgba: out, width: w, height: h);
   }

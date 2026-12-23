@@ -67,6 +67,8 @@ void main() {
 
   for (final kernel in [
     '_scaledMaskedDirect8Region',
+    '_addOpaqueRgbRow',
+    '_addSoftMaskedRgbRow',
     // the bit-counting loop of _scaledImageMaskRegion and the /Mask stencil
     '_stencilCoverage',
   ]) {

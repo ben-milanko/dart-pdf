@@ -1,1 +1,1 @@
-ocr,markup,highlight,notes,stamps,forms,merge,reader,viewer,password,compare,scan,pages,ink,export
+ocr,editor,signature,sign,redact,markup,highlight,note,stamp,form,merge,reader,viewer,password,scan

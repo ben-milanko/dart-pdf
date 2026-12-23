@@ -93,8 +93,8 @@ class RecordingPdfDevice
   @override
   void setOverprint(
           {required bool fill, required bool stroke, required int mode}) =>
-      _target.add(
-          PdfSetOverprintCommand(fill: fill, stroke: stroke, mode: mode));
+      _target
+          .add(PdfSetOverprintCommand(fill: fill, stroke: stroke, mode: mode));
 
   @override
   void beginGroup(double alpha, {bool knockout = false}) =>

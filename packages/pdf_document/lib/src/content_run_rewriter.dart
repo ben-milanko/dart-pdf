@@ -235,7 +235,8 @@ abstract class RunCodec {
 /// A PDF number object for [value], an integer when it rounds to one, at
 /// three-decimal precision (matches the content-stream serializer's rounding).
 CosObject numberObject(double value) {
-  final rounded = double.parse(value.toStringAsFixed(3));
+  final rounded =
+      double.parse(CosSerializer.finiteReal(value).toStringAsFixed(3));
   return rounded == rounded.roundToDouble()
       ? CosInteger(rounded.toInt())
       : CosReal(rounded);

@@ -48,6 +48,11 @@ echo "generating public corpus into $OUT"
 (cd "$ROOT" &&
   $DART packages/pdf_cos/tool/gen_hatch_pdf.dart \
     "$OUT/hatch-sections-4p.pdf" 4 70 20260724)
+# Dashed linework: the CAD line types (hidden, centre, phantom, dotted,
+# boundary) no other file here strokes (scroll-dashed / zoom-dashed).
+(cd "$ROOT" &&
+  $DART packages/pdf_cos/tool/gen_dashed_pdf.dart \
+    "$OUT/dashed-linework-4p.pdf" 4 2500 20261222)
 # Type3-font text: the TeX-era CharProc-per-glyph class - half vector procs,
 # half 1-bit inline ImageMasks (#535; type3-text-sweep / type3-text-render).
 (cd "$ROOT" &&

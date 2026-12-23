@@ -32,11 +32,17 @@
 //   SHOT_EXPECT_SIZES comma-separated WxH list the PNG must match, e.g.
 //                     1398x2034,2034x1398. A mismatch (wrong pose, wrong
 //                     device) is a failed capture, never a stored shot.
+//   SHOT_HOLD_SECONDS how long the app holds each scene (default: 8). Raise it
+//                     on a slow machine, where a grab can take most of a minute
 //   FLUTTER           flutter launcher (default: "fvm flutter", else "flutter")
 
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+
+/// How long the app holds each scene after its marker. The first macOS grab
+/// also sizes the window, which took about 3 seconds on a CI runner.
+final _hold = Duration(seconds: int.tryParse(_env('SHOT_HOLD_SECONDS')) ?? 8);
 
 late final String platform;
 late final String platformDir;
@@ -97,6 +103,7 @@ Future<void> main() async {
     '-t',
     entry,
     '--no-dds',
+    '--dart-define=SHOT_HOLD_MS=${_hold.inMilliseconds}',
   ];
 
   stdout.writeln('[capture] flutter ${args.join(' ')}  ($platform)');
@@ -104,6 +111,7 @@ Future<void> main() async {
       workingDirectory: Directory.current.path);
 
   var captured = 0;
+  var late = 0;
   final done = Completer<void>();
   // Serialize captures so a slow grab can't overlap the next marker.
   var chain = Future<void>.value();
@@ -124,8 +132,15 @@ Future<void> main() async {
     final shot = RegExp(r'@@SHOT@@ (\S+)').firstMatch(line);
     if (shot != null) {
       final name = shot.group(1)!;
+      final sinceMarker = Stopwatch()..start();
       chain = chain.then((_) async {
-        if (await _capture(name)) captured++;
+        if (!await _capture(name)) return;
+        captured++;
+        if (sinceMarker.elapsed > _hold) {
+          late++;
+          stderr.writeln('[capture] $name took ${sinceMarker.elapsed}, longer '
+              'than the app holds a scene, so it may show the next one.');
+        }
       });
     } else if (line.contains('@@SHOT_DONE@@')) {
       chain = chain.then((_) {
@@ -143,13 +158,21 @@ Future<void> main() async {
       .transform(const LineSplitter())
       .listen(stderr.writeln);
 
-  // Bail if the run wedges (build failure, device never settles).
-  final timeout = Future<void>.delayed(const Duration(minutes: 8), () {
+  // Bail if the run wedges. An Intel Mac can be slow to build.
+  final timeout = Future<void>.delayed(const Duration(minutes: 30), () {
     if (!done.isCompleted) {
       stderr.writeln('[capture] timed out waiting for scenes.');
       done.complete();
     }
   });
+
+  // A failed build ends `flutter run` long before the timeout.
+  unawaited(proc.exitCode.then((code) {
+    if (!done.isCompleted) {
+      stderr.writeln('[capture] flutter run ended early (exit $code).');
+      done.complete();
+    }
+  }));
 
   await Future.any([done.future, timeout]);
   await chain; // let the last queued capture finish
@@ -164,17 +187,17 @@ Future<void> main() async {
   });
 
   stdout.writeln('[capture] $captured screenshot(s) → $outRoot/$platformDir/');
-  // Terminate now. The 8-minute fallback timer and the flutter-run output
+  // Terminate now. The fallback timer and the flutter-run output
   // streams would otherwise keep the VM alive long after the work is done,
   // stalling the shell that waits on us (and the compose step that follows it).
-  exit(captured == 0 ? 1 : 0);
+  exit(captured == 0 || late > 0 ? 1 : 0);
 }
 
 /// Grabs scene [name]; true when a valid shot was stored.
 Future<bool> _capture(String name) async {
   final path = '$outRoot/$platformDir/$name.png';
   // Let the compositor present the held frame before reading the screen.
-  await Future<void>.delayed(const Duration(milliseconds: 700));
+  await Future<void>.delayed(_hold ~/ 10);
   if (platform == 'android') await _prepareAndroidDevice();
 
   ProcessResult result;

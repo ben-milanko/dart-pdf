@@ -104,8 +104,8 @@ class PdfTaggedText {
     // text so separators (spaces/newlines) are preserved.
     final cache = <int, Map<int, String>>{};
 
-    Map<int, String> mcidTextFor(int pageIndex) => cache.putIfAbsent(
-        pageIndex, () => _mcidText(PdfTextExtractor.extract(document, pageIndex)));
+    Map<int, String> mcidTextFor(int pageIndex) => cache.putIfAbsent(pageIndex,
+        () => _mcidText(PdfTextExtractor.extract(document, pageIndex)));
 
     String elementText(PdfStructElement element) {
       final parts = <String>[];
@@ -140,8 +140,10 @@ class PdfTaggedText {
       final existing = span[mcid];
       span[mcid] = existing == null
           ? (start, end)
-          : (existing.$1 < start ? existing.$1 : start,
-              existing.$2 > end ? existing.$2 : end);
+          : (
+              existing.$1 < start ? existing.$1 : start,
+              existing.$2 > end ? existing.$2 : end
+            );
     }
     return {
       for (final entry in span.entries)

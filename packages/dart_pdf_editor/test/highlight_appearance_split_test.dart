@@ -52,6 +52,48 @@ void _disposeAll(Iterable<ui.Picture> pictures) {
 void main() {
   setUp(() => SharedPreferences.setMockInitialValues({}));
 
+  test('an appearance without images is drawn without yielding', () {
+    // The viewer batches cold markups against a per-frame budget. On the web
+    // an await hands the event loop to the engine's raster, so awaiting a
+    // markup that has nothing to decode cost it one whole frame each.
+    final editing = PdfEditingController(buildMultiPagePdf(1));
+    addTearDown(editing.dispose);
+    editing.addRectangle(0, const PdfRect(100, 100, 200, 200));
+    final page = editing.document.page(0);
+
+    final rendered = PdfPageRenderer.renderAnnotationPicturesEager(
+        page, page.annotations.single);
+
+    expect(rendered, isA<List<ui.Picture>>());
+    _disposeAll(rendered as List<ui.Picture>);
+  });
+
+  test('an appearance with an image still waits for its decode', () async {
+    final recorder = ui.PictureRecorder();
+    ui.Canvas(recorder).drawColor(const ui.Color(0xFF336699), ui.BlendMode.src);
+    final picture = recorder.endRecording();
+    final image = await picture.toImage(4, 4);
+    final png = (await image.toByteData(format: ui.ImageByteFormat.png))!;
+    image.dispose();
+    picture.dispose();
+    final document = PdfDocument.open(buildMultiPagePdf(1));
+    final editor = PdfEditor(document)
+      ..addImageStamp(
+        0,
+        const PdfRect(100, 100, 200, 200),
+        PdfEmbeddableImage.decode(png.buffer.asUint8List()),
+      );
+    final page = PdfDocument.open(editor.save()).page(0);
+
+    final rendered = PdfPageRenderer.renderAnnotationPicturesEager(
+        page, page.annotations.single);
+
+    expect(rendered, isA<Future<List<ui.Picture>>>());
+    final pictures = await rendered;
+    expect(pictures, hasLength(1));
+    _disposeAll(pictures);
+  });
+
   test('fragmented selected lines keep one #875 clipped picture per line',
       () async {
     final editing = PdfEditingController(

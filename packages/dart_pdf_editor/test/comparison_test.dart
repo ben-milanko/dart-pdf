@@ -1,6 +1,8 @@
 import 'dart:typed_data';
 
 import 'package:dart_pdf_editor/dart_pdf_editor.dart';
+import 'package:dart_pdf_editor/src/ui_pause.dart';
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pdf_test_fixtures/pdf_test_fixtures.dart';
 
@@ -50,10 +52,22 @@ void main() {
         0, 0, 0, 255, // changed (after is red)
       ]);
       final after = Uint8List.fromList([
-        0, 0, 0, 255,
-        255, 255, 255, 255,
-        0, 0, 0, 255,
-        255, 0, 0, 255,
+        0,
+        0,
+        0,
+        255,
+        255,
+        255,
+        255,
+        255,
+        0,
+        0,
+        0,
+        255,
+        255,
+        0,
+        0,
+        255,
       ]);
       final diff = PdfPageComparison.comparePixels(before, after,
           width: 4, height: 1, style: PdfDiffStyle.beforeAfter);
@@ -67,8 +81,8 @@ void main() {
       expect(px(0), (204, 204, 204));
       // removed → red
       expect(px(1), (0xE5, 0x39, 0x35));
-      // added → green
-      expect(px(2), (0x2E, 0x7D, 0x32));
+      // added → blue
+      expect(px(2), (0x15, 0x65, 0xC0));
       // changed in place → amber
       expect(px(3), (0xF5, 0x7C, 0x00));
     });
@@ -106,8 +120,8 @@ void main() {
           after[i + 2] = 0;
         }
       }
-      final diff = PdfPageComparison.comparePixels(before, after,
-          width: w, height: h);
+      final diff =
+          PdfPageComparison.comparePixels(before, after, width: w, height: h);
       final regions = diff.changeRegions();
       expect(regions, hasLength(1));
       expect(regions.single.contains(const Offset(30, 30)), isTrue);
@@ -140,6 +154,35 @@ void main() {
       });
     });
 
+    testWidgets('bands give the pixels of one whole-page comparison',
+        (tester) async {
+      await tester.runAsync(() async {
+        await loadSystemFonts();
+        final a = PdfDocument.open(_textPdf([
+          for (var y = 40; y < 780; y += 20) (72, y, 'Line at height $y'),
+        ])).page(0);
+        final b = PdfDocument.open(_textPdf([
+          for (var y = 40; y < 780; y += 20)
+            (72 + y % 3, y, 'Line at height $y'),
+        ])).page(0);
+        // 1836x2376: five bands
+        const ratio = 3.0;
+        final before = await PdfPageRenderer.renderImage(a, pixelRatio: ratio);
+        final after = await PdfPageRenderer.renderImage(b, pixelRatio: ratio);
+        addTearDown(before.dispose);
+        addTearDown(after.dispose);
+        final whole = await PdfPageComparison.compareImages(before, after);
+        final banded =
+            (await PdfPageComparison.comparePages(a, b, pixelRatio: ratio))
+                .pixels;
+        expect((banded.width, banded.height), (whole.width, whole.height));
+        expect(banded.differingPixels, whole.differingPixels);
+        expect(banded.differingPixels, greaterThan(1000));
+        expect(listEquals(banded.debugDiffMap, whole.debugDiffMap), isTrue);
+        expect(banded.changeRegions(), whole.changeRegions());
+      });
+    });
+
     testWidgets('identical pages report no changes', (tester) async {
       await tester.runAsync(() async {
         await loadSystemFonts();
@@ -166,7 +209,57 @@ void main() {
       expect(replaced, isNotEmpty);
       expect(replaced.first.label, contains('brown'));
       expect(replaced.first.label, contains('red'));
-      expect(controller.currentChange, 0);
+      expect(controller.currentChange, -1, reason: 'the reader steps first');
+    });
+
+    test('a paced build finds the same changes, page by page', () async {
+      PdfComparisonController open() => PdfComparisonController(
+            before: PdfDocument.open(buildMultiPagePdf(6)),
+            after: PdfDocument.open(buildMultiPagePdf(9)),
+            compareDrawings: false,
+          );
+      PdfUiPause.debugSlice = Duration.zero;
+      addTearDown(() => PdfUiPause.debugSlice = null);
+      final whole = open()..build();
+      final paced = open();
+      final seen = <(double, int)>[];
+      paced.addListener(() => seen.add((paced.progress, paced.changes.length)));
+      expect(paced.isComplete, isFalse);
+      await paced.buildPaced();
+
+      expect(paced.isComplete, isTrue);
+      expect(
+          paced.changes.map((c) => c.label), whole.changes.map((c) => c.label));
+      expect(seen, hasLength(9), reason: 'one step per page pair');
+      expect(seen.first, (1 / 9, 0));
+      expect(seen.last, (1.0, 3));
+    });
+
+    test('build finishes what a paced build started', () async {
+      final controller = PdfComparisonController(
+        before: PdfDocument.open(buildMultiPagePdf(2)),
+        after: PdfDocument.open(buildMultiPagePdf(4)),
+      );
+      PdfUiPause.debugSlice = Duration.zero;
+      addTearDown(() => PdfUiPause.debugSlice = null);
+      final paced = controller.buildPaced();
+      controller.build();
+      expect(controller.changes, hasLength(2));
+      await paced;
+      expect(controller.changes, hasLength(2));
+    });
+
+    testWidgets('keeps only the last few pixel diffs', (tester) async {
+      await tester.runAsync(() async {
+        final document = PdfDocument.open(buildMultiPagePdf(4));
+        final controller = PdfComparisonController(
+            before: document, after: document, pixelRatio: 0.2);
+        final first = await controller.pixelDiff(0);
+        expect(await controller.pixelDiff(0), same(first));
+        await controller.pixelDiff(1);
+        await controller.pixelDiff(2);
+        expect(await controller.pixelDiff(0), isNot(same(first)));
+      });
     });
 
     test('identical documents have no changes', () {

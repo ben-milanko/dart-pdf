@@ -2,7 +2,7 @@ name: pdf_graphics
 description: >-
   PDF content interpreter, device interface, font engine, shadings, ICC color,
   and text extraction - render pages to any device. Pure Dart, web-ready.
-version: 16.6.0
+version: 16.7.0
 repository: https://github.com/ben-milanko/dart-pdf/tree/main/packages/pdf_graphics
 issue_tracker: https://github.com/ben-milanko/dart-pdf/issues
 topics:
@@ -16,9 +16,9 @@ environment:
   sdk: ^3.5.0
 
 dependencies:
-  bidi: ">=2.0.13 <4.0.0"
-  pdf_cos: ^16.6.0
-  pdf_document: ^16.6.0
+  bidi: ^3.0.1
+  pdf_cos: ^16.7.0
+  pdf_document: ^16.7.0
   image: ^4.13.1
 
 dev_dependencies:

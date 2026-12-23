@@ -123,6 +123,10 @@ class AppLocalizationsRu extends AppLocalizations {
   String get appSigKeylessIdentity => 'Личность без ключа';
 
   @override
+  String get appSigKeylessPublicLogNote =>
+      'Ваш адрес электронной почты будет сохранён в подписанном PDF и в постоянном публичном журнале Sigstore.';
+
+  @override
   String get appSigKeylessSignInExpired =>
       'Срок вашего входа без ключа истёк. Пожалуйста, войдите снова.';
 
@@ -161,9 +165,6 @@ class AppLocalizationsRu extends AppLocalizations {
   String appSigReasonLine(String reason) {
     return 'Причина: $reason';
   }
-
-  @override
-  String get appSigRefreshingSignIn => 'Обновление входа…';
 
   @override
   String get appSigRemoveLogo => 'Удалить логотип';
@@ -333,6 +334,14 @@ class AppLocalizationsRu extends AppLocalizations {
     );
     return '$_temp0';
   }
+
+  @override
+  String get editorOpenNoSpace =>
+      'На этом устройстве недостаточно свободного места. Освободите место и повторите попытку.';
+
+  @override
+  String get editorOpenUnreadable =>
+      'DartPDF не удалось прочитать файл. Если он хранится в интернете, проверьте подключение, а затем откройте его или поделитесь им ещё раз.';
 
   @override
   String editorCouldNotOpenDetail(String title, String error) {
@@ -1404,6 +1413,9 @@ class AppLocalizationsRu extends AppLocalizations {
   String get fileTypeFormData => 'Данные формы (FDF, XFDF, XDP)';
 
   @override
+  String get fileTypeCsv => 'Таблицы CSV';
+
+  @override
   String get fileTypeXdp => 'Пакеты форм XDP';
 
   @override
@@ -1430,6 +1442,10 @@ class AppLocalizationsRu extends AppLocalizations {
   @override
   String get paletteTermsAddText =>
       'добавить текст;ввести текст;текстовое поле';
+
+  @override
+  String get paletteTermsMarkupsList =>
+      'комментарии;проверка;реестр;таблица;фильтр;экспорт CSV;электронная таблица;Excel';
 
   @override
   String get paletteTermsSignature =>

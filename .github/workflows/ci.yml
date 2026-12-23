@@ -14,6 +14,37 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  # Which of the GPU and print jobs this change can affect (tool/ci_scope.py).
+  # Both need a macOS runner, which can take an hour or more to get, so a PR
+  # that only edits docs or the website must not wait for them. Pushes to
+  # main/deploy leave the outputs empty, and the jobs below run unless an
+  # output is exactly 'false', so they also run if this job fails.
+  scope:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      gpu: ${{ steps.scope.outputs.gpu }}
+      print: ${{ steps.scope.outputs.print }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          # A PR checks out its merge commit; the first parent is the base it
+          # was merged onto, so this diff is the PR's own changes.
+          fetch-depth: 2
+      - name: Test the scope rules
+        run: python3 -m unittest discover -s tool -p 'test_ci_scope.py' -v
+      - name: Decide which jobs are in scope
+        id: scope
+        if: github.event_name == 'pull_request'
+        shell: bash
+        run: |
+          set -euo pipefail
+          git diff --name-only --no-renames HEAD^1 HEAD > "$RUNNER_TEMP/changed"
+          cat "$RUNNER_TEMP/changed"
+          python3 tool/ci_scope.py < "$RUNNER_TEMP/changed" | tee -a "$GITHUB_OUTPUT"
+
   test:
     runs-on: ubuntu-latest
     # A healthy run takes 24-34 minutes. Without a limit a wedged step sits
@@ -32,6 +63,16 @@ jobs:
       # workspace's Dart 3.5 style even when package_config.json does not exist.
       - name: Check fresh-worktree formatter contract
         run: dart tool/format.dart --output=none --set-exit-if-changed tool/format.dart
+      # pub.dev takes 10 points off a package when a file in lib/ or bin/ does
+      # not match the formatter, and only says so after publishing. It ignores
+      # test/, example/ and tool/, so this does too.
+      - name: Check the formatting of the published code
+        run: |
+          paths=(packages/*/lib packages/*/bin)
+          if ! dart tool/format.dart --output=none --show=changed --set-exit-if-changed "${paths[@]}"; then
+            echo "::error::Unformatted files are listed above. Fix them with: dart tool/format.dart packages/*/lib packages/*/bin"
+            exit 1
+          fi
       - run: flutter pub get
       - name: Check release listing preservation policy
         run: python3 -m unittest discover -s tool/storeflight -p 'test_*.py' -v
@@ -317,6 +358,8 @@ jobs:
   # the checked-in Flutter-3.47 shader bundle must load, an accepted scene must
   # create a session and render a tile, and the pixels must agree with Canvas.
   flutter-gpu-smoke:
+    needs: [scope]
+    if: ${{ !cancelled() && needs.scope.outputs.gpu != 'false' }}
     runs-on: macos-latest
     permissions:
       actions: read
@@ -701,6 +744,7 @@ jobs:
     name: Flutter GPU performance report
     if: >-
       always() &&
+      needs.flutter-gpu-smoke.result != 'skipped' &&
       github.event_name == 'pull_request' &&
       github.event.pull_request.head.repo.full_name == github.repository &&
       github.event.pull_request.user.login != 'dependabot[bot]'
@@ -1031,6 +1075,8 @@ jobs:
 
   print-plugin-registration:
     name: Print plugin / ${{ matrix.platform }}
+    needs: [scope]
+    if: ${{ !cancelled() && needs.scope.outputs.print != 'false' }}
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false

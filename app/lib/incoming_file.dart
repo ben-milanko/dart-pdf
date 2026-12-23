@@ -11,10 +11,13 @@ class IncomingFile {
       {required this.name,
       this.path,
       this.bytes,
+      this.token,
+      this.provider,
+      this.replayed = false,
       this.bookmark,
       this.combine = false})
-      : assert(path != null || bytes != null,
-            'an incoming file needs a path or bytes');
+      : assert(path != null || bytes != null || token != null,
+            'an incoming file needs a path, bytes or a token');
 
   final String name;
 
@@ -23,8 +26,23 @@ class IncomingFile {
   final String? path;
 
   /// The raw bytes, when the OS handed us content without a usable path
-  /// (Android content:// streams, web file handles).
+  /// (web file handles).
   final Uint8List? bytes;
+
+  /// A read-only reference to the original file, read through the runner's
+  /// `mobile_file` channel (Android's `content://` Uri). Handed over instead of
+  /// [bytes] because a large PDF does not fit in Android's Java heap. Never a
+  /// destination for Save.
+  final String? token;
+
+  /// The non-secret name of the provider behind [token], for diagnostics.
+  final String? provider;
+
+  /// True when the OS replayed an old request rather than the user making one
+  /// (Android bringing the app back from its recent-apps list). The permission
+  /// behind [token] may have lapsed by then, and session restore reopens the
+  /// document anyway, so a failure is not worth reporting.
+  final bool replayed;
 
   /// macOS security-scoped bookmark for [path], when the native runner can
   /// provide one. Persisted with recents/session entries for later reopens.
@@ -114,12 +132,19 @@ class IncomingFileService {
     if (args is! Map) return null;
     final path = args['path'] as String?;
     final bytes = args['bytes'] as Uint8List?;
-    if ((path == null || path.isEmpty) && bytes == null) return null;
+    final token = args['token'] as String?;
+    final hasToken = token != null && token.isNotEmpty;
+    if ((path == null || path.isEmpty) && bytes == null && !hasToken) {
+      return null;
+    }
     final name = (args['name'] as String?)?.trim();
     return IncomingFile(
       name: name == null || name.isEmpty ? 'document.pdf' : name,
       path: (path != null && path.isEmpty) ? null : path,
       bytes: bytes,
+      token: hasToken ? token : null,
+      provider: args['provider'] as String?,
+      replayed: args['replayed'] == true,
       bookmark: args['bookmark'] as String?,
       combine: args['combine'] == true,
     );

@@ -89,7 +89,8 @@ class SimpleFont {
 
     // 1. the base encoding's glyph names, and 2. /Differences over the top -
     // the document naming the glyph itself always wins.
-    final encoding = fontDict == null ? null : cos.resolve(fontDict['Encoding']);
+    final encoding =
+        fontDict == null ? null : cos.resolve(fontDict['Encoding']);
     final differences = _parseDifferences(cos, encoding);
     final names = <int, String>{};
     void fill(String? Function(int) table) {

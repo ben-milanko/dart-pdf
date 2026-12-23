@@ -1,3 +1,3 @@
-DartPDF 16.6.0
+DartPDF 16.7.0
 
-Sayfaları içeriğe göre kırpın, sayfa boyutlarını eşitleyin ve büyük çizimleri birden çok yaprağa bölün. Yazdırırken metnin konumunu düzelttik ve geniş sayfaların yüksek çözünürlüklü PNG olarak dışa aktarımını iyileştirdik.
+Bir çizimin iki sürümünü hizalayın, nelerin eklendiğini, kaldırıldığını veya değiştiğini görün ve değişiklikleri tek tek inceleyin. Yeni işaretleme listesiyle tüm işaretlemeleri sıralayabilir, filtreleyebilir ve dışa aktarabilirsiniz. Ayrıntılı çizimler hızlandı ve formlarda sağa hizalı değerlerin okuma sırası düzeltildi.

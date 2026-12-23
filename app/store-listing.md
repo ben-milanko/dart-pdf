@@ -28,10 +28,10 @@ truth for re-submissions.
 **Subtitle** (≤30): `Sign, Annotate, Fill & Redact` _(29)_
 
 **Promotional text** (≤170, editable without review):
-`A PDF editor that runs entirely on your device. Mark up, fill in forms, sign, redact, and rearrange pages. No account, no ads, no uploads.` _(138)_
+`Free, with no subscription and no ads. A PDF editor that runs entirely on your device: mark up, fill in forms, sign, redact, and rearrange pages. No account, no uploads.` _(169)_
 
 **Keywords** (≤100, comma-separated, no spaces):
-`ocr,markup,highlight,notes,stamps,forms,merge,reader,viewer,password,compare,scan,pages,ink,export` _(98)_
+`ocr,editor,signature,sign,redact,markup,highlight,note,stamp,form,merge,reader,viewer,password,scan` _(99)_
 
 **Description** (≤4000):
 

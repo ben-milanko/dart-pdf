@@ -2,17 +2,37 @@
   "locale": "ar",
   "_comment": "Localized marketing-screenshot captions. Keyed <target>/<basename>, matching the raw capture PNG names. Each entry is the headline and subtitle overlaid on the framed store shot by tool/compose_marketing.dart. Keep headlines short (they set at a large size) and honour the App Store Guideline 2.3.10 rule: no other-platform names in app/* captions.",
   "captions": {
-    "app/01-welcome": {
-      "headline": "تحرير PDF بخصوصية",
-      "subtitle": "بلا حساب. بلا رفع. تبقى ملفاتك على جهازك."
+    "app/01-free": {
+      "headline": "محرّر PDF مجاني.\nبلا اشتراك.",
+      "subtitle": "كل الأدوات متاحة. بلا إعلانات."
     },
-    "app/02-editor": {
-      "headline": "علّق ووقّع ونقّح",
-      "subtitle": "املأ النماذج، وأضف ملاحظات، وحرّك الصفحات."
+    "app/02-private": {
+      "headline": "بلا حساب. بلا رفع.",
+      "subtitle": "تبقى ملفاتك على جهازك."
     },
-    "app/03-dark": {
-      "headline": "مصمّم للمستندات الحقيقية",
-      "subtitle": "ابحث في النص، وشغّل OCR، وقارن النسخ،\nوافتح الملفات المحمية."
+    "app/03-sign": {
+      "headline": "وقّع عقد إيجار",
+      "subtitle": "ارسم توقيعك مرة واحدة،\nثم ضعه على السطر."
+    },
+    "app/04-fill": {
+      "headline": "املأ نموذجًا ضريبيًا",
+      "subtitle": "اكتب في الحقول وحدّد المربعات."
+    },
+    "app/05-redact": {
+      "headline": "نقّح كشف حساب بنكي",
+      "subtitle": "يُزال النص الموجود تحت كل مربع\nمن الملف."
+    },
+    "app/06-merge": {
+      "headline": "ادمج ملفين",
+      "subtitle": "شاهد كل الصفحات واسحبها لترتيبها."
+    },
+    "app/07-markup": {
+      "headline": "علّق على مخطط",
+      "subtitle": "ظلّل وأحِط بدائرة واختم وأضف ملاحظات."
+    },
+    "app/08-dark": {
+      "headline": "مريح للعين",
+      "subtitle": "يتبع الوضع الداكن إعداد النظام."
     },
     "example/01-document": {
       "headline": "افتح أي ملف PDF",

@@ -120,6 +120,10 @@ class AppLocalizationsVi extends AppLocalizations {
   String get appSigKeylessIdentity => 'Danh tính không khóa';
 
   @override
+  String get appSigKeylessPublicLogNote =>
+      'Địa chỉ email của bạn sẽ được lưu trong tệp PDF đã ký và trong nhật ký công khai vĩnh viễn của Sigstore.';
+
+  @override
   String get appSigKeylessSignInExpired =>
       'Đăng nhập không khóa của bạn đã hết hạn. Vui lòng đăng nhập lại.';
 
@@ -157,9 +161,6 @@ class AppLocalizationsVi extends AppLocalizations {
   String appSigReasonLine(String reason) {
     return 'Lý do: $reason';
   }
-
-  @override
-  String get appSigRefreshingSignIn => 'Đang làm mới đăng nhập…';
 
   @override
   String get appSigRemoveLogo => 'Gỡ biểu trưng';
@@ -328,6 +329,14 @@ class AppLocalizationsVi extends AppLocalizations {
     );
     return '$_temp0';
   }
+
+  @override
+  String get editorOpenNoSpace =>
+      'Thiết bị này không còn đủ dung lượng trống. Hãy giải phóng dung lượng rồi thử lại.';
+
+  @override
+  String get editorOpenUnreadable =>
+      'DartPDF không đọc được tệp. Nếu tệp được lưu trực tuyến, hãy kiểm tra kết nối rồi mở hoặc chia sẻ lại.';
 
   @override
   String editorCouldNotOpenDetail(String title, String error) {
@@ -1382,6 +1391,9 @@ class AppLocalizationsVi extends AppLocalizations {
   String get fileTypeFormData => 'Dữ liệu biểu mẫu (FDF, XFDF, XDP)';
 
   @override
+  String get fileTypeCsv => 'Bảng tính CSV';
+
+  @override
   String get fileTypeXdp => 'Gói biểu mẫu XDP';
 
   @override
@@ -1407,6 +1419,10 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get paletteTermsAddText => 'thêm văn bản;nhập văn bản;hộp văn bản';
+
+  @override
+  String get paletteTermsMarkupsList =>
+      'bình luận;xem xét;sổ đăng ký;bảng;lọc;xuất CSV;bảng tính;Excel';
 
   @override
   String get paletteTermsSignature => 'ký;vẽ chữ ký;chữ ký viết tay';

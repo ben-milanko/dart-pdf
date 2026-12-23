@@ -119,6 +119,10 @@ class AppLocalizationsKo extends AppLocalizations {
   String get appSigKeylessIdentity => '키리스 ID';
 
   @override
+  String get appSigKeylessPublicLogNote =>
+      '이메일 주소는 서명된 PDF와 Sigstore의 영구 공개 로그에 저장됩니다.';
+
+  @override
   String get appSigKeylessSignInExpired => '키리스 로그인이 만료되었습니다. 다시 로그인하세요.';
 
   @override
@@ -154,9 +158,6 @@ class AppLocalizationsKo extends AppLocalizations {
   String appSigReasonLine(String reason) {
     return '사유: $reason';
   }
-
-  @override
-  String get appSigRefreshingSignIn => '로그인 갱신 중…';
 
   @override
   String get appSigRemoveLogo => '로고 제거';
@@ -322,6 +323,13 @@ class AppLocalizationsKo extends AppLocalizations {
     );
     return '$_temp0';
   }
+
+  @override
+  String get editorOpenNoSpace => '이 기기의 저장 공간이 부족합니다. 공간을 확보한 후 다시 시도하세요.';
+
+  @override
+  String get editorOpenUnreadable =>
+      'DartPDF에서 파일을 읽을 수 없습니다. 온라인에 저장된 파일이라면 연결을 확인한 후 다시 열거나 공유하세요.';
 
   @override
   String editorCouldNotOpenDetail(String title, String error) {
@@ -1350,6 +1358,9 @@ class AppLocalizationsKo extends AppLocalizations {
   String get fileTypeFormData => '양식 데이터(FDF, XFDF, XDP)';
 
   @override
+  String get fileTypeCsv => 'CSV 스프레드시트';
+
+  @override
   String get fileTypeXdp => 'XDP 양식 패키지';
 
   @override
@@ -1373,6 +1384,9 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get paletteTermsAddText => '텍스트 추가;글자 입력;텍스트 상자';
+
+  @override
+  String get paletteTermsMarkupsList => '댓글;검토;대장;표;필터;CSV 내보내기;스프레드시트;Excel';
 
   @override
   String get paletteTermsSignature => '서명;서명 그리기;손글씨 서명';

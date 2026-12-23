@@ -66,14 +66,12 @@ Uint8List buildTestFulcioResponse(
   Random? random,
 }) {
   final request = json.decode(utf8.decode(requestBody)) as Map<String, Object?>;
-  final token =
-      (request['credentials'] as Map)['oidcIdentityToken'] as String;
+  final token = (request['credentials'] as Map)['oidcIdentityToken'] as String;
   final subject = _tokenSubject(token);
 
   final publicKeyRequest = request['publicKeyRequest'] as Map;
   final pubPem = (publicKeyRequest['publicKey'] as Map)['content'] as String;
-  final proof =
-      base64.decode(publicKeyRequest['proofOfPossession'] as String);
+  final proof = base64.decode(publicKeyRequest['proofOfPossession'] as String);
 
   final publicKey = _publicKeyFromSpki(pemBytes(pubPem));
   final ok = ecdsaVerify(

@@ -67,7 +67,9 @@ try {
     -RedirectStandardOutput (Join-Path $output 'app-stdout.log') `
     -RedirectStandardError (Join-Path $output 'app-stderr.log')
   $captures = @()
-  foreach ($scene in @('01-welcome', '02-editor', '03-dark')) {
+  foreach ($scene in @(
+    '01-free', '02-private', '03-sign', '04-fill',
+    '05-redact', '06-merge', '07-markup', '08-dark')) {
     $deadline = (Get-Date).AddSeconds(90)
     while (-not (Test-Path (Join-Path $signals "$scene.ready"))) {
       if ($appProcess.HasExited) { throw "App exited before $scene (exit $($appProcess.ExitCode))." }
@@ -112,8 +114,8 @@ try {
     }
     Write-Host "Captured $scene at ${width}x${height}: $path"
   }
-  if (@($captures.sha256 | Select-Object -Unique).Count -ne 3) {
-    throw 'Expected three different scenes, but some captures are identical.'
+  if (@($captures.sha256 | Select-Object -Unique).Count -ne $captures.Count) {
+    throw 'Some captures are identical.'
   }
   @{
     platform = 'windows'; capture = 'running Windows app render surface via RenderRepaintBoundary.toImage at 2x'

@@ -66,7 +66,7 @@ jobs:
 
       # site/firebase.json pins "site": "dartpdf"; channelId live -> the
       # production channel behind dart-pdf.com. No build: the site is static.
-      - uses: FirebaseExtended/action-hosting-deploy@500ac625ca2dd40cbd15f7659af953801858032a
+      - uses: FirebaseExtended/action-hosting-deploy@29553fc0f0df023a63adbadd02d89f8e4011932a
         with:
           firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_DART_PDF_DEMO }}
           projectId: dart-pdf-demo

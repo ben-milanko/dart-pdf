@@ -119,7 +119,8 @@ class PdfHttpByteSource implements PdfByteSource {
     final s = start < 0 ? 0 : start;
     if (endExclusive <= s) return Uint8List(0);
 
-    final response = await _get(rangeStart: s, rangeEndInclusive: endExclusive - 1);
+    final response =
+        await _get(rangeStart: s, rangeEndInclusive: endExclusive - 1);
     cancelToken?.throwIfCancelled();
     switch (response.statusCode) {
       case 206:
@@ -132,7 +133,8 @@ class PdfHttpByteSource implements PdfByteSource {
       case 416:
         return Uint8List(0); // requested wholly past the end
       default:
-        throw PdfHttpException('unexpected status reading range $s-${endExclusive - 1}',
+        throw PdfHttpException(
+            'unexpected status reading range $s-${endExclusive - 1}',
             statusCode: response.statusCode);
     }
   }
@@ -155,7 +157,8 @@ class PdfHttpByteSource implements PdfByteSource {
         _length = 0;
         _adoptFullBody(Uint8List(0));
       default:
-        throw PdfHttpException('unexpected status ${response.statusCode} for $uri',
+        throw PdfHttpException(
+            'unexpected status ${response.statusCode} for $uri',
             statusCode: response.statusCode);
     }
     // Mark probed only after a usable response: a failed or cancelled probe

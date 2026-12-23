@@ -4,6 +4,8 @@ on:
   pull_request:
     paths:
       - 'app/ios/**'
+      - 'app/macos/Runner/FileRangeReader.swift'
+      - 'app/tool/test_file_range_reader.swift'
       - 'app/integration_test/ios_onnx_runtime_smoke_test.dart'
       - 'packages/pdf_ocr_ondevice/**'
       - 'pubspec.lock'
@@ -12,6 +14,8 @@ on:
     branches: [main]
     paths:
       - 'app/ios/**'
+      - 'app/macos/Runner/FileRangeReader.swift'
+      - 'app/tool/test_file_range_reader.swift'
       - 'app/integration_test/ios_onnx_runtime_smoke_test.dart'
       - 'packages/pdf_ocr_ondevice/**'
       - 'pubspec.lock'
@@ -40,6 +44,11 @@ jobs:
           flutter-version: 3.50.3
           cache: true
           pub-cache: true
+      - name: Test that a failed file read is an error, not a crash
+        run: |
+          swiftc macos/Runner/FileRangeReader.swift tool/test_file_range_reader.swift \
+            -o /tmp/test_file_range_reader
+          /tmp/test_file_range_reader
       - name: Install iOS pods from an empty cache
         run: |
           set -euo pipefail

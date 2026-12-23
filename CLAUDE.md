@@ -285,6 +285,14 @@ count and cascades the following lines through the content stream's own
 relative breaks - single-column, left-aligned, simple + Identity-H Type0
 fonts; multi-column/justified/first-line-indent/`'`/`"`/vertical out (see
 [doc/dev-log.md](doc/dev-log.md)).
+Damaged images: Acrobat displays an image whose compressed data is broken but
+refuses to *print* the whole file ("The document could not be printed").
+`PdfEditor.repairDamagedImages` (`image_repair.dart`) rewrites such images as
+Flate from the lenient decoder's pixels - CCITT today, via
+`CcittDecoder.damaged`/`decodedRows`; hosts run it before export. Adobe's
+print path is reproducible on Linux with Adobe Reader 9
+(`xvfb-run acroread -toPostScript`); see
+doc/dev-log/2026-12-20-repair-damaged-images-for-print.md.
 The roadmap is complete. Polish landed since: LZW/RunLength filters, xref recovery
 (`CosDocument.open` falls back to scanning for `N G obj` when the xref
 chain is broken), type 4 PostScript calculator functions, /Count-based
@@ -551,6 +559,10 @@ carries strip tiles dragged *out* of a window (`onPageDragOutside`/
 `onPageDropOutside`); the app's `PageDragCoordinator` (page_drag.dart) moves
 them into the window under the cursor - see
 doc/dev-log/2026-09-23-thumbnail-drag-between-windows.md.
+
+Drawing compare (`src/comparison/`) lines two revisions up, then lists changes
+as places on the sheet; keep anything shown while it works still, not animated -
+see doc/dev-log/2026-12-23-drawing-compare.md.
 
 ## Development session log
 

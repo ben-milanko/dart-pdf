@@ -117,6 +117,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get appSigKeylessIdentity => '无密钥身份';
 
   @override
+  String get appSigKeylessPublicLogNote =>
+      '您的电子邮件地址将保存在已签名的 PDF 和 Sigstore 的永久公开日志中。';
+
+  @override
   String get appSigKeylessSignInExpired => '您的无密钥登录已过期。请重新登录。';
 
   @override
@@ -152,9 +156,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String appSigReasonLine(String reason) {
     return '原因：$reason';
   }
-
-  @override
-  String get appSigRefreshingSignIn => '正在刷新登录…';
 
   @override
   String get appSigRemoveLogo => '移除徽标';
@@ -320,6 +321,13 @@ class AppLocalizationsZh extends AppLocalizations {
     );
     return '$_temp0';
   }
+
+  @override
+  String get editorOpenNoSpace => '此设备的可用存储空间不足。请释放一些空间，然后重试。';
+
+  @override
+  String get editorOpenUnreadable =>
+      'DartPDF 无法读取该文件。如果文件存储在网上，请检查网络连接，然后重新打开或分享。';
 
   @override
   String editorCouldNotOpenDetail(String title, String error) {
@@ -1340,6 +1348,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get fileTypeFormData => '表单数据（FDF、XFDF、XDP）';
 
   @override
+  String get fileTypeCsv => 'CSV 电子表格';
+
+  @override
   String get fileTypeXdp => 'XDP 表单包';
 
   @override
@@ -1363,6 +1374,9 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get paletteTermsAddText => '添加文本;输入文字;文本框';
+
+  @override
+  String get paletteTermsMarkupsList => '评论;审阅;登记表;表格;筛选;导出 CSV;电子表格;Excel';
 
   @override
   String get paletteTermsSignature => '签名;绘制签名;手写签名';
@@ -1517,6 +1531,10 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get appSigKeylessIdentity => '無金鑰身分';
 
   @override
+  String get appSigKeylessPublicLogNote =>
+      '您的電子郵件地址將儲存在已簽署的 PDF 和 Sigstore 的永久公開記錄中。';
+
+  @override
   String get appSigKeylessSignInExpired => '您的無金鑰登入已過期。請重新登入。';
 
   @override
@@ -1552,9 +1570,6 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String appSigReasonLine(String reason) {
     return '原因：$reason';
   }
-
-  @override
-  String get appSigRefreshingSignIn => '正在重新整理登入…';
 
   @override
   String get appSigRemoveLogo => '移除標誌';
@@ -1720,6 +1735,13 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
     );
     return '$_temp0';
   }
+
+  @override
+  String get editorOpenNoSpace => '此裝置的可用儲存空間不足。請釋出一些空間，然後再試一次。';
+
+  @override
+  String get editorOpenUnreadable =>
+      'DartPDF 無法讀取該檔案。如果檔案儲存在線上，請檢查網路連線，然後重新開啟或分享。';
 
   @override
   String editorCouldNotOpenDetail(String title, String error) {
@@ -2741,6 +2763,9 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get fileTypeFormData => '表單資料（FDF、XFDF、XDP）';
 
   @override
+  String get fileTypeCsv => 'CSV 試算表';
+
+  @override
   String get fileTypeXdp => 'XDP 表單套件';
 
   @override
@@ -2764,6 +2789,9 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get paletteTermsAddText => '新增文字;輸入文字;文字方塊';
+
+  @override
+  String get paletteTermsMarkupsList => '評論;審閱;登記表;表格;篩選;匯出 CSV;試算表;Excel';
 
   @override
   String get paletteTermsSignature => '簽名;繪製簽名;手寫簽名';

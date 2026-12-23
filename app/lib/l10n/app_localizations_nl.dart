@@ -122,6 +122,10 @@ class AppLocalizationsNl extends AppLocalizations {
   String get appSigKeylessIdentity => 'Sleutelloze identiteit';
 
   @override
+  String get appSigKeylessPublicLogNote =>
+      'Uw e-mailadres wordt opgeslagen in de ondertekende PDF en in het permanente openbare logboek van Sigstore.';
+
+  @override
   String get appSigKeylessSignInExpired =>
       'Uw sleutelloze aanmelding is verlopen. Meld u opnieuw aan.';
 
@@ -160,9 +164,6 @@ class AppLocalizationsNl extends AppLocalizations {
   String appSigReasonLine(String reason) {
     return 'Reden: $reason';
   }
-
-  @override
-  String get appSigRefreshingSignIn => 'Aanmelding vernieuwen…';
 
   @override
   String get appSigRemoveLogo => 'Logo verwijderen';
@@ -333,6 +334,14 @@ class AppLocalizationsNl extends AppLocalizations {
     );
     return '$_temp0';
   }
+
+  @override
+  String get editorOpenNoSpace =>
+      'Er is niet genoeg vrije opslagruimte op dit apparaat. Maak ruimte vrij en probeer het opnieuw.';
+
+  @override
+  String get editorOpenUnreadable =>
+      'DartPDF kan het bestand niet lezen. Als het online is opgeslagen, controleer dan je verbinding en open of deel het opnieuw.';
 
   @override
   String editorCouldNotOpenDetail(String title, String error) {
@@ -1395,6 +1404,9 @@ class AppLocalizationsNl extends AppLocalizations {
   String get fileTypeFormData => 'Formuliergegevens (FDF, XFDF, XDP)';
 
   @override
+  String get fileTypeCsv => 'CSV-spreadsheets';
+
+  @override
   String get fileTypeXdp => 'XDP-formulierpakketten';
 
   @override
@@ -1420,6 +1432,10 @@ class AppLocalizationsNl extends AppLocalizations {
 
   @override
   String get paletteTermsAddText => 'tekst toevoegen;tekst typen;tekstvak';
+
+  @override
+  String get paletteTermsMarkupsList =>
+      'opmerkingen;beoordeling;register;tabel;filter;CSV exporteren;spreadsheet;Excel';
 
   @override
   String get paletteTermsSignature =>

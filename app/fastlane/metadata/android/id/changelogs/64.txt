@@ -1,0 +1,3 @@
+DartPDF 16.7.0
+
+Sejajarkan dua versi gambar, lihat apa yang ditambahkan, dihapus, atau diubah, lalu telusuri setiap perubahan. Daftar markup baru memungkinkan Anda mengurutkan, memfilter, dan mengekspor semua markup. Gambar yang detail kini lebih cepat dan urutan baca nilai formulir rata kanan telah diperbaiki.

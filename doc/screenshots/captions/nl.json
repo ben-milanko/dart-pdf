@@ -2,17 +2,37 @@
   "locale": "nl",
   "_comment": "Gelokaliseerde bijschriften voor marketingschermafbeeldingen. Gekoppeld als <target>/<basename>, overeenkomend met de namen van de ruwe PNG-opnames. Elk item is de kop en subtekst die over de ingelijste storeschermafbeelding worden gelegd door tool/compose_marketing.dart. Houd koppen kort (ze worden groot weergegeven) en respecteer App Store-richtlijn 2.3.10: geen namen van andere platforms in app/*-bijschriften.",
   "captions": {
-    "app/01-welcome": {
-      "headline": "Privé PDF's bewerken",
-      "subtitle": "Geen account. Geen uploads. Bestanden blijven op uw apparaat."
+    "app/01-free": {
+      "headline": "Gratis PDF-editor.\nGeen abonnement.",
+      "subtitle": "Alle functies inbegrepen. Geen advertenties."
     },
-    "app/02-editor": {
-      "headline": "Markeer, onderteken, redigeer",
-      "subtitle": "Vul formulieren in, voeg notities toe en verplaats pagina's."
+    "app/02-private": {
+      "headline": "Geen account. Geen uploads.",
+      "subtitle": "Uw bestanden blijven op uw apparaat."
     },
-    "app/03-dark": {
-      "headline": "Gemaakt voor echte documenten",
-      "subtitle": "Zoek in tekst, gebruik OCR, vergelijk versies\nen open beveiligde bestanden."
+    "app/03-sign": {
+      "headline": "Onderteken een huurcontract",
+      "subtitle": "Teken uw handtekening één keer\nen zet hem op de lijn."
+    },
+    "app/04-fill": {
+      "headline": "Vul een belastingformulier in",
+      "subtitle": "Vul de velden in en vink de vakjes aan."
+    },
+    "app/05-redact": {
+      "headline": "Redigeer een bankafschrift",
+      "subtitle": "De tekst onder elk vlak\nwordt uit het bestand verwijderd."
+    },
+    "app/06-merge": {
+      "headline": "Voeg twee bestanden samen",
+      "subtitle": "Zie elke pagina en sleep ze op volgorde."
+    },
+    "app/07-markup": {
+      "headline": "Markeer een plattegrond",
+      "subtitle": "Markeer, omcirkel, stempel en maak notities."
+    },
+    "app/08-dark": {
+      "headline": "Rustig voor uw ogen",
+      "subtitle": "De donkere modus volgt uw systeem."
     },
     "example/01-document": {
       "headline": "Open elke PDF",

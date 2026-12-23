@@ -655,6 +655,8 @@ void runPdfRenderWorker() {
       if (supplied != null) {
         pageSurfaces[surfaceId] = supplied as web.OffscreenCanvas;
       }
+      final wantsBitmap =
+          (data.getProperty('bitmap'.toJS) as JSBoolean?)?.toDart ?? false;
 
       final token = PdfCancellationToken();
       activeToken = token;
@@ -663,10 +665,13 @@ void runPdfRenderWorker() {
         final timings = collectTimings ? PdfWorkerPhaseTimings() : null;
         final workerClock = collectTimings ? (Stopwatch()..start()) : null;
         var painted = false;
+        web.ImageBitmap? bitmap;
         String? error;
         try {
           final doc = document;
-          final surface = pageSurfaces[surfaceId];
+          final surface = wantsBitmap
+              ? web.OffscreenCanvas(width, height)
+              : pageSurfaces[surfaceId];
           if (doc != null &&
               surface != null &&
               pageIndex >= 0 &&
@@ -707,11 +712,21 @@ void runPdfRenderWorker() {
               );
               if (transcript != null && !token.cancelled) {
                 var commands = transcript.sourceCommands;
-                final profile = pdfBrowserPageSurfaceProfile(
-                  commands,
-                  allowUndecodedImages: true,
-                );
+                final profile = wantsBitmap
+                    ? pdfWorkerRasterProfile(commands)
+                    : pdfBrowserPageSurfaceProfile(
+                        commands,
+                        allowUndecodedImages: true,
+                      );
                 if (profile != null) {
+                  if (wantsBitmap && surfaceRegion != null) {
+                    // Only what reaches this tile, not the whole drawing.
+                    final visible = pdfBrowserSurfacePageRect(
+                        doc.page(pageIndex), surfaceRegion, rotation);
+                    if (visible != null) {
+                      commands = transcript.commandsForDetail(visible);
+                    }
+                  }
                   final substituteFaces = _workerSubstituteFaces(commands);
                   if (substituteFaces.isNotEmpty) {
                     await Future.wait([
@@ -744,19 +759,21 @@ void runPdfRenderWorker() {
                     final imageCacheBefore = timings == null
                         ? null
                         : _snapshotImageCache(imageCache);
-                    final grayFrames = await _browserGrayFlateFrames(
-                      doc.cos,
-                      commands,
-                      token,
-                      flateSampleCache,
-                      tally,
-                      // Full-page VideoFrame presentation past ~2x caused a
-                      // deferred compositor tail because the destination
-                      // canvas itself was enormous. A region surface is
-                      // viewport-sized, so it keeps the zero-copy browser
-                      // frame at deep zoom.
-                      maxPixelRatio: surfaceRegion == null ? ratio : 2,
-                    );
+                    final grayFrames = wantsBitmap
+                        ? null
+                        : await _browserGrayFlateFrames(
+                            doc.cos,
+                            commands,
+                            token,
+                            flateSampleCache,
+                            tally,
+                            // Full-page VideoFrame presentation past ~2x caused a
+                            // deferred compositor tail because the destination
+                            // canvas itself was enormous. A region surface is
+                            // viewport-sized, so it keeps the zero-copy browser
+                            // frame at deep zoom.
+                            maxPixelRatio: surfaceRegion == null ? ratio : 2,
+                          );
                     if (grayFrames == null) {
                       final budgetScale = ratio == null
                           ? 1.0
@@ -775,7 +792,17 @@ void runPdfRenderWorker() {
                         maxImagePixelRatio: ratio,
                         imageBudgetScale: budgetScale,
                         flateSampleCache: flateSampleCache,
+                        decodePlainJpegs: wantsBitmap,
                       );
+                      if (wantsBitmap) {
+                        commands = _withPortablyDecodedImages(
+                          doc.cos,
+                          imageCache,
+                          commands,
+                          maxImagePixelRatio: ratio,
+                          imageBudgetScale: budgetScale,
+                        );
+                      }
                     } else {
                       browserImages = grayFrames.images;
                       browserFrames = grayFrames.frames;
@@ -793,7 +820,8 @@ void runPdfRenderWorker() {
                           : 'videoGray=${grayFrames.frames.length}';
                     }
                   }
-                  final cacheable = surfaceRegion == null &&
+                  final cacheable = !wantsBitmap &&
+                      surfaceRegion == null &&
                       width * height <= _pageSurfaceBitmapMaxPixels;
                   final paintCanvas =
                       cacheable ? web.OffscreenCanvas(width, height) : surface;
@@ -811,7 +839,9 @@ void runPdfRenderWorker() {
                           browserImages.isNotEmpty || !profile.needsImageDecode,
                       browserImages: browserImages,
                     );
-                    if (painted && cacheable) {
+                    if (painted && wantsBitmap) {
+                      bitmap = surface.transferToImageBitmap();
+                    } else if (painted && cacheable) {
                       final bitmap = paintCanvas.transferToImageBitmap();
                       pageSurfaceBitmaps
                           .putIfAbsent(
@@ -853,6 +883,7 @@ void runPdfRenderWorker() {
           error,
           timings,
           workerClock?.elapsedMicroseconds,
+          bitmap: bitmap,
         );
       });
       return;
@@ -1201,13 +1232,15 @@ void _postResult(
   Uint8List? out,
   String? error,
   PdfWorkerPhaseTimings? timings,
-  int? workerUs,
-) {
+  int? workerUs, {
+  web.ImageBitmap? bitmap,
+}) {
   final result = JSObject()
     ..setProperty('kind'.toJS, 'result'.toJS)
     ..setProperty('id'.toJS, id.toJS);
   _attachTimings(result, timings, workerUs);
   if (out == null) {
+    bitmap?.close();
     result.setProperty('buffer'.toJS, null);
     if (error != null) result.setProperty('error'.toJS, error.toJS);
     scope.postMessage(result);
@@ -1219,7 +1252,8 @@ void _postResult(
   // defensive slice for any future caller that hands this helper a view.
   final jsBuffer = _tightTransferBuffer(out);
   result.setProperty('buffer'.toJS, jsBuffer);
-  scope.postMessage(result, <JSAny>[jsBuffer].toJS);
+  if (bitmap != null) result.setProperty('bitmap'.toJS, bitmap);
+  scope.postMessage(result, <JSAny>[jsBuffer, if (bitmap != null) bitmap].toJS);
 }
 
 /// Posts one interim progressive linework prefix (#564) for record [id], without
@@ -1400,6 +1434,7 @@ Future<Uint8List?> _recordPageAsync(
   }
   _BrowserDecodeTally? imageDecodeTally;
   _ImageCacheSnapshot? imageCacheBefore;
+  final decodedImages = HashMap<PdfImageRequest, PdfCommandImage>.identity();
   if (decodeImages) {
     final decodeClock = timings == null ? null : (Stopwatch()..start());
     final tally = timings == null ? null : _BrowserDecodeTally();
@@ -1425,6 +1460,7 @@ Future<Uint8List?> _recordPageAsync(
       imageBudgetScale: imageBudgetScale,
       imageDecodeRegion: imageDecodeRegion,
       flateSampleCache: flateSampleCache,
+      decodedImages: decodedImages,
     );
     if (decodeClock != null) {
       decodeClock.stop();
@@ -1451,6 +1487,7 @@ Future<Uint8List?> _recordPageAsync(
           cos: document.cos,
           decodeImages: decodeImages,
           imageDecodeFilter: _webWorkerImageDecodeFilter,
+          decodedImages: decodedImages,
           maxImagePixelRatio: imagePixelRatio,
           pageRasterPixels: pdfPageRasterPixels(page.cropBox, imagePixelRatio),
           imageDecodeRegion: imageDecodeRegion,
@@ -1717,6 +1754,8 @@ Future<List<PdfRenderCommand>> _withBrowserDecodedImages(
   double imageBudgetScale = 1.0,
   PdfRect? imageDecodeRegion,
   _BrowserFlateSampleCache? flateSampleCache,
+  Map<PdfImageRequest, PdfCommandImage>? decodedImages,
+  bool decodePlainJpegs = false,
 }) async {
   var changed = false;
   final out = <PdfRenderCommand>[];
@@ -1796,6 +1835,7 @@ Future<List<PdfRenderCommand>> _withBrowserDecodedImages(
         // also remain compressed here and take serializeCommands' portable,
         // colour-correct decoder below.
         if (hasDctBase &&
+            !decodePlainJpegs &&
             pdfImageDctSoftMaskBytes(cos, request.stream.dictionary) == null) {
           if (maxImagePixelRatio != null &&
               pdfImageColorFamily(cos, request.stream.dictionary) ==
@@ -1896,6 +1936,31 @@ Future<List<PdfRenderCommand>> _withBrowserDecodedImages(
               } else {
                 tally?.reused();
               }
+            } else if (target == null) {
+              // Everything else with Flate samples - a scan under its soft
+              // mask, an ICC or CMYK picture, a colour tile under a stencil -
+              // keeps the portable decoder and only has its planes inflated
+              // natively.
+              final image = await _decodeWithBrowserInflatedPlanes(
+                cos,
+                request,
+                imageCache,
+                flateSampleCache,
+                maxImagePixelRatio: maxImagePixelRatio,
+                budgetScale: imageBudgetScale,
+                imageDecodeRegion: imageDecodeRegion,
+              );
+              if (token.cancelled) throw const PdfCancelledException();
+              if (image != null) {
+                tally?.planes++;
+                if (imageDecodeRegion == null) {
+                  decoded = image.decoded;
+                } else {
+                  // Already cropped: a decoded request would be planned
+                  // against the region a second time.
+                  decodedImages?[request] = image;
+                }
+              }
             }
           } else {
             // The browser JPEG codec decodes at native resolution with no
@@ -1943,6 +2008,7 @@ Future<List<PdfRenderCommand>> _withBrowserDecodedImages(
           imageBudgetScale: imageBudgetScale,
           imageDecodeRegion: imageDecodeRegion,
           flateSampleCache: flateSampleCache,
+          decodedImages: decodedImages,
         );
         if (!identical(decodedMaskCommands, maskCommands)) changed = true;
         out.add(
@@ -1961,6 +2027,33 @@ Future<List<PdfRenderCommand>> _withBrowserDecodedImages(
   }
   return changed ? out : commands;
 }
+
+/// [commands] with every image [_withBrowserDecodedImages] left compressed
+/// decoded by the portable decoder, as serializeCommands does when it ships
+/// them. An image that decoder cannot read either stays as it is.
+List<PdfRenderCommand> _withPortablyDecodedImages(
+  CosDocument cos,
+  PdfImageDecodeCache imageCache,
+  List<PdfRenderCommand> commands, {
+  double? maxImagePixelRatio,
+  double imageBudgetScale = 1.0,
+}) =>
+    [
+      for (final command in commands)
+        if (command case PdfDrawImageCommand(:final request)
+            when request.decoded == null)
+          if (decodeCommandImage(cos, request,
+                  maxImagePixelRatio: maxImagePixelRatio,
+                  budgetScale: imageBudgetScale,
+                  imageCache: imageCache)
+              case final image?)
+            PdfDrawImageCommand(
+                _withDecodedPixels(image.request, image.decoded))
+          else
+            command
+        else
+          command,
+    ];
 
 /// Whether the page-space bounds of [request]'s image miss [region] - the same
 /// test serializeCommands' region plan uses to ship a transparent pixel
@@ -2214,6 +2307,79 @@ Future<PdfDecodedPixels?> _decodeBrowserFlate(
       targetWidth: targetWidth,
       targetHeight: targetHeight,
       samplesAreDecoded: true,
+    );
+  } catch (_) {
+    return null;
+  }
+}
+
+/// Whether inflating [stream] in the browser clearly beats the portable
+/// decoder, which takes about 3.5 ms per MiB of samples plus 60 ms per MiB of
+/// compressed data (node, dart2js -O3). This asks for 20 ms: a browser stream
+/// costs ~10 ms to set up and drain however little it holds, and a sheet cut
+/// into 145 masked 1.2 MiB tiles recorded 50% slower when each opened one.
+bool _worthLendingPlane(CosDocument cos, CosStream stream) {
+  final samples = _declaredImageSampleBytes(cos, stream.dictionary);
+  return samples != null && samples + 17 * stream.rawBytes.length >= 6 << 20;
+}
+
+/// Decodes [request] with the serializer's own portable decoder, reading
+/// planes the browser inflated.
+///
+/// Only the inflate moves: dart2js needs several times as long for it, and a
+/// scanned sheet under a soft mask spends most of its decode there. The planes
+/// are lent for this one decode and dropped, so a page holds one image's worth
+/// at a time. Null when nothing is worth inflating natively or the browser
+/// declines; the serializer then decodes the image as before.
+Future<PdfCommandImage?> _decodeWithBrowserInflatedPlanes(
+  CosDocument cos,
+  PdfImageRequest request,
+  PdfImageDecodeCache imageCache,
+  _BrowserFlateSampleCache? sampleCache, {
+  required double maxImagePixelRatio,
+  required double budgetScale,
+  PdfRect? imageDecodeRegion,
+}) async {
+  if (request.isLuminosityMask ||
+      !globalContext.has('DecompressionStream') ||
+      !_webWorkerImageDecodeFilter(cos, request)) {
+    return null;
+  }
+  try {
+    if (!commandImageReadsSamples(
+      cos,
+      request,
+      maxImagePixelRatio: maxImagePixelRatio,
+      budgetScale: budgetScale,
+      imageDecodeRegion: imageDecodeRegion,
+      imageCache: imageCache,
+    )) {
+      return null;
+    }
+    final planes = HashMap<CosStream, Uint8List>.identity();
+    final dict = request.stream.dictionary;
+    for (final stream in [
+      request.stream,
+      cos.resolve(dict['SMask']),
+      cos.resolve(dict['Mask']),
+    ]) {
+      if (stream is! CosStream || !_worthLendingPlane(cos, stream)) continue;
+      final filter = _singleFlateFilter(cos, stream.dictionary);
+      if (filter == null) continue;
+      planes[stream] =
+          await _inflateBrowserFlateSamples(cos, stream, filter, sampleCache);
+    }
+    if (planes.isEmpty) return null;
+    return cos.withDecodedStreams<PdfCommandImage?>(
+      planes,
+      () => decodeCommandImage(
+        cos,
+        request,
+        maxImagePixelRatio: maxImagePixelRatio,
+        budgetScale: budgetScale,
+        imageDecodeRegion: imageDecodeRegion,
+        imageCache: imageCache,
+      ),
     );
   } catch (_) {
     return null;
@@ -3132,6 +3298,9 @@ class _BrowserDecodeTally {
   int regionFlateReuse = 0;
   int regionSkipped = 0;
 
+  /// Images the portable decoder read from natively inflated planes.
+  int planes = 0;
+
   /// Images served from a previous record's decode instead of re-running the
   /// codec (#451). Reported separately so a trace shows the reuse directly
   /// rather than as an unexplained drop in `codec=`.
@@ -3149,6 +3318,7 @@ class _BrowserDecodeTally {
     final declined = _declined.values.fold(0, (a, b) => a + b);
     if (codec == 0 &&
         flate == 0 &&
+        planes == 0 &&
         regionFlate == 0 &&
         regionFlateReuse == 0 &&
         declined == 0 &&
@@ -3157,6 +3327,7 @@ class _BrowserDecodeTally {
       return 'none';
     }
     final nativeFlate = flate == 0 ? '' : ' flate=$flate';
+    final nativePlanes = planes == 0 ? '' : ' planes=$planes';
     final nativeRegionFlate =
         regionFlate == 0 ? '' : ' regionFlate=$regionFlate';
     final regionFlateHit =
@@ -3164,12 +3335,12 @@ class _BrowserDecodeTally {
     final reuse = reusedCount == 0 ? '' : ' reused=$reusedCount';
     final region = regionSkipped == 0 ? '' : ' regionSkip=$regionSkipped';
     if (declined == 0) {
-      return 'codec=$codec$nativeFlate$nativeRegionFlate'
+      return 'codec=$codec$nativeFlate$nativePlanes$nativeRegionFlate'
           '$regionFlateHit$reuse$region';
     }
     final reasons =
         _declined.entries.map((e) => '${e.key}:${e.value}').join(',');
-    return 'codec=$codec$nativeFlate$nativeRegionFlate'
+    return 'codec=$codec$nativeFlate$nativePlanes$nativeRegionFlate'
         '$regionFlateHit$reuse$region '
         'declined=$declined($reasons)';
   }

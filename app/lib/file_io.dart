@@ -14,6 +14,7 @@ import 'pdf_bookmark_source.dart';
 import 'pdf_cache.dart';
 import 'pdf_file_source.dart';
 import 'pdf_mobile_source.dart';
+import 'private_copy.dart';
 import 'web_file_picker_stub.dart'
     if (dart.library.js_interop) 'web_file_picker.dart';
 
@@ -71,6 +72,14 @@ XTypeGroup formDataTypeGroup(String label) => XTypeGroup(
         'text/xml',
       ],
       uniformTypeIdentifiers: const ['public.data'],
+    );
+
+/// CSV files for the markups list export's save dialog.
+XTypeGroup csvTypeGroup(String label) => XTypeGroup(
+      label: label,
+      extensions: const ['csv'],
+      mimeTypes: const ['text/csv'],
+      uniformTypeIdentifiers: const ['public.comma-separated-values-text'],
     );
 
 /// XDP packages for the Open dialog, next to [pdfTypeGroup]. Left out on
@@ -239,10 +248,52 @@ Future<SaveResult> saveBytesToMobileUri(
 /// itself, so edits another app made since are not overwritten by a stale
 /// private snapshot. Throws when the file can't be read.
 Future<Uint8List> readMobileUri(String uri) async {
+  final copied = await _readThroughPrivateCopy(uri);
+  if (copied != null) return copied;
   final bytes = await mobileFileChannel
       .invokeMethod<Uint8List>('readUri', {'token': uri});
   if (bytes == null) throw StateError('No bytes read');
   return bytes;
+}
+
+/// Reads the whole file behind a mobile [token] to open it.
+///
+/// Android copies the file into private storage in small pieces and Dart reads
+/// that. Handing the bytes over the channel instead would put all of them in
+/// the Java heap, which a large PDF overflows; and ranged reads don't work at
+/// all on a provider that only streams. Ranged reads are the fallback there
+/// (a device without room for the copy) and the only way on iOS.
+Future<Uint8List> readMobileReferenceWhole(String token) async {
+  PlatformException? copyError;
+  try {
+    final copied = await _readThroughPrivateCopy(token);
+    if (copied != null) return copied;
+  } on PlatformException catch (error) {
+    copyError = error;
+  }
+  final source = pdfByteSourceForMobileToken(token);
+  try {
+    return await readSourceFully(source);
+  } on PlatformException {
+    // The copy's error says why; a failed seek after it does not.
+    if (copyError != null) throw copyError;
+    rethrow;
+  } finally {
+    await source.close();
+  }
+}
+
+/// [token]'s bytes by way of a private copy, or null where the runner doesn't
+/// make one (iOS, or an Android runner that predates it).
+Future<Uint8List?> _readThroughPrivateCopy(String token) async {
+  if (defaultTargetPlatform != TargetPlatform.android) return null;
+  try {
+    final path = await mobileFileChannel
+        .invokeMethod<String>('copyToPrivateFile', {'token': token});
+    return path == null ? null : await takePrivateCopy(path);
+  } on MissingPluginException {
+    return null;
+  }
 }
 
 /// Whether ranged reads over a mobile pick's [token] are random-access. Can
@@ -907,18 +958,19 @@ Future<SaveResult> saveJsonAs(
   }
 }
 
-/// Save-as for an exported FDF/XFDF/XDP file ([bytes], typed [mimeType]),
+/// Save-as for an exported data file - FDF/XFDF/XDP or CSV ([bytes], typed
+/// [mimeType] and listed as [typeGroup] in the desktop dialog),
 /// using the same platform behaviour as [saveBytesAs]: a save dialog on
 /// desktop, a browser download on the web, the share sheet on phones. [name]
 /// is the suggested filename, extension included; the desktop dialog's path
 /// gets [extension] back when the user cleared it.
-Future<SaveResult> saveFormDataAs(
+Future<SaveResult> saveDataFileAs(
   BuildContext context,
   Uint8List bytes,
   String name,
   String mimeType, {
   required String extension,
-  required String typeLabel,
+  required XTypeGroup typeGroup,
 }) async {
   final file = XFile.fromData(bytes, mimeType: mimeType, name: name);
 
@@ -941,7 +993,7 @@ Future<SaveResult> saveFormDataAs(
     default:
       final location = await getSaveLocation(
         suggestedName: name,
-        acceptedTypeGroups: [formDataTypeGroup(typeLabel)],
+        acceptedTypeGroups: [typeGroup],
       );
       if (location == null) return SaveResult.cancelled;
       final path = location.path.toLowerCase().endsWith('.$extension')

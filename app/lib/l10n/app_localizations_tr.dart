@@ -121,6 +121,10 @@ class AppLocalizationsTr extends AppLocalizations {
   String get appSigKeylessIdentity => 'Anahtarsız kimlik';
 
   @override
+  String get appSigKeylessPublicLogNote =>
+      'E-posta adresiniz imzalı PDF\'ye ve Sigstore\'un kalıcı herkese açık günlüğüne kaydedilir.';
+
+  @override
   String get appSigKeylessSignInExpired =>
       'Anahtarsız oturumunuzun süresi doldu. Lütfen tekrar oturum açın.';
 
@@ -159,9 +163,6 @@ class AppLocalizationsTr extends AppLocalizations {
   String appSigReasonLine(String reason) {
     return 'Neden: $reason';
   }
-
-  @override
-  String get appSigRefreshingSignIn => 'Oturum yenileniyor…';
 
   @override
   String get appSigRemoveLogo => 'Logoyu kaldır';
@@ -331,6 +332,14 @@ class AppLocalizationsTr extends AppLocalizations {
     );
     return '$_temp0';
   }
+
+  @override
+  String get editorOpenNoSpace =>
+      'Bu cihazda yeterli boş depolama alanı yok. Biraz yer açıp tekrar deneyin.';
+
+  @override
+  String get editorOpenUnreadable =>
+      'DartPDF dosyayı okuyamadı. Dosya çevrimiçi depolanıyorsa bağlantınızı kontrol edin, ardından dosyayı yeniden açın veya paylaşın.';
 
   @override
   String editorCouldNotOpenDetail(String title, String error) {
@@ -1379,6 +1388,9 @@ class AppLocalizationsTr extends AppLocalizations {
   String get fileTypeFormData => 'Form verileri (FDF, XFDF, XDP)';
 
   @override
+  String get fileTypeCsv => 'CSV e-tabloları';
+
+  @override
   String get fileTypeXdp => 'XDP form paketleri';
 
   @override
@@ -1404,6 +1416,10 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get paletteTermsAddText => 'metin ekle;metin yaz;metin kutusu';
+
+  @override
+  String get paletteTermsMarkupsList =>
+      'yorumlar;inceleme;kayıt;tablo;filtre;CSV dışa aktar;e-tablo;Excel';
 
   @override
   String get paletteTermsSignature => 'imzala;imza çiz;el yazısı imza';

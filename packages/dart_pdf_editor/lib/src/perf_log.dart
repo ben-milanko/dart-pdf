@@ -227,7 +227,8 @@ class PdfPerfLog {
     if (!enabled) return;
     final mp = (imageWidth * imageHeight) / 1e6;
     final ratioStr = ratio == null ? '' : ' ratio=${ratio.toStringAsFixed(1)}';
-    final msStr = elapsedMs == null ? '' : ' ms=${elapsedMs.toStringAsFixed(1)}';
+    final msStr =
+        elapsedMs == null ? '' : ' ms=${elapsedMs.toStringAsFixed(1)}';
     final concStr = concurrency == null ? '' : ' conc=$concurrency';
     final regionStr = region == null
         ? ' full'

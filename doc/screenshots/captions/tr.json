@@ -2,17 +2,37 @@
   "locale": "tr",
   "_comment": "Localized marketing-screenshot captions. Keyed <target>/<basename>, matching the raw capture PNG names. Each entry is the headline and subtitle overlaid on the framed store shot by tool/compose_marketing.dart. Keep headlines short (they set at a large size) and honour the App Store Guideline 2.3.10 rule: no other-platform names in app/* captions.",
   "captions": {
-    "app/01-welcome": {
-      "headline": "Gizli PDF düzenleme",
-      "subtitle": "Hesap yok. Yükleme yok. Dosyalar cihazınızda kalır."
+    "app/01-free": {
+      "headline": "Ücretsiz PDF düzenleyici.\nAbonelik yok.",
+      "subtitle": "Tüm araçlar dahil. Reklam yok."
     },
-    "app/02-editor": {
-      "headline": "İşaretle, imzala, karart",
-      "subtitle": "Form doldurun, not ekleyin ve sayfaları taşıyın."
+    "app/02-private": {
+      "headline": "Hesap yok. Yükleme yok.",
+      "subtitle": "Dosyalarınız cihazınızda kalır."
     },
-    "app/03-dark": {
-      "headline": "Gerçek belgeler için tasarlandı",
-      "subtitle": "Metin arayın, OCR çalıştırın, sürümleri karşılaştırın\nve korumalı dosyaları açın."
+    "app/03-sign": {
+      "headline": "Kira sözleşmesi imzalayın",
+      "subtitle": "İmzanızı bir kez çizin,\nsonra satıra yerleştirin."
+    },
+    "app/04-fill": {
+      "headline": "Vergi formu doldurun",
+      "subtitle": "Alanlara yazın ve kutuları işaretleyin."
+    },
+    "app/05-redact": {
+      "headline": "Banka ekstresini karartın",
+      "subtitle": "Her kutunun altındaki metin\ndosyadan kaldırılır."
+    },
+    "app/06-merge": {
+      "headline": "İki dosyayı birleştirin",
+      "subtitle": "Tüm sayfaları görün ve sürükleyip sıralayın."
+    },
+    "app/07-markup": {
+      "headline": "Kat planını işaretleyin",
+      "subtitle": "Vurgulayın, daire içine alın, not ekleyin."
+    },
+    "app/08-dark": {
+      "headline": "Göz yormaz",
+      "subtitle": "Koyu mod sistem ayarınızı izler."
     },
     "example/01-document": {
       "headline": "Her PDF'yi açın",

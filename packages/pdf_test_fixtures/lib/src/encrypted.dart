@@ -90,8 +90,11 @@ Uint8List _objectKey(Uint8List fileKey, int number, int generation,
     {required bool aes}) {
   final input = [
     ...fileKey,
-    number & 0xFF, (number >> 8) & 0xFF, (number >> 16) & 0xFF,
-    generation & 0xFF, (generation >> 8) & 0xFF,
+    number & 0xFF,
+    (number >> 8) & 0xFF,
+    (number >> 16) & 0xFF,
+    generation & 0xFF,
+    (generation >> 8) & 0xFF,
     if (aes) ...const [0x73, 0x41, 0x6C, 0x54],
   ];
   final hash = md5.convert(input).bytes;
@@ -157,26 +160,43 @@ Uint8List buildEncryptedPdf({
   if (revision == 6) {
     fileKey = Uint8List.fromList(List.generate(32, (i) => i * 7 + 3 & 0xFF));
     final pwd = utf8.encode(userPassword);
-    final vSalt = Uint8List.fromList(List.generate(8, (i) => 0x11 * (i + 1) & 0xFF));
-    final kSalt = Uint8List.fromList(List.generate(8, (i) => 0x21 * (i + 1) & 0xFF));
+    final vSalt =
+        Uint8List.fromList(List.generate(8, (i) => 0x11 * (i + 1) & 0xFF));
+    final kSalt =
+        Uint8List.fromList(List.generate(8, (i) => 0x21 * (i + 1) & 0xFF));
     final u = Uint8List.fromList(
         [..._hash2B(pwd, vSalt, const []), ...vSalt, ...kSalt]);
-    final ue = Aes(_hash2B(pwd, kSalt, const []))
-        .cbcEncrypt(Uint8List(16), fileKey);
+    final ue =
+        Aes(_hash2B(pwd, kSalt, const [])).cbcEncrypt(Uint8List(16), fileKey);
     final opwd = utf8.encode(ownerPassword);
-    final ovSalt = Uint8List.fromList(List.generate(8, (i) => 0x31 * (i + 1) & 0xFF));
-    final okSalt = Uint8List.fromList(List.generate(8, (i) => 0x41 * (i + 1) & 0xFF));
-    final o = Uint8List.fromList(
-        [..._hash2B(opwd, ovSalt, u), ...ovSalt, ...okSalt]);
+    final ovSalt =
+        Uint8List.fromList(List.generate(8, (i) => 0x31 * (i + 1) & 0xFF));
+    final okSalt =
+        Uint8List.fromList(List.generate(8, (i) => 0x41 * (i + 1) & 0xFF));
+    final o =
+        Uint8List.fromList([..._hash2B(opwd, ovSalt, u), ...ovSalt, ...okSalt]);
     final oe = Aes(_hash2B(opwd, okSalt, u)).cbcEncrypt(Uint8List(16), fileKey);
     // /Perms: P (little-endian), 0xFFFFFFFF, 'T' (metadata encrypted),
     // 'adb', 4 filler bytes - one AES block, zero-IV CBC == ECB
     final perms = Aes(fileKey).cbcEncrypt(
         Uint8List(16),
         Uint8List.fromList([
-          _p & 0xFF, (_p >> 8) & 0xFF, (_p >> 16) & 0xFF, (_p >> 24) & 0xFF,
-          0xFF, 0xFF, 0xFF, 0xFF,
-          0x54, 0x61, 0x64, 0x62, 0, 0, 0, 0,
+          _p & 0xFF,
+          (_p >> 8) & 0xFF,
+          (_p >> 16) & 0xFF,
+          (_p >> 24) & 0xFF,
+          0xFF,
+          0xFF,
+          0xFF,
+          0xFF,
+          0x54,
+          0x61,
+          0x64,
+          0x62,
+          0,
+          0,
+          0,
+          0,
         ]));
     encryptDict = '<< /Filter /Standard /V 5 /R 6 /Length 256 /P $_p '
         '/O ${_hex(o)} /U ${_hex(u)} /OE ${_hex(oe)} /UE ${_hex(ue)} '
@@ -186,8 +206,8 @@ Uint8List buildEncryptedPdf({
   } else {
     final n = revision == 2 ? 5 : 16;
     final o = _ownerEntry(ownerPassword, userPassword, revision, n);
-    fileKey =
-        _fileKey(userPassword, o, revision, n, encryptMetadata: encryptMetadata);
+    fileKey = _fileKey(userPassword, o, revision, n,
+        encryptMetadata: encryptMetadata);
     final u = _userEntry(fileKey, revision);
     final common = '/Filter /Standard /P $_p /O ${_hex(o)} /U ${_hex(u)}';
     final metadataEntry = encryptMetadata ? '' : ' /EncryptMetadata false';
@@ -207,8 +227,8 @@ Uint8List buildEncryptedPdf({
     if (revision == 4) {
       return _aesPayload(_objectKey(fileKey, number, 0, aes: true), iv, plain);
     }
-    return rc4(_objectKey(fileKey, number, 0, aes: false),
-        Uint8List.fromList(plain));
+    return rc4(
+        _objectKey(fileKey, number, 0, aes: false), Uint8List.fromList(plain));
   }
 
   // object 4 is the content stream, object 6 the /Info dictionary

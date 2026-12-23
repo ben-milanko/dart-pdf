@@ -124,6 +124,10 @@ class AppLocalizationsPl extends AppLocalizations {
   String get appSigKeylessIdentity => 'Tożsamość bez klucza';
 
   @override
+  String get appSigKeylessPublicLogNote =>
+      'Twój adres e-mail zostanie zapisany w podpisanym pliku PDF i w trwałym publicznym dzienniku Sigstore.';
+
+  @override
   String get appSigKeylessSignInExpired =>
       'Twoje logowanie bez klucza wygasło. Zaloguj się ponownie.';
 
@@ -162,9 +166,6 @@ class AppLocalizationsPl extends AppLocalizations {
   String appSigReasonLine(String reason) {
     return 'Powód: $reason';
   }
-
-  @override
-  String get appSigRefreshingSignIn => 'Odświeżanie logowania…';
 
   @override
   String get appSigRemoveLogo => 'Usuń logo';
@@ -341,6 +342,14 @@ class AppLocalizationsPl extends AppLocalizations {
     );
     return '$_temp0';
   }
+
+  @override
+  String get editorOpenNoSpace =>
+      'Na tym urządzeniu jest za mało wolnego miejsca. Zwolnij trochę miejsca i spróbuj ponownie.';
+
+  @override
+  String get editorOpenUnreadable =>
+      'DartPDF nie może odczytać pliku. Jeśli jest zapisany online, sprawdź połączenie, a następnie otwórz go lub udostępnij ponownie.';
 
   @override
   String editorCouldNotOpenDetail(String title, String error) {
@@ -1426,6 +1435,9 @@ class AppLocalizationsPl extends AppLocalizations {
   String get fileTypeFormData => 'Dane formularza (FDF, XFDF, XDP)';
 
   @override
+  String get fileTypeCsv => 'Arkusze CSV';
+
+  @override
   String get fileTypeXdp => 'Pakiety formularzy XDP';
 
   @override
@@ -1451,6 +1463,10 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get paletteTermsAddText => 'dodaj tekst;wpisz tekst;pole tekstowe';
+
+  @override
+  String get paletteTermsMarkupsList =>
+      'komentarze;recenzja;rejestr;tabela;filtr;eksport CSV;arkusz kalkulacyjny;Excel';
 
   @override
   String get paletteTermsSignature => 'podpisz;narysuj podpis;podpis odręczny';

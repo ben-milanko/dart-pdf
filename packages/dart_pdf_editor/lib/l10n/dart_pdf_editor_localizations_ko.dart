@@ -225,7 +225,33 @@ class DartPdfEditorLocalizationsKo extends DartPdfEditorLocalizations {
   String get colorWholeDocument => '문서 전체';
 
   @override
+  String get compareAdded => '추가됨';
+
+  @override
   String get compareAfter => '이후';
+
+  @override
+  String get compareAlignAllPages => '모든 페이지에 사용';
+
+  @override
+  String get compareAlignAutomatic => '자동';
+
+  @override
+  String compareAlignDetail(double scale, double distance) {
+    final intl.NumberFormat scaleNumberFormat =
+        intl.NumberFormat.decimalPatternDigits(
+            locale: localeName, decimalDigits: 1);
+    final String scaleString = scaleNumberFormat.format(scale);
+    final intl.NumberFormat distanceNumberFormat =
+        intl.NumberFormat.decimalPatternDigits(
+            locale: localeName, decimalDigits: 1);
+    final String distanceString = distanceNumberFormat.format(distance);
+
+    return '크기 $scaleString%, ${distanceString}mm 이동';
+  }
+
+  @override
+  String get compareAllHidden => '모든 변경이 숨겨짐';
 
   @override
   String get compareBefore => '이전';
@@ -242,6 +268,12 @@ class DartPdfEditorLocalizationsKo extends DartPdfEditorLocalizations {
   }
 
   @override
+  String get compareChanged => '변경됨';
+
+  @override
+  String get compareChangeList => '변경 목록';
+
+  @override
   String compareChangePosition(int current, int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
@@ -253,7 +285,24 @@ class DartPdfEditorLocalizationsKo extends DartPdfEditorLocalizations {
   }
 
   @override
+  String get compareComparing => '비교 중…';
+
+  @override
   String get compareEmptyLabel => '(비어 있음)';
+
+  @override
+  String compareFailedPage(int page) {
+    return '$page페이지를 비교할 수 없습니다';
+  }
+
+  @override
+  String get compareLineUp => '도면 맞추기';
+
+  @override
+  String get compareMoveLeft => '왼쪽으로 이동';
+
+  @override
+  String get compareMoveRight => '오른쪽으로 이동';
 
   @override
   String get compareNextChange => '다음 변경';
@@ -268,15 +317,56 @@ class DartPdfEditorLocalizationsKo extends DartPdfEditorLocalizations {
   String get compareOverlay => '오버레이';
 
   @override
+  String comparePageAdded(int page) {
+    return '$page페이지 추가됨';
+  }
+
+  @override
   String comparePageHeader(int page) {
     return '$page페이지';
   }
 
   @override
+  String comparePageOnlyBefore(int page) {
+    return '$page페이지는 ‘이전’ 문서에만 있습니다';
+  }
+
+  @override
+  String comparePageRemoved(int page) {
+    return '$page페이지 삭제됨';
+  }
+
+  @override
+  String comparePickNew(int number) {
+    return '점 $number/2: ‘이후’에서 같은 모서리를 탭하세요';
+  }
+
+  @override
+  String comparePickOld(int number) {
+    return '점 $number/2: ‘이전’에서 뚜렷한 모서리를 탭하세요';
+  }
+
+  @override
+  String get comparePickPoints => '두 점 선택';
+
+  @override
+  String get comparePointsDoNotFit =>
+      '이 점들로는 시트가 맞춰지지 않습니다. 두 시트에서 서로 멀리 떨어진 같은 두 곳을 선택하세요.';
+
+  @override
   String get comparePreviousChange => '이전 변경';
 
   @override
+  String get compareRemoved => '삭제됨';
+
+  @override
   String get compareSideBySide => '나란히 보기';
+
+  @override
+  String get compareSwap => '이전과 이후 바꾸기';
+
+  @override
+  String get compareUnchanged => '변경 없음';
 
   @override
   String get copy => '복사';
@@ -1318,6 +1408,87 @@ class DartPdfEditorLocalizationsKo extends DartPdfEditorLocalizations {
 
   @override
   String get sidebarWriteReplyHint => '답글 작성…';
+
+  @override
+  String get markupsTitle => '마크업 목록';
+
+  @override
+  String get markupsSearchHint => '마크업 검색';
+
+  @override
+  String get markupsEmpty => '아직 마크업이 없습니다';
+
+  @override
+  String get markupsNoMatches => '일치하는 마크업 없음';
+
+  @override
+  String markupsCount(int shown, int total) {
+    return '$total개 중 $shown개';
+  }
+
+  @override
+  String get markupsReading => '마크업을 읽는 중…';
+
+  @override
+  String get markupsSubject => '제목';
+
+  @override
+  String get markupsPageLabel => '페이지 레이블';
+
+  @override
+  String get markupsComment => '댓글';
+
+  @override
+  String get markupsStatus => '상태';
+
+  @override
+  String get markupsMeasurement => '측정값';
+
+  @override
+  String get markupsReplies => '답글';
+
+  @override
+  String get markupsLocked => '잠김';
+
+  @override
+  String get markupsCreated => '만든 날짜';
+
+  @override
+  String get markupsModified => '수정한 날짜';
+
+  @override
+  String get markupsValue => '값';
+
+  @override
+  String get markupsUnit => '단위';
+
+  @override
+  String get markupsCurrentPage => '현재 페이지';
+
+  @override
+  String get markupsSort => '정렬';
+
+  @override
+  String get markupsSortAscending => '오름차순';
+
+  @override
+  String get markupsSortDescending => '내림차순';
+
+  @override
+  String get markupsSetStatus => '상태 설정';
+
+  @override
+  String get markupsExport => 'CSV 내보내기';
+
+  @override
+  String markupsExportShown(int count) {
+    return '표시된 마크업($count)';
+  }
+
+  @override
+  String markupsExportAll(int count) {
+    return '모든 마크업($count)';
+  }
 
   @override
   String get sigTitle => '서명';

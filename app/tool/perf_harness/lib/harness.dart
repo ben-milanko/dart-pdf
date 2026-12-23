@@ -59,6 +59,7 @@
 //   passes     scroll: full step passes          (default 1)
 //   fast       scroll: add a fast-fling pass     (default true)
 //   zoom       scroll: zoom-settle cycles/page   (default 0)
+//   zoomDwell  scroll: ms between zoom legs      (default 600)
 //   targetPage open/scroll: page to profile      (default 0 for open)
 //   query      search: text to search for        (default "the")
 //   repeat     search: best-of-N internal runs   (default 3)
@@ -70,6 +71,8 @@
 //   rasterCacheMb exact full-page raster budget, MB (default 32; 0 disables)
 //   previewWindow pages each side eligible for idle preview warming (default 6)
 //   domSurface    present page rasters in a DOM canvas (default false)
+//   workerRaster  paint rasters and tiles on the web worker (default false)
+//   reuseTiles    show cached tiles when a zoom returns to them (default true)
 //   directPicture present bounded retained pictures without toImage (default true)
 //   finalFirst    skip bounded intermediate vector raster (default true)
 //   outlineBatch  batch adjacent embedded-outline text fills (default true)
@@ -116,7 +119,14 @@ import 'package:dart_pdf_editor/src/editing/editing_overlay.dart';
 // (app depends on pdf_document). The edit scenarios' annotation coords, and
 // editlat's content move.
 import 'package:pdf_document/pdf_document.dart'
-    show PdfContentEditing, PdfElementKind, PdfRect;
+    show
+        PdfAnnotationEditing,
+        PdfContentEditing,
+        PdfDocument,
+        PdfEditor,
+        PdfElementKind,
+        PdfPageElements,
+        PdfRect;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:material_ui/material_ui.dart';
@@ -161,6 +171,10 @@ final int _targetPage = _qInt('targetPage', -1);
 /// settle debounce between legs) - the pan/zoom-settle workload. 0 = off.
 final int _zoomCycles = _qInt('zoom', 0);
 
+/// `?zoomDwell=MS`: how long each zoom leg is looked at. The default ends a leg
+/// before a dense page has its tiles; a reader stays longer.
+final int _zoomDwellMs = _qInt('zoomDwell', 600);
+
 /// `?query=` / `?repeat=`: the `search` scenario's needle and best-of-N count.
 final String _searchQuery = _q['query'] ??
     const String.fromEnvironment('PERF_QUERY', defaultValue: 'the');
@@ -177,6 +191,13 @@ final int _editOps =
 /// `none` arms nothing, for the plain-viewer baseline).
 final int _hoverEvents = _qInt(
     'events', const int.fromEnvironment('PERF_EVENTS', defaultValue: 240));
+
+/// `?markups=`: how many mixed markups (rectangles, ink, lines, polygons,
+/// text boxes) an editing scenario adds to each of the first two pages before
+/// the viewer mounts. The `hover` scenario then reports how long they took to
+/// appear.
+final int _markups =
+    _qInt('markups', const int.fromEnvironment('PERF_MARKUPS'));
 final String _hoverToolName = (_q['tool'] ??
         const String.fromEnvironment('PERF_TOOL', defaultValue: 'ink'))
     .toLowerCase();
@@ -406,6 +427,8 @@ void main() {
   _record('[perf] HARNESS localFirstMax='
       '${PdfPageView.webLocalFirstPaintMaxRawContentBytes}');
   PdfPageView.webDomRasterPresentation = _qBool('domSurface', false);
+  PdfPageView.webWorkerRaster = _qBool('workerRaster', false);
+  PdfPageView.reuseTilesAfterZoom = _qBool('reuseTiles', true);
   _record('[perf] HARNESS domSurface='
       '${PdfPageView.webDomRasterPresentation}');
   PdfPageView.directPicturePresentation = _qBool(
@@ -531,6 +554,9 @@ class _PerfHarnessAppState extends State<_PerfHarnessApp> {
   int _sourceSparseBytes = 0;
   bool _showingSparseSource = false;
 
+  /// The view under test in the `compare` scenario.
+  Widget? _comparison;
+
   /// The scenarios that touch the editor mount the editing stack.
   bool get _isEdit =>
       _scenario == 'edit' ||
@@ -594,9 +620,16 @@ class _PerfHarnessAppState extends State<_PerfHarnessApp> {
         await _startRanged(coldOpen);
         return;
       }
-      final bytes = await _loadPdf(_pdfUrl);
+      var bytes = await _loadPdf(_pdfUrl);
+      if (_isEdit && _markups > 0) bytes = _withMarkups(bytes, _markups);
       _metric('openBytesMs', coldOpen.elapsedMicroseconds / 1000.0);
       _record('[perf] HARNESS loaded bytes=${bytes.length}');
+      if (_scenario == 'compare') {
+        _fullyLoaded = true;
+        _fullyLoadedAt = _browserEpochNow();
+        unawaited(_driveCompare(bytes));
+        return;
+      }
       if (_isEdit) {
         // The edit scenarios mount the editing stack: PdfViewer(editing:) owns
         // the revision buffer and re-renders as annotations land. The harness
@@ -707,6 +740,34 @@ class _PerfHarnessAppState extends State<_PerfHarnessApp> {
     }
   }
 
+  static Uint8List _withMarkups(Uint8List source, int count) {
+    final document = PdfDocument.open(source);
+    final editor = PdfEditor(document);
+    for (var page = 0; page < math.min(2, document.pageCount); page++) {
+      final box = document.page(page).cropBox;
+      for (var i = 0; i < count; i++) {
+        final x = box.left + 20 + (i * 137) % (box.width - 80);
+        final y = box.bottom + 20 + (i * 89) % (box.height - 60);
+        switch (i % 5) {
+          case 0:
+            editor.addSquare(page, PdfRect(x, y, x + 30, y + 20));
+          case 1:
+            editor.addInk(page, [
+              [for (var k = 0; k < 40; k++) (x + k * 0.8, y + k * 7 % 11)],
+            ]);
+          case 2:
+            editor.addLine(page, (x, y), (x + 40, y + 15));
+          case 3:
+            editor
+                .addPolygon(page, [(x, y), (x + 20, y + 18), (x + 30, y + 4)]);
+          default:
+            editor.addFreeText(page, PdfRect(x, y, x + 60, y + 14), 'Check $i');
+        }
+      }
+    }
+    return editor.save();
+  }
+
   /// Wait for the page tree to resolve so pageCount is real.
   Future<int> _awaitPageCount(Stopwatch coldOpen) async {
     final deadline = DateTime.now().add(const Duration(seconds: 30));
@@ -761,6 +822,8 @@ class _PerfHarnessAppState extends State<_PerfHarnessApp> {
           CanvasPdfDevice.debugGlyphLayoutCacheLength);
       _metric('pieceLayoutCacheEntries',
           CanvasPdfDevice.debugPieceLayoutCacheLength);
+      _metric('textPainterBuilds', CanvasPdfDevice.debugTextPainterBuilds);
+      _metric('textLayoutMisses', CanvasPdfDevice.debugTextShapeMiss);
       _record('[perf] HARNESS DONE scenario=$_scenario '
           'frames=${_frames.length} lines=${_lines.length}');
       _setGlobal('__perfDone', true.toJS);
@@ -973,10 +1036,10 @@ class _PerfHarnessAppState extends State<_PerfHarnessApp> {
           // Outwait the viewer's 200ms settle debounce plus refine headroom,
           // so the sharp re-raster (the settle cost being measured) lands
           // inside this window's frame timings.
-          await Future<void>.delayed(const Duration(milliseconds: 600));
+          await Future<void>.delayed(Duration(milliseconds: _zoomDwellMs));
           _record('[perf] HARNESS ZOOM page=$i cycle=$z out');
           _viewer.setZoom(1);
-          await Future<void>.delayed(const Duration(milliseconds: 600));
+          await Future<void>.delayed(Duration(milliseconds: _zoomDwellMs));
         }
       }
     }
@@ -1385,6 +1448,7 @@ class _PerfHarnessAppState extends State<_PerfHarnessApp> {
     final mode = _q['mode'] ?? 'mixed';
     await _awaitRaster(page, Stopwatch()..start(), 30000);
     await Future<void>.delayed(Duration(milliseconds: gap));
+    if (mode == 'grab') return _driveGrab(page, ops, gap);
     final sync = <String, List<double>>{'content': [], 'annot': []};
     final ready = <String, List<double>>{'content': [], 'annot': []};
     for (var i = 0; i < ops; i++) {
@@ -1463,6 +1527,143 @@ class _PerfHarnessAppState extends State<_PerfHarnessApp> {
     await Future<void>.delayed(const Duration(milliseconds: 500));
   }
 
+  // ----- compare: two versions of one drawing set in PdfComparisonView -----
+  //
+  // The second version is this file with one page element moved on each of the
+  // first pages. `mode=overlay` waits for the visible page's difference
+  // picture; the default side-by-side mode waits for the change list.
+  Future<void> _driveCompare(Uint8List bytes) async {
+    final editor = PdfEditor(PdfDocument.open(bytes));
+    for (var page = 0; page < math.min(2, editor.document.pageCount); page++) {
+      final elements = PdfPageElements.of(editor.document, page);
+      final text = elements.elements.firstWhere(
+          (e) => e.kind == PdfElementKind.text,
+          orElse: () => elements.elements.first);
+      editor.moveElements(elements, [text.id], dx: 24, dy: 0);
+    }
+    // moving a label leaves the text the same, so take one out as well
+    final last = PdfPageElements.of(editor.document, 0);
+    editor.deleteElements(last, [
+      last.elements
+          .lastWhere((e) => e.kind == PdfElementKind.text,
+              orElse: () => last.elements.last)
+          .id
+    ]);
+    final after = editor.save();
+    // let the preparation above leave the measurement
+    await Future<void>.delayed(const Duration(milliseconds: 500));
+    final overlay = _q['mode'] == 'overlay';
+    var worst = 0.0, blocked = 0.0;
+    var running = true;
+    final gapClock = Stopwatch()..start();
+    void tick() {
+      final ms = gapClock.elapsedMicroseconds / 1000.0;
+      gapClock.reset();
+      worst = math.max(worst, ms);
+      if (ms > 50) blocked += ms;
+      if (running) Timer(const Duration(milliseconds: 1), tick);
+    }
+
+    final clock = Stopwatch()..start();
+    setState(() => _comparison = PdfComparisonView(
+          before: bytes,
+          after: after,
+          initialMode: overlay
+              ? PdfComparisonMode.overlay
+              : PdfComparisonMode.sideBySide,
+        ));
+    tick();
+    bool found(bool Function(Widget) test) {
+      var hit = false;
+      void visit(Element e) {
+        if (hit) return;
+        if (test(e.widget)) {
+          hit = true;
+          return;
+        }
+        e.visitChildren(visit);
+      }
+
+      context.visitChildElements(visit);
+      return hit;
+    }
+
+    final deadline = DateTime.now().add(const Duration(seconds: 90));
+    double? listMs, overlayMs;
+    while (DateTime.now().isBefore(deadline) &&
+        (listMs == null || (overlay && overlayMs == null))) {
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+      if (listMs == null &&
+          found((w) => w.key == const ValueKey('pdf-diff-list'))) {
+        listMs = clock.elapsedMicroseconds / 1000.0;
+      }
+      if (overlay &&
+          overlayMs == null &&
+          found((w) =>
+              w is RawImage &&
+              w.image != null &&
+              w.fit == BoxFit.fill &&
+              w.filterQuality == FilterQuality.low)) {
+        overlayMs = clock.elapsedMicroseconds / 1000.0;
+      }
+    }
+    await Future<void>.delayed(Duration(milliseconds: _qInt('gap', 6000)));
+    running = false;
+    _metric('compareListMs', listMs ?? -1);
+    if (overlay) _metric('compareOverlayMs', overlayMs ?? -1);
+    _metric('compareLongestStopMs', worst);
+    _metric('compareBlockedMs', blocked);
+    _setGlobal('__perfDone', true.toJS);
+  }
+
+  /// `mode=grab`: select [ops] different page elements with the content tool,
+  /// which prepares the pictures a drag floats. Nothing is moved. What the
+  /// reader feels is how long the page stops responding after the click.
+  Future<void> _driveGrab(int page, int ops, int gap) async {
+    final editing = _editing!..tool = PdfEditTool.content;
+    await SchedulerBinding.instance.endOfFrame;
+    final longest = <double>[];
+    final blocked = <double>[];
+    for (var i = 0; i < ops; i++) {
+      var worst = 0.0, total = 0.0;
+      var running = true;
+      final gapClock = Stopwatch()..start();
+      void tick() {
+        final ms = gapClock.elapsedMicroseconds / 1000.0;
+        gapClock.reset();
+        worst = math.max(worst, ms);
+        if (ms > 50) total += ms;
+        if (running) Timer(const Duration(milliseconds: 1), tick);
+      }
+
+      tick();
+      final all = editing.elementsOn(page).elements;
+      final at = all
+          .skip((all.length * (i + 1)) ~/ (ops + 1))
+          .firstWhere((e) => e.bounds != null)
+          .bounds!;
+      final hit = editing.selectElementAt(
+          page, (at.left + at.right) / 2, (at.bottom + at.top) / 2);
+      await Future<void>.delayed(Duration(milliseconds: gap));
+      running = false;
+      longest.add(worst);
+      blocked.add(total);
+      _record('[perf] HARNESS GRAB i=$i hit=$hit elements=${all.length} '
+          'longest=${worst.toStringAsFixed(1)} '
+          'blocked=${total.toStringAsFixed(1)}');
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+    }
+    // The first click also indexes the page; the rest only prepare the drag.
+    _metric('grabFirstLongestMs', longest.first);
+    _metric('grabFirstBlockedMs', blocked.first);
+    final rest = longest.skip(1).toList()..sort();
+    final restBlocked = blocked.skip(1).toList()..sort();
+    if (rest.isNotEmpty) {
+      _metric('grabLongestMsMedian', rest[rest.length ~/ 2]);
+      _metric('grabBlockedMsMedian', restBlocked[restBlocked.length ~/ 2]);
+    }
+  }
+
   /// Bytes `performance.measureUserAgentSpecificMemory()` attributes to
   /// dedicated workers and to the window (cross-origin isolated pages only),
   /// or null when unavailable or slow to answer.
@@ -1509,6 +1710,15 @@ class _PerfHarnessAppState extends State<_PerfHarnessApp> {
     final editing = _editing!;
     // Let the first page paint before the pointer starts moving over it.
     await Future<void>.delayed(const Duration(milliseconds: 1200));
+    if (_markups > 0) {
+      final deadline = DateTime.now().add(const Duration(seconds: 90));
+      while (_viewer.isAnnotationAppearanceBusy &&
+          DateTime.now().isBefore(deadline)) {
+        await Future<void>.delayed(const Duration(milliseconds: 16));
+      }
+      _metric('markupsReadyMs', coldOpen.elapsedMicroseconds / 1000.0);
+      _metric('markupsReadyFrames', _frames.length);
+    }
     // A typo'd ?tool= must not quietly arm nothing and then report numbers for
     // a workload that never happened - only the explicit 'none' disarms.
     editing.tool = switch (_hoverToolName) {
@@ -1567,7 +1777,12 @@ class _PerfHarnessAppState extends State<_PerfHarnessApp> {
     _metric('hoverFrames', builds.length);
     _metric('hoverBuildMsTotal', total);
     _metric('hoverBuildMsPerEvent', total / events);
+    final rasters = <double>[
+      for (final f in _frames.skip(framesBefore))
+        f.rasterDuration.inMicroseconds / 1000.0,
+    ]..sort();
     if (builds.isNotEmpty) {
+      _metric('hoverRasterMsP50', rasters[rasters.length ~/ 2]);
       _metric('hoverBuildMsP50', builds[builds.length ~/ 2]);
       _metric('hoverBuildMsP95', builds[((builds.length - 1) * 0.95).round()]);
       _metric('hoverBuildMsMax', builds.last);
@@ -1797,6 +2012,8 @@ class _PerfHarnessAppState extends State<_PerfHarnessApp> {
     final Widget body;
     if (_error != null) {
       body = Center(child: Text('harness error: $_error'));
+    } else if (_scenario == 'compare') {
+      body = _comparison ?? const Center(child: Text('loading…'));
     } else if (_scenario == 'toolbar') {
       body = _editing == null
           ? const Center(child: Text('loading…'))

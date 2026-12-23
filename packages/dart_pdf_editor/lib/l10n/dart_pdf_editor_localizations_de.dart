@@ -225,7 +225,33 @@ class DartPdfEditorLocalizationsDe extends DartPdfEditorLocalizations {
   String get colorWholeDocument => 'Gesamtes Dokument';
 
   @override
+  String get compareAdded => 'Hinzugefügt';
+
+  @override
   String get compareAfter => 'Nachher';
+
+  @override
+  String get compareAlignAllPages => 'Auf allen Seiten verwenden';
+
+  @override
+  String get compareAlignAutomatic => 'Automatisch';
+
+  @override
+  String compareAlignDetail(double scale, double distance) {
+    final intl.NumberFormat scaleNumberFormat =
+        intl.NumberFormat.decimalPatternDigits(
+            locale: localeName, decimalDigits: 1);
+    final String scaleString = scaleNumberFormat.format(scale);
+    final intl.NumberFormat distanceNumberFormat =
+        intl.NumberFormat.decimalPatternDigits(
+            locale: localeName, decimalDigits: 1);
+    final String distanceString = distanceNumberFormat.format(distance);
+
+    return 'Größe $scaleString %, um $distanceString mm verschoben';
+  }
+
+  @override
+  String get compareAllHidden => 'Alle Änderungen ausgeblendet';
 
   @override
   String get compareBefore => 'Vorher';
@@ -242,6 +268,12 @@ class DartPdfEditorLocalizationsDe extends DartPdfEditorLocalizations {
   }
 
   @override
+  String get compareChanged => 'Geändert';
+
+  @override
+  String get compareChangeList => 'Liste der Änderungen';
+
+  @override
   String compareChangePosition(int current, int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
@@ -253,7 +285,24 @@ class DartPdfEditorLocalizationsDe extends DartPdfEditorLocalizations {
   }
 
   @override
+  String get compareComparing => 'Wird verglichen…';
+
+  @override
   String get compareEmptyLabel => '(leer)';
+
+  @override
+  String compareFailedPage(int page) {
+    return 'Seite $page konnte nicht verglichen werden';
+  }
+
+  @override
+  String get compareLineUp => 'Blätter ausrichten';
+
+  @override
+  String get compareMoveLeft => 'Nach links';
+
+  @override
+  String get compareMoveRight => 'Nach rechts';
 
   @override
   String get compareNextChange => 'Nächste Änderung';
@@ -269,15 +318,56 @@ class DartPdfEditorLocalizationsDe extends DartPdfEditorLocalizations {
   String get compareOverlay => 'Überlagerung';
 
   @override
+  String comparePageAdded(int page) {
+    return 'Seite $page hinzugefügt';
+  }
+
+  @override
   String comparePageHeader(int page) {
     return 'Seite $page';
   }
 
   @override
+  String comparePageOnlyBefore(int page) {
+    return 'Seite $page gibt es nur im Dokument „Vorher“';
+  }
+
+  @override
+  String comparePageRemoved(int page) {
+    return 'Seite $page entfernt';
+  }
+
+  @override
+  String comparePickNew(int number) {
+    return 'Punkt $number von 2: Tippen Sie auf dieselbe Ecke in „Nachher“';
+  }
+
+  @override
+  String comparePickOld(int number) {
+    return 'Punkt $number von 2: Tippen Sie auf eine klare Ecke in „Vorher“';
+  }
+
+  @override
+  String get comparePickPoints => 'Zwei Punkte wählen';
+
+  @override
+  String get comparePointsDoNotFit =>
+      'Mit diesen Punkten lassen sich die Blätter nicht ausrichten. Wählen Sie auf beiden Blättern dieselben zwei weit voneinander entfernten Stellen.';
+
+  @override
   String get comparePreviousChange => 'Vorherige Änderung';
 
   @override
+  String get compareRemoved => 'Entfernt';
+
+  @override
   String get compareSideBySide => 'Nebeneinander';
+
+  @override
+  String get compareSwap => 'Vorher und Nachher tauschen';
+
+  @override
+  String get compareUnchanged => 'Unverändert';
 
   @override
   String get copy => 'Kopieren';
@@ -1326,6 +1416,87 @@ class DartPdfEditorLocalizationsDe extends DartPdfEditorLocalizations {
 
   @override
   String get sidebarWriteReplyHint => 'Antwort schreiben…';
+
+  @override
+  String get markupsTitle => 'Markierungsliste';
+
+  @override
+  String get markupsSearchHint => 'Markierungen suchen';
+
+  @override
+  String get markupsEmpty => 'Noch keine Markierungen';
+
+  @override
+  String get markupsNoMatches => 'Keine passenden Markierungen';
+
+  @override
+  String markupsCount(int shown, int total) {
+    return '$shown von $total';
+  }
+
+  @override
+  String get markupsReading => 'Markierungen werden gelesen…';
+
+  @override
+  String get markupsSubject => 'Betreff';
+
+  @override
+  String get markupsPageLabel => 'Seitenbezeichnung';
+
+  @override
+  String get markupsComment => 'Kommentar';
+
+  @override
+  String get markupsStatus => 'Status';
+
+  @override
+  String get markupsMeasurement => 'Messung';
+
+  @override
+  String get markupsReplies => 'Antworten';
+
+  @override
+  String get markupsLocked => 'Gesperrt';
+
+  @override
+  String get markupsCreated => 'Erstellt';
+
+  @override
+  String get markupsModified => 'Geändert';
+
+  @override
+  String get markupsValue => 'Wert';
+
+  @override
+  String get markupsUnit => 'Einheit';
+
+  @override
+  String get markupsCurrentPage => 'Aktuelle Seite';
+
+  @override
+  String get markupsSort => 'Sortieren';
+
+  @override
+  String get markupsSortAscending => 'Aufsteigend';
+
+  @override
+  String get markupsSortDescending => 'Absteigend';
+
+  @override
+  String get markupsSetStatus => 'Status festlegen';
+
+  @override
+  String get markupsExport => 'CSV exportieren';
+
+  @override
+  String markupsExportShown(int count) {
+    return 'Angezeigte Markierungen ($count)';
+  }
+
+  @override
+  String markupsExportAll(int count) {
+    return 'Alle Markierungen ($count)';
+  }
 
   @override
   String get sigTitle => 'Unterschrift';

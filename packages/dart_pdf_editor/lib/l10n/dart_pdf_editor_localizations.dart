@@ -532,11 +532,41 @@ abstract class DartPdfEditorLocalizations {
   /// **'Whole document'**
   String get colorWholeDocument;
 
+  /// Legend and list label for work that is only in the newer document of a comparison.
+  ///
+  /// In en, this message translates to:
+  /// **'Added'**
+  String get compareAdded;
+
   /// Label over the pane showing the revised document in the comparison view.
   ///
   /// In en, this message translates to:
   /// **'After'**
   String get compareAfter;
+
+  /// Toggle in the comparison line-up bar: applies the chosen position to every page.
+  ///
+  /// In en, this message translates to:
+  /// **'Use on all pages'**
+  String get compareAlignAllPages;
+
+  /// Button in the comparison line-up bar: works out from the drawings how the two sheets line up.
+  ///
+  /// In en, this message translates to:
+  /// **'Automatic'**
+  String get compareAlignAutomatic;
+
+  /// Status in the comparison line-up bar: the size the old sheet is drawn at, in percent, and how far it is moved, in millimetres.
+  ///
+  /// In en, this message translates to:
+  /// **'Size {scale}%, moved {distance} mm'**
+  String compareAlignDetail(double scale, double distance);
+
+  /// Shown in the comparison view in place of the number of changes when the legend hides every kind there is.
+  ///
+  /// In en, this message translates to:
+  /// **'All changes hidden'**
+  String get compareAllHidden;
 
   /// Label over the pane showing the original document in the comparison view.
   ///
@@ -550,17 +580,59 @@ abstract class DartPdfEditorLocalizations {
   /// **'{count, plural, =1{1 change} other{{count} changes}}'**
   String compareChangeCount(int count);
 
+  /// Legend and list label for work that differs between the two documents of a comparison.
+  ///
+  /// In en, this message translates to:
+  /// **'Changed'**
+  String get compareChanged;
+
+  /// Tooltip on the button that shows or hides the list of changes in the comparison view.
+  ///
+  /// In en, this message translates to:
+  /// **'List of changes'**
+  String get compareChangeList;
+
   /// Comparison toolbar counter showing the current change position out of the total.
   ///
   /// In en, this message translates to:
   /// **'{current} / {count, plural, =1{1 change} other{{count} changes}}'**
   String compareChangePosition(int current, int count);
 
+  /// Shown in the comparison view while pages are still being compared.
+  ///
+  /// In en, this message translates to:
+  /// **'Comparing…'**
+  String get compareComparing;
+
   /// Placeholder label for a change entry whose text is empty in the diff navigator.
   ///
   /// In en, this message translates to:
   /// **'(empty)'**
   String get compareEmptyLabel;
+
+  /// Shown in the comparison list for a page that could not be compared.
+  ///
+  /// In en, this message translates to:
+  /// **'Page {page} could not be compared'**
+  String compareFailedPage(int page);
+
+  /// Button that opens the controls for laying the old sheet exactly over the new one.
+  ///
+  /// In en, this message translates to:
+  /// **'Line up sheets'**
+  String get compareLineUp;
+
+  /// Tooltip on the button that moves the old sheet a little to the left.
+  ///
+  /// In en, this message translates to:
+  /// **'Move left'**
+  String get compareMoveLeft;
+
+  /// Tooltip on the button that moves the old sheet a little to the right.
+  ///
+  /// In en, this message translates to:
+  /// **'Move right'**
+  String get compareMoveRight;
 
   /// Tooltip on the button that steps to the next change in the comparison view.
   ///
@@ -586,11 +658,53 @@ abstract class DartPdfEditorLocalizations {
   /// **'Overlay'**
   String get compareOverlay;
 
+  /// Comparison list entry for a page that is only in the newer document.
+  ///
+  /// In en, this message translates to:
+  /// **'Page {page} added'**
+  String comparePageAdded(int page);
+
   /// Page group header in the diff navigator list (1-based page number).
   ///
   /// In en, this message translates to:
   /// **'Page {page}'**
   String comparePageHeader(int page);
+
+  /// Notice in the overlay comparison when the current change is a page the newer document does not have. "Before" is the label of the older document.
+  ///
+  /// In en, this message translates to:
+  /// **'Page {page} is only in the Before document'**
+  String comparePageOnlyBefore(int page);
+
+  /// Comparison list entry for a page that is only in the older document.
+  ///
+  /// In en, this message translates to:
+  /// **'Page {page} removed'**
+  String comparePageRemoved(int page);
+
+  /// Prompt while lining sheets up: pick, in the pane labelled After, the point just picked in the Before pane. {number} is 1 or 2.
+  ///
+  /// In en, this message translates to:
+  /// **'Point {number} of 2: tap the same corner in After'**
+  String comparePickNew(int number);
+
+  /// Prompt while lining sheets up: pick a clear corner in the pane labelled Before. {number} is 1 or 2.
+  ///
+  /// In en, this message translates to:
+  /// **'Point {number} of 2: tap a clear corner in Before'**
+  String comparePickOld(int number);
+
+  /// Button in the comparison line-up bar: line the sheets up by picking the same two points on both.
+  ///
+  /// In en, this message translates to:
+  /// **'Pick two points'**
+  String get comparePickPoints;
+
+  /// Shown when the two points picked for lining sheets up are too close together, or cannot belong to the same two places on both sheets.
+  ///
+  /// In en, this message translates to:
+  /// **'Those points do not line the sheets up. Pick the same two places on both sheets, far apart.'**
+  String get comparePointsDoNotFit;
 
   /// Tooltip on the button that steps to the previous change in the comparison view.
   ///
@@ -598,11 +712,29 @@ abstract class DartPdfEditorLocalizations {
   /// **'Previous change'**
   String get comparePreviousChange;
 
+  /// Legend and list label for work that is only in the older document of a comparison.
+  ///
+  /// In en, this message translates to:
+  /// **'Removed'**
+  String get compareRemoved;
+
   /// Segmented button label for the side-by-side comparison mode.
   ///
   /// In en, this message translates to:
   /// **'Side by side'**
   String get compareSideBySide;
+
+  /// Button that swaps which of the two compared documents is the older one.
+  ///
+  /// In en, this message translates to:
+  /// **'Swap before and after'**
+  String get compareSwap;
+
+  /// Legend label for work that is the same in both compared documents.
+  ///
+  /// In en, this message translates to:
+  /// **'Unchanged'**
+  String get compareUnchanged;
 
   /// Generic button/menu label to copy the current item.
   ///
@@ -2469,6 +2601,156 @@ abstract class DartPdfEditorLocalizations {
   /// In en, this message translates to:
   /// **'Write a reply…'**
   String get sidebarWriteReplyHint;
+
+  /// Name of the markups list: a sortable, filterable table of every markup in the document, docked under the page. Must read differently from shellPanelAnnotations, the sidebar beside it.
+  ///
+  /// In en, this message translates to:
+  /// **'Markups list'**
+  String get markupsTitle;
+
+  /// Hint in the markups list search field.
+  ///
+  /// In en, this message translates to:
+  /// **'Search markups'**
+  String get markupsSearchHint;
+
+  /// Markups list: shown when the document has no markups.
+  ///
+  /// In en, this message translates to:
+  /// **'No markups yet'**
+  String get markupsEmpty;
+
+  /// Markups list: shown when the search and filters leave nothing.
+  ///
+  /// In en, this message translates to:
+  /// **'No markups match'**
+  String get markupsNoMatches;
+
+  /// Markups list: how many markups the search and filters leave, of all in the document, e.g. "12 of 48".
+  ///
+  /// In en, this message translates to:
+  /// **'{shown} of {total}'**
+  String markupsCount(int shown, int total);
+
+  /// Markups list: shown while a large document is being read.
+  ///
+  /// In en, this message translates to:
+  /// **'Reading markups…'**
+  String get markupsReading;
+
+  /// Markups list column: the markup's subject, a short heading.
+  ///
+  /// In en, this message translates to:
+  /// **'Subject'**
+  String get markupsSubject;
+
+  /// Markups list column: the page's own label, such as a drawing number, beside its page number.
+  ///
+  /// In en, this message translates to:
+  /// **'Page label'**
+  String get markupsPageLabel;
+
+  /// Markups list column: the markup's text.
+  ///
+  /// In en, this message translates to:
+  /// **'Comment'**
+  String get markupsComment;
+
+  /// Markups list column and filter: the review status (Accepted, Rejected...).
+  ///
+  /// In en, this message translates to:
+  /// **'Status'**
+  String get markupsStatus;
+
+  /// Markups list column: the measured length, area or count.
+  ///
+  /// In en, this message translates to:
+  /// **'Measurement'**
+  String get markupsMeasurement;
+
+  /// Markups list column: how many replies the markup has.
+  ///
+  /// In en, this message translates to:
+  /// **'Replies'**
+  String get markupsReplies;
+
+  /// Markups list column: whether the markup is locked.
+  ///
+  /// In en, this message translates to:
+  /// **'Locked'**
+  String get markupsLocked;
+
+  /// Markups list column: when the markup was created.
+  ///
+  /// In en, this message translates to:
+  /// **'Created'**
+  String get markupsCreated;
+
+  /// Markups list column: when the markup was last changed.
+  ///
+  /// In en, this message translates to:
+  /// **'Modified'**
+  String get markupsModified;
+
+  /// CSV heading: the measurement's number on its own.
+  ///
+  /// In en, this message translates to:
+  /// **'Value'**
+  String get markupsValue;
+
+  /// CSV heading: the measurement's unit on its own.
+  ///
+  /// In en, this message translates to:
+  /// **'Unit'**
+  String get markupsUnit;
+
+  /// Markups list page filter: only the page being viewed.
+  ///
+  /// In en, this message translates to:
+  /// **'Current page'**
+  String get markupsCurrentPage;
+
+  /// Markups list: button that opens the sort menu on small screens.
+  ///
+  /// In en, this message translates to:
+  /// **'Sort'**
+  String get markupsSort;
+
+  /// Markups list sort order: smallest, earliest or A first. Also read by screen readers on a column heading.
+  ///
+  /// In en, this message translates to:
+  /// **'Ascending'**
+  String get markupsSortAscending;
+
+  /// Markups list sort order: largest, latest or Z first. Also read by screen readers on a column heading.
+  ///
+  /// In en, this message translates to:
+  /// **'Descending'**
+  String get markupsSortDescending;
+
+  /// Markups list: tooltip on a status, which opens a menu to change it.
+  ///
+  /// In en, this message translates to:
+  /// **'Set status'**
+  String get markupsSetStatus;
+
+  /// Markups list: button that saves the list as a CSV file for a spreadsheet.
+  ///
+  /// In en, this message translates to:
+  /// **'Export CSV'**
+  String get markupsExport;
+
+  /// Markups list export menu: save only the rows the search and filters show.
+  ///
+  /// In en, this message translates to:
+  /// **'Shown markups ({count})'**
+  String markupsExportShown(int count);
+
+  /// Markups list export menu: save every markup in the document.
+  ///
+  /// In en, this message translates to:
+  /// **'All markups ({count})'**
+  String markupsExportAll(int count);
 
   /// Title of the hand-drawn signature pad dialog.
   ///

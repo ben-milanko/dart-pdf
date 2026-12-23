@@ -1,1 +1,1 @@
-ocr,markup,notities,stempel,formulier,samenvoegen,lezen,wachtwoord,vergelijk,scan,pagina,inkt,export
+ocr,editor,handtekening,onderteken,zwart maken,markup,notities,stempel,formulier,samenvoegen,scan

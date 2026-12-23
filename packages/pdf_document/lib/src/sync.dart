@@ -282,17 +282,14 @@ class PdfSyncSession {
     final before = PdfDocument.open(beforeBytes, password: _password);
     _bytes = saved;
     _document = PdfDocument.open(saved, password: _password);
-    final diffPages =
-        (pages == null || pages.isEmpty) ? null : pages;
-    final changes =
-        pdfDiffAnnotations(before, _document, pages: diffPages);
+    final diffPages = (pages == null || pages.isEmpty) ? null : pages;
+    final changes = pdfDiffAnnotations(before, _document, pages: diffPages);
     for (final change in changes) {
       final clock = ++_clock;
       final name = change.name;
       // a local edit is, by construction, the newest write for its /NM
       if (name != null) _lastWrite[name] = (clock, id);
-      transport.send(
-          PdfSyncMessage(change: change, origin: id, clock: clock));
+      transport.send(PdfSyncMessage(change: change, origin: id, clock: clock));
     }
     if (changes.isNotEmpty) _changes.add(changes);
     return changes;
@@ -368,8 +365,7 @@ class PdfSyncSession {
       case PdfAnnotationChangeKind.modified:
         final snapshot = change.snapshot;
         if (snapshot == null || snapshot.name == null) return false;
-        if (change.pageIndex < 0 ||
-            change.pageIndex >= _document.pageCount) {
+        if (change.pageIndex < 0 || change.pageIndex >= _document.pageCount) {
           return false;
         }
         editor.upsertAnnotation(change.pageIndex, snapshot);

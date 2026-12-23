@@ -69,7 +69,7 @@ class PdfTakeoffPanel extends StatelessWidget {
                   final g = groups[i];
                   return ListTile(
                     dense: true,
-                    leading: Icon(_iconFor(g.kind), size: 20),
+                    leading: Icon(pdfMeasurementKindIcon(g.kind), size: 20),
                     title: Text(g.label),
                     subtitle: Text(pdfMeasurementKindLabel(context, g.kind)),
                     trailing: Column(
@@ -113,18 +113,6 @@ class PdfTakeoffPanel extends StatelessWidget {
       },
     );
   }
-
-  static IconData _iconFor(PdfMeasurementKind kind) => switch (kind) {
-        PdfMeasurementKind.count => Icons.tag,
-        PdfMeasurementKind.distance => Icons.straighten,
-        PdfMeasurementKind.perimeter => Icons.timeline,
-        PdfMeasurementKind.area => Icons.crop_square,
-        PdfMeasurementKind.areaCutout => Icons.crop_din,
-        PdfMeasurementKind.volume => Icons.view_in_ar,
-        PdfMeasurementKind.angle => Icons.architecture,
-        PdfMeasurementKind.arc => Icons.gesture,
-        PdfMeasurementKind.slope => Icons.trending_up,
-      };
 }
 
 class _Chip extends StatelessWidget {

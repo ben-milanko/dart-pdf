@@ -1146,6 +1146,11 @@ class CosDocument {
   /// owning object's key before the filters run. See [decodeStream] for
   /// [stopBeforeFilter].
   Uint8List decodeStreamData(CosStream stream, {String? stopBeforeFilter}) {
+    final lent = _lentStreams;
+    if (lent != null && stopBeforeFilter == null) {
+      final decoded = lent[stream];
+      if (decoded != null) return decoded;
+    }
     final key = _DecodedKey(stream, stopBeforeFilter);
     final hit = _decodedCache.remove(key);
     if (hit != null) {
@@ -1155,6 +1160,28 @@ class CosDocument {
     final decoded = _decodeStreamUncached(stream, stopBeforeFilter);
     _cacheDecoded(key, decoded);
     return decoded;
+  }
+
+  Map<CosStream, Uint8List>? _lentStreams;
+
+  /// Runs [body] with [decoded] standing in for [decodeStreamData] of its
+  /// streams, and forgets them when it returns.
+  ///
+  /// For a host that inflated an image's planes natively and wants an ordinary
+  /// decoder to read them. Unlike [seedDecodedStreamData] nothing enters the
+  /// cache: planes far larger than its budget would evict each other before
+  /// they were read, and the everyday streams with them. [decoded] must be
+  /// keyed by identity and hold exactly the bytes [decodeStreamData] would
+  /// return.
+  T withDecodedStreams<T>(
+      Map<CosStream, Uint8List> decoded, T Function() body) {
+    final outer = _lentStreams;
+    _lentStreams = decoded;
+    try {
+      return body();
+    } finally {
+      _lentStreams = outer;
+    }
   }
 
   /// Seeds the decoded-stream cache with bytes produced by an equivalent

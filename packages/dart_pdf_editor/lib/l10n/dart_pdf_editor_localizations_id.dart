@@ -226,7 +226,33 @@ class DartPdfEditorLocalizationsId extends DartPdfEditorLocalizations {
   String get colorWholeDocument => 'Seluruh dokumen';
 
   @override
+  String get compareAdded => 'Ditambahkan';
+
+  @override
   String get compareAfter => 'Sesudah';
+
+  @override
+  String get compareAlignAllPages => 'Gunakan di semua halaman';
+
+  @override
+  String get compareAlignAutomatic => 'Otomatis';
+
+  @override
+  String compareAlignDetail(double scale, double distance) {
+    final intl.NumberFormat scaleNumberFormat =
+        intl.NumberFormat.decimalPatternDigits(
+            locale: localeName, decimalDigits: 1);
+    final String scaleString = scaleNumberFormat.format(scale);
+    final intl.NumberFormat distanceNumberFormat =
+        intl.NumberFormat.decimalPatternDigits(
+            locale: localeName, decimalDigits: 1);
+    final String distanceString = distanceNumberFormat.format(distance);
+
+    return 'Ukuran $scaleString%, digeser $distanceString mm';
+  }
+
+  @override
+  String get compareAllHidden => 'Semua perubahan disembunyikan';
 
   @override
   String get compareBefore => 'Sebelum';
@@ -243,6 +269,12 @@ class DartPdfEditorLocalizationsId extends DartPdfEditorLocalizations {
   }
 
   @override
+  String get compareChanged => 'Diubah';
+
+  @override
+  String get compareChangeList => 'Daftar perubahan';
+
+  @override
   String compareChangePosition(int current, int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
@@ -254,7 +286,24 @@ class DartPdfEditorLocalizationsId extends DartPdfEditorLocalizations {
   }
 
   @override
+  String get compareComparing => 'Membandingkan…';
+
+  @override
   String get compareEmptyLabel => '(kosong)';
+
+  @override
+  String compareFailedPage(int page) {
+    return 'Halaman $page tidak dapat dibandingkan';
+  }
+
+  @override
+  String get compareLineUp => 'Sejajarkan lembar';
+
+  @override
+  String get compareMoveLeft => 'Geser ke kiri';
+
+  @override
+  String get compareMoveRight => 'Geser ke kanan';
 
   @override
   String get compareNextChange => 'Perubahan berikutnya';
@@ -269,15 +318,56 @@ class DartPdfEditorLocalizationsId extends DartPdfEditorLocalizations {
   String get compareOverlay => 'Hamparan';
 
   @override
+  String comparePageAdded(int page) {
+    return 'Halaman $page ditambahkan';
+  }
+
+  @override
   String comparePageHeader(int page) {
     return 'Halaman $page';
   }
 
   @override
+  String comparePageOnlyBefore(int page) {
+    return 'Halaman $page hanya ada di dokumen “Sebelum”';
+  }
+
+  @override
+  String comparePageRemoved(int page) {
+    return 'Halaman $page dihapus';
+  }
+
+  @override
+  String comparePickNew(int number) {
+    return 'Titik $number dari 2: ketuk sudut yang sama di “Sesudah”';
+  }
+
+  @override
+  String comparePickOld(int number) {
+    return 'Titik $number dari 2: ketuk sudut yang jelas di “Sebelum”';
+  }
+
+  @override
+  String get comparePickPoints => 'Pilih dua titik';
+
+  @override
+  String get comparePointsDoNotFit =>
+      'Titik-titik itu tidak menyejajarkan kedua lembar. Pilih dua tempat yang sama di kedua lembar, yang berjauhan.';
+
+  @override
   String get comparePreviousChange => 'Perubahan sebelumnya';
 
   @override
+  String get compareRemoved => 'Dihapus';
+
+  @override
   String get compareSideBySide => 'Berdampingan';
+
+  @override
+  String get compareSwap => 'Tukar sebelum dan sesudah';
+
+  @override
+  String get compareUnchanged => 'Tidak berubah';
 
   @override
   String get copy => 'Salin';
@@ -1326,6 +1416,87 @@ class DartPdfEditorLocalizationsId extends DartPdfEditorLocalizations {
 
   @override
   String get sidebarWriteReplyHint => 'Tulis balasan…';
+
+  @override
+  String get markupsTitle => 'Daftar markup';
+
+  @override
+  String get markupsSearchHint => 'Cari markup';
+
+  @override
+  String get markupsEmpty => 'Belum ada markup';
+
+  @override
+  String get markupsNoMatches => 'Tidak ada markup yang cocok';
+
+  @override
+  String markupsCount(int shown, int total) {
+    return '$shown dari $total';
+  }
+
+  @override
+  String get markupsReading => 'Membaca markup…';
+
+  @override
+  String get markupsSubject => 'Subjek';
+
+  @override
+  String get markupsPageLabel => 'Label halaman';
+
+  @override
+  String get markupsComment => 'Komentar';
+
+  @override
+  String get markupsStatus => 'Status';
+
+  @override
+  String get markupsMeasurement => 'Pengukuran';
+
+  @override
+  String get markupsReplies => 'Balasan';
+
+  @override
+  String get markupsLocked => 'Terkunci';
+
+  @override
+  String get markupsCreated => 'Dibuat';
+
+  @override
+  String get markupsModified => 'Diubah';
+
+  @override
+  String get markupsValue => 'Nilai';
+
+  @override
+  String get markupsUnit => 'Satuan';
+
+  @override
+  String get markupsCurrentPage => 'Halaman saat ini';
+
+  @override
+  String get markupsSort => 'Urutkan';
+
+  @override
+  String get markupsSortAscending => 'Menaik';
+
+  @override
+  String get markupsSortDescending => 'Menurun';
+
+  @override
+  String get markupsSetStatus => 'Atur status';
+
+  @override
+  String get markupsExport => 'Ekspor CSV';
+
+  @override
+  String markupsExportShown(int count) {
+    return 'Markup yang ditampilkan ($count)';
+  }
+
+  @override
+  String markupsExportAll(int count) {
+    return 'Semua markup ($count)';
+  }
 
   @override
   String get sigTitle => 'Tanda tangan';

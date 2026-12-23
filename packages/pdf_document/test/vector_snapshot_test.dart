@@ -216,6 +216,22 @@ void main() {
       expect(snap.region, const PdfRect(60, 700, 200, 740));
     });
 
+    test('a sub-1e-6 region origin writes its cm without an exponent', () {
+      // The replay matrix translates by -region.left; Dart's toString would
+      // spell -1e-7 as "-1e-7", which is not PDF number syntax (§7.3.3).
+      final doc = PdfDocument.open(buildMultiPagePdf(2));
+      final snap = PdfEditor(doc)
+          .captureVectorSnapshot(0, const PdfRect(1e-7, 700, 200, 740));
+      final out = PdfDocument.open(snap.toPdfBytes());
+      final content = out.page(0).contentBytes();
+      final firstLine = latin1.decode(content).split('\n').first;
+      expect(firstLine, startsWith('q '));
+      expect(firstLine, isNot(contains('e')));
+      final cm = ContentStreamParser.parse(content)
+          .firstWhere((o) => o.operator == 'cm');
+      expect((cm.operands[4] as CosReal).value, closeTo(-1e-7, 1e-12));
+    });
+
     group('un-flattened annotations', () {
       // page 0 with a red square annotation inside the capture region and a
       // blue one well outside it
