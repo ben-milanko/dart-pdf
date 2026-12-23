@@ -67,7 +67,7 @@ class StoreReviewsTest(unittest.TestCase):
         self.assertNotIn(NAME, json.dumps(found))
 
     def test_masks_contact_details_but_keeps_versions(self):
-        self.assertEqual(reviews.mask('me@example.com or +61 400 123 456, on 16.5.2, 2026-12-05'),
+        self.assertEqual(reviews.clean('me@example.com or +61 400 123 456, on 16.5.2, 2026-12-05', 99),
                          '[email] or [number], on 16.5.2, 2026-12-05')
 
     def test_only_fixed_addresses_and_one_token_post(self):
@@ -83,12 +83,52 @@ class StoreReviewsTest(unittest.TestCase):
             reviews.main('linux')
         return output.getvalue().splitlines()
 
-    def test_review_text_stays_on_one_line(self):
-        item = reviews.review('linux', 1, '2026-12-02', 1, 'x', 'a\n::add-mask::b\u2028c')
-        lines = self.run_main(lambda since: [item])
-        self.assertEqual(len(lines), 2)
-        self.assertEqual(json.loads(lines[0]), item)
-        self.assertIn('checked, 1 since', lines[1])
+    def test_no_field_can_carry_a_workflow_command(self):
+        for attack in ['##[add-mask]crash', 'Crash ##[error]x', '#\u200b#[add-matcher]x',
+                       '::add-mask::x', 'a\n::error::x', 'a\r##[group]b', 'a\u2028::error::b',
+                       '\\##[error]x', '\x1b[2J##[error]x']:
+            item = reviews.review('linux', attack, attack, 1, attack, attack, version=attack,
+                                  language=attack, os=attack, device=attack, country=attack)
+            lines = self.run_main(lambda since: [item])
+            self.assertEqual(len(lines), 2)
+            # What the runner looks for: "::" first, or "##[" anywhere.
+            self.assertTrue(lines[0].startswith('{'))
+            self.assertNotIn('#', lines[0])
+            self.assertTrue(lines[0].isascii() and lines[0].isprintable())
+            self.assertEqual(json.loads(lines[0]), item)
+            self.assertIn('checked, 1 since', lines[1])
+
+    def test_every_field_is_cleaned_masked_and_short(self):
+        long = 'me\u200b@example.com ' + 'x' * 100_000
+        item = reviews.review('linux', 1, long, 99, long, long, version=long, os={'a': long},
+                              device='\U000e0041\u202eTab', ram_mb=2048)
+        self.assertNotIn('example', json.dumps(item))
+        self.assertEqual((item['rating'], item['device'], item['ram_mb']), (5, 'Tab', '2048'))
+        for name, value in item.items():
+            limit = reviews.TEXT if name in ('title', 'text') else reviews.FIELD
+            self.assertLessEqual(len(str(value)), limit + len(' [cut]'), name)
+
+    def test_windows_versions_are_not_phone_numbers(self):
+        item = reviews.review('microsoft', 1, '', 1, '', '', os='10.0.26100.4652')
+        self.assertEqual(item['os'], '10.0.26100.4652')
+
+    def test_a_huge_review_is_quick(self):
+        started = time.monotonic()
+        for text in ['a' * 2_000_000, 'a@' * 1_000_000, '1' * 2_000_000, '12345678 x' * 200_000]:
+            reviews.clean(text, reviews.TEXT)
+        self.assertLess(time.monotonic() - started, 20)
+
+    def test_a_flood_shows_the_newest_and_fails(self):
+        items = [reviews.review('linux', i, f'2026-12-{i % 28 + 1:02}', 1, '', '')
+                 for i in range(reviews.SHOWN + 5)]
+        output = io.StringIO()
+        with contextlib.redirect_stdout(output), self.assertRaises(SystemExit) as stop, \
+                patch.dict(reviews.STORES, {'linux': lambda since: items}):
+            reviews.main('linux')
+        self.assertEqual(stop.exception.code, 'linux: NOT CHECKED (5 more reviews not shown)')
+        lines = output.getvalue().splitlines()
+        self.assertEqual(len(lines), reviews.SHOWN)
+        self.assertEqual(json.loads(lines[0])['date'], '2026-12-28')
 
     def test_a_failure_is_not_an_empty_answer_and_leaks_nothing(self):
         def denied(since):
