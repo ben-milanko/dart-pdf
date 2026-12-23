@@ -93,6 +93,9 @@
   </screenshots>
 
   <releases>
+    <release version="16.7.0" date="2026-12-23">
+      <description><p>Line up two versions of a drawing, see what was added, removed or changed, and step through each change. A new markups list lets you sort, filter and export every markup. This update also speeds up detailed drawings and fixes the reading order of right-aligned form values.</p></description>
+    </release>
     <release version="16.6.0" date="2026-12-19">
       <description><p>Crop pages to their content, match page sizes and split a large drawing across several sheets. This update also fixes text placement when printing and improves high-resolution PNG export for wide pages.</p></description>
     </release>

@@ -1,3 +1,3 @@
-DartPDF 16.6.0
+DartPDF 16.7.0
 
-Cắt trang vừa với nội dung, đồng bộ kích thước trang và chia bản vẽ lớn thành nhiều tờ. Chúng tôi đã sửa vị trí văn bản khi in và cải thiện tính năng xuất trang rộng thành ảnh PNG có độ phân giải cao.
+Căn khớp hai phiên bản của một bản vẽ, xem nội dung nào được thêm, xóa hoặc thay đổi và duyệt qua từng thay đổi. Danh sách đánh dấu mới cho phép bạn sắp xếp, lọc và xuất mọi đánh dấu. Bản vẽ chi tiết chạy nhanh hơn và thứ tự đọc của các giá trị căn phải trong biểu mẫu đã được sửa.

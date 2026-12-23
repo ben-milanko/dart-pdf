@@ -1,5 +1,9 @@
 # Changelog
 
+## 16.7.0
+
+- Add fixtures for dense drawings, revision comparison and damaged images.
+
 ## 16.6.0
 
 - Align with the DartPDF 16.6.0 SDK release.

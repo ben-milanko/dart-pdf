@@ -1,5 +1,9 @@
 # Changelog
 
+## 16.7.0
+
+- Merge the cells of line-work tiling patterns into one path per region, and paint simple hatches that need up to 65,536 tiles.
+
 ## 16.6.0
 
 - Improve rendering of dense strokes and correct text placement in vector print output.

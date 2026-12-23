@@ -2,7 +2,7 @@ name: dart_pdf_tabs
 description: >-
   Browser-style document tabs for Flutter: a Chrome-style tab strip with drag
   reorder, a searchable tabs overview, and the tab model. Works with any content.
-version: 0.1.1
+version: 0.1.2
 homepage: https://dart-pdf.com
 repository: https://github.com/ben-milanko/dart-pdf/tree/main/packages/dart_pdf_tabs
 issue_tracker: https://github.com/ben-milanko/dart-pdf/issues

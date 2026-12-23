@@ -1,7 +1,11 @@
 # Changelog
 
-## Unreleased
+## 16.7.0
 
+- Compare drawings: line up two revisions automatically or by hand, find changed linework as well as text, and step through the changes. Added content is now blue, removed is red and changed is orange.
+- Add a markups list to sort, filter, jump to and export every markup.
+- Draw hatches, dashes, labels and pages with many markups faster, and keep tiles so zooming back is immediate.
+- Show markups on the web in batches instead of one per frame.
 - Restore the Web platform tag on pub.dev: the overprint re-record used by GPU tile backends imported `dart:isolate` directly. It is now behind a conditional import like the other workers. The web build itself always worked; behaviour on native platforms is unchanged.
 
 ## 16.6.0

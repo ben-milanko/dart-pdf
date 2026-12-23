@@ -1,4 +1,4 @@
-## Unreleased
+## 0.1.2
 
 - Add an example and shorten the package description.
 

@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.1.1
 
 - Add an example that signs with an identity kept in the platform keychain.
 

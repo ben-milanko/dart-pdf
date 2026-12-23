@@ -1,0 +1,3 @@
+DartPDF 16.7.0
+
+Line up two versions of a drawing, see what was added, removed or changed, and step through each change. A new markups list lets you sort, filter and export every markup. This update also speeds up detailed drawings and fixes the reading order of right-aligned form values.
