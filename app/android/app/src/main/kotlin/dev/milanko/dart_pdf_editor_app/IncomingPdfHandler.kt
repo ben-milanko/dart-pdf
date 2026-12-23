@@ -21,7 +21,8 @@ internal class IncomingPdfHandler {
         resolver: ContentResolver,
         deliver: (Map<String, Any>) -> Unit,
     ) {
-        val uri = when (intent?.action) {
+        if (intent == null) return
+        val uri = when (intent.action) {
             Intent.ACTION_VIEW -> intent.data ?: firstClipUri(intent)
             Intent.ACTION_SEND -> {
                 @Suppress("DEPRECATION")
