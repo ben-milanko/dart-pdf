@@ -1327,6 +1327,87 @@ class DartPdfEditorLocalizationsVi extends DartPdfEditorLocalizations {
   String get sidebarWriteReplyHint => 'Viết câu trả lời…';
 
   @override
+  String get markupsTitle => 'Danh sách đánh dấu';
+
+  @override
+  String get markupsSearchHint => 'Tìm đánh dấu';
+
+  @override
+  String get markupsEmpty => 'Chưa có đánh dấu nào';
+
+  @override
+  String get markupsNoMatches => 'Không có đánh dấu khớp';
+
+  @override
+  String markupsCount(int shown, int total) {
+    return '$shown trên $total';
+  }
+
+  @override
+  String get markupsReading => 'Đang đọc các đánh dấu…';
+
+  @override
+  String get markupsSubject => 'Chủ đề';
+
+  @override
+  String get markupsPageLabel => 'Nhãn trang';
+
+  @override
+  String get markupsComment => 'Bình luận';
+
+  @override
+  String get markupsStatus => 'Trạng thái';
+
+  @override
+  String get markupsMeasurement => 'Số đo';
+
+  @override
+  String get markupsReplies => 'Trả lời';
+
+  @override
+  String get markupsLocked => 'Đã khóa';
+
+  @override
+  String get markupsCreated => 'Ngày tạo';
+
+  @override
+  String get markupsModified => 'Ngày sửa';
+
+  @override
+  String get markupsValue => 'Giá trị';
+
+  @override
+  String get markupsUnit => 'Đơn vị';
+
+  @override
+  String get markupsCurrentPage => 'Trang hiện tại';
+
+  @override
+  String get markupsSort => 'Sắp xếp';
+
+  @override
+  String get markupsSortAscending => 'Tăng dần';
+
+  @override
+  String get markupsSortDescending => 'Giảm dần';
+
+  @override
+  String get markupsSetStatus => 'Đặt trạng thái';
+
+  @override
+  String get markupsExport => 'Xuất CSV';
+
+  @override
+  String markupsExportShown(int count) {
+    return 'Đánh dấu đang hiển thị ($count)';
+  }
+
+  @override
+  String markupsExportAll(int count) {
+    return 'Tất cả đánh dấu ($count)';
+  }
+
+  @override
   String get sigTitle => 'Chữ ký';
 
   @override

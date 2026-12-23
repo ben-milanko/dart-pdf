@@ -1349,6 +1349,87 @@ class DartPdfEditorLocalizationsAr extends DartPdfEditorLocalizations {
   String get sidebarWriteReplyHint => 'اكتب ردًا…';
 
   @override
+  String get markupsTitle => 'قائمة العلامات';
+
+  @override
+  String get markupsSearchHint => 'البحث في العلامات';
+
+  @override
+  String get markupsEmpty => 'لا توجد علامات بعد';
+
+  @override
+  String get markupsNoMatches => 'لا توجد علامات مطابقة';
+
+  @override
+  String markupsCount(int shown, int total) {
+    return '$shown من $total';
+  }
+
+  @override
+  String get markupsReading => 'جارٍ قراءة العلامات…';
+
+  @override
+  String get markupsSubject => 'الموضوع';
+
+  @override
+  String get markupsPageLabel => 'تسمية الصفحة';
+
+  @override
+  String get markupsComment => 'التعليق';
+
+  @override
+  String get markupsStatus => 'الحالة';
+
+  @override
+  String get markupsMeasurement => 'القياس';
+
+  @override
+  String get markupsReplies => 'الردود';
+
+  @override
+  String get markupsLocked => 'مقفلة';
+
+  @override
+  String get markupsCreated => 'تاريخ الإنشاء';
+
+  @override
+  String get markupsModified => 'تاريخ التعديل';
+
+  @override
+  String get markupsValue => 'القيمة';
+
+  @override
+  String get markupsUnit => 'الوحدة';
+
+  @override
+  String get markupsCurrentPage => 'الصفحة الحالية';
+
+  @override
+  String get markupsSort => 'فرز';
+
+  @override
+  String get markupsSortAscending => 'تصاعدي';
+
+  @override
+  String get markupsSortDescending => 'تنازلي';
+
+  @override
+  String get markupsSetStatus => 'تعيين الحالة';
+
+  @override
+  String get markupsExport => 'تصدير CSV';
+
+  @override
+  String markupsExportShown(int count) {
+    return 'العلامات المعروضة ($count)';
+  }
+
+  @override
+  String markupsExportAll(int count) {
+    return 'كل العلامات ($count)';
+  }
+
+  @override
   String get sigTitle => 'التوقيع';
 
   @override

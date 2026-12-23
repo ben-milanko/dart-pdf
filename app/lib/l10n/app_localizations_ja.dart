@@ -1353,6 +1353,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get fileTypeFormData => 'フォームデータ (FDF、XFDF、XDP)';
 
   @override
+  String get fileTypeCsv => 'CSV スプレッドシート';
+
+  @override
   String get fileTypeXdp => 'XDP フォームパッケージ';
 
   @override
@@ -1376,6 +1379,10 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get paletteTermsAddText => 'テキストを追加;文字を入力;テキストボックス';
+
+  @override
+  String get paletteTermsMarkupsList =>
+      'コメント;レビュー;台帳;表;フィルター;CSV 書き出し;スプレッドシート;Excel';
 
   @override
   String get paletteTermsSignature => '署名;署名を描く;手書き署名';

@@ -1328,6 +1328,87 @@ class DartPdfEditorLocalizationsNl extends DartPdfEditorLocalizations {
   String get sidebarWriteReplyHint => 'Schrijf een antwoord…';
 
   @override
+  String get markupsTitle => 'Markeringenlijst';
+
+  @override
+  String get markupsSearchHint => 'Markeringen zoeken';
+
+  @override
+  String get markupsEmpty => 'Nog geen markeringen';
+
+  @override
+  String get markupsNoMatches => 'Geen overeenkomende markeringen';
+
+  @override
+  String markupsCount(int shown, int total) {
+    return '$shown van $total';
+  }
+
+  @override
+  String get markupsReading => 'Markeringen lezen…';
+
+  @override
+  String get markupsSubject => 'Onderwerp';
+
+  @override
+  String get markupsPageLabel => 'Paginalabel';
+
+  @override
+  String get markupsComment => 'Opmerking';
+
+  @override
+  String get markupsStatus => 'Status';
+
+  @override
+  String get markupsMeasurement => 'Meting';
+
+  @override
+  String get markupsReplies => 'Antwoorden';
+
+  @override
+  String get markupsLocked => 'Vergrendeld';
+
+  @override
+  String get markupsCreated => 'Gemaakt';
+
+  @override
+  String get markupsModified => 'Gewijzigd';
+
+  @override
+  String get markupsValue => 'Waarde';
+
+  @override
+  String get markupsUnit => 'Eenheid';
+
+  @override
+  String get markupsCurrentPage => 'Huidige pagina';
+
+  @override
+  String get markupsSort => 'Sorteren';
+
+  @override
+  String get markupsSortAscending => 'Oplopend';
+
+  @override
+  String get markupsSortDescending => 'Aflopend';
+
+  @override
+  String get markupsSetStatus => 'Status instellen';
+
+  @override
+  String get markupsExport => 'CSV exporteren';
+
+  @override
+  String markupsExportShown(int count) {
+    return 'Getoonde markeringen ($count)';
+  }
+
+  @override
+  String markupsExportAll(int count) {
+    return 'Alle markeringen ($count)';
+  }
+
+  @override
   String get sigTitle => 'Handtekening';
 
   @override

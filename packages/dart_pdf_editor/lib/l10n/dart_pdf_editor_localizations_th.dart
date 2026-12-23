@@ -1323,6 +1323,87 @@ class DartPdfEditorLocalizationsTh extends DartPdfEditorLocalizations {
   String get sidebarWriteReplyHint => 'เขียนคำตอบ…';
 
   @override
+  String get markupsTitle => 'รายการมาร์กอัป';
+
+  @override
+  String get markupsSearchHint => 'ค้นหามาร์กอัป';
+
+  @override
+  String get markupsEmpty => 'ยังไม่มีมาร์กอัป';
+
+  @override
+  String get markupsNoMatches => 'ไม่มีมาร์กอัปที่ตรงกัน';
+
+  @override
+  String markupsCount(int shown, int total) {
+    return '$shown จาก $total';
+  }
+
+  @override
+  String get markupsReading => 'กำลังอ่านมาร์กอัป…';
+
+  @override
+  String get markupsSubject => 'หัวเรื่อง';
+
+  @override
+  String get markupsPageLabel => 'ป้ายกำกับหน้า';
+
+  @override
+  String get markupsComment => 'ความคิดเห็น';
+
+  @override
+  String get markupsStatus => 'สถานะ';
+
+  @override
+  String get markupsMeasurement => 'การวัด';
+
+  @override
+  String get markupsReplies => 'การตอบกลับ';
+
+  @override
+  String get markupsLocked => 'ล็อกอยู่';
+
+  @override
+  String get markupsCreated => 'สร้างเมื่อ';
+
+  @override
+  String get markupsModified => 'แก้ไขเมื่อ';
+
+  @override
+  String get markupsValue => 'ค่า';
+
+  @override
+  String get markupsUnit => 'หน่วย';
+
+  @override
+  String get markupsCurrentPage => 'หน้าปัจจุบัน';
+
+  @override
+  String get markupsSort => 'เรียงลำดับ';
+
+  @override
+  String get markupsSortAscending => 'น้อยไปมาก';
+
+  @override
+  String get markupsSortDescending => 'มากไปน้อย';
+
+  @override
+  String get markupsSetStatus => 'ตั้งสถานะ';
+
+  @override
+  String get markupsExport => 'ส่งออก CSV';
+
+  @override
+  String markupsExportShown(int count) {
+    return 'มาร์กอัปที่แสดง ($count)';
+  }
+
+  @override
+  String markupsExportAll(int count) {
+    return 'มาร์กอัปทั้งหมด ($count)';
+  }
+
+  @override
   String get sigTitle => 'ลายเซ็น';
 
   @override

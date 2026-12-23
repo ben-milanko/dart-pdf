@@ -1328,6 +1328,87 @@ class DartPdfEditorLocalizationsId extends DartPdfEditorLocalizations {
   String get sidebarWriteReplyHint => 'Tulis balasan…';
 
   @override
+  String get markupsTitle => 'Daftar markup';
+
+  @override
+  String get markupsSearchHint => 'Cari markup';
+
+  @override
+  String get markupsEmpty => 'Belum ada markup';
+
+  @override
+  String get markupsNoMatches => 'Tidak ada markup yang cocok';
+
+  @override
+  String markupsCount(int shown, int total) {
+    return '$shown dari $total';
+  }
+
+  @override
+  String get markupsReading => 'Membaca markup…';
+
+  @override
+  String get markupsSubject => 'Subjek';
+
+  @override
+  String get markupsPageLabel => 'Label halaman';
+
+  @override
+  String get markupsComment => 'Komentar';
+
+  @override
+  String get markupsStatus => 'Status';
+
+  @override
+  String get markupsMeasurement => 'Pengukuran';
+
+  @override
+  String get markupsReplies => 'Balasan';
+
+  @override
+  String get markupsLocked => 'Terkunci';
+
+  @override
+  String get markupsCreated => 'Dibuat';
+
+  @override
+  String get markupsModified => 'Diubah';
+
+  @override
+  String get markupsValue => 'Nilai';
+
+  @override
+  String get markupsUnit => 'Satuan';
+
+  @override
+  String get markupsCurrentPage => 'Halaman saat ini';
+
+  @override
+  String get markupsSort => 'Urutkan';
+
+  @override
+  String get markupsSortAscending => 'Menaik';
+
+  @override
+  String get markupsSortDescending => 'Menurun';
+
+  @override
+  String get markupsSetStatus => 'Atur status';
+
+  @override
+  String get markupsExport => 'Ekspor CSV';
+
+  @override
+  String markupsExportShown(int count) {
+    return 'Markup yang ditampilkan ($count)';
+  }
+
+  @override
+  String markupsExportAll(int count) {
+    return 'Semua markup ($count)';
+  }
+
+  @override
   String get sigTitle => 'Tanda tangan';
 
   @override

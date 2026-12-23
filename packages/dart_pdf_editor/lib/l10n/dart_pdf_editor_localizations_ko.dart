@@ -1320,6 +1320,87 @@ class DartPdfEditorLocalizationsKo extends DartPdfEditorLocalizations {
   String get sidebarWriteReplyHint => '답글 작성…';
 
   @override
+  String get markupsTitle => '마크업 목록';
+
+  @override
+  String get markupsSearchHint => '마크업 검색';
+
+  @override
+  String get markupsEmpty => '아직 마크업이 없습니다';
+
+  @override
+  String get markupsNoMatches => '일치하는 마크업 없음';
+
+  @override
+  String markupsCount(int shown, int total) {
+    return '$total개 중 $shown개';
+  }
+
+  @override
+  String get markupsReading => '마크업을 읽는 중…';
+
+  @override
+  String get markupsSubject => '제목';
+
+  @override
+  String get markupsPageLabel => '페이지 레이블';
+
+  @override
+  String get markupsComment => '댓글';
+
+  @override
+  String get markupsStatus => '상태';
+
+  @override
+  String get markupsMeasurement => '측정값';
+
+  @override
+  String get markupsReplies => '답글';
+
+  @override
+  String get markupsLocked => '잠김';
+
+  @override
+  String get markupsCreated => '만든 날짜';
+
+  @override
+  String get markupsModified => '수정한 날짜';
+
+  @override
+  String get markupsValue => '값';
+
+  @override
+  String get markupsUnit => '단위';
+
+  @override
+  String get markupsCurrentPage => '현재 페이지';
+
+  @override
+  String get markupsSort => '정렬';
+
+  @override
+  String get markupsSortAscending => '오름차순';
+
+  @override
+  String get markupsSortDescending => '내림차순';
+
+  @override
+  String get markupsSetStatus => '상태 설정';
+
+  @override
+  String get markupsExport => 'CSV 내보내기';
+
+  @override
+  String markupsExportShown(int count) {
+    return '표시된 마크업($count)';
+  }
+
+  @override
+  String markupsExportAll(int count) {
+    return '모든 마크업($count)';
+  }
+
+  @override
   String get sigTitle => '서명';
 
   @override

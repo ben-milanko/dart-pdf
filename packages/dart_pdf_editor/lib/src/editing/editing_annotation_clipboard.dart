@@ -28,6 +28,8 @@ class PdfAnnotationSnapshotClipboard extends ChangeNotifier {
 
   List<PdfAnnotationSnapshot> _snapshots = const [];
   List<List<int>> _groups = const [];
+  List<PdfDiscussionSnapshot> _discussions = const [];
+  Object? _discussionHolder;
   Object? _sourceOwner;
   int _sourcePage = -1;
   int _pasteCount = 0;
@@ -39,6 +41,15 @@ class PdfAnnotationSnapshotClipboard extends ChangeNotifier {
   /// Snapshot indices belonging to each copied group. These detached indices
   /// let a paste create independent groups without linking back to the source.
   List<List<int>> get groups => _groups;
+
+  /// The replies and review states cut along with [snapshots], whose order
+  /// their roots follow. Empty for a copy, which leaves them where they are.
+  List<PdfDiscussionSnapshot> get discussions => _discussions;
+
+  /// The controller whose document last held [discussions]: the one they were
+  /// cut from, then the one they were pasted into. While they are there (the
+  /// cut was undone, say) another paste goes without them.
+  Object? get discussionHolder => _discussionHolder;
 
   /// How many annotations the clipboard currently holds (0 when empty).
   int get length => _snapshots.length;
@@ -75,11 +86,14 @@ class PdfAnnotationSnapshotClipboard extends ChangeNotifier {
     required Object owner,
     required int sourcePage,
     List<List<int>> groups = const [],
+    List<PdfDiscussionSnapshot> discussions = const [],
   }) {
     _snapshots = List.unmodifiable(snapshots);
     _groups = List.unmodifiable([
       for (final group in groups) List<int>.unmodifiable(group),
     ]);
+    _discussions = List.unmodifiable(discussions);
+    _discussionHolder = discussions.isEmpty ? null : owner;
     _sourceOwner = owner;
     _sourcePage = sourcePage;
     _pasteCount = 0;
@@ -90,6 +104,9 @@ class PdfAnnotationSnapshotClipboard extends ChangeNotifier {
   /// cascade. Does not notify: what can be pasted has not changed, and a
   /// paste already rebuilds its own controller.
   void markPasted() => _pasteCount++;
+
+  /// Records that [discussions] went into [holder]'s document.
+  void discussionsPastedInto(Object holder) => _discussionHolder = holder;
 
   /// Whether a paste onto page [pageIndex] of [owner]'s document is landing
   /// back where the copy came from - the case that has to cascade on the
@@ -102,6 +119,8 @@ class PdfAnnotationSnapshotClipboard extends ChangeNotifier {
     if (_snapshots.isEmpty) return;
     _snapshots = const [];
     _groups = const [];
+    _discussions = const [];
+    _discussionHolder = null;
     _sourceOwner = null;
     _sourcePage = -1;
     _pasteCount = 0;

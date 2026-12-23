@@ -1324,6 +1324,87 @@ class DartPdfEditorLocalizationsEn extends DartPdfEditorLocalizations {
   String get sidebarWriteReplyHint => 'Write a reply…';
 
   @override
+  String get markupsTitle => 'Markups list';
+
+  @override
+  String get markupsSearchHint => 'Search markups';
+
+  @override
+  String get markupsEmpty => 'No markups yet';
+
+  @override
+  String get markupsNoMatches => 'No markups match';
+
+  @override
+  String markupsCount(int shown, int total) {
+    return '$shown of $total';
+  }
+
+  @override
+  String get markupsReading => 'Reading markups…';
+
+  @override
+  String get markupsSubject => 'Subject';
+
+  @override
+  String get markupsPageLabel => 'Page label';
+
+  @override
+  String get markupsComment => 'Comment';
+
+  @override
+  String get markupsStatus => 'Status';
+
+  @override
+  String get markupsMeasurement => 'Measurement';
+
+  @override
+  String get markupsReplies => 'Replies';
+
+  @override
+  String get markupsLocked => 'Locked';
+
+  @override
+  String get markupsCreated => 'Created';
+
+  @override
+  String get markupsModified => 'Modified';
+
+  @override
+  String get markupsValue => 'Value';
+
+  @override
+  String get markupsUnit => 'Unit';
+
+  @override
+  String get markupsCurrentPage => 'Current page';
+
+  @override
+  String get markupsSort => 'Sort';
+
+  @override
+  String get markupsSortAscending => 'Ascending';
+
+  @override
+  String get markupsSortDescending => 'Descending';
+
+  @override
+  String get markupsSetStatus => 'Set status';
+
+  @override
+  String get markupsExport => 'Export CSV';
+
+  @override
+  String markupsExportShown(int count) {
+    return 'Shown markups ($count)';
+  }
+
+  @override
+  String markupsExportAll(int count) {
+    return 'All markups ($count)';
+  }
+
+  @override
   String get sigTitle => 'Signature';
 
   @override
@@ -4087,6 +4168,87 @@ class DartPdfEditorLocalizationsEnAu extends DartPdfEditorLocalizationsEn {
   String get sidebarWriteReplyHint => 'Write a reply…';
 
   @override
+  String get markupsTitle => 'Markups list';
+
+  @override
+  String get markupsSearchHint => 'Search markups';
+
+  @override
+  String get markupsEmpty => 'No markups yet';
+
+  @override
+  String get markupsNoMatches => 'No markups match';
+
+  @override
+  String markupsCount(int shown, int total) {
+    return '$shown of $total';
+  }
+
+  @override
+  String get markupsReading => 'Reading markups…';
+
+  @override
+  String get markupsSubject => 'Subject';
+
+  @override
+  String get markupsPageLabel => 'Page label';
+
+  @override
+  String get markupsComment => 'Comment';
+
+  @override
+  String get markupsStatus => 'Status';
+
+  @override
+  String get markupsMeasurement => 'Measurement';
+
+  @override
+  String get markupsReplies => 'Replies';
+
+  @override
+  String get markupsLocked => 'Locked';
+
+  @override
+  String get markupsCreated => 'Created';
+
+  @override
+  String get markupsModified => 'Modified';
+
+  @override
+  String get markupsValue => 'Value';
+
+  @override
+  String get markupsUnit => 'Unit';
+
+  @override
+  String get markupsCurrentPage => 'Current page';
+
+  @override
+  String get markupsSort => 'Sort';
+
+  @override
+  String get markupsSortAscending => 'Ascending';
+
+  @override
+  String get markupsSortDescending => 'Descending';
+
+  @override
+  String get markupsSetStatus => 'Set status';
+
+  @override
+  String get markupsExport => 'Export CSV';
+
+  @override
+  String markupsExportShown(int count) {
+    return 'Shown markups ($count)';
+  }
+
+  @override
+  String markupsExportAll(int count) {
+    return 'All markups ($count)';
+  }
+
+  @override
   String get sigTitle => 'Signature';
 
   @override
@@ -6848,6 +7010,87 @@ class DartPdfEditorLocalizationsEnGb extends DartPdfEditorLocalizationsEn {
 
   @override
   String get sidebarWriteReplyHint => 'Write a reply…';
+
+  @override
+  String get markupsTitle => 'Markups list';
+
+  @override
+  String get markupsSearchHint => 'Search markups';
+
+  @override
+  String get markupsEmpty => 'No markups yet';
+
+  @override
+  String get markupsNoMatches => 'No markups match';
+
+  @override
+  String markupsCount(int shown, int total) {
+    return '$shown of $total';
+  }
+
+  @override
+  String get markupsReading => 'Reading markups…';
+
+  @override
+  String get markupsSubject => 'Subject';
+
+  @override
+  String get markupsPageLabel => 'Page label';
+
+  @override
+  String get markupsComment => 'Comment';
+
+  @override
+  String get markupsStatus => 'Status';
+
+  @override
+  String get markupsMeasurement => 'Measurement';
+
+  @override
+  String get markupsReplies => 'Replies';
+
+  @override
+  String get markupsLocked => 'Locked';
+
+  @override
+  String get markupsCreated => 'Created';
+
+  @override
+  String get markupsModified => 'Modified';
+
+  @override
+  String get markupsValue => 'Value';
+
+  @override
+  String get markupsUnit => 'Unit';
+
+  @override
+  String get markupsCurrentPage => 'Current page';
+
+  @override
+  String get markupsSort => 'Sort';
+
+  @override
+  String get markupsSortAscending => 'Ascending';
+
+  @override
+  String get markupsSortDescending => 'Descending';
+
+  @override
+  String get markupsSetStatus => 'Set status';
+
+  @override
+  String get markupsExport => 'Export CSV';
+
+  @override
+  String markupsExportShown(int count) {
+    return 'Shown markups ($count)';
+  }
+
+  @override
+  String markupsExportAll(int count) {
+    return 'All markups ($count)';
+  }
 
   @override
   String get sigTitle => 'Signature';

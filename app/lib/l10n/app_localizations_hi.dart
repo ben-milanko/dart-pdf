@@ -1384,6 +1384,9 @@ class AppLocalizationsHi extends AppLocalizations {
   String get fileTypeFormData => 'फ़ॉर्म डेटा (FDF, XFDF, XDP)';
 
   @override
+  String get fileTypeCsv => 'CSV स्प्रेडशीट';
+
+  @override
   String get fileTypeXdp => 'XDP फ़ॉर्म पैकेज';
 
   @override
@@ -1410,6 +1413,10 @@ class AppLocalizationsHi extends AppLocalizations {
   @override
   String get paletteTermsAddText =>
       'टेक्स्ट जोड़ें;पाठ जोड़ें;टेक्स्ट लिखें;टेक्स्ट बॉक्स';
+
+  @override
+  String get paletteTermsMarkupsList =>
+      'टिप्पणियाँ;समीक्षा;रजिस्टर;तालिका;फ़िल्टर;CSV निर्यात;स्प्रेडशीट;Excel';
 
   @override
   String get paletteTermsSignature =>

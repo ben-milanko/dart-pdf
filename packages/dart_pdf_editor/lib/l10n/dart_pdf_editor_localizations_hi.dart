@@ -1324,6 +1324,87 @@ class DartPdfEditorLocalizationsHi extends DartPdfEditorLocalizations {
   String get sidebarWriteReplyHint => 'उत्तर लिखें…';
 
   @override
+  String get markupsTitle => 'मार्कअप सूची';
+
+  @override
+  String get markupsSearchHint => 'मार्कअप खोजें';
+
+  @override
+  String get markupsEmpty => 'अभी कोई मार्कअप नहीं';
+
+  @override
+  String get markupsNoMatches => 'कोई मेल खाता मार्कअप नहीं';
+
+  @override
+  String markupsCount(int shown, int total) {
+    return '$total में से $shown';
+  }
+
+  @override
+  String get markupsReading => 'मार्कअप पढ़े जा रहे हैं…';
+
+  @override
+  String get markupsSubject => 'विषय';
+
+  @override
+  String get markupsPageLabel => 'पृष्ठ लेबल';
+
+  @override
+  String get markupsComment => 'टिप्पणी';
+
+  @override
+  String get markupsStatus => 'स्थिति';
+
+  @override
+  String get markupsMeasurement => 'माप';
+
+  @override
+  String get markupsReplies => 'उत्तर';
+
+  @override
+  String get markupsLocked => 'लॉक किया गया';
+
+  @override
+  String get markupsCreated => 'बनाया गया';
+
+  @override
+  String get markupsModified => 'बदला गया';
+
+  @override
+  String get markupsValue => 'मान';
+
+  @override
+  String get markupsUnit => 'इकाई';
+
+  @override
+  String get markupsCurrentPage => 'वर्तमान पृष्ठ';
+
+  @override
+  String get markupsSort => 'क्रमबद्ध करें';
+
+  @override
+  String get markupsSortAscending => 'आरोही';
+
+  @override
+  String get markupsSortDescending => 'अवरोही';
+
+  @override
+  String get markupsSetStatus => 'स्थिति सेट करें';
+
+  @override
+  String get markupsExport => 'CSV निर्यात करें';
+
+  @override
+  String markupsExportShown(int count) {
+    return 'दिखाए गए मार्कअप ($count)';
+  }
+
+  @override
+  String markupsExportAll(int count) {
+    return 'सभी मार्कअप ($count)';
+  }
+
+  @override
   String get sigTitle => 'हस्ताक्षर';
 
   @override

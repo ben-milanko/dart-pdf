@@ -45,6 +45,43 @@ String pdfAnnotationLabel(BuildContext context, String subtype) {
   };
 }
 
+/// The localized name of a [PdfMarkup.type], which tells apart callouts,
+/// clouds and measurements that share a subtype.
+String pdfMarkupTypeLabel(BuildContext context, String type) =>
+    switch (PdfMarkup.measurementKindOf(type)) {
+      final kind? => pdfMeasurementKindLabel(context, kind),
+      null => switch (type) {
+          PdfMarkup.callout => pdfL10n(context).sbarCallout,
+          PdfMarkup.cloud => pdfL10n(context).propRegionCloud,
+          _ => pdfAnnotationLabel(context, type),
+        },
+    };
+
+IconData pdfMarkupTypeIcon(String type) =>
+    switch (PdfMarkup.measurementKindOf(type)) {
+      final kind? => pdfMeasurementKindIcon(kind),
+      null => switch (type) {
+          PdfMarkup.callout => Icons.chat_bubble_outline,
+          PdfMarkup.cloud => Icons.cloud_outlined,
+          'Line' => Icons.horizontal_rule,
+          'Polygon' => Icons.pentagon_outlined,
+          'PolyLine' => Icons.polyline_outlined,
+          _ => pdfAnnotationIcon(type),
+        },
+    };
+
+IconData pdfMeasurementKindIcon(PdfMeasurementKind kind) => switch (kind) {
+      PdfMeasurementKind.count => Icons.tag,
+      PdfMeasurementKind.distance => Icons.straighten,
+      PdfMeasurementKind.perimeter => Icons.timeline,
+      PdfMeasurementKind.area => Icons.crop_square,
+      PdfMeasurementKind.areaCutout => Icons.crop_din,
+      PdfMeasurementKind.volume => Icons.view_in_ar,
+      PdfMeasurementKind.angle => Icons.architecture,
+      PdfMeasurementKind.arc => Icons.gesture,
+      PdfMeasurementKind.slope => Icons.trending_up,
+    };
+
 /// The localized name of a border [PdfLineStyle] (Solid/Dashed/…), for the
 /// line-style pickers. The enum is the stable key.
 String pdfLineStyleLabel(BuildContext context, PdfLineStyle style) {

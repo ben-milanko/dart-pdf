@@ -1326,6 +1326,87 @@ class DartPdfEditorLocalizationsTr extends DartPdfEditorLocalizations {
   String get sidebarWriteReplyHint => 'Bir yanıt yazın…';
 
   @override
+  String get markupsTitle => 'İşaretleme listesi';
+
+  @override
+  String get markupsSearchHint => 'İşaretlemelerde ara';
+
+  @override
+  String get markupsEmpty => 'Henüz işaretleme yok';
+
+  @override
+  String get markupsNoMatches => 'Eşleşen işaretleme yok';
+
+  @override
+  String markupsCount(int shown, int total) {
+    return '$shown / $total';
+  }
+
+  @override
+  String get markupsReading => 'İşaretlemeler okunuyor…';
+
+  @override
+  String get markupsSubject => 'Konu';
+
+  @override
+  String get markupsPageLabel => 'Sayfa etiketi';
+
+  @override
+  String get markupsComment => 'Yorum';
+
+  @override
+  String get markupsStatus => 'Durum';
+
+  @override
+  String get markupsMeasurement => 'Ölçüm';
+
+  @override
+  String get markupsReplies => 'Yanıtlar';
+
+  @override
+  String get markupsLocked => 'Kilitli';
+
+  @override
+  String get markupsCreated => 'Oluşturulma';
+
+  @override
+  String get markupsModified => 'Değiştirilme';
+
+  @override
+  String get markupsValue => 'Değer';
+
+  @override
+  String get markupsUnit => 'Birim';
+
+  @override
+  String get markupsCurrentPage => 'Geçerli sayfa';
+
+  @override
+  String get markupsSort => 'Sırala';
+
+  @override
+  String get markupsSortAscending => 'Artan';
+
+  @override
+  String get markupsSortDescending => 'Azalan';
+
+  @override
+  String get markupsSetStatus => 'Durumu ayarla';
+
+  @override
+  String get markupsExport => 'CSV olarak dışa aktar';
+
+  @override
+  String markupsExportShown(int count) {
+    return 'Gösterilen işaretlemeler ($count)';
+  }
+
+  @override
+  String markupsExportAll(int count) {
+    return 'Tüm işaretlemeler ($count)';
+  }
+
+  @override
   String get sigTitle => 'İmza';
 
   @override

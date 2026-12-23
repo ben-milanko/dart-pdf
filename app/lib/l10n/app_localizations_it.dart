@@ -1395,6 +1395,9 @@ class AppLocalizationsIt extends AppLocalizations {
   String get fileTypeFormData => 'Dati del modulo (FDF, XFDF, XDP)';
 
   @override
+  String get fileTypeCsv => 'Fogli di calcolo CSV';
+
+  @override
   String get fileTypeXdp => 'Pacchetti di moduli XDP';
 
   @override
@@ -1421,6 +1424,10 @@ class AppLocalizationsIt extends AppLocalizations {
   @override
   String get paletteTermsAddText =>
       'aggiungere testo;scrivere testo;casella di testo';
+
+  @override
+  String get paletteTermsMarkupsList =>
+      'commenti;revisione;registro;tabella;filtra;esporta CSV;foglio di calcolo;Excel';
 
   @override
   String get paletteTermsSignature => 'firmare;disegnare firma;firma autografa';

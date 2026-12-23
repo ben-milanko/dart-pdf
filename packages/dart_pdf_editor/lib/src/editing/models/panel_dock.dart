@@ -42,8 +42,8 @@ enum PdfPanelDock {
 enum PdfDockablePanel {
   // Material Icons glyphs as plain const IconData (the same values as
   // Icons.grid_view, Icons.manage_search, Icons.bookmarks_outlined,
-  // Icons.list_alt, Icons.tune and Icons.collections_bookmark_outlined, so
-  // they compare equal to them) - the enum is data, and data stays on the
+  // Icons.list_alt, Icons.tune, Icons.collections_bookmark_outlined and
+  // Icons.table_chart_outlined, so they compare equal to them) - the enum is data, and data stays on the
   // widgets layer.
   thumbnails(IconData(0xe2ea, fontFamily: 'MaterialIcons')),
   search(IconData(0xe3c7, fontFamily: 'MaterialIcons')),
@@ -51,7 +51,8 @@ enum PdfDockablePanel {
   annotations(
       IconData(0xe385, fontFamily: 'MaterialIcons', matchTextDirection: true)),
   properties(IconData(0xe683, fontFamily: 'MaterialIcons')),
-  annotationLibrary(IconData(0xef69, fontFamily: 'MaterialIcons'));
+  annotationLibrary(IconData(0xef69, fontFamily: 'MaterialIcons')),
+  markups(IconData(0xf41d, fontFamily: 'MaterialIcons'));
 
   const PdfDockablePanel(this.icon);
 
@@ -70,6 +71,7 @@ enum PdfDockablePanel {
       PdfDockablePanel.annotations => l.shellPanelAnnotations,
       PdfDockablePanel.properties => l.shellPanelProperties,
       PdfDockablePanel.annotationLibrary => l.annotationLibraryTitle,
+      PdfDockablePanel.markups => l.markupsTitle,
     };
   }
 }

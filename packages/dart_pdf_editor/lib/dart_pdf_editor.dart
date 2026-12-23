@@ -57,6 +57,7 @@ export 'src/editing/editing_measure.dart';
 export 'src/editing/editing_mode.dart';
 export 'src/editing/selection_manipulation.dart';
 export 'src/editing/text_edit_session.dart';
+export 'src/editing/editing_markups.dart';
 export 'src/editing/editing_menu.dart';
 export 'src/editing/editing_page_clipboard.dart';
 export 'src/editing/editing_panel.dart';

@@ -1773,6 +1773,10 @@
   "@editorMenuExportXdp": {"description": "App menu item to export the document as an XDP (XML Data Package) file, the PDF embedded with its form data. XDP is a format name; keep it untranslated."},
   "fileTypeFormData": "Form data (FDF, XFDF, XDP)",
   "@fileTypeFormData": {"description": "File-picker filter label for form-data exchange files. FDF, XFDF and XDP are format names; keep them untranslated."},
+  "fileTypeCsv": "CSV spreadsheets",
+  "@fileTypeCsv": {
+    "description": "File-picker filter label for a CSV file. CSV is a format name; keep it untranslated."
+  },
   "fileTypeXdp": "XDP form packages",
   "@fileTypeXdp": {"description": "Open-dialog filter label for XDP form packages (a PDF embedded with XFA form data). XDP is a format name."},
   "editorImportedFormData": "Form data imported - fields: {fields}, comments: {comments}",
@@ -1790,6 +1794,10 @@
   "paletteTermsAddText": "add text;type text;text box;write text",
   "@paletteTermsAddText": {
     "description": "Semicolon-separated command search aliases for the text-box annotation tool. Translate task words; keep semicolons."
+  },
+  "paletteTermsMarkupsList": "comments;review;register;schedule;table;filter;export CSV;spreadsheet;Excel",
+  "@paletteTermsMarkupsList": {
+    "description": "Extra words that find the markups list in the command palette, separated by semicolons. Translate each into what people would type."
   },
   "paletteTermsSignature": "sign;draw signature;handwritten signature",
   "@paletteTermsSignature": {

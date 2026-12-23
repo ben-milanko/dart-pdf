@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'dart:async';
 import 'package:flutter/gestures.dart' show PointerDeviceKind;
 import 'package:material_ui/material_ui.dart';
@@ -43,10 +45,36 @@ const double _pdfShellSheetMaxFactor = 0.9;
 /// another and anchored to the bottom of the content area. The space above
 /// the topmost sheet stays clear, so the page underneath keeps scrolling
 /// and taking taps. The whole stack is resizable by dragging a sheet's
-/// handle (up to 90% of the area). Returns a [Positioned] - drop it
-/// straight into the content [Stack] (only when [sheets] is non-empty).
-Widget pdfShellBottomSheets(List<Widget> sheets) =>
-    _PdfShellBottomSheetArea(sheets: sheets);
+/// handle (up to 90% of the area), which reports through [onFraction].
+/// Returns a [Positioned] - drop it straight into the content [Stack] (only
+/// when [sheets] is non-empty).
+Widget pdfShellBottomSheets(
+  List<Widget> sheets, {
+  required double fraction,
+  required ValueChanged<double> onFraction,
+}) =>
+    _PdfShellBottomSheetArea(
+        sheets: sheets, fraction: fraction, onFraction: onFraction);
+
+/// Lays the viewer out in the space the bottom sheets leave clear, tucked
+/// just under their rounded corners. A [covered] of zero is the whole area.
+class _AboveSheets extends SingleChildLayoutDelegate {
+  const _AboveSheets(this.covered);
+
+  final double covered;
+
+  @override
+  BoxConstraints getConstraintsForChild(BoxConstraints constraints) =>
+      covered == 0
+          ? BoxConstraints.tight(constraints.biggest)
+          : BoxConstraints.tightFor(
+              width: constraints.maxWidth,
+              height: math.min(constraints.maxHeight,
+                  constraints.maxHeight * (1 - covered) + 16));
+
+  @override
+  bool shouldRelayout(_AboveSheets old) => old.covered != covered;
+}
 
 /// Shared shell topology: panels dock around a stable viewer element on wide
 /// layouts - a column of [topPanels], a row of [leadingPanels] · viewer ·
@@ -65,6 +93,7 @@ class PdfShellPanelLayout extends StatefulWidget {
     this.topPanels = const [],
     this.bottomPanels = const [],
     this.bottomSheets = const [],
+    this.bottomSheetsInsetViewer = false,
     this.overlays = const [],
     this.floatingToolbar,
     this.floatingToolbarDock = PdfPanelDock.bottom,
@@ -92,6 +121,11 @@ class PdfShellPanelLayout extends StatefulWidget {
 
   /// Compact panels presented through [pdfShellBottomSheets].
   final List<Widget> bottomSheets;
+
+  /// Whether the viewer gives up the space the [bottomSheets] cover, so that
+  /// what a sheet jumps to is framed in the part still on show rather than
+  /// half behind it.
+  final bool bottomSheetsInsetViewer;
 
   /// Full-area overlays above the viewer row, such as the page grid.
   final List<Widget> overlays;
@@ -127,6 +161,15 @@ class PdfShellPanelLayout extends StatefulWidget {
 class _PdfShellPanelLayoutState extends State<PdfShellPanelLayout> {
   bool _draggingPanel = false;
   bool _draggingToolbar = false;
+  double _sheetFraction = _pdfShellSheetHeightFactor;
+
+  @override
+  void didUpdateWidget(PdfShellPanelLayout oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.bottomSheets.isEmpty) {
+      _sheetFraction = _pdfShellSheetHeightFactor;
+    }
+  }
 
   void _setPanelDragging(bool value) {
     if (_draggingPanel == value) return;
@@ -195,10 +238,22 @@ class _PdfShellPanelLayoutState extends State<PdfShellPanelLayout> {
       ...widget.bottomPanels,
     ]);
     final content = Stack(children: [
-      Positioned.fill(child: stacked),
+      Positioned.fill(
+        child: CustomSingleChildLayout(
+          delegate: _AboveSheets(
+              widget.bottomSheets.isNotEmpty && widget.bottomSheetsInsetViewer
+                  ? _sheetFraction
+                  : 0),
+          child: stacked,
+        ),
+      ),
       ...widget.overlays,
       if (widget.bottomSheets.isNotEmpty)
-        pdfShellBottomSheets(widget.bottomSheets),
+        pdfShellBottomSheets(
+          widget.bottomSheets,
+          fraction: _sheetFraction,
+          onFraction: (value) => setState(() => _sheetFraction = value),
+        ),
       // Panel targets stay shell-relative: panels really do dock outside the
       // viewer and may be dropped over another panel. Toolbar targets are
       // instead mounted in the viewer Stack above.
@@ -743,9 +798,15 @@ class PdfPanelTabDropRegion extends StatelessWidget {
 /// Owns the resizable height of the bottom-sheet stack and exposes the
 /// resize callback to the sheets' drag handles via [_BottomSheetResizeScope].
 class _PdfShellBottomSheetArea extends StatefulWidget {
-  const _PdfShellBottomSheetArea({required this.sheets});
+  const _PdfShellBottomSheetArea({
+    required this.sheets,
+    required this.fraction,
+    required this.onFraction,
+  });
 
   final List<Widget> sheets;
+  final double fraction;
+  final ValueChanged<double> onFraction;
 
   @override
   State<_PdfShellBottomSheetArea> createState() =>
@@ -753,15 +814,14 @@ class _PdfShellBottomSheetArea extends StatefulWidget {
 }
 
 class _PdfShellBottomSheetAreaState extends State<_PdfShellBottomSheetArea> {
-  double _fraction = _pdfShellSheetHeightFactor;
   double _maxHeight = 0;
 
   void _resizeBy(double dy) {
     if (_maxHeight <= 0) return;
     // dragging the handle up (negative dy) grows the sheet
-    final next = (_fraction - dy / _maxHeight)
+    final next = (widget.fraction - dy / _maxHeight)
         .clamp(_pdfShellSheetMinFactor, _pdfShellSheetMaxFactor);
-    if (next != _fraction) setState(() => _fraction = next);
+    if (next != widget.fraction) widget.onFraction(next);
   }
 
   @override
@@ -775,7 +835,7 @@ class _PdfShellBottomSheetAreaState extends State<_PdfShellBottomSheetArea> {
             child: _BottomSheetResizeScope(
               resizeBy: _resizeBy,
               child: SizedBox(
-                height: constraints.maxHeight * _fraction,
+                height: constraints.maxHeight * widget.fraction,
                 // a bounded height, so Flexible can share it: one sheet
                 // fills it, several split it evenly
                 child: Column(
@@ -2461,9 +2521,17 @@ class PdfShellPanelItem {
 /// addressing each button by key, but the border makes the three loose
 /// toggles read as one "Panels" control.
 class PdfShellPanelSwitch extends StatelessWidget {
-  const PdfShellPanelSwitch({super.key, required this.items});
+  const PdfShellPanelSwitch({
+    super.key,
+    required this.items,
+    this.showLabel = true,
+  });
 
   final List<PdfShellPanelItem> items;
+
+  /// Whether the word "Panels" goes in front. A tight header drops it to
+  /// keep every button on screen; their tooltips still name them.
+  final bool showLabel;
 
   @override
   Widget build(BuildContext context) {
@@ -2472,7 +2540,7 @@ class PdfShellPanelSwitch extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 2),
       child: Row(mainAxisSize: MainAxisSize.min, children: [
-        if (items.length > 1)
+        if (showLabel && items.length > 1)
           Padding(
             padding: const EdgeInsetsDirectional.only(start: 4, end: 6),
             child: Text(
@@ -2494,33 +2562,55 @@ class PdfShellPanelSwitch extends StatelessWidget {
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                for (final item in items)
-                  IconButton(
-                    key: item.key,
-                    visualDensity: VisualDensity.compact,
-                    style: IconButton.styleFrom(
-                      backgroundColor:
-                          item.selected ? scheme.surface : Colors.transparent,
-                      foregroundColor: item.selected
-                          ? scheme.primary
-                          : scheme.onSurfaceVariant,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(9),
-                      ),
-                    ),
-                    icon: Icon(item.icon),
-                    tooltip: item.tooltip,
-                    isSelected: item.selected,
-                    onPressed: () {
-                      item.onPressed();
-                      _maybeCloseShellControls(context);
-                    },
-                  ),
+                for (final item in items) _PanelButton(item: item),
               ],
             ),
           ),
         ),
       ]),
+    );
+  }
+}
+
+/// One panel's button. The header rebuilds on every preference tick (a
+/// stroke-width drag, say) and there is a button per panel, so this hands back
+/// the button it already built until something it shows changes.
+class _PanelButton extends StatefulWidget {
+  const _PanelButton({required this.item});
+
+  final PdfShellPanelItem item;
+
+  @override
+  State<_PanelButton> createState() => _PanelButtonState();
+}
+
+class _PanelButtonState extends State<_PanelButton> {
+  Widget? _button;
+  Object? _shows;
+
+  @override
+  Widget build(BuildContext context) {
+    final item = widget.item;
+    final scheme = Theme.of(context).colorScheme;
+    final shows = (item.key, item.icon, item.tooltip, item.selected, scheme);
+    if (_button case final button? when _shows == shows) return button;
+    _shows = shows;
+    return _button = IconButton(
+      key: item.key,
+      visualDensity: VisualDensity.compact,
+      style: IconButton.styleFrom(
+        backgroundColor: item.selected ? scheme.surface : Colors.transparent,
+        foregroundColor:
+            item.selected ? scheme.primary : scheme.onSurfaceVariant,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(9)),
+      ),
+      icon: Icon(item.icon),
+      tooltip: item.tooltip,
+      isSelected: item.selected,
+      onPressed: () {
+        widget.item.onPressed();
+        _maybeCloseShellControls(context);
+      },
     );
   }
 }
