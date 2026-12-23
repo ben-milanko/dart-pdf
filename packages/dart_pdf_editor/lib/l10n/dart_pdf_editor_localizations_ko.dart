@@ -56,7 +56,7 @@ class DartPdfEditorLocalizationsKo extends DartPdfEditorLocalizations {
   String get annotPolyline => '폴리라인';
 
   @override
-  String get annotRedact => '교정';
+  String get annotRedact => '가림';
 
   @override
   String get annotSquare => '사각형';
@@ -1080,7 +1080,7 @@ class DartPdfEditorLocalizationsKo extends DartPdfEditorLocalizations {
   }
 
   @override
-  String get searchRedact => '교정용으로 표시';
+  String get searchRedact => '가림 대상으로 표시';
 
   @override
   String get searchRedactMark => '표시';
@@ -1089,15 +1089,15 @@ class DartPdfEditorLocalizationsKo extends DartPdfEditorLocalizations {
   String get searchRedactMarkAll => '모두 표시';
 
   @override
-  String get searchRedactHint => '교정을 적용하기 전까지 표시는 검토할 수 있습니다';
+  String get searchRedactHint => '가림을 적용하기 전까지 표시한 항목을 검토할 수 있습니다';
 
   @override
   String searchRedactMarked(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: '일치 $count개를 교정용으로 표시함',
-      one: '일치 1개를 교정용으로 표시함',
+      other: '일치 항목 $count개를 가림 대상으로 표시함',
+      one: '일치 항목 1개를 가림 대상으로 표시함',
       zero: '이미 표시됨',
     );
     return '$_temp0';
@@ -1689,13 +1689,13 @@ class DartPdfEditorLocalizationsKo extends DartPdfEditorLocalizations {
       '표시된 콘텐츠가 문서에서 영구적으로 제거됩니다. 이 작업은 취소할 수 없습니다.';
 
   @override
-  String get tbApplyRedactionsTitle => '교정을 적용하시겠습니까?';
+  String get tbApplyRedactionsTitle => '가림을 적용하시겠습니까?';
 
   @override
-  String get tbApplyRedactionsTooltip => '교정 적용(되돌릴 수 없음)';
+  String get tbApplyRedactionsTooltip => '가림 적용(되돌릴 수 없음)';
 
   @override
-  String get tbFindToRedact => '교정할 텍스트 찾기';
+  String get tbFindToRedact => '가릴 텍스트 찾기';
 
   @override
   String get tbAutosizeTextBox => '텍스트 상자 자동 크기 조정 (Alt+Z)';
@@ -2014,7 +2014,7 @@ class DartPdfEditorLocalizationsKo extends DartPdfEditorLocalizations {
   String get tbNoFormFieldsToFlatten => '병합할 양식 필드 없음';
 
   @override
-  String get tbNoRedactionsToApply => '적용할 교정 없음';
+  String get tbNoRedactionsToApply => '적용할 가림 없음';
 
   @override
   String get tbNoteTitle => '메모';
@@ -2039,7 +2039,7 @@ class DartPdfEditorLocalizationsKo extends DartPdfEditorLocalizations {
       '가장 안전함: 가린 각 페이지의 이미지만 남습니다. 해당 페이지의 텍스트는 더 이상 선택하거나 검색할 수 없으며 파일 크기가 커집니다.';
 
   @override
-  String get tbRedactionsApplied => '교정이 적용되었습니다';
+  String get tbRedactionsApplied => '가림이 적용되었습니다';
 
   @override
   String get tbRedoShortcut => '다시 실행 (⇧⌘Z)';
@@ -2167,7 +2167,7 @@ class DartPdfEditorLocalizationsKo extends DartPdfEditorLocalizations {
   String get tbTipMeasureArc => '호 길이 측정 - 세 점을 클릭하세요';
 
   @override
-  String get tbTipRedact => '교정 - 영역을 드래그한 후 적용하세요';
+  String get tbTipRedact => '가리기 - 영역을 드래그한 후 적용하세요';
 
   @override
   String get tbTipSignature => '서명 - 페이지를 탭하여 배치하세요';
@@ -2182,7 +2182,7 @@ class DartPdfEditorLocalizationsKo extends DartPdfEditorLocalizations {
   String get tbToolForm => '양식';
 
   @override
-  String get tbToolRedact => '교정';
+  String get tbToolRedact => '가리기';
 
   @override
   String get tbToolSnapshot => '스냅샷';
