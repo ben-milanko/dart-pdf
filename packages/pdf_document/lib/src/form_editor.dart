@@ -704,9 +704,7 @@ extension PdfFormFilling on PdfEditor {
             ..rect(row.left, row.bottom, row.width, row.height)
             ..fill();
         }
-        final direction = field.quadding == 2
-            ? PdfTextDirection.rtl
-            : PdfTextDirection.auto.resolve(rows[i]);
+        final direction = PdfTextDirection.auto.resolve(rows[i]);
         writePdfTextBox(
           writer,
           row,
@@ -949,9 +947,7 @@ extension PdfFormFilling on PdfEditor {
         lines = [single];
       }
 
-      final resolvedDirection = field.quadding == 2
-          ? PdfTextDirection.rtl
-          : textDirection.resolve(shown.text);
+      final resolvedDirection = textDirection.resolve(shown.text);
       final align = switch (field.quadding) {
         1 => PdfTextAlign.center,
         2 => PdfTextAlign.right,
