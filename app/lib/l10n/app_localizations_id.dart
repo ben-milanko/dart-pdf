@@ -336,6 +336,14 @@ class AppLocalizationsId extends AppLocalizations {
   }
 
   @override
+  String get editorOpenNoSpace =>
+      'Penyimpanan kosong di perangkat ini tidak cukup. Kosongkan sebagian ruang, lalu coba lagi.';
+
+  @override
+  String get editorOpenUnreadable =>
+      'DartPDF tidak dapat membaca file. Jika file disimpan secara online, periksa koneksi Anda, lalu buka atau bagikan lagi.';
+
+  @override
   String editorCouldNotOpenDetail(String title, String error) {
     return 'Tidak dapat membuka $title\n$error';
   }

@@ -83,6 +83,8 @@
   "editorCouldNotExport": "無法匯出 {title}",
   "editorCouldNotImportStamps": "無法匯入戳記：{error}",
   "editorCouldNotInsertDropped": "{count, plural, =1{無法插入拖放的 PDF} other{無法插入拖放的 PDF}}",
+  "editorOpenNoSpace": "此裝置的可用儲存空間不足。請釋出一些空間，然後再試一次。",
+  "editorOpenUnreadable": "DartPDF 無法讀取該檔案。如果檔案儲存在線上，請檢查網路連線，然後重新開啟或分享。",
   "editorCouldNotOpenDetail": "無法開啟 {title}\n{error}",
   "editorCouldNotOpenFolder": "無法開啟所在資料夾",
   "editorCouldNotOpenSecond": "無法開啟第二個檔案\n{error}",

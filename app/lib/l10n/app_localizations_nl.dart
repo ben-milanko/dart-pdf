@@ -336,6 +336,14 @@ class AppLocalizationsNl extends AppLocalizations {
   }
 
   @override
+  String get editorOpenNoSpace =>
+      'Er is niet genoeg vrije opslagruimte op dit apparaat. Maak ruimte vrij en probeer het opnieuw.';
+
+  @override
+  String get editorOpenUnreadable =>
+      'DartPDF kan het bestand niet lezen. Als het online is opgeslagen, controleer dan je verbinding en open of deel het opnieuw.';
+
+  @override
   String editorCouldNotOpenDetail(String title, String error) {
     return 'Kan $title niet openen\n$error';
   }

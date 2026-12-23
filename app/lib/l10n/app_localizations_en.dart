@@ -333,6 +333,14 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get editorOpenNoSpace =>
+      'There isn\'t enough free storage on this device. Free up some space, then try again.';
+
+  @override
+  String get editorOpenUnreadable =>
+      'DartPDF couldn\'t read the file. If it\'s stored online, check your connection, then open or share it again.';
+
+  @override
   String editorCouldNotOpenDetail(String title, String error) {
     return 'Could not open $title\n$error';
   }
@@ -1784,6 +1792,14 @@ class AppLocalizationsEnAu extends AppLocalizationsEn {
   }
 
   @override
+  String get editorOpenNoSpace =>
+      'There isn\'t enough free storage on this device. Free up some space, then try again.';
+
+  @override
+  String get editorOpenUnreadable =>
+      'DartPDF couldn\'t read the file. If it\'s stored online, check your connection, then open or share it again.';
+
+  @override
   String editorCouldNotOpenDetail(String title, String error) {
     return 'Could not open $title\n$error';
   }
@@ -3233,6 +3249,14 @@ class AppLocalizationsEnGb extends AppLocalizationsEn {
     );
     return '$_temp0';
   }
+
+  @override
+  String get editorOpenNoSpace =>
+      'There isn\'t enough free storage on this device. Free up some space, then try again.';
+
+  @override
+  String get editorOpenUnreadable =>
+      'DartPDF couldn\'t read the file. If it\'s stored online, check your connection, then open or share it again.';
 
   @override
   String editorCouldNotOpenDetail(String title, String error) {

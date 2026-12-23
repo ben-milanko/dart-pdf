@@ -143,7 +143,32 @@ void main() {
     expect(file.bookmark, 'bookmark-data');
   });
 
-  test('Android cold and warm byte payloads have no writable origin', () async {
+  test('an Android reference arrives with no path to save over', () async {
+    final service = IncomingFileService();
+    addTearDown(service.dispose);
+    service.start();
+
+    final received = service.files.first;
+    const codec = StandardMethodCodec();
+    final message = codec.encodeMethodCall(const MethodCall('openFile', {
+      'name': 'shared.pdf',
+      'token': 'content://com.example.files/42',
+      'provider': 'com.example.files',
+      'replayed': true,
+    }));
+    await TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .handlePlatformMessage(
+            IncomingFileService.channelName, message, (_) {});
+
+    final file = (await received).single;
+    expect(file.token, 'content://com.example.files/42');
+    expect(file.provider, 'com.example.files');
+    expect(file.replayed, isTrue);
+    expect(file.path, isNull);
+    expect(file.bytes, isNull);
+  });
+
+  test('cold and warm byte payloads have no writable origin', () async {
     const channel = MethodChannel(IncomingFileService.channelName);
     final messenger =
         TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;

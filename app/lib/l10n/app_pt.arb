@@ -83,6 +83,8 @@
   "editorCouldNotExport": "Não foi possível exportar {title}",
   "editorCouldNotImportStamps": "Não foi possível importar carimbos: {error}",
   "editorCouldNotInsertDropped": "{count, plural, =1{Não foi possível inserir o PDF solto} other{Não foi possível inserir os PDFs soltos}}",
+  "editorOpenNoSpace": "Não há espaço livre suficiente neste dispositivo. Libere espaço e tente novamente.",
+  "editorOpenUnreadable": "O DartPDF não conseguiu ler o arquivo. Se ele estiver armazenado on-line, verifique sua conexão e abra ou compartilhe novamente.",
   "editorCouldNotOpenDetail": "Não foi possível abrir {title}\n{error}",
   "editorCouldNotOpenFolder": "Não foi possível abrir a pasta que contém o arquivo",
   "editorCouldNotOpenSecond": "Não foi possível abrir o segundo arquivo\n{error}",

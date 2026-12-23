@@ -334,6 +334,14 @@ class AppLocalizationsTr extends AppLocalizations {
   }
 
   @override
+  String get editorOpenNoSpace =>
+      'Bu cihazda yeterli boş depolama alanı yok. Biraz yer açıp tekrar deneyin.';
+
+  @override
+  String get editorOpenUnreadable =>
+      'DartPDF dosyayı okuyamadı. Dosya çevrimiçi depolanıyorsa bağlantınızı kontrol edin, ardından dosyayı yeniden açın veya paylaşın.';
+
+  @override
   String editorCouldNotOpenDetail(String title, String error) {
     return '$title açılamadı\n$error';
   }

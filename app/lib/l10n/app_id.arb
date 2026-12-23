@@ -83,6 +83,8 @@
   "editorCouldNotExport": "Tidak dapat mengekspor {title}",
   "editorCouldNotImportStamps": "Tidak dapat mengimpor stempel: {error}",
   "editorCouldNotInsertDropped": "{count, plural, =1{Tidak dapat menyisipkan PDF yang dijatuhkan} other{Tidak dapat menyisipkan PDF yang dijatuhkan}}",
+  "editorOpenNoSpace": "Penyimpanan kosong di perangkat ini tidak cukup. Kosongkan sebagian ruang, lalu coba lagi.",
+  "editorOpenUnreadable": "DartPDF tidak dapat membaca file. Jika file disimpan secara online, periksa koneksi Anda, lalu buka atau bagikan lagi.",
   "editorCouldNotOpenDetail": "Tidak dapat membuka {title}\n{error}",
   "editorCouldNotOpenFolder": "Tidak dapat membuka folder penyimpan",
   "editorCouldNotOpenSecond": "Tidak dapat membuka berkas kedua\n{error}",

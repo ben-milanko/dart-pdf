@@ -631,6 +631,18 @@ abstract class AppLocalizations {
   /// **'{count, plural, =1{Could not insert the dropped PDF} other{Could not insert the dropped PDFs}}'**
   String editorCouldNotInsertDropped(int count);
 
+  /// Detail under 'Could not open {title}' in a failed document tab: the device has too little free storage to open the file.
+  ///
+  /// In en, this message translates to:
+  /// **'There isn\'t enough free storage on this device. Free up some space, then try again.'**
+  String get editorOpenNoSpace;
+
+  /// Detail under 'Could not open {title}' in a failed document tab: another app or a storage provider did not let DartPDF read the file it handed over.
+  ///
+  /// In en, this message translates to:
+  /// **'DartPDF couldn\'t read the file. If it\'s stored online, check your connection, then open or share it again.'**
+  String get editorOpenUnreadable;
+
   /// Error shown in a failed document tab: could not open the named file, with the underlying error detail.
   ///
   /// In en, this message translates to:

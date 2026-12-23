@@ -83,6 +83,8 @@
   "editorCouldNotExport": "Не удалось экспортировать {title}",
   "editorCouldNotImportStamps": "Не удалось импортировать штампы: {error}",
   "editorCouldNotInsertDropped": "{count, plural, =1{Не удалось вставить перетащенный PDF} other{Не удалось вставить перетащенные PDF}}",
+  "editorOpenNoSpace": "На этом устройстве недостаточно свободного места. Освободите место и повторите попытку.",
+  "editorOpenUnreadable": "DartPDF не удалось прочитать файл. Если он хранится в интернете, проверьте подключение, а затем откройте его или поделитесь им ещё раз.",
   "editorCouldNotOpenDetail": "Не удалось открыть {title}\n{error}",
   "editorCouldNotOpenFolder": "Не удалось открыть содержащую папку",
   "editorCouldNotOpenSecond": "Не удалось открыть второй файл\n{error}",

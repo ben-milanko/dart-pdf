@@ -83,6 +83,8 @@
   "editorCouldNotExport": "Could not export {title}",
   "editorCouldNotImportStamps": "Could not import stamps: {error}",
   "editorCouldNotInsertDropped": "{count, plural, =1{Could not insert the dropped PDF} other{Could not insert the dropped PDFs}}",
+  "editorOpenNoSpace": "There isn't enough free storage on this device. Free up some space, then try again.",
+  "editorOpenUnreadable": "DartPDF couldn't read the file. If it's stored online, check your connection, then open or share it again.",
   "editorCouldNotOpenDetail": "Could not open {title}\n{error}",
   "editorCouldNotOpenFolder": "Could not open containing folder",
   "editorCouldNotOpenSecond": "Could not open the second file\n{error}",
