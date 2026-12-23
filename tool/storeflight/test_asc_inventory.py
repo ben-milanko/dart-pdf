@@ -36,7 +36,9 @@ class InventoryTest(unittest.TestCase):
         self.data = fixture()
         self.overrides = {}
         self.requests = []
-        for name, kwargs in [('token', dict(return_value='fixture')), ('build_opener', {})]:
+        # The fixture describes this release, whatever app/pubspec.yaml says now.
+        for name, kwargs in [('target', dict(return_value=('16.6.0', '63'))),
+                             ('token', dict(return_value='fixture')), ('build_opener', {})]:
             mocked = patch.object(asc, name, **kwargs)
             self.addCleanup(mocked.stop)
             self.mock = mocked.start()
