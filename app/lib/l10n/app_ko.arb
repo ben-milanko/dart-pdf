@@ -39,7 +39,6 @@
   "appSigPreviewNote": "미리 보기 - 실제 서명된 상자는 약간 다를 수 있습니다.",
   "appSigReason": "사유",
   "appSigReasonLine": "사유: {reason}",
-  "appSigRefreshingSignIn": "로그인 갱신 중…",
   "appSigRemoveLogo": "로고 제거",
   "appSigRemoveSignature": "서명 제거",
   "appSigSelfSignedDescription": "로그인이나 파일이 필요 없습니다. 개인 용도에 가장 적합하며, 다음에 사용할 수 있도록 이 기기에 저장됩니다. 일부 PDF 리더는 이를 \"서명됨, 유효성 알 수 없음\"으로 표시하는데, 이는 직접 만든 서명에서 정상적인 현상입니다.",

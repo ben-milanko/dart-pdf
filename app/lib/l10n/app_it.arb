@@ -39,7 +39,6 @@
   "appSigPreviewNote": "Anteprima - il riquadro firmato potrebbe differire leggermente.",
   "appSigReason": "Motivo",
   "appSigReasonLine": "Motivo: {reason}",
-  "appSigRefreshingSignIn": "Aggiornamento accesso…",
   "appSigRemoveLogo": "Rimuovi logo",
   "appSigRemoveSignature": "Rimuovi firma",
   "appSigSelfSignedDescription": "Nessun accesso o file necessario. Ideale per uso personale — viene salvato su questo dispositivo per la prossima volta. Alcuni lettori PDF la mostreranno come \"firmato, validità sconosciuta\", il che è normale per una firma creata da te.",

@@ -39,7 +39,6 @@
   "appSigPreviewNote": "معاينة - قد يختلف المربع الموقّع قليلاً.",
   "appSigReason": "السبب",
   "appSigReasonLine": "السبب: {reason}",
-  "appSigRefreshingSignIn": "جارٍ تحديث تسجيل الدخول…",
   "appSigRemoveLogo": "إزالة الشعار",
   "appSigRemoveSignature": "إزالة التوقيع",
   "appSigSelfSignedDescription": "لا حاجة لتسجيل دخول أو ملفات. الأفضل للاستخدام الشخصي — يُحفظ على هذا الجهاز للمرة القادمة. ستُظهره بعض قارئات PDF كـ \"موقّع، الصلاحية غير معروفة\"، وهو أمر طبيعي لتوقيع تنشئه بنفسك.",

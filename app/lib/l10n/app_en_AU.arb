@@ -39,7 +39,6 @@
   "appSigPreviewNote": "Preview - the signed box may differ slightly.",
   "appSigReason": "Reason",
   "appSigReasonLine": "Reason: {reason}",
-  "appSigRefreshingSignIn": "Refreshing sign-in…",
   "appSigRemoveLogo": "Remove logo",
   "appSigRemoveSignature": "Remove signature",
   "appSigSelfSignedDescription": "No sign-in or files needed. Best for personal use — it's saved on this device for next time. Some PDF readers will show it as \"signed, validity unknown\", which is normal for a signature you make yourself.",

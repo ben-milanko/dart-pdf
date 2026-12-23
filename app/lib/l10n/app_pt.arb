@@ -39,7 +39,6 @@
   "appSigPreviewNote": "Prévia - a caixa assinada pode ficar um pouco diferente.",
   "appSigReason": "Motivo",
   "appSigReasonLine": "Motivo: {reason}",
-  "appSigRefreshingSignIn": "Atualizando login…",
   "appSigRemoveLogo": "Remover logotipo",
   "appSigRemoveSignature": "Remover assinatura",
   "appSigSelfSignedDescription": "Sem necessidade de login ou arquivos. Ideal para uso pessoal — fica salvo neste dispositivo para a próxima vez. Alguns leitores de PDF a mostrarão como \"assinado, validade desconhecida\", o que é normal para uma assinatura feita por você mesmo.",

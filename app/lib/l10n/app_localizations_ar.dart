@@ -166,9 +166,6 @@ class AppLocalizationsAr extends AppLocalizations {
   }
 
   @override
-  String get appSigRefreshingSignIn => 'جارٍ تحديث تسجيل الدخول…';
-
-  @override
   String get appSigRemoveLogo => 'إزالة الشعار';
 
   @override

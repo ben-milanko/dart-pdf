@@ -165,9 +165,6 @@ class AppLocalizationsEs extends AppLocalizations {
   }
 
   @override
-  String get appSigRefreshingSignIn => 'Actualizando la sesión…';
-
-  @override
   String get appSigRemoveLogo => 'Quitar logotipo';
 
   @override

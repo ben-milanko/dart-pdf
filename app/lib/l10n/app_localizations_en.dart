@@ -166,9 +166,6 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get appSigRefreshingSignIn => 'Refreshing sign-in…';
-
-  @override
   String get appSigRemoveLogo => 'Remove logo';
 
   @override
@@ -1613,9 +1610,6 @@ class AppLocalizationsEnAu extends AppLocalizationsEn {
   }
 
   @override
-  String get appSigRefreshingSignIn => 'Refreshing sign-in…';
-
-  @override
   String get appSigRemoveLogo => 'Remove logo';
 
   @override
@@ -3058,9 +3052,6 @@ class AppLocalizationsEnGb extends AppLocalizationsEn {
   String appSigReasonLine(String reason) {
     return 'Reason: $reason';
   }
-
-  @override
-  String get appSigRefreshingSignIn => 'Refreshing sign-in…';
 
   @override
   String get appSigRemoveLogo => 'Remove logo';

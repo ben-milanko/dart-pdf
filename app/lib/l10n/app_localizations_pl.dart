@@ -168,9 +168,6 @@ class AppLocalizationsPl extends AppLocalizations {
   }
 
   @override
-  String get appSigRefreshingSignIn => 'Odświeżanie logowania…';
-
-  @override
   String get appSigRemoveLogo => 'Usuń logo';
 
   @override

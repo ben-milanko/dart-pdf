@@ -6,7 +6,6 @@ import 'package:dart_pdf_editor_secure_storage/dart_pdf_editor_secure_storage.da
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:material_ui/material_ui.dart';
-import 'package:pdf_cos/pdf_cos.dart' show X509Certificate;
 import 'package:pdf_document/pdf_document.dart';
 
 import 'l10n/app_l10n.dart';
@@ -69,10 +68,14 @@ typedef SignaturePlacement = ({int page, PdfRect rect});
 typedef SelfSignedIdentityCreator = Future<PdfSigningIdentity?> Function(
     BuildContext context, PdfIdentityStore store);
 
-/// Runs the Sigstore/Fulcio keyless flow (OIDC sign-in + short-lived
-/// certificate) and returns the resulting identity, or null if the user
-/// cancels. Injected; only offered when a deployment wires one in (DartPDF
-/// ships no default OAuth client).
+/// Signs the user in with their email and returns the address the signature
+/// will carry, or null if they cancel. It must not request a certificate: the
+/// issuer records each one, with the address, in a permanent public log.
+typedef KeylessSignIn = Future<String?> Function(BuildContext context);
+
+/// Requests the short-lived Sigstore/Fulcio certificate for the signed-in
+/// user, signing them in again if that has lapsed. Returns null if they cancel.
+/// The dialog calls it only once the user presses Sign.
 typedef KeylessIdentityCreator = Future<PdfSigningIdentity?> Function(
     BuildContext context);
 
@@ -148,7 +151,8 @@ Future<DigitalSignatureOptions?> showDigitalSigningDialog(
   KeylessIdentityCreator? createKeylessIdentity,
   PdfTimestampClient? timestampClient,
   bool keylessUnavailable = false,
-  KeylessIdentityCreator? autoCreateKeylessIdentity,
+  KeylessSignIn? signInKeyless,
+  KeylessSignIn? silentSignInKeyless,
   SignaturePlacement? placement,
   SignatureLogoPicker? logoPicker,
   int pageCount = 1,
@@ -168,7 +172,8 @@ Future<DigitalSignatureOptions?> showDigitalSigningDialog(
         createKeylessIdentity: createKeylessIdentity,
         timestampClient: timestampClient,
         keylessUnavailable: keylessUnavailable,
-        autoCreateKeylessIdentity: autoCreateKeylessIdentity,
+        signInKeyless: signInKeyless,
+        silentSignInKeyless: silentSignInKeyless,
         placement: placement,
         logoPicker: logoPicker,
         pageCount: pageCount,
@@ -205,12 +210,14 @@ class DigitalSignatureDialog extends StatefulWidget {
     this.createKeylessIdentity,
     this.timestampClient,
     this.keylessUnavailable = false,
-    this.autoCreateKeylessIdentity,
+    this.signInKeyless,
+    this.silentSignInKeyless,
     this.placement,
     this.logoPicker,
     this.pageCount = 1,
     this.appearanceStore,
-  });
+  }) : assert((signInKeyless == null) == (createKeylessIdentity == null),
+            'keyless signing needs both the sign-in and the certificate step');
 
   final DigitalSignaturePrivateKeyPicker privateKeyPicker;
   final DigitalSignatureCertificatePicker certificatePicker;
@@ -218,22 +225,26 @@ class DigitalSignatureDialog extends StatefulWidget {
   final SelfSignedIdentityCreator createSelfSignedIdentity;
 
   /// When set, offers the Sigstore/Fulcio keyless option. Null hides it.
+  final KeylessSignIn? signInKeyless;
+
+  /// Gets the certificate when the user presses Sign. Required with
+  /// [signInKeyless].
   final KeylessIdentityCreator? createKeylessIdentity;
 
   /// Timestamp client used for a keyless (B-T) signature. Required when
-  /// [createKeylessIdentity] is set.
+  /// [signInKeyless] is set.
   final PdfTimestampClient? timestampClient;
 
-  /// When true and no [createKeylessIdentity] is wired, shows a note that
+  /// When true and no [signInKeyless] is wired, shows a note that
   /// keyless email signing is available in the desktop/mobile app - set on the
   /// web, where the OAuth broker's loopback/CORS constraints preclude it.
   final bool keylessUnavailable;
 
-  /// A **silent** keyless creator run when the dialog opens to pre-select the
-  /// identity: it reuses a cached/refreshable Sigstore login and returns null
-  /// (selecting nothing) when a token could only be obtained by opening the
-  /// browser - so drawing a box never launches sign-in as a side effect.
-  final KeylessIdentityCreator? autoCreateKeylessIdentity;
+  /// A **silent** sign-in run when the dialog opens to pre-select the user's
+  /// email: it reuses a cached/refreshable Sigstore login and returns null
+  /// (selecting nothing) when that would need the browser - so drawing a box
+  /// never launches sign-in as a side effect.
+  final KeylessSignIn? silentSignInKeyless;
 
   /// When set, the signature is drawn into this page/rectangle (the
   /// signature-box tool placed it) and the dialog shows an Appearance section
@@ -266,14 +277,14 @@ class _DigitalSignatureDialogState extends State<DigitalSignatureDialog> {
   List<String> _certificateNames = const [];
   PdfDigitalSignatureIdentity? _identity;
   PdfSigningIdentity? _selfSigned;
-  PdfSigningIdentity? _keyless;
+
+  /// The email signed in for a keyless signature. Its certificate is not
+  /// requested until Sign.
+  String? _keylessAccount;
   bool _keylessBusy = false;
   bool _submitting = false;
   String? _error;
-
-  /// A keyless cert with less than this left is re-minted at Sign time, so a
-  /// signature never goes out on an about-to-expire short-lived certificate.
-  static const _keylessRemintMargin = Duration(minutes: 2);
+  final _errorKey = GlobalKey();
 
   // Visible-box appearance (only when widget.placement is set).
   Uint8List? _signaturePng; // rasterized hand-drawn mark
@@ -288,14 +299,13 @@ class _DigitalSignatureDialogState extends State<DigitalSignatureDialog> {
     super.initState();
     _loadRememberedIdentity();
     if (widget.placement != null) _loadRememberedAppearance();
-    // Pre-select a keyless identity on open only when it can be obtained
-    // silently (a cached or refreshable login). The creator returns null
-    // rather than opening the browser, so drawing a box never triggers
+    // Pre-select the keyless account on open only when that needs no browser
+    // (a cached or refreshable login), so drawing a box never triggers
     // sign-in - the user does that explicitly with the button.
-    final autoCreate = widget.autoCreateKeylessIdentity;
-    if (autoCreate != null) {
+    final silentSignIn = widget.silentSignInKeyless;
+    if (silentSignIn != null) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) _runKeylessCreator(autoCreate, silent: true);
+        if (mounted) _runKeylessSignIn(silentSignIn, silent: true);
       });
     }
   }
@@ -364,29 +374,29 @@ class _DigitalSignatureDialogState extends State<DigitalSignatureDialog> {
       _privateKeyName = null;
       _certificateNames = const [];
       _identity = null;
-      _keyless = null;
+      _keylessAccount = null;
       _error = null;
     });
   }
 
-  /// The keyless button: runs the interactive creator (browser allowed).
-  Future<void> _createKeylessIdentity() async {
-    final creator = widget.createKeylessIdentity;
-    if (creator == null) return;
-    await _runKeylessCreator(creator);
+  /// The keyless button: runs the interactive sign-in (browser allowed).
+  Future<void> _signInKeyless() async {
+    final signIn = widget.signInKeyless;
+    if (signIn == null) return;
+    await _runKeylessSignIn(signIn);
   }
 
-  Future<void> _runKeylessCreator(KeylessIdentityCreator creator,
+  Future<void> _runKeylessSignIn(KeylessSignIn signIn,
       {bool silent = false}) async {
-    if (_keylessBusy || _keyless != null) return;
+    if (_keylessBusy || _keylessAccount != null) return;
     setState(() {
       _keylessBusy = true;
       _error = null;
     });
-    PdfSigningIdentity? identity;
+    String? account;
     Object? failure;
     try {
-      identity = await creator(context);
+      account = await signIn(context);
     } catch (error) {
       failure = error;
     }
@@ -401,9 +411,9 @@ class _DigitalSignatureDialogState extends State<DigitalSignatureDialog> {
         }
         return;
       }
-      if (identity == null) return; // cancelled
-      _keyless = identity;
-      // A keyless identity supersedes every other selection.
+      if (account == null) return; // cancelled
+      _keylessAccount = account;
+      // A keyless account supersedes every other selection.
       _privateKey = null;
       _certificates = const [];
       _privateKeyName = null;
@@ -458,7 +468,7 @@ class _DigitalSignatureDialogState extends State<DigitalSignatureDialog> {
     _error = null;
     // an explicit file selection supersedes self-signed / keyless
     _selfSigned = null;
-    _keyless = null;
+    _keylessAccount = null;
     final key = _privateKey;
     if (key == null || _certificates.isEmpty) return;
     try {
@@ -589,57 +599,50 @@ class _DigitalSignatureDialogState extends State<DigitalSignatureDialog> {
     );
   }
 
-  /// Keyless certs live only minutes. If the selected one is at (or near) its
-  /// expiry, re-mint from the cached login for a fresh cert before signing;
-  /// returns null (and shows an error, dropping the selection) if that fails.
-  /// A comfortably-valid cert is returned unchanged.
-  Future<PdfSigningIdentity?> _freshKeylessIfStale(
-      PdfSigningIdentity current) async {
-    final creator = widget.createKeylessIdentity;
-    if (creator == null) return current;
-    DateTime? notAfter;
-    try {
-      notAfter = X509Certificate.parse(current.certificate).notAfter.toUtc();
-    } catch (_) {
-      notAfter = null; // unreadable -> treat as stale, re-mint
-    }
-    final now = DateTime.now().toUtc();
-    if (notAfter != null && notAfter.isAfter(now.add(_keylessRemintMargin))) {
-      return current; // still comfortably valid
-    }
+  /// Requests the keyless certificate. Null, with an error shown, if that
+  /// fails or the user cancels signing in again.
+  Future<PdfSigningIdentity?> _requestKeylessCertificate() async {
     setState(() {
       _submitting = true;
       _error = null;
     });
-    PdfSigningIdentity? fresh;
+    PdfSigningIdentity? identity;
     Object? failure;
     try {
-      fresh = await creator(context);
+      identity = await widget.createKeylessIdentity!(context);
     } catch (error) {
       failure = error;
     }
     if (!mounted) return null;
     setState(() {
       _submitting = false;
-      if (fresh == null) {
-        _keyless = null; // force a re-tap of "Sign in with your email"
+      if (identity == null) {
+        // Keep the account after an error, so pressing Sign again retries.
+        if (failure == null) _keylessAccount = null;
         _error = failure == null
             ? appL10n(context).appSigKeylessSignInExpired
-            : appL10n(context).appSigKeylessSignInFailed('$failure');
+            : appL10n(context).editorCouldNotSign('$failure');
       }
     });
-    return fresh;
+    if (identity == null) _revealError();
+    return identity;
   }
+
+  /// Scrolls the error into view: Sign stays pinned at the bottom, so the form
+  /// may be scrolled past it.
+  void _revealError() => WidgetsBinding.instance.addPostFrameCallback((_) {
+        final error = _errorKey.currentContext;
+        if (error != null) Scrollable.ensureVisible(error, alignment: 0.5);
+      });
 
   Future<void> _submit() async {
     if (_submitting) return;
     final appearance = _buildAppearance();
-    final keyless = _keyless;
-    if (keyless != null) {
-      final fresh = await _freshKeylessIfStale(keyless);
-      if (fresh == null || !mounted) return; // re-mint failed; stay open
+    if (_keylessAccount != null) {
+      final keyless = await _requestKeylessCertificate();
+      if (keyless == null || !mounted) return; // failed; stay open
       Navigator.of(context).pop(DigitalSignatureOptions(
-        keylessIdentity: fresh,
+        keylessIdentity: keyless,
         timestampClient: widget.timestampClient,
         fieldName: _value(_fieldName),
         reason: _value(_reason),
@@ -677,8 +680,9 @@ class _DigitalSignatureDialogState extends State<DigitalSignatureDialog> {
   Widget build(BuildContext context) {
     final identity = _identity;
     final selfSigned = _selfSigned;
-    final keyless = _keyless;
-    final canSign = identity != null || selfSigned != null || keyless != null;
+    final keylessAccount = _keylessAccount;
+    final canSign =
+        identity != null || selfSigned != null || keylessAccount != null;
     final theme = Theme.of(context);
     return AlertDialog(
       title: Row(children: [
@@ -699,10 +703,10 @@ class _DigitalSignatureDialogState extends State<DigitalSignatureDialog> {
               ),
               const SizedBox(height: 16),
               // Easiest options first.
-              if (widget.createKeylessIdentity != null) ...[
+              if (widget.signInKeyless != null) ...[
                 FilledButton.tonalIcon(
                   key: const ValueKey('digital-signature-keyless'),
-                  onPressed: _keylessBusy ? null : _createKeylessIdentity,
+                  onPressed: _keylessBusy ? null : _signInKeyless,
                   icon: _keylessBusy
                       ? const SizedBox(
                           width: 18,
@@ -801,10 +805,13 @@ class _DigitalSignatureDialogState extends State<DigitalSignatureDialog> {
               ),
               if (_error != null) ...[
                 const SizedBox(height: 8),
-                Text(
-                  _error!,
-                  key: const ValueKey('digital-signature-error'),
-                  style: TextStyle(color: theme.colorScheme.error),
+                KeyedSubtree(
+                  key: _errorKey,
+                  child: Text(
+                    _error!,
+                    key: const ValueKey('digital-signature-error'),
+                    style: TextStyle(color: theme.colorScheme.error),
+                  ),
                 ),
               ],
               if (identity != null) ...[
@@ -839,15 +846,14 @@ class _DigitalSignatureDialogState extends State<DigitalSignatureDialog> {
                     subtitle: Text(appL10n(context).appSigSelfSignedSubtitle),
                   ),
                 ),
-              ] else if (keyless != null) ...[
+              ] else if (keylessAccount != null) ...[
                 const SizedBox(height: 10),
                 Card(
                   margin: EdgeInsets.zero,
                   child: ListTile(
                     key: const ValueKey('digital-signature-keyless-identity'),
                     leading: const Icon(Icons.mail_lock_outlined),
-                    title: Text(
-                        keyless.name ?? appL10n(context).appSigKeylessIdentity),
+                    title: Text(keylessAccount),
                     subtitle: Text(appL10n(context).appSigKeylessSubtitle),
                   ),
                 ),
@@ -941,8 +947,9 @@ class _DigitalSignatureDialogState extends State<DigitalSignatureDialog> {
                 _AppearancePreview(
                   signaturePng: _signaturePng,
                   logoBytes: _logoBytes,
-                  signerName:
-                      identity?.signerName ?? selfSigned?.name ?? keyless?.name,
+                  signerName: identity?.signerName ??
+                      selfSigned?.name ??
+                      keylessAccount,
                   reason: _value(_reason),
                   aspectRatio: widget.placement == null
                       ? 2.0
@@ -993,7 +1000,7 @@ class _DigitalSignatureDialogState extends State<DigitalSignatureDialog> {
                     )
                   : const Icon(Icons.draw_outlined),
               label: Text(_submitting
-                  ? appL10n(context).appSigRefreshingSignIn
+                  ? appL10n(context).editorMenuDigitallySigning
                   : appL10n(context).appSigSign),
             )),
       ],

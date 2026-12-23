@@ -39,7 +39,6 @@
   "appSigPreviewNote": "预览 - 签名后的签名框可能略有不同。",
   "appSigReason": "原因",
   "appSigReasonLine": "原因：{reason}",
-  "appSigRefreshingSignIn": "正在刷新登录…",
   "appSigRemoveLogo": "移除徽标",
   "appSigRemoveSignature": "移除签名",
   "appSigSelfSignedDescription": "无需登录或文件。最适合个人使用——它会保存在此设备上以备下次使用。某些 PDF 阅读器会将其显示为“已签名，有效性未知”，对于您自己创建的签名，这是正常现象。",

@@ -165,9 +165,6 @@ class AppLocalizationsTr extends AppLocalizations {
   }
 
   @override
-  String get appSigRefreshingSignIn => 'Oturum yenileniyor…';
-
-  @override
   String get appSigRemoveLogo => 'Logoyu kaldır';
 
   @override

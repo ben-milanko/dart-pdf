@@ -165,9 +165,6 @@ class AppLocalizationsFr extends AppLocalizations {
   }
 
   @override
-  String get appSigRefreshingSignIn => 'Actualisation de la connexion…';
-
-  @override
   String get appSigRemoveLogo => 'Retirer le logo';
 
   @override

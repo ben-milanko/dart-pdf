@@ -39,7 +39,6 @@
   "appSigPreviewNote": "Önizleme - imzalanan kutu biraz farklı olabilir.",
   "appSigReason": "Neden",
   "appSigReasonLine": "Neden: {reason}",
-  "appSigRefreshingSignIn": "Oturum yenileniyor…",
   "appSigRemoveLogo": "Logoyu kaldır",
   "appSigRemoveSignature": "İmzayı kaldır",
   "appSigSelfSignedDescription": "Oturum açmaya veya dosyaya gerek yok. Kişisel kullanım için en iyisi — bir sonraki sefer için bu cihaza kaydedilir. Bazı PDF okuyucuları bunu \"imzalandı, geçerlilik bilinmiyor\" olarak gösterir, bu kendiniz oluşturduğunuz bir imza için normaldir.",

@@ -166,9 +166,6 @@ class AppLocalizationsId extends AppLocalizations {
   }
 
   @override
-  String get appSigRefreshingSignIn => 'Menyegarkan masuk…';
-
-  @override
   String get appSigRemoveLogo => 'Hapus logo';
 
   @override

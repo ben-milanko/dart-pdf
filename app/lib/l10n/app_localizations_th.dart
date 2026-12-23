@@ -164,9 +164,6 @@ class AppLocalizationsTh extends AppLocalizations {
   }
 
   @override
-  String get appSigRefreshingSignIn => 'กำลังรีเฟรชการลงชื่อเข้าใช้…';
-
-  @override
   String get appSigRemoveLogo => 'นำโลโก้ออก';
 
   @override

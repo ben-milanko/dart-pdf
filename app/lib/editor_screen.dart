@@ -3677,8 +3677,14 @@ class _EditorScreenState extends State<EditorScreen>
   /// fresh OIDC sign-in.
   final _keylessCache = KeylessIdentityCache();
 
+  /// Who a keyless signature would be from, without requesting a certificate.
+  Future<String?> _keylessAccount(
+          BuildContext context, OidcTokenProvider tokenProvider) async =>
+      _keylessCache.fresh?.name ??
+      await keylessAccount(context, tokenProvider: tokenProvider);
+
   /// A keyless identity for signing: the cached one while its cert is valid,
-  /// else freshly minted via [tokenProvider] (interactive or silent).
+  /// else freshly minted via [tokenProvider].
   Future<PdfSigningIdentity?> _obtainKeyless(
           BuildContext context, OidcTokenProvider tokenProvider) =>
       _keylessCache.obtain(
@@ -3702,6 +3708,9 @@ class _EditorScreenState extends State<EditorScreen>
       final options = await (widget.digitalSignatureOptionsProvider ??
           (context) => showDigitalSigningDialog(
                 context,
+                signInKeyless: tokenProvider == null
+                    ? null
+                    : (context) => _keylessAccount(context, tokenProvider),
                 createKeylessIdentity: tokenProvider == null
                     ? null
                     : (context) => _obtainKeyless(context, tokenProvider),
@@ -3711,13 +3720,11 @@ class _EditorScreenState extends State<EditorScreen>
                 // so keyless is native-only; tell the user where to find it.
                 keylessUnavailable: kIsWeb,
                 // Pre-select keyless on open only via the silent provider, so
-                // opening the dialog never launches the browser. It reuses the
-                // cached Fulcio identity while its cert is valid (~10 min), so
-                // most boxes need no OIDC token at all.
-                autoCreateKeylessIdentity:
+                // opening the dialog never launches the browser.
+                silentSignInKeyless:
                     (tokenProvider == null || silentProvider == null)
                         ? null
-                        : (context) => _obtainKeyless(context, silentProvider),
+                        : (context) => _keylessAccount(context, silentProvider),
                 placement: placement,
                 logoPicker: placement == null ? null : pickImageBytesFromSource,
                 pageCount: session.document.pageCount,

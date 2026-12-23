@@ -39,7 +39,6 @@
   "appSigPreviewNote": "Voorbeeld - het ondertekende vak kan iets afwijken.",
   "appSigReason": "Reden",
   "appSigReasonLine": "Reden: {reason}",
-  "appSigRefreshingSignIn": "Aanmelding vernieuwen…",
   "appSigRemoveLogo": "Logo verwijderen",
   "appSigRemoveSignature": "Handtekening verwijderen",
   "appSigSelfSignedDescription": "Geen aanmelding of bestanden nodig. Het beste voor persoonlijk gebruik — het wordt op dit apparaat opgeslagen voor de volgende keer. Sommige PDF-lezers tonen het als \"ondertekend, geldigheid onbekend\", wat normaal is voor een handtekening die u zelf maakt.",

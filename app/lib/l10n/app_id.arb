@@ -39,7 +39,6 @@
   "appSigPreviewNote": "Pratinjau - kotak yang ditandatangani mungkin sedikit berbeda.",
   "appSigReason": "Alasan",
   "appSigReasonLine": "Alasan: {reason}",
-  "appSigRefreshingSignIn": "Menyegarkan masuk…",
   "appSigRemoveLogo": "Hapus logo",
   "appSigRemoveSignature": "Hapus tanda tangan",
   "appSigSelfSignedDescription": "Tidak perlu masuk atau berkas. Terbaik untuk penggunaan pribadi — disimpan di perangkat ini untuk lain kali. Beberapa pembaca PDF akan menampilkannya sebagai \"ditandatangani, validitas tidak diketahui\", yang normal untuk tanda tangan yang Anda buat sendiri.",

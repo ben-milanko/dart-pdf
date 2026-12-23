@@ -39,7 +39,6 @@
   "appSigPreviewNote": "Vista previa: el cuadro firmado puede diferir ligeramente.",
   "appSigReason": "Motivo",
   "appSigReasonLine": "Motivo: {reason}",
-  "appSigRefreshingSignIn": "Actualizando la sesión…",
   "appSigRemoveLogo": "Quitar logotipo",
   "appSigRemoveSignature": "Quitar firma",
   "appSigSelfSignedDescription": "No se necesita iniciar sesión ni archivos. Ideal para uso personal: se guarda en este dispositivo para la próxima vez. Algunos lectores de PDF la mostrarán como «firmada, validez desconocida», lo cual es normal para una firma que creas tú mismo.",

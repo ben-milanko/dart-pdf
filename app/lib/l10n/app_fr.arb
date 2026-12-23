@@ -39,7 +39,6 @@
   "appSigPreviewNote": "Aperçu - le cadre signé peut légèrement différer.",
   "appSigReason": "Motif",
   "appSigReasonLine": "Motif : {reason}",
-  "appSigRefreshingSignIn": "Actualisation de la connexion…",
   "appSigRemoveLogo": "Retirer le logo",
   "appSigRemoveSignature": "Retirer la signature",
   "appSigSelfSignedDescription": "Aucune connexion ni fichier nécessaire. Idéal pour un usage personnel — l'identité est enregistrée sur cet appareil pour la prochaine fois. Certains lecteurs PDF l'afficheront comme « signé, validité inconnue », ce qui est normal pour une signature que vous créez vous-même.",

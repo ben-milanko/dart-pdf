@@ -158,9 +158,6 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String get appSigRefreshingSignIn => '正在刷新登录…';
-
-  @override
   String get appSigRemoveLogo => '移除徽标';
 
   @override
@@ -1560,9 +1557,6 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String appSigReasonLine(String reason) {
     return '原因：$reason';
   }
-
-  @override
-  String get appSigRefreshingSignIn => '正在重新整理登入…';
 
   @override
   String get appSigRemoveLogo => '移除標誌';
