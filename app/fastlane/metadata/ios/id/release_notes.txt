@@ -1,3 +1,3 @@
-DartPDF 16.7.0
+DartPDF 16.7.1
 
-Sejajarkan dua versi gambar, lihat apa yang ditambahkan, dihapus, atau diubah, lalu telusuri setiap perubahan. Daftar markup baru memungkinkan Anda mengurutkan, memfilter, dan mengekspor semua markup. Gambar yang detail kini lebih cepat dan urutan baca nilai formulir rata kanan telah diperbaiki.
+Sejajarkan dua versi gambar, lihat apa yang ditambahkan, dihapus, atau diubah, lalu telusuri setiap perubahan. Daftar markup baru memungkinkan Anda mengurutkan, memfilter, dan mengekspor semua markup. Gambar yang detail kini lebih cepat dan urutan baca nilai formulir rata kanan telah diperbaiki. Markup yang terpotong di tepi halaman atau tampak buram setelah zoom juga telah diperbaiki.

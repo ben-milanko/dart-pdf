@@ -93,6 +93,9 @@
   </screenshots>
 
   <releases>
+    <release version="16.7.1" date="2026-12-24">
+      <description><p>Line up two versions of a drawing, see what was added, removed or changed, and step through each change. A new markups list lets you sort, filter and export every markup. This update also speeds up detailed drawings and fixes the reading order of right-aligned form values. It also fixes markups being cut off at the page edge or looking blurry after zooming.</p></description>
+    </release>
     <release version="16.7.0" date="2026-12-23">
       <description><p>Line up two versions of a drawing, see what was added, removed or changed, and step through each change. A new markups list lets you sort, filter and export every markup. This update also speeds up detailed drawings and fixes the reading order of right-aligned form values.</p></description>
     </release>

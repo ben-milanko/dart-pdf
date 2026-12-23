@@ -10,12 +10,12 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
-  dart_pdf_editor: ^16.7.0
+  dart_pdf_editor: ^16.7.1
   # The substitute faces the shipping app draws unembedded text with. Without
   # them the harness measures text in a system face that kerns, which cannot be
   # composed from cached glyphs and costs several times more to lay out.
-  dart_pdf_editor_assets: ^16.7.0
-  pdf_document: ^16.7.0
+  dart_pdf_editor_assets: ^16.7.1
+  pdf_document: ^16.7.1
   material_ui: ^1.14.0
 flutter:
   uses-material-design: true

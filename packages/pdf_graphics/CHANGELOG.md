@@ -1,5 +1,9 @@
 # Changelog
 
+## 16.7.1
+
+- Align with the DartPDF 16.7.1 SDK release.
+
 ## 16.7.0
 
 - Merge the cells of line-work tiling patterns into one path per region, and paint simple hatches that need up to 65,536 tiles.

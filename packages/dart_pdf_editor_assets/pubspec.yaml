@@ -2,7 +2,7 @@ name: dart_pdf_editor_assets
 description: >-
   Optional assets for dart_pdf_editor: editor fonts, metric-compatible
   stand-ins for Helvetica, Times, Courier and Calibri, and the web render worker.
-version: 16.7.0
+version: 16.7.1
 repository: https://github.com/ben-milanko/dart-pdf/tree/main/packages/dart_pdf_editor_assets
 issue_tracker: https://github.com/ben-milanko/dart-pdf/issues
 topics:
@@ -21,7 +21,7 @@ dependencies:
     sdk: flutter
   # The registration API and the PdfBundledFont / global-config symbols it
   # populates live in the editor package; this package supplies the bytes.
-  dart_pdf_editor: ^16.7.0
+  dart_pdf_editor: ^16.7.1
 
 dev_dependencies:
   flutter_test:
