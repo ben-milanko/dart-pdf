@@ -326,6 +326,13 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
+  String get editorOpenNoSpace => 'このデバイスの空き容量が足りません。空き容量を増やしてから、もう一度お試しください。';
+
+  @override
+  String get editorOpenUnreadable =>
+      'DartPDF でファイルを読み取れませんでした。オンラインに保存されている場合は、接続を確認してから、もう一度開くか共有してください。';
+
+  @override
   String editorCouldNotOpenDetail(String title, String error) {
     return '$title を開けませんでした\n$error';
   }

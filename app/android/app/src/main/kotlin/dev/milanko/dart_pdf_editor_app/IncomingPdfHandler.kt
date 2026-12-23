@@ -5,7 +5,11 @@ import android.content.Intent
 import android.net.Uri
 import android.provider.OpenableColumns
 
-/** Reads a granted URI, never a guessed filesystem path or a writable origin. */
+/**
+ * Hands Dart a reference to a granted URI, never a guessed filesystem path or a
+ * writable origin. Nothing is read here: this runs on the main thread, and the
+ * file can be larger than the app's Java heap.
+ */
 internal class IncomingPdfHandler {
     private var pending: Map<String, Any>? = null
 
@@ -28,12 +32,7 @@ internal class IncomingPdfHandler {
         } ?: return
         // Do not turn an externally supplied URI into a network request.
         if (uri.scheme != "content" && uri.scheme != "file") return
-        val bytes = try {
-            resolver.openInputStream(uri)?.use { it.readBytes() } ?: return
-        } catch (_: Exception) {
-            return
-        }
-        // DISPLAY_NAME is optional. A provider may supply readable bytes while
+        // DISPLAY_NAME is optional. A provider may supply a readable file while
         // refusing metadata queries (or omit this column altogether).
         val name = try {
             if (uri.scheme == "file") uri.lastPathSegment else {
@@ -46,10 +45,19 @@ internal class IncomingPdfHandler {
         } catch (_: Exception) {
             null
         }
-        val payload = mapOf("name" to (name?.takeIf { it.isNotBlank() } ?: "document.pdf"),
-            "bytes" to bytes)
-        // Copy during the temporary read grant; no persistable/storage permission
-        // is required. Dart caches the bytes for recents and uses Save As.
+        // Dart puts up a loading tab, then reads through the `mobile_file`
+        // channel. The temporary read grant lasts as long as this activity; no
+        // persistable/storage permission is required, and Dart caches the bytes
+        // for recents and uses Save As.
+        val payload = mapOf(
+            "name" to (name?.takeIf { it.isNotBlank() } ?: "document.pdf"),
+            "token" to uri.toString(),
+            "provider" to (uri.authority?.takeIf { it.isNotBlank() } ?: "file"),
+            // Reopened from the system's recent apps, this same intent arrives
+            // again, by when the grant may be gone.
+            "replayed" to
+                ((intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0),
+        )
         if (initial) pending = payload else deliver(payload)
     }
 

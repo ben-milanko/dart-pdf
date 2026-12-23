@@ -83,6 +83,8 @@
   "editorCouldNotExport": "No se pudo exportar {title}",
   "editorCouldNotImportStamps": "No se pudieron importar los sellos: {error}",
   "editorCouldNotInsertDropped": "{count, plural, =1{No se pudo insertar el PDF soltado} other{No se pudieron insertar los PDF soltados}}",
+  "editorOpenNoSpace": "No hay suficiente espacio libre en este dispositivo. Libera espacio e inténtalo de nuevo.",
+  "editorOpenUnreadable": "DartPDF no pudo leer el archivo. Si está guardado en línea, comprueba tu conexión y vuelve a abrirlo o compartirlo.",
   "editorCouldNotOpenDetail": "No se pudo abrir {title}\n{error}",
   "editorCouldNotOpenFolder": "No se pudo abrir la carpeta contenedora",
   "editorCouldNotOpenSecond": "No se pudo abrir el segundo archivo\n{error}",

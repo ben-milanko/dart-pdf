@@ -83,6 +83,8 @@
   "editorCouldNotExport": "Kan {title} niet exporteren",
   "editorCouldNotImportStamps": "Kan stempels niet importeren: {error}",
   "editorCouldNotInsertDropped": "{count, plural, =1{Kan de neergezette PDF niet invoegen} other{Kan de neergezette PDF's niet invoegen}}",
+  "editorOpenNoSpace": "Er is niet genoeg vrije opslagruimte op dit apparaat. Maak ruimte vrij en probeer het opnieuw.",
+  "editorOpenUnreadable": "DartPDF kan het bestand niet lezen. Als het online is opgeslagen, controleer dan je verbinding en open of deel het opnieuw.",
   "editorCouldNotOpenDetail": "Kan {title} niet openen\n{error}",
   "editorCouldNotOpenFolder": "Kan bovenliggende map niet openen",
   "editorCouldNotOpenSecond": "Kan het tweede bestand niet openen\n{error}",

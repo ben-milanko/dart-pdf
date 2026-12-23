@@ -83,6 +83,8 @@
   "editorCouldNotExport": "无法导出 {title}",
   "editorCouldNotImportStamps": "无法导入图章：{error}",
   "editorCouldNotInsertDropped": "{count, plural, =1{无法插入拖入的 PDF} other{无法插入拖入的 PDF}}",
+  "editorOpenNoSpace": "此设备的可用存储空间不足。请释放一些空间，然后重试。",
+  "editorOpenUnreadable": "DartPDF 无法读取该文件。如果文件存储在网上，请检查网络连接，然后重新打开或分享。",
   "editorCouldNotOpenDetail": "无法打开 {title}\n{error}",
   "editorCouldNotOpenFolder": "无法打开所在文件夹",
   "editorCouldNotOpenSecond": "无法打开第二个文件\n{error}",

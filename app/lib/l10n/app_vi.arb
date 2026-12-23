@@ -83,6 +83,8 @@
   "editorCouldNotExport": "Không thể xuất {title}",
   "editorCouldNotImportStamps": "Không thể nhập con dấu: {error}",
   "editorCouldNotInsertDropped": "{count, plural, =1{Không thể chèn PDF đã thả} other{Không thể chèn các PDF đã thả}}",
+  "editorOpenNoSpace": "Thiết bị này không còn đủ dung lượng trống. Hãy giải phóng dung lượng rồi thử lại.",
+  "editorOpenUnreadable": "DartPDF không đọc được tệp. Nếu tệp được lưu trực tuyến, hãy kiểm tra kết nối rồi mở hoặc chia sẻ lại.",
   "editorCouldNotOpenDetail": "Không thể mở {title}\n{error}",
   "editorCouldNotOpenFolder": "Không thể mở thư mục chứa tệp",
   "editorCouldNotOpenSecond": "Không thể mở tệp thứ hai\n{error}",

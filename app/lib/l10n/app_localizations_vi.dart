@@ -331,6 +331,14 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
+  String get editorOpenNoSpace =>
+      'Thiết bị này không còn đủ dung lượng trống. Hãy giải phóng dung lượng rồi thử lại.';
+
+  @override
+  String get editorOpenUnreadable =>
+      'DartPDF không đọc được tệp. Nếu tệp được lưu trực tuyến, hãy kiểm tra kết nối rồi mở hoặc chia sẻ lại.';
+
+  @override
   String editorCouldNotOpenDetail(String title, String error) {
     return 'Không thể mở $title\n$error';
   }
