@@ -15,7 +15,7 @@ on:
         description: 'Apple platforms: ios ipad macos'
         default: 'ios macos'
       apple_runner:
-        description: 'Runner for the Apple platforms. Intel is often free sooner, but only suits macos (its simulators are too slow) and uploads unframed captures'
+        description: 'Runner for the Apple platforms. Intel is often free sooner, but is slow, so ask it for one platform at a time, and uploads unframed captures'
         type: choice
         options: [macos-15, macos-26, macos-15-intel]
         default: macos-15
@@ -86,6 +86,8 @@ jobs:
             app/macos/Runner/DebugProfile.entitlements
       - name: Capture + compose (iOS, macOS)
         env:
+          # An Intel runner's simulator took over 40 seconds for its first grab.
+          SHOT_HOLD_SECONDS: ${{ runner.arch == 'X64' && '60' || '8' }}
           LOCALES: ${{ inputs.locales || 'en' }}
         # macOS window cropping queries window bounds via System Events; if the
         # runner's automation permission blocks it the capture falls back to a

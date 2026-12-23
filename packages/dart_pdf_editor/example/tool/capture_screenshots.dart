@@ -32,6 +32,8 @@
 //   SHOT_EXPECT_SIZES comma-separated WxH list the PNG must match, e.g.
 //                     1398x2034,2034x1398. A mismatch (wrong pose, wrong
 //                     device) is a failed capture, never a stored shot.
+//   SHOT_HOLD_SECONDS how long the app holds each scene (default: 8). Raise it
+//                     on a slow machine, where a grab can take most of a minute
 //   FLUTTER           flutter launcher (default: "fvm flutter", else "flutter")
 
 import 'dart:async';
@@ -40,7 +42,7 @@ import 'dart:io';
 
 /// How long the app holds each scene after its marker. The first macOS grab
 /// also sizes the window, which took about 3 seconds on a CI runner.
-const _hold = Duration(seconds: 8);
+final _hold = Duration(seconds: int.tryParse(_env('SHOT_HOLD_SECONDS')) ?? 8);
 
 late final String platform;
 late final String platformDir;
@@ -195,7 +197,7 @@ Future<void> main() async {
 Future<bool> _capture(String name) async {
   final path = '$outRoot/$platformDir/$name.png';
   // Let the compositor present the held frame before reading the screen.
-  await Future<void>.delayed(const Duration(milliseconds: 700));
+  await Future<void>.delayed(_hold ~/ 10);
   if (platform == 'android') await _prepareAndroidDevice();
 
   ProcessResult result;
