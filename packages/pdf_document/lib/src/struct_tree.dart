@@ -86,13 +86,13 @@ class PdfStructTree {
   /// [inheritedPage] thread context down (a child without /Pg inherits its
   /// parent's page, §14.7.4.4).
   List<PdfStructElement> _childElements(CosObject? rawK,
-      {required PdfStructElement? parent, required CosDictionary? inheritedPage}) {
+      {required PdfStructElement? parent,
+      required CosDictionary? inheritedPage}) {
     final out = <PdfStructElement>[];
     for (final entry in _kidEntries(rawK)) {
       final resolved = _cos.resolve(entry);
       if (resolved is CosDictionary && _isStructElem(resolved)) {
-        out.add(PdfStructElement._(
-            this, resolved, parent, inheritedPage));
+        out.add(PdfStructElement._(this, resolved, parent, inheritedPage));
       }
     }
     return out;
@@ -258,8 +258,7 @@ class PdfStructElement {
         final obj = _cos.resolve(resolved['Obj']);
         if (obj is CosNull) continue;
         final pg = _cos.resolve(resolved['Pg']);
-        out.add(PdfObjectRef._(
-            this, obj, pg is CosDictionary ? pg : page));
+        out.add(PdfObjectRef._(this, obj, pg is CosDictionary ? pg : page));
       }
     }
     return out;
@@ -291,8 +290,8 @@ class PdfStructElement {
               ));
             }
           } else if (e.tree._isStructElem(resolved)) {
-            visit(PdfStructElement._(
-                e.tree, resolved, e, e._ownPageForChildren));
+            visit(
+                PdfStructElement._(e.tree, resolved, e, e._ownPageForChildren));
           }
         }
       }

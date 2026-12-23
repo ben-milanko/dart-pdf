@@ -125,8 +125,8 @@ class PdfTextDiff {
 
   /// Diffs the extracted text of two pages.
   factory PdfTextDiff.between(PdfPageText before, PdfPageText after) =>
-      PdfTextDiff(_diffTokens(
-          tokenizePageText(before), tokenizePageText(after)));
+      PdfTextDiff(
+          _diffTokens(tokenizePageText(before), tokenizePageText(after)));
 
   /// Diffs page [index] of two documents directly.
   static PdfTextDiff betweenPages(
@@ -136,8 +136,7 @@ class PdfTextDiff {
         PdfTextExtractor.extract(after, index),
       );
 
-  bool get hasChanges =>
-      segments.any((s) => s.kind != PdfTextDiffKind.equal);
+  bool get hasChanges => segments.any((s) => s.kind != PdfTextDiffKind.equal);
 
   /// Tokens removed from the before page.
   List<PdfTextToken> get deletedTokens => [
@@ -159,8 +158,8 @@ class PdfTextDiff {
     final after = <PdfTextToken>[];
     void flush() {
       if (before.isEmpty && after.isEmpty) return;
-      hunks.add(PdfTextDiffHunk(
-          before: List.of(before), after: List.of(after)));
+      hunks
+          .add(PdfTextDiffHunk(before: List.of(before), after: List.of(after)));
       before.clear();
       after.clear();
     }

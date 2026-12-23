@@ -180,8 +180,7 @@ class DerObject {
     final zone = RegExp(r'([+-])(\d{2})(\d{2})$').firstMatch(text);
     if (zone != null) {
       final offset = Duration(
-          hours: int.parse(zone.group(2)!),
-          minutes: int.parse(zone.group(3)!));
+          hours: int.parse(zone.group(2)!), minutes: int.parse(zone.group(3)!));
       time = zone.group(1) == '+' ? time.subtract(offset) : time.add(offset);
     }
     return time;
@@ -280,8 +279,7 @@ Uint8List derGeneralizedTime(DateTime time) {
   return derEncode(DerTag.generalizedTime, text.codeUnits);
 }
 
-Uint8List derBoolean(bool value) =>
-    derEncode(0x01, [value ? 0xFF : 0x00]);
+Uint8List derBoolean(bool value) => derEncode(0x01, [value ? 0xFF : 0x00]);
 
 /// ENUMERATED, same content form as INTEGER.
 Uint8List derEnumerated(int value) {

@@ -55,8 +55,7 @@ class PdfExplicitDestination {
   CosArray toCosArray(CosReference pageRef) => CosArray([
         pageRef,
         CosName(fit),
-        for (final p in params)
-          p == null ? CosNull.instance : CosReal(p),
+        for (final p in params) p == null ? CosNull.instance : CosReal(p),
       ]);
 }
 
