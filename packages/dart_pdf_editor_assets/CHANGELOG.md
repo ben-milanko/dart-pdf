@@ -1,7 +1,8 @@
 # Changelog
 
-## Unreleased
+## 16.7.0
 
+- Bundle the web rendering worker rebuilt with DartPDF 16.7.0.
 - Add an example and shorten the package description.
 
 ## 16.6.0

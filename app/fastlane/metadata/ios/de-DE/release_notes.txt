@@ -1,3 +1,3 @@
-DartPDF 16.6.0
+DartPDF 16.7.0
 
-Schneiden Sie Seiten auf ihren Inhalt zu, gleichen Sie Seitengrößen an und verteilen Sie große Zeichnungen auf mehrere Blätter. Wir haben die Textposition beim Drucken korrigiert und den hochauflösenden PNG-Export breiter Seiten verbessert.
+Richten Sie zwei Versionen einer Zeichnung aneinander aus, sehen Sie, was hinzugefügt, entfernt oder geändert wurde, und gehen Sie die Änderungen einzeln durch. In der neuen Markierungsliste können Sie alle Markierungen sortieren, filtern und exportieren. Detaillierte Zeichnungen sind schneller, und die Lesereihenfolge rechtsbündiger Formularwerte stimmt wieder.
