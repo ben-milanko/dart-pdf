@@ -38,6 +38,10 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+/// How long the app holds each scene after its marker. The first macOS grab
+/// also sizes the window, which took about 3 seconds on a CI runner.
+const _hold = Duration(seconds: 8);
+
 late final String platform;
 late final String platformDir;
 late final String iosDisplay;
@@ -97,6 +101,7 @@ Future<void> main() async {
     '-t',
     entry,
     '--no-dds',
+    '--dart-define=SHOT_HOLD_MS=${_hold.inMilliseconds}',
   ];
 
   stdout.writeln('[capture] flutter ${args.join(' ')}  ($platform)');
@@ -104,6 +109,7 @@ Future<void> main() async {
       workingDirectory: Directory.current.path);
 
   var captured = 0;
+  var late = 0;
   final done = Completer<void>();
   // Serialize captures so a slow grab can't overlap the next marker.
   var chain = Future<void>.value();
@@ -124,8 +130,15 @@ Future<void> main() async {
     final shot = RegExp(r'@@SHOT@@ (\S+)').firstMatch(line);
     if (shot != null) {
       final name = shot.group(1)!;
+      final sinceMarker = Stopwatch()..start();
       chain = chain.then((_) async {
-        if (await _capture(name)) captured++;
+        if (!await _capture(name)) return;
+        captured++;
+        if (sinceMarker.elapsed > _hold) {
+          late++;
+          stderr.writeln('[capture] $name took ${sinceMarker.elapsed}, longer '
+              'than the app holds a scene, so it may show the next one.');
+        }
       });
     } else if (line.contains('@@SHOT_DONE@@')) {
       chain = chain.then((_) {
@@ -143,7 +156,7 @@ Future<void> main() async {
       .transform(const LineSplitter())
       .listen(stderr.writeln);
 
-  // Bail if the run wedges. An Intel Mac needs well over 10 minutes to build.
+  // Bail if the run wedges. An Intel Mac can be slow to build.
   final timeout = Future<void>.delayed(const Duration(minutes: 30), () {
     if (!done.isCompleted) {
       stderr.writeln('[capture] timed out waiting for scenes.');
@@ -175,7 +188,7 @@ Future<void> main() async {
   // Terminate now. The fallback timer and the flutter-run output
   // streams would otherwise keep the VM alive long after the work is done,
   // stalling the shell that waits on us (and the compose step that follows it).
-  exit(captured == 0 ? 1 : 0);
+  exit(captured == 0 || late > 0 ? 1 : 0);
 }
 
 /// Grabs scene [name]; true when a valid shot was stored.
