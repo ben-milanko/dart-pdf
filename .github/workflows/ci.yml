@@ -63,6 +63,16 @@ jobs:
       # workspace's Dart 3.5 style even when package_config.json does not exist.
       - name: Check fresh-worktree formatter contract
         run: dart tool/format.dart --output=none --set-exit-if-changed tool/format.dart
+      # pub.dev takes 10 points off a package when a file in lib/ or bin/ does
+      # not match the formatter, and only says so after publishing. It ignores
+      # test/, example/ and tool/, so this does too.
+      - name: Check the formatting of the published code
+        run: |
+          paths=(packages/*/lib packages/*/bin)
+          if ! dart tool/format.dart --output=none --show=changed --set-exit-if-changed "${paths[@]}"; then
+            echo "::error::Unformatted files are listed above. Fix them with: dart tool/format.dart packages/*/lib packages/*/bin"
+            exit 1
+          fi
       - run: flutter pub get
       - name: Check release listing preservation policy
         run: python3 -m unittest discover -s tool/storeflight -p 'test_*.py' -v

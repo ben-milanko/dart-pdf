@@ -160,8 +160,8 @@ class _SystemFontCatalogue {
       // Canvas draws this run in a bundled metric-compatible face wherever the
       // optional assets package supplies one, so outlining anything else would
       // put the accelerated backend's glyphs somewhere Canvas would not.
-      final bundled = _bundledFace(
-          pdfBundledSubstituteFor(name, serif: run.serif), style);
+      final bundled =
+          _bundledFace(pdfBundledSubstituteFor(name, serif: run.serif), style);
       if (bundled.face != null) return bundled.face;
       // Still loading, or an oblique this family ships no file for (the engine
       // slants it and we cannot): decline, leaving the scene on the exact
