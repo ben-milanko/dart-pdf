@@ -1406,6 +1406,13 @@ class PdfViewer extends StatefulWidget {
   static void Function(ui.Picture picture)?
       debugAnnotationAppearanceDisposeObserver;
 
+  /// Observes the resting annotation layer switching to one flattened image:
+  /// how many pictures it replaced and how many are still drawn over it, or
+  /// null for both when the layer goes back to drawing every picture.
+  @visibleForTesting
+  static void Function(int? flattened, int? direct)?
+      debugAnnotationFlattenObserver;
+
   /// Raw content size above which a page is treated as "heavy" and its text is
   /// NOT extracted synchronously just to pick a hover cursor. A normal page is
   /// a few KB; a dense CAD sheet is megabytes and its extraction (a full
@@ -9978,6 +9985,8 @@ class _AnnotationAppearanceLayer extends StatefulWidget {
     required this.active,
     required this.renderScheduler,
     required this.onReady,
+    required this.onScreen,
+    required this.transformScale,
     this.hiddenSubtypes = const {},
   });
 
@@ -9997,13 +10006,19 @@ class _AnnotationAppearanceLayer extends StatefulWidget {
   final PdfPageRenderScheduler renderScheduler;
   final VoidCallback onReady;
 
+  /// Whether any part of the page is in the viewport.
+  final bool onScreen;
+
+  /// The viewer's live zoom over the laid-out page size.
+  final ValueListenable<double> transformScale;
+
   @override
   State<_AnnotationAppearanceLayer> createState() =>
       _AnnotationAppearanceLayerState();
 }
 
-class _AnnotationAppearanceLayerState
-    extends State<_AnnotationAppearanceLayer> {
+class _AnnotationAppearanceLayerState extends State<_AnnotationAppearanceLayer>
+    implements PdfLiveRasterHolder {
   var _generation = 0;
   final Object _scheduleToken = Object();
   List<ui.Picture> _pictures = const [];
@@ -10060,15 +10075,195 @@ class _AnnotationAppearanceLayerState
       annotation.normalAppearance != null &&
       !widget.hiddenSubtypes.contains(annotation.subtype);
 
+  /// The keys of appearances that blend with what is under them, which the
+  /// flattened image must leave to be drawn as pictures.
+  final Set<(Object, PdfRect)> _readsBackdrop = {};
+
+  // ----- the flattened resting layer ---------------------------------------
+  //
+  // Every frame of the viewer replays every picture here, so a sheet with
+  // hundreds of markups pays for all of them to move a cursor. Once the layer
+  // has been still for a moment, the pictures that do not depend on the page
+  // under them are rastered into one image at the resolution on screen, as the
+  // page itself is. Anything that changes the pictures drops the image at once
+  // and the layer paints them directly until it is still again. During a zoom
+  // the image stretches with the page raster and is redone on settle.
+
+  /// Fewer pictures than this replay cheaply enough not to spend an image.
+  static const _minFlattenedPictures = 64;
+
+  /// The largest image worth holding. Past it (deep zoom) most markups are off
+  /// screen and the pictures are drawn directly.
+  static const _maxFlattenedPixels = 8 << 20;
+
+  static const _flattenDelay = Duration(milliseconds: 300);
+
+  final Object _flattenToken = Object();
+  Timer? _flattenTimer;
+  int _flattenGeneration = 0;
+  ui.Image? _flat;
+  double _flatScale = 0;
+
+  /// The pictures [_flat] leaves out, in paint order; drawn over it.
+  List<ui.Picture> _unflattened = const [];
+
+  @override
+  int get liveRasterBytes => switch (_flat) {
+        final image? => image.width * image.height * 4,
+        null => 0,
+      };
+
+  @override
+  int get liveRasterDistance => widget.focusDistance;
+
+  @override
+  bool get liveRasterOnScreen => widget.onScreen;
+
+  @override
+  void evictLiveRaster() {
+    _dropFlat();
+    if (mounted) setState(() {});
+  }
+
+  /// Stops painting the image. The caller rebuilds (or is about to).
+  void _dropFlat() {
+    _flattenGeneration++;
+    _flattenTimer?.cancel();
+    _flattenTimer = null;
+    widget.renderScheduler.cancel(_flattenToken);
+    final image = _flat;
+    if (image == null) return;
+    _flat = null;
+    _flatScale = 0;
+    _unflattened = const [];
+    PdfViewer.debugAnnotationFlattenObserver?.call(null, null);
+    // The current painter may still be asked to paint before the rebuild.
+    WidgetsBinding.instance.addPostFrameCallback((_) => image.dispose());
+  }
+
+  void _scheduleFlatten() {
+    if (_pictures.length < _minFlattenedPictures ||
+        !widget.active ||
+        !widget.onScreen) {
+      return;
+    }
+    _flattenTimer?.cancel();
+    _flattenTimer = Timer(_flattenDelay, () => unawaited(_flatten()));
+  }
+
+  Future<void> _flatten() async {
+    _flattenTimer = null;
+    final permitted = await widget.renderScheduler.paceUiWork(
+      _flattenToken,
+      widget.pageIndex,
+      motion: PdfRenderMotionClass.quiet,
+      focusDistance: widget.focusDistance,
+    );
+    if (!permitted || !mounted || !widget.active || !widget.onScreen) return;
+    final pageSize = _picturePageSize;
+    final size = context.size;
+    if (pageSize == null ||
+        size == null ||
+        pageSize.isEmpty ||
+        _pictures.length < _minFlattenedPictures) {
+      return;
+    }
+    final scale = size.width /
+        pageSize.width *
+        widget.transformScale.value *
+        MediaQuery.devicePixelRatioOf(context);
+    if (!scale.isFinite || scale <= 0) return;
+    if (_flat != null && (scale / _flatScale - 1).abs() < 0.005) return;
+    final width = (pageSize.width * scale).ceil();
+    final height = (pageSize.height * scale).ceil();
+    if (width * height > _maxFlattenedPixels) {
+      if (_flat != null) setState(_dropFlat);
+      return;
+    }
+    final (:flat, :direct) = _splitByBackdrop();
+    if (flat.length < _minFlattenedPictures) return;
+    final generation = ++_flattenGeneration;
+    final recorder = ui.PictureRecorder();
+    final canvas = Canvas(recorder)..scale(scale);
+    for (final picture in flat) {
+      canvas.drawPicture(picture);
+    }
+    final scene = recorder.endRecording();
+    final ui.Image image;
+    try {
+      image = await scene.toImage(width, height);
+    } on Object {
+      return; // the pictures keep painting
+    } finally {
+      scene.dispose();
+    }
+    if (!mounted || generation != _flattenGeneration) {
+      image.dispose();
+      return;
+    }
+    final old = _flat;
+    setState(() {
+      _flat = image;
+      _flatScale = scale;
+      _unflattened = direct;
+    });
+    if (old != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => old.dispose());
+    }
+    PdfViewer.debugAnnotationFlattenObserver?.call(flat.length, direct.length);
+    PdfLiveRasterBudget.instance.rebalance();
+  }
+
+  /// Splits [_pictures] into those one image can stand for and those that must
+  /// still be drawn over it: every picture that blends with its backdrop, and
+  /// every later picture whose rectangle meets one that was left out, so
+  /// nothing changes places with something it overlaps.
+  ({List<ui.Picture> flat, List<ui.Picture> direct}) _splitByBackdrop() {
+    final flat = <ui.Picture>[];
+    final direct = <ui.Picture>[];
+    final directRects = <PdfRect>[];
+    for (var i = 0; i < _pictures.length; i++) {
+      final key = _pictureKeys[i];
+      final rect = key.$2;
+      if (_readsBackdrop.contains(key) ||
+          directRects.any((other) =>
+              rect.left <= other.right + 1 &&
+              rect.right >= other.left - 1 &&
+              rect.bottom <= other.top + 1 &&
+              rect.top >= other.bottom - 1)) {
+        direct.add(_pictures[i]);
+        directRects.add(rect);
+      } else {
+        flat.add(_pictures[i]);
+      }
+    }
+    return (flat: flat, direct: direct);
+  }
+
   @override
   void initState() {
     super.initState();
+    PdfLiveRasterBudget.instance.register(this);
+    widget.transformScale.addListener(_scheduleFlatten);
     if (widget.active) _render();
   }
 
   @override
   void didUpdateWidget(_AnnotationAppearanceLayer oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (!identical(oldWidget.transformScale, widget.transformScale)) {
+      oldWidget.transformScale.removeListener(_scheduleFlatten);
+      widget.transformScale.addListener(_scheduleFlatten);
+    }
+    if (!identical(oldWidget.renderScheduler, widget.renderScheduler)) {
+      oldWidget.renderScheduler.cancel(_flattenToken);
+    }
+    if (!widget.active) {
+      _dropFlat();
+    } else if (_flattenTimer == null) {
+      // A relayout at another size, or the page scrolling into view.
+      _scheduleFlatten();
+    }
     final schedulerChanged =
         !identical(oldWidget.renderScheduler, widget.renderScheduler);
     if (schedulerChanged) {
@@ -10119,6 +10314,8 @@ class _AnnotationAppearanceLayerState
     _generation++;
     widget.renderScheduler.cancel(_scheduleToken);
     widget.renderScheduler.clearAppearanceWork(_scheduleToken);
+    widget.transformScale.removeListener(_scheduleFlatten);
+    PdfLiveRasterBudget.instance.unregister(this);
     _disposePictures();
     _disposeCache();
     super.dispose();
@@ -10128,6 +10325,7 @@ class _AnnotationAppearanceLayerState
   /// disposes - doing so would hand the painter freed handles on the next
   /// frame that reuses a cached appearance.
   void _disposePictures() {
+    _dropFlat();
     _pictures = const [];
     _pictureKeys = const [];
     _picturePageSize = null;
@@ -10155,6 +10353,7 @@ class _AnnotationAppearanceLayerState
         if (_paints(annotation)) _appearanceKey(annotation),
     };
     if (_pictureKeys.every(live.contains)) return;
+    _dropFlat();
     final keys = <(Object, PdfRect)>[];
     final pictures = <ui.Picture>[];
     for (var i = 0; i < _pictures.length; i++) {
@@ -10174,6 +10373,7 @@ class _AnnotationAppearanceLayerState
       ..addAll(_cache.values.expand((pictures) => pictures))
       ..addAll(_retired);
     _cache.clear();
+    _readsBackdrop.clear();
     _cacheRotation = null;
     _cacheSize = null;
     _retired.clear();
@@ -10251,7 +10451,10 @@ class _AnnotationAppearanceLayerState
       for (final annotation in annotations) _appearanceKey(annotation),
     };
     for (final source in _cache.keys.toList()) {
-      if (!live.contains(source)) _retire(_cache.remove(source)!);
+      if (!live.contains(source)) {
+        _retire(_cache.remove(source)!);
+        _readsBackdrop.remove(source);
+      }
     }
 
     final missing = [
@@ -10378,13 +10581,18 @@ class _AnnotationAppearanceLayerState
         next.add(picture);
       }
     }
+    // A pass that found nothing new keeps the image it already has.
+    if (!listEquals(next, _pictures)) _dropFlat();
     setState(() {
       _pictures = next;
       _pictureKeys = keys;
       _picturePageSize = pageSize;
     });
     _flushRetired();
-    if (ready) _notifyReady(generation);
+    if (ready) {
+      _scheduleFlatten();
+      _notifyReady(generation);
+    }
   }
 
   /// Pictures dropped from [_cache] but possibly still referenced by the
@@ -10425,6 +10633,7 @@ class _AnnotationAppearanceLayerState
           page,
           annotation,
           rotation: rotation,
+          onReadsBackdrop: () => _readsBackdrop.add(_appearanceKey(annotation)),
         );
       }
       return rendered is Future<List<ui.Picture>>
@@ -10452,7 +10661,9 @@ class _AnnotationAppearanceLayerState
     return IgnorePointer(
       child: CustomPaint(
         painter: _AnnotationAppearancePainter(
-          pictures: _pictures,
+          flat: _flat,
+          flatScale: _flatScale,
+          pictures: _flat == null ? _pictures : _unflattened,
           pageSize: _picturePageSize ??
               PdfPageRenderer.pageSize(widget.page, rotation: widget.rotation),
         ),
@@ -10463,9 +10674,15 @@ class _AnnotationAppearanceLayerState
 
 class _AnnotationAppearancePainter extends CustomPainter {
   const _AnnotationAppearancePainter({
+    required this.flat,
+    required this.flatScale,
     required this.pictures,
     required this.pageSize,
   });
+
+  /// The flattened markups, [flatScale] pixels per page unit; under [pictures].
+  final ui.Image? flat;
+  final double flatScale;
 
   final List<ui.Picture> pictures;
   final Size pageSize;
@@ -10475,6 +10692,14 @@ class _AnnotationAppearancePainter extends CustomPainter {
     if (pageSize.width <= 0 || pageSize.height <= 0) return;
     canvas.save();
     canvas.scale(size.width / pageSize.width, size.height / pageSize.height);
+    if (flat case final image?) {
+      canvas.drawImageRect(
+        image,
+        Offset.zero & Size(image.width.toDouble(), image.height.toDouble()),
+        Offset.zero & Size(image.width / flatScale, image.height / flatScale),
+        Paint()..filterQuality = FilterQuality.medium,
+      );
+    }
     for (final picture in pictures) {
       canvas.drawPicture(picture);
     }
@@ -10483,7 +10708,9 @@ class _AnnotationAppearancePainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_AnnotationAppearancePainter oldDelegate) =>
-      oldDelegate.pictures != pictures || oldDelegate.pageSize != pageSize;
+      oldDelegate.flat != flat ||
+      oldDelegate.pictures != pictures ||
+      oldDelegate.pageSize != pageSize;
 }
 
 class _PdfViewerPage extends StatefulWidget {
@@ -10910,6 +11137,8 @@ class _PdfViewerPageState extends State<_PdfViewerPage> {
             active: widget.focusDistance <= 1 || widget.forceForeground,
             renderScheduler: widget.renderScheduler,
             onReady: _onAnnotationLayerReady,
+            onScreen: _onScreen || widget.forceForeground,
+            transformScale: widget.transformScale,
             hiddenSubtypes: widget.hiddenAnnotationSubtypes,
           ),
         ),
