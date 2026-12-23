@@ -11,6 +11,10 @@ on:
       - packages/pdf_graphics/**
       - packages/dart_pdf_editor/**
       - packages/dart_pdf_editor_flutter_gpu/**
+      # Documentation cannot change a preview build. The app's changelog can:
+      # it is a bundled asset (What's new).
+      - '!**/*.md'
+      - app/CHANGELOG.md
 
 concurrency:
   group: app-web-preview-${{ github.event.pull_request.number }}
