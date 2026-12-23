@@ -83,6 +83,8 @@
   "editorCouldNotExport": "تعذّر تصدير {title}",
   "editorCouldNotImportStamps": "تعذّر استيراد الأختام: {error}",
   "editorCouldNotInsertDropped": "{count, plural, =1{تعذّر إدراج ملف PDF المُسقَط} two{تعذّر إدراج ملفَّي PDF المُسقَطين} few{تعذّر إدراج ملفات PDF المُسقَطة} many{تعذّر إدراج ملفات PDF المُسقَطة} other{تعذّر إدراج ملفات PDF المُسقَطة}}",
+  "editorOpenNoSpace": "لا توجد مساحة تخزين كافية على هذا الجهاز. وفّر بعض المساحة ثم أعد المحاولة.",
+  "editorOpenUnreadable": "تعذّر على DartPDF قراءة الملف. إذا كان مخزّنًا على الإنترنت، فتحقّق من اتصالك ثم افتحه أو شاركه مرة أخرى.",
   "editorCouldNotOpenDetail": "تعذّر فتح {title}\n{error}",
   "editorCouldNotOpenFolder": "تعذّر فتح المجلد الحاوي",
   "editorCouldNotOpenSecond": "تعذّر فتح الملف الثاني\n{error}",

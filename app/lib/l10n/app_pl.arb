@@ -83,6 +83,8 @@
   "editorCouldNotExport": "Nie udało się wyeksportować {title}",
   "editorCouldNotImportStamps": "Nie udało się zaimportować stempli: {error}",
   "editorCouldNotInsertDropped": "{count, plural, =1{Nie udało się wstawić upuszczonego pliku PDF} few{Nie udało się wstawić upuszczonych plików PDF} many{Nie udało się wstawić upuszczonych plików PDF} other{Nie udało się wstawić upuszczonych plików PDF}}",
+  "editorOpenNoSpace": "Na tym urządzeniu jest za mało wolnego miejsca. Zwolnij trochę miejsca i spróbuj ponownie.",
+  "editorOpenUnreadable": "DartPDF nie może odczytać pliku. Jeśli jest zapisany online, sprawdź połączenie, a następnie otwórz go lub udostępnij ponownie.",
   "editorCouldNotOpenDetail": "Nie udało się otworzyć {title}\n{error}",
   "editorCouldNotOpenFolder": "Nie udało się otworzyć folderu zawierającego",
   "editorCouldNotOpenSecond": "Nie udało się otworzyć drugiego pliku\n{error}",

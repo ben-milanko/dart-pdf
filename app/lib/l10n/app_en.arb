@@ -424,6 +424,14 @@
       }
     }
   },
+  "editorOpenNoSpace": "There isn't enough free storage on this device. Free up some space, then try again.",
+  "@editorOpenNoSpace": {
+    "description": "Detail under 'Could not open {title}' in a failed document tab: the device has too little free storage to open the file."
+  },
+  "editorOpenUnreadable": "DartPDF couldn't read the file. If it's stored online, check your connection, then open or share it again.",
+  "@editorOpenUnreadable": {
+    "description": "Detail under 'Could not open {title}' in a failed document tab: another app or a storage provider did not let DartPDF read the file it handed over."
+  },
   "editorCouldNotOpenDetail": "Could not open {title}\n{error}",
   "@editorCouldNotOpenDetail": {
     "description": "Error shown in a failed document tab: could not open the named file, with the underlying error detail.",

@@ -16,7 +16,7 @@ environment:
   sdk: ^3.5.0
 
 dependencies:
-  bidi: ">=2.0.13 <4.0.0"
+  bidi: ^3.0.1
   pdf_cos: ^16.6.0
   pdf_document: ^16.6.0
   image: ^4.13.1

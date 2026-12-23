@@ -83,6 +83,8 @@
   "editorCouldNotExport": "Impossible d'exporter {title}",
   "editorCouldNotImportStamps": "Impossible d'importer les tampons : {error}",
   "editorCouldNotInsertDropped": "{count, plural, =1{Impossible d'insérer le PDF déposé} other{Impossible d'insérer les PDF déposés}}",
+  "editorOpenNoSpace": "L'espace de stockage libre est insuffisant sur cet appareil. Libérez de l'espace, puis réessayez.",
+  "editorOpenUnreadable": "DartPDF n'a pas pu lire le fichier. S'il est stocké en ligne, vérifiez votre connexion, puis ouvrez-le ou partagez-le à nouveau.",
   "editorCouldNotOpenDetail": "Impossible d'ouvrir {title}\n{error}",
   "editorCouldNotOpenFolder": "Impossible d'ouvrir le dossier contenant",
   "editorCouldNotOpenSecond": "Impossible d'ouvrir le second fichier\n{error}",

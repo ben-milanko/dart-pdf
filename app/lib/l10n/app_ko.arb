@@ -83,6 +83,8 @@
   "editorCouldNotExport": "{title}을(를) 내보낼 수 없습니다",
   "editorCouldNotImportStamps": "스탬프를 가져올 수 없습니다: {error}",
   "editorCouldNotInsertDropped": "{count, plural, =1{드롭한 PDF를 삽입할 수 없습니다} other{드롭한 PDF를 삽입할 수 없습니다}}",
+  "editorOpenNoSpace": "이 기기의 저장 공간이 부족합니다. 공간을 확보한 후 다시 시도하세요.",
+  "editorOpenUnreadable": "DartPDF에서 파일을 읽을 수 없습니다. 온라인에 저장된 파일이라면 연결을 확인한 후 다시 열거나 공유하세요.",
   "editorCouldNotOpenDetail": "{title}을(를) 열 수 없습니다\n{error}",
   "editorCouldNotOpenFolder": "포함된 폴더를 열 수 없습니다",
   "editorCouldNotOpenSecond": "두 번째 파일을 열 수 없습니다\n{error}",

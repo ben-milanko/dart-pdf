@@ -83,6 +83,8 @@
   "editorCouldNotExport": "{title} dışa aktarılamadı",
   "editorCouldNotImportStamps": "Damgalar içe aktarılamadı: {error}",
   "editorCouldNotInsertDropped": "{count, plural, =1{Bırakılan PDF eklenemedi} other{Bırakılan PDF'ler eklenemedi}}",
+  "editorOpenNoSpace": "Bu cihazda yeterli boş depolama alanı yok. Biraz yer açıp tekrar deneyin.",
+  "editorOpenUnreadable": "DartPDF dosyayı okuyamadı. Dosya çevrimiçi depolanıyorsa bağlantınızı kontrol edin, ardından dosyayı yeniden açın veya paylaşın.",
   "editorCouldNotOpenDetail": "{title} açılamadı\n{error}",
   "editorCouldNotOpenFolder": "İçeren klasör açılamadı",
   "editorCouldNotOpenSecond": "İkinci dosya açılamadı\n{error}",

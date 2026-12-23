@@ -323,6 +323,13 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
+  String get editorOpenNoSpace => '此设备的可用存储空间不足。请释放一些空间，然后重试。';
+
+  @override
+  String get editorOpenUnreadable =>
+      'DartPDF 无法读取该文件。如果文件存储在网上，请检查网络连接，然后重新打开或分享。';
+
+  @override
   String editorCouldNotOpenDetail(String title, String error) {
     return '无法打开 $title\n$error';
   }
@@ -1728,6 +1735,13 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
     );
     return '$_temp0';
   }
+
+  @override
+  String get editorOpenNoSpace => '此裝置的可用儲存空間不足。請釋出一些空間，然後再試一次。';
+
+  @override
+  String get editorOpenUnreadable =>
+      'DartPDF 無法讀取該檔案。如果檔案儲存在線上，請檢查網路連線，然後重新開啟或分享。';
 
   @override
   String editorCouldNotOpenDetail(String title, String error) {

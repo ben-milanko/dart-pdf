@@ -83,6 +83,8 @@
   "editorCouldNotExport": "{title} एक्सपोर्ट नहीं कर सके",
   "editorCouldNotImportStamps": "स्टैम्प इम्पोर्ट नहीं कर सके: {error}",
   "editorCouldNotInsertDropped": "{count, plural, =1{छोड़ी गई PDF नहीं डाल सके} other{छोड़ी गई PDF नहीं डाल सके}}",
+  "editorOpenNoSpace": "इस डिवाइस पर पर्याप्त खाली स्टोरेज नहीं है। कुछ जगह खाली करें, फिर दोबारा कोशिश करें।",
+  "editorOpenUnreadable": "DartPDF फ़ाइल नहीं पढ़ सका। अगर यह ऑनलाइन सेव है, तो अपना कनेक्शन जाँचें, फिर इसे दोबारा खोलें या शेयर करें।",
   "editorCouldNotOpenDetail": "{title} नहीं खोल सके\n{error}",
   "editorCouldNotOpenFolder": "युक्त फ़ोल्डर नहीं खोल सके",
   "editorCouldNotOpenSecond": "दूसरी फ़ाइल नहीं खोल सके\n{error}",

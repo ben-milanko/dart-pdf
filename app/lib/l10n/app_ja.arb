@@ -83,6 +83,8 @@
   "editorCouldNotExport": "{title} をエクスポートできませんでした",
   "editorCouldNotImportStamps": "スタンプをインポートできませんでした: {error}",
   "editorCouldNotInsertDropped": "{count, plural, =1{ドロップした PDF を挿入できませんでした} other{ドロップした PDF を挿入できませんでした}}",
+  "editorOpenNoSpace": "このデバイスの空き容量が足りません。空き容量を増やしてから、もう一度お試しください。",
+  "editorOpenUnreadable": "DartPDF でファイルを読み取れませんでした。オンラインに保存されている場合は、接続を確認してから、もう一度開くか共有してください。",
   "editorCouldNotOpenDetail": "{title} を開けませんでした\n{error}",
   "editorCouldNotOpenFolder": "含まれるフォルダを開けませんでした",
   "editorCouldNotOpenSecond": "2 つ目のファイルを開けませんでした\n{error}",

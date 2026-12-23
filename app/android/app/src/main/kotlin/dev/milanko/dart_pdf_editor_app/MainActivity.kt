@@ -48,6 +48,11 @@ class MainActivity : FlutterActivity(), InputManager.InputDeviceListener {
     /// thread so a multi-MB read can't ANR the UI.
     private val fileIoExecutor = Executors.newSingleThreadExecutor()
 
+    /// Whole-file copies (`copyToPrivateFile`) get a thread of their own: a slow
+    /// cloud download must not hold up the ranged reads of another document.
+    private val copyExecutor = Executors.newSingleThreadExecutor()
+    private val privateCopy by lazy { PrivateCopy(cacheDir) }
+
     /// The in-flight `pickDocuments` reply, held while the system document
     /// picker is up (its result arrives asynchronously in `onActivityResult`).
     private var pendingPick: MethodChannel.Result? = null
@@ -217,6 +222,23 @@ class MainActivity : FlutterActivity(), InputManager.InputDeviceListener {
                     } catch (e: Exception) {
                         runOnUiThread {
                             result.error("read_failed", e.message, null)
+                        }
+                    }
+                }
+            }
+            "copyToPrivateFile" -> {
+                val token = call.argument<String>("token")
+                if (token == null) {
+                    result.error("bad_args", "copyToPrivateFile expects a token", null)
+                    return
+                }
+                copyExecutor.execute {
+                    try {
+                        val copy = privateCopy.of(Uri.parse(token), contentResolver)
+                        runOnUiThread { result.success(copy.path) }
+                    } catch (e: Exception) {
+                        runOnUiThread {
+                            result.error(PrivateCopy.errorCode(e), e.message, null)
                         }
                     }
                 }

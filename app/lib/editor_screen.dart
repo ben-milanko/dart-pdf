@@ -1235,9 +1235,15 @@ class _EditorScreenState extends State<EditorScreen>
       'open failure: $title - $error',
       level: DevLogLevel.error,
     );
-    return appL10n(context).editorCouldNotOpenDetail(
+    final l10n = appL10n(context);
+    return l10n.editorCouldNotOpenDetail(
       pdfDisplayName(title),
-      openErrorSummary(error),
+      // A runner's own error text can carry the file's address in another app.
+      switch (error) {
+        PlatformException(code: 'no_space') => l10n.editorOpenNoSpace,
+        PlatformException(code: 'read_failed') => l10n.editorOpenUnreadable,
+        _ => openErrorSummary(error),
+      },
     );
   }
 
@@ -1428,6 +1434,7 @@ class _EditorScreenState extends State<EditorScreen>
     String? errorTitle,
     bool defer = false,
     DocumentTab? into,
+    bool Function(Object error)? onOpenFailed,
   }) async {
     final loading = into ??
         _openLoading(
@@ -1484,6 +1491,10 @@ class _EditorScreenState extends State<EditorScreen>
       if (opened) unawaited(_library.recordOpened(tab, bytes));
     } catch (e) {
       if (!mounted) return;
+      if (onOpenFailed?.call(e) ?? false) {
+        await _closeTabs([loading]);
+        return;
+      }
       _replaceLoadingTab(
         loading,
         DocumentTab.error(
@@ -1565,20 +1576,15 @@ class _EditorScreenState extends State<EditorScreen>
   }
 
   /// Reads an origin whole (the fallback behind a progressive open): a desktop
-  /// [path] through the normal path read, or a mobile [token] by draining its
-  /// ranged source. Both yield the complete bytes the edit session needs.
+  /// [path] through the normal path read, or a mobile [token] through
+  /// [readMobileReferenceWhole]. Both yield the complete bytes the edit session needs.
   Future<Uint8List> _readOriginFully({
     String? path,
     String? bookmark,
     String? token,
   }) async {
     if (token != null && token.isNotEmpty) {
-      final source = pdfByteSourceForMobileToken(token);
-      try {
-        return await readSourceFully(source);
-      } finally {
-        await source.close();
-      }
+      return readMobileReferenceWhole(token);
     }
     return readPdfAtPath(path!, bookmark: bookmark);
   }
@@ -2109,48 +2115,65 @@ class _EditorScreenState extends State<EditorScreen>
       if (pick.writable && supportsMobileInPlaceSave) {
         loading.originUri = pick.token;
       }
-      // The probe can take as long as the whole download, so it runs here,
-      // behind the placeholder, not in the picker reply. A batch never opens
-      // progressively, so it doesn't need to know.
-      final seekable = pick.seekable ??
-          (defer ? null : await probeMobileSeekable(pick.token));
-      if (!mounted) return;
-      if (!_tabs.contains(loading)) continue;
-      final progressive = !defer && seekable == true;
-      final reason = progressive
-          ? 'single-seekable'
-          : defer
-              ? 'batch'
-              : 'non-seekable';
-      AppDevTools.instance.addLog(
-        'open-trace: mobile-pick '
-        'platform=${defaultTargetPlatform.name} '
-        'provider="${_openTraceLabel(pick.provider)}" '
-        'name="${_openTraceLabel(pick.name)}" '
-        'declaredBytes=${pick.length ?? "unknown"} '
-        'seekable=${seekable ?? "unprobed"} '
-        'mode=${progressive ? "progressive" : "whole"} '
-        'reason=$reason',
+      await _openMobileReference(pick, loading,
+          origin: 'mobile-pick', defer: defer);
+    }
+  }
+
+  /// Opens one [pick] - from the reference picker, or a file another Android
+  /// app handed over - into its [loading] tab: progressively when it is a
+  /// single file the provider can seek in, whole otherwise. [origin] names the
+  /// route in the trace log.
+  Future<void> _openMobileReference(
+    MobilePickedPdf pick,
+    DocumentTab loading, {
+    required String origin,
+    bool defer = false,
+    bool Function(Object error)? onOpenFailed,
+  }) async {
+    // The probe can take as long as the whole download, so it runs here,
+    // behind the placeholder, not in the picker reply. A batch never opens
+    // progressively, so it doesn't need to know.
+    final seekable =
+        pick.seekable ?? (defer ? null : await probeMobileSeekable(pick.token));
+    if (!mounted) return;
+    if (!_tabs.contains(loading)) return;
+    final progressive = !defer && seekable == true;
+    final reason = progressive
+        ? 'single-seekable'
+        : defer
+            ? 'batch'
+            : 'non-seekable';
+    AppDevTools.instance.addLog(
+      'open-trace: $origin '
+      'platform=${defaultTargetPlatform.name} '
+      'provider="${_openTraceLabel(pick.provider)}" '
+      'name="${_openTraceLabel(pick.name)}" '
+      'declaredBytes=${pick.length ?? "unknown"} '
+      'seekable=${seekable ?? "unprobed"} '
+      'mode=${progressive ? "progressive" : "whole"} '
+      'reason=$reason',
+    );
+    if (progressive) {
+      await _openProgressive(
+        title: pick.name,
+        token: pick.token,
+        declaredBytes: pick.length,
+        provider: pick.provider,
+        into: loading,
+        onOpenFailed: onOpenFailed,
       );
-      if (progressive) {
-        await _openProgressive(
-          title: pick.name,
-          token: pick.token,
-          declaredBytes: pick.length,
-          provider: pick.provider,
-          into: loading,
-        );
-      } else {
-        // Non-seekable, or a batch we won't fan out into concurrent streams:
-        // drain the reference whole (still one read of the original, no OS
-        // copy) and open it like any other loaded document.
-        await _openLoadedBytes(
-          _readMobileOriginFullyWithTrace(pick, reason: reason),
-          title: pick.name,
-          defer: defer,
-          into: loading,
-        );
-      }
+    } else {
+      // Non-seekable, or a batch we won't fan out into concurrent streams:
+      // drain the reference whole (still one read of the original, no OS
+      // copy) and open it like any other loaded document.
+      await _openLoadedBytes(
+        _readMobileOriginFullyWithTrace(pick, reason: reason),
+        title: pick.name,
+        defer: defer,
+        into: loading,
+        onOpenFailed: onOpenFailed,
+      );
     }
   }
 
@@ -2317,8 +2340,19 @@ class _EditorScreenState extends State<EditorScreen>
         return;
       }
     }
+    // Android hands over a reference to the other app's file. It is read only
+    // once its loading tab is up, a piece at a time.
+    if (file.token case final token?) {
+      await _openMobileReference(
+        MobilePickedPdf(token: token, name: file.name, provider: file.provider),
+        _openLoading(file.name),
+        origin: 'mobile-incoming',
+        onOpenFailed: file.replayed ? (_) => true : null,
+      );
+      return;
+    }
     // An OS-handed file with a real path opens progressively; one delivered as
-    // raw bytes (Android content://, web handle) is already fully in memory.
+    // raw bytes (web handle) is already fully in memory.
     if (file.bytes == null && progressiveOpenSupported(file.path)) {
       await _openProgressive(
           title: file.name, path: file.path!, bookmark: file.bookmark);
@@ -2380,7 +2414,8 @@ class _EditorScreenState extends State<EditorScreen>
         for (final file in files)
           file.bytes != null
               ? Future<Uint8List>.value(file.bytes!)
-              : readPdfAtPath(file.path!, bookmark: file.bookmark),
+              : _readOriginFully(
+                  path: file.path, bookmark: file.bookmark, token: file.token),
       ]));
       if (!mounted) return;
       final tab = DocumentTab.document(

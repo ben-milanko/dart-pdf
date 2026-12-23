@@ -83,6 +83,8 @@
   "editorCouldNotExport": "Impossibile esportare {title}",
   "editorCouldNotImportStamps": "Impossibile importare i timbri: {error}",
   "editorCouldNotInsertDropped": "{count, plural, =1{Impossibile inserire il PDF rilasciato} other{Impossibile inserire i PDF rilasciati}}",
+  "editorOpenNoSpace": "Spazio di archiviazione insufficiente su questo dispositivo. Libera spazio, poi riprova.",
+  "editorOpenUnreadable": "DartPDF non è riuscito a leggere il file. Se è archiviato online, controlla la connessione, poi aprilo o condividilo di nuovo.",
   "editorCouldNotOpenDetail": "Impossibile aprire {title}\n{error}",
   "editorCouldNotOpenFolder": "Impossibile aprire la cartella contenitore",
   "editorCouldNotOpenSecond": "Impossibile aprire il secondo file\n{error}",

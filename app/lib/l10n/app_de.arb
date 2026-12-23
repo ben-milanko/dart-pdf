@@ -83,6 +83,8 @@
   "editorCouldNotExport": "{title} konnte nicht exportiert werden",
   "editorCouldNotImportStamps": "Stempel konnten nicht importiert werden: {error}",
   "editorCouldNotInsertDropped": "{count, plural, =1{Das abgelegte PDF konnte nicht eingefügt werden} other{Die abgelegten PDFs konnten nicht eingefügt werden}}",
+  "editorOpenNoSpace": "Auf diesem Gerät ist nicht genügend Speicherplatz frei. Geben Sie Speicherplatz frei und versuchen Sie es erneut.",
+  "editorOpenUnreadable": "DartPDF konnte die Datei nicht lesen. Wenn sie online gespeichert ist, prüfen Sie Ihre Verbindung und öffnen oder teilen Sie sie dann erneut.",
   "editorCouldNotOpenDetail": "{title} konnte nicht geöffnet werden\n{error}",
   "editorCouldNotOpenFolder": "Der übergeordnete Ordner konnte nicht geöffnet werden",
   "editorCouldNotOpenSecond": "Die zweite Datei konnte nicht geöffnet werden\n{error}",
