@@ -2245,6 +2245,12 @@ abstract class AppLocalizations {
   /// **'Form data (FDF, XFDF, XDP)'**
   String get fileTypeFormData;
 
+  /// File-picker filter label for a CSV file. CSV is a format name; keep it untranslated.
+  ///
+  /// In en, this message translates to:
+  /// **'CSV spreadsheets'**
+  String get fileTypeCsv;
+
   /// Open-dialog filter label for XDP form packages (a PDF embedded with XFA form data). XDP is a format name.
   ///
   /// In en, this message translates to:
@@ -2286,6 +2292,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'add text;type text;text box;write text'**
   String get paletteTermsAddText;
+
+  /// Extra words that find the markups list in the command palette, separated by semicolons. Translate each into what people would type.
+  ///
+  /// In en, this message translates to:
+  /// **'comments;review;register;schedule;table;filter;export CSV;spreadsheet;Excel'**
+  String get paletteTermsMarkupsList;
 
   /// Semicolon-separated command search aliases for placing a handwritten signature, distinct from certificate-based digital signing. Translate task words; keep semicolons.
   ///

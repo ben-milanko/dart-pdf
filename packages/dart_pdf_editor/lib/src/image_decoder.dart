@@ -307,6 +307,10 @@ class PdfImageCache {
 class ImageCollector implements PdfDevice, PdfTiledCellSink {
   final List<PdfImageRequest> streams = [];
 
+  /// Whether anything selected a blend mode other than Normal, or overprint,
+  /// so the drawing depends on what is already underneath it.
+  bool readsBackdrop = false;
+
   @override
   void drawImage(PdfImageRequest request) => streams.add(request);
 
@@ -333,10 +337,16 @@ class ImageCollector implements PdfDevice, PdfTiledCellSink {
   @override
   void drawText(PdfTextRun run) {}
   @override
-  void setBlendMode(PdfBlendMode mode) {}
+  void setBlendMode(PdfBlendMode mode) {
+    if (mode != PdfBlendMode.normal) readsBackdrop = true;
+  }
+
   @override
   void setOverprint(
-      {required bool fill, required bool stroke, required int mode}) {}
+      {required bool fill, required bool stroke, required int mode}) {
+    if (fill || stroke) readsBackdrop = true;
+  }
+
   @override
   void beginGroup(double alpha, {bool knockout = false}) {}
   @override

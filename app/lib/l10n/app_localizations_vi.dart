@@ -1383,6 +1383,9 @@ class AppLocalizationsVi extends AppLocalizations {
   String get fileTypeFormData => 'Dữ liệu biểu mẫu (FDF, XFDF, XDP)';
 
   @override
+  String get fileTypeCsv => 'Bảng tính CSV';
+
+  @override
   String get fileTypeXdp => 'Gói biểu mẫu XDP';
 
   @override
@@ -1408,6 +1411,10 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get paletteTermsAddText => 'thêm văn bản;nhập văn bản;hộp văn bản';
+
+  @override
+  String get paletteTermsMarkupsList =>
+      'bình luận;xem xét;sổ đăng ký;bảng;lọc;xuất CSV;bảng tính;Excel';
 
   @override
   String get paletteTermsSignature => 'ký;vẽ chữ ký;chữ ký viết tay';

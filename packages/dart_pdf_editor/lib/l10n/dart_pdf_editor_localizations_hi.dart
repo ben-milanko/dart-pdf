@@ -225,7 +225,33 @@ class DartPdfEditorLocalizationsHi extends DartPdfEditorLocalizations {
   String get colorWholeDocument => 'संपूर्ण दस्तावेज़';
 
   @override
+  String get compareAdded => 'जोड़ा गया';
+
+  @override
   String get compareAfter => 'बाद';
+
+  @override
+  String get compareAlignAllPages => 'सभी पृष्ठों पर इस्तेमाल करें';
+
+  @override
+  String get compareAlignAutomatic => 'स्वचालित';
+
+  @override
+  String compareAlignDetail(double scale, double distance) {
+    final intl.NumberFormat scaleNumberFormat =
+        intl.NumberFormat.decimalPatternDigits(
+            locale: localeName, decimalDigits: 1);
+    final String scaleString = scaleNumberFormat.format(scale);
+    final intl.NumberFormat distanceNumberFormat =
+        intl.NumberFormat.decimalPatternDigits(
+            locale: localeName, decimalDigits: 1);
+    final String distanceString = distanceNumberFormat.format(distance);
+
+    return 'आकार $scaleString%, $distanceString मिमी खिसकाया';
+  }
+
+  @override
+  String get compareAllHidden => 'सभी बदलाव छिपे हैं';
 
   @override
   String get compareBefore => 'पहले';
@@ -242,6 +268,12 @@ class DartPdfEditorLocalizationsHi extends DartPdfEditorLocalizations {
   }
 
   @override
+  String get compareChanged => 'बदला गया';
+
+  @override
+  String get compareChangeList => 'बदलावों की सूची';
+
+  @override
   String compareChangePosition(int current, int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
@@ -253,7 +285,24 @@ class DartPdfEditorLocalizationsHi extends DartPdfEditorLocalizations {
   }
 
   @override
+  String get compareComparing => 'तुलना हो रही है…';
+
+  @override
   String get compareEmptyLabel => '(खाली)';
+
+  @override
+  String compareFailedPage(int page) {
+    return 'पृष्ठ $page की तुलना नहीं हो सकी';
+  }
+
+  @override
+  String get compareLineUp => 'शीट मिलाएँ';
+
+  @override
+  String get compareMoveLeft => 'बाएँ ले जाएँ';
+
+  @override
+  String get compareMoveRight => 'दाएँ ले जाएँ';
 
   @override
   String get compareNextChange => 'अगला बदलाव';
@@ -268,15 +317,56 @@ class DartPdfEditorLocalizationsHi extends DartPdfEditorLocalizations {
   String get compareOverlay => 'ओवरले';
 
   @override
+  String comparePageAdded(int page) {
+    return 'पृष्ठ $page जोड़ा गया';
+  }
+
+  @override
   String comparePageHeader(int page) {
     return 'पृष्ठ $page';
   }
 
   @override
+  String comparePageOnlyBefore(int page) {
+    return 'पृष्ठ $page केवल “पहले” दस्तावेज़ में है';
+  }
+
+  @override
+  String comparePageRemoved(int page) {
+    return 'पृष्ठ $page हटाया गया';
+  }
+
+  @override
+  String comparePickNew(int number) {
+    return '2 में से बिंदु $number: “बाद” में उसी कोने पर टैप करें';
+  }
+
+  @override
+  String comparePickOld(int number) {
+    return '2 में से बिंदु $number: “पहले” में किसी साफ़ कोने पर टैप करें';
+  }
+
+  @override
+  String get comparePickPoints => 'दो बिंदु चुनें';
+
+  @override
+  String get comparePointsDoNotFit =>
+      'इन बिंदुओं से शीटें एक सीध में नहीं आतीं। दोनों शीटों पर वही दो जगहें चुनें, जो एक-दूसरे से दूर हों।';
+
+  @override
   String get comparePreviousChange => 'पिछला बदलाव';
 
   @override
+  String get compareRemoved => 'हटाया गया';
+
+  @override
   String get compareSideBySide => 'साथ-साथ';
+
+  @override
+  String get compareSwap => 'पहले और बाद को आपस में बदलें';
+
+  @override
+  String get compareUnchanged => 'कोई बदलाव नहीं';
 
   @override
   String get copy => 'कॉपी करें';
@@ -1322,6 +1412,87 @@ class DartPdfEditorLocalizationsHi extends DartPdfEditorLocalizations {
 
   @override
   String get sidebarWriteReplyHint => 'उत्तर लिखें…';
+
+  @override
+  String get markupsTitle => 'मार्कअप सूची';
+
+  @override
+  String get markupsSearchHint => 'मार्कअप खोजें';
+
+  @override
+  String get markupsEmpty => 'अभी कोई मार्कअप नहीं';
+
+  @override
+  String get markupsNoMatches => 'कोई मेल खाता मार्कअप नहीं';
+
+  @override
+  String markupsCount(int shown, int total) {
+    return '$total में से $shown';
+  }
+
+  @override
+  String get markupsReading => 'मार्कअप पढ़े जा रहे हैं…';
+
+  @override
+  String get markupsSubject => 'विषय';
+
+  @override
+  String get markupsPageLabel => 'पृष्ठ लेबल';
+
+  @override
+  String get markupsComment => 'टिप्पणी';
+
+  @override
+  String get markupsStatus => 'स्थिति';
+
+  @override
+  String get markupsMeasurement => 'माप';
+
+  @override
+  String get markupsReplies => 'उत्तर';
+
+  @override
+  String get markupsLocked => 'लॉक किया गया';
+
+  @override
+  String get markupsCreated => 'बनाया गया';
+
+  @override
+  String get markupsModified => 'बदला गया';
+
+  @override
+  String get markupsValue => 'मान';
+
+  @override
+  String get markupsUnit => 'इकाई';
+
+  @override
+  String get markupsCurrentPage => 'वर्तमान पृष्ठ';
+
+  @override
+  String get markupsSort => 'क्रमबद्ध करें';
+
+  @override
+  String get markupsSortAscending => 'आरोही';
+
+  @override
+  String get markupsSortDescending => 'अवरोही';
+
+  @override
+  String get markupsSetStatus => 'स्थिति सेट करें';
+
+  @override
+  String get markupsExport => 'CSV निर्यात करें';
+
+  @override
+  String markupsExportShown(int count) {
+    return 'दिखाए गए मार्कअप ($count)';
+  }
+
+  @override
+  String markupsExportAll(int count) {
+    return 'सभी मार्कअप ($count)';
+  }
 
   @override
   String get sigTitle => 'हस्ताक्षर';

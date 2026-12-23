@@ -64,9 +64,12 @@ void main() {
           shareDocumentsAs(c, [(bytes: bytes, name: 'form.pdf')]),
       'JSON': (c) =>
           saveJsonAs(c, '{"answer":42}', 'data.json', typeLabel: 'JSON'),
-      'form data': (c) => saveFormDataAs(
+      'form data': (c) => saveDataFileAs(
           c, bytes, 'data.xfdf', 'application/vnd.adobe.xfdf',
-          extension: 'xfdf', typeLabel: 'Form data'),
+          extension: 'xfdf', typeGroup: formDataTypeGroup('Form data')),
+      'markups CSV': (c) => saveDataFileAs(
+          c, bytes, 'plan-markups.csv', 'text/csv',
+          extension: 'csv', typeGroup: csvTypeGroup('CSV')),
       'image': (c) => saveImageBytesAs(c, bytes, 'page.png', 'image/png',
           imageLabel: 'Image'),
     };

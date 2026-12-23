@@ -1371,6 +1371,9 @@ class AppLocalizationsTh extends AppLocalizations {
   String get fileTypeFormData => 'ข้อมูลฟอร์ม (FDF, XFDF, XDP)';
 
   @override
+  String get fileTypeCsv => 'สเปรดชีต CSV';
+
+  @override
   String get fileTypeXdp => 'แพ็กเกจฟอร์ม XDP';
 
   @override
@@ -1395,6 +1398,10 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String get paletteTermsAddText => 'เพิ่มข้อความ;พิมพ์ข้อความ;กล่องข้อความ';
+
+  @override
+  String get paletteTermsMarkupsList =>
+      'ความคิดเห็น;ตรวจทาน;ทะเบียน;ตาราง;ตัวกรอง;ส่งออก CSV;สเปรดชีต;Excel';
 
   @override
   String get paletteTermsSignature =>

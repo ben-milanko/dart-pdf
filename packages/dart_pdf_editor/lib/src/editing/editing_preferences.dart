@@ -9,6 +9,8 @@ import 'package:pdf_document/pdf_document.dart'
     show
         PdfEmbeddedFont,
         PdfLineEnding,
+        PdfMarkupColumn,
+        PdfMarkupSort,
         PdfStandardFont,
         PdfTextAlign,
         PdfTextVerticalAlign;
@@ -194,6 +196,15 @@ class PdfEditingPreferences extends ChangeNotifier
   bool _showBookmarkSidebar = false;
   bool _showAnnotationSidebar = false;
   bool _showAnnotationLibraryPanel = false;
+  bool _showMarkupsPanel = false;
+  double? _markupsPanelWidth;
+  double? _markupsPanelHeight;
+  PdfPanelDock _markupsPanelDock = PdfPanelDock.bottom;
+  PdfMarkupSort _markupsSort = const PdfMarkupSort(PdfMarkupColumn.page);
+  Set<PdfMarkupColumn> _hiddenMarkupColumns = const {
+    PdfMarkupColumn.locked,
+    PdfMarkupColumn.created,
+  };
   String? _author;
   List<PdfSavedSignature> _savedSignatures = const [];
   String? _activeSignatureId;
@@ -467,6 +478,27 @@ class PdfEditingPreferences extends ChangeNotifier
           store.getBool('${_prefix}showReflowView') ?? _showReflowView;
       _showThumbnailView =
           store.getBool('${_prefix}showThumbnailView') ?? _showThumbnailView;
+      _showMarkupsPanel =
+          store.getBool('${_prefix}showMarkupsPanel') ?? _showMarkupsPanel;
+      _markupsPanelWidth =
+          store.getDouble('${_prefix}markupsPanelWidth') ?? _markupsPanelWidth;
+      _markupsPanelHeight = store.getDouble('${_prefix}markupsPanelHeight') ??
+          _markupsPanelHeight;
+      _markupsPanelDock =
+          _readDock(store, 'markupsPanelDock', _markupsPanelDock);
+      final markupColumns = PdfMarkupColumn.values.asNameMap();
+      if (markupColumns[store.getString('${_prefix}markupsSortColumn')]
+          case final column?) {
+        _markupsSort = PdfMarkupSort(column,
+            ascending: store.getBool('${_prefix}markupsSortAscending') ?? true);
+      }
+      if (store.getStringList('${_prefix}hiddenMarkupColumns')
+          case final names?) {
+        _hiddenMarkupColumns = {
+          for (final name in names)
+            if (markupColumns[name] case final column?) column,
+        };
+      }
       _thumbnailViewTileWidth =
           store.getDouble('${_prefix}thumbnailViewTileWidth') ??
               _thumbnailViewTileWidth;
@@ -1687,6 +1719,80 @@ class PdfEditingPreferences extends ChangeNotifier
     notifyListeners();
   }
 
+  /// Whether the markups list is showing. Persisted.
+  bool get showMarkupsPanel => _showMarkupsPanel;
+
+  set showMarkupsPanel(bool value) {
+    if (value == _showMarkupsPanel) return;
+    _showMarkupsPanel = value;
+    _write((s) => s.setBool('${_prefix}showMarkupsPanel', value));
+    notifyListeners();
+  }
+
+  /// Which edge the markups list is docked on: the bottom until the user
+  /// moves it, because a table wants width. Persisted.
+  PdfPanelDock get markupsPanelDock => _markupsPanelDock;
+
+  set markupsPanelDock(PdfPanelDock value) {
+    if (value == _markupsPanelDock) return;
+    _markupsPanelDock = value;
+    _setDock('markupsPanelDock', value);
+  }
+
+  /// The markups list's user-dragged width on a left or right dock, or null
+  /// while it has never been resized there.
+  double? get markupsPanelWidth => _markupsPanelWidth;
+
+  set markupsPanelWidth(double? value) {
+    if (value == _markupsPanelWidth) return;
+    _markupsPanelWidth = value;
+    _write((s) => value == null
+        ? s.remove('${_prefix}markupsPanelWidth')
+        : s.setDouble('${_prefix}markupsPanelWidth', value));
+    notifyListeners();
+  }
+
+  /// The markups list's user-dragged height on a top or bottom dock, or null
+  /// while it has never been resized there.
+  double? get markupsPanelHeight => _markupsPanelHeight;
+
+  set markupsPanelHeight(double? value) {
+    if (value == _markupsPanelHeight) return;
+    _markupsPanelHeight = value;
+    _write((s) => value == null
+        ? s.remove('${_prefix}markupsPanelHeight')
+        : s.setDouble('${_prefix}markupsPanelHeight', value));
+    notifyListeners();
+  }
+
+  /// The order of the markups list. Persisted.
+  PdfMarkupSort get markupsSort => _markupsSort;
+
+  set markupsSort(PdfMarkupSort value) {
+    if (value.column == _markupsSort.column &&
+        value.ascending == _markupsSort.ascending) {
+      return;
+    }
+    _markupsSort = value;
+    _write((s) async {
+      await s.setString('${_prefix}markupsSortColumn', value.column.name);
+      return s.setBool('${_prefix}markupsSortAscending', value.ascending);
+    });
+    notifyListeners();
+  }
+
+  /// The markups list columns the user has turned off. Persisted.
+  Set<PdfMarkupColumn> get hiddenMarkupColumns =>
+      Set.unmodifiable(_hiddenMarkupColumns);
+
+  set hiddenMarkupColumns(Set<PdfMarkupColumn> value) {
+    if (setEquals(value, _hiddenMarkupColumns)) return;
+    _hiddenMarkupColumns = {...value};
+    _write((s) => s.setStringList('${_prefix}hiddenMarkupColumns',
+        [for (final column in value) column.name]));
+    notifyListeners();
+  }
+
   /// The annotation sidebar's user-dragged width, or null while it has
   /// never been resized.
   double? get annotationSidebarWidth => _annotationSidebarWidth;
@@ -1943,6 +2049,7 @@ class PdfEditingPreferences extends ChangeNotifier
         PdfDockablePanel.annotations => _annotationSidebarDock,
         PdfDockablePanel.properties => _propertiesPanelDock,
         PdfDockablePanel.annotationLibrary => _annotationLibraryPanelDock,
+        PdfDockablePanel.markups => _markupsPanelDock,
       };
 
   /// Sets [panel]'s dock, keyed by identity.
@@ -1960,6 +2067,8 @@ class PdfEditingPreferences extends ChangeNotifier
         propertiesPanelDock = dock;
       case PdfDockablePanel.annotationLibrary:
         annotationLibraryPanelDock = dock;
+      case PdfDockablePanel.markups:
+        markupsPanelDock = dock;
     }
   }
 

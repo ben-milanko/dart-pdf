@@ -1406,6 +1406,9 @@ class AppLocalizationsAr extends AppLocalizations {
   String get fileTypeFormData => 'بيانات النموذج (FDF وXFDF وXDP)';
 
   @override
+  String get fileTypeCsv => 'جداول بيانات CSV';
+
+  @override
   String get fileTypeXdp => 'حزم نماذج XDP';
 
   @override
@@ -1430,6 +1433,10 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get paletteTermsAddText => 'إضافة نص;كتابة نص;مربع نص';
+
+  @override
+  String get paletteTermsMarkupsList =>
+      'تعليقات;مراجعة;سجل;جدول;تصفية;تصدير CSV;جدول بيانات;Excel';
 
   @override
   String get paletteTermsSignature => 'توقيع;رسم توقيع;توقيع بخط اليد';

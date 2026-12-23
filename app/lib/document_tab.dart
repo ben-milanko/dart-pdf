@@ -280,6 +280,9 @@ class DocumentTab implements DocumentTabEntry {
     required this.title,
     required Uint8List before,
     required Uint8List after,
+    String? beforeName,
+    String? afterName,
+    bool overlay = false,
   })  : session = null,
         viewer = null,
         error = null,
@@ -289,7 +292,11 @@ class DocumentTab implements DocumentTabEntry {
         savedLength = 0,
         compareBefore = before,
         compareAfter = after,
-        isLoading = false;
+        isLoading = false {
+    compareBeforeName = beforeName;
+    compareAfterName = afterName;
+    compareOverlay = overlay;
+  }
 
   /// The filename shown by the tab. Save As updates it to the chosen file's
   /// name; mobile title taps rename the app's copy and its share filename.
@@ -391,6 +398,12 @@ class DocumentTab implements DocumentTabEntry {
   /// The two documents a comparison tab diffs; null on every other tab.
   final Uint8List? compareBefore;
   final Uint8List? compareAfter;
+
+  /// The names shown over a comparison's two sides, and whether it opens with
+  /// one laid over the other.
+  String? compareBeforeName;
+  String? compareAfterName;
+  bool compareOverlay = false;
 
   bool get isComparison => compareAfter != null;
 

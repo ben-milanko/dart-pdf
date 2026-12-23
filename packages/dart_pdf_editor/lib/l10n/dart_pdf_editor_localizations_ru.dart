@@ -227,7 +227,33 @@ class DartPdfEditorLocalizationsRu extends DartPdfEditorLocalizations {
   String get colorWholeDocument => 'Весь документ';
 
   @override
+  String get compareAdded => 'Добавлено';
+
+  @override
   String get compareAfter => 'После';
+
+  @override
+  String get compareAlignAllPages => 'Применить ко всем страницам';
+
+  @override
+  String get compareAlignAutomatic => 'Автоматически';
+
+  @override
+  String compareAlignDetail(double scale, double distance) {
+    final intl.NumberFormat scaleNumberFormat =
+        intl.NumberFormat.decimalPatternDigits(
+            locale: localeName, decimalDigits: 1);
+    final String scaleString = scaleNumberFormat.format(scale);
+    final intl.NumberFormat distanceNumberFormat =
+        intl.NumberFormat.decimalPatternDigits(
+            locale: localeName, decimalDigits: 1);
+    final String distanceString = distanceNumberFormat.format(distance);
+
+    return 'Размер $scaleString%, сдвиг $distanceString мм';
+  }
+
+  @override
+  String get compareAllHidden => 'Все изменения скрыты';
 
   @override
   String get compareBefore => 'До';
@@ -246,6 +272,12 @@ class DartPdfEditorLocalizationsRu extends DartPdfEditorLocalizations {
   }
 
   @override
+  String get compareChanged => 'Изменено';
+
+  @override
+  String get compareChangeList => 'Список изменений';
+
+  @override
   String compareChangePosition(int current, int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
@@ -259,7 +291,24 @@ class DartPdfEditorLocalizationsRu extends DartPdfEditorLocalizations {
   }
 
   @override
+  String get compareComparing => 'Сравнение…';
+
+  @override
   String get compareEmptyLabel => '(пусто)';
+
+  @override
+  String compareFailedPage(int page) {
+    return 'Не удалось сравнить страницу $page';
+  }
+
+  @override
+  String get compareLineUp => 'Совместить листы';
+
+  @override
+  String get compareMoveLeft => 'Сдвинуть влево';
+
+  @override
+  String get compareMoveRight => 'Сдвинуть вправо';
 
   @override
   String get compareNextChange => 'Следующее изменение';
@@ -274,15 +323,56 @@ class DartPdfEditorLocalizationsRu extends DartPdfEditorLocalizations {
   String get compareOverlay => 'Наложение';
 
   @override
+  String comparePageAdded(int page) {
+    return 'Страница $page добавлена';
+  }
+
+  @override
   String comparePageHeader(int page) {
     return 'Страница $page';
   }
 
   @override
+  String comparePageOnlyBefore(int page) {
+    return 'Страница $page есть только в документе «До»';
+  }
+
+  @override
+  String comparePageRemoved(int page) {
+    return 'Страница $page удалена';
+  }
+
+  @override
+  String comparePickNew(int number) {
+    return 'Точка $number из 2: коснитесь того же угла в «После»';
+  }
+
+  @override
+  String comparePickOld(int number) {
+    return 'Точка $number из 2: коснитесь чёткого угла в «До»';
+  }
+
+  @override
+  String get comparePickPoints => 'Указать две точки';
+
+  @override
+  String get comparePointsDoNotFit =>
+      'По этим точкам листы не совмещаются. Выберите на обоих листах одни и те же два места, удалённые друг от друга.';
+
+  @override
   String get comparePreviousChange => 'Предыдущее изменение';
 
   @override
+  String get compareRemoved => 'Удалено';
+
+  @override
   String get compareSideBySide => 'Рядом';
+
+  @override
+  String get compareSwap => 'Поменять местами «до» и «после»';
+
+  @override
+  String get compareUnchanged => 'Без изменений';
 
   @override
   String get copy => 'Копировать';
@@ -1344,6 +1434,87 @@ class DartPdfEditorLocalizationsRu extends DartPdfEditorLocalizations {
 
   @override
   String get sidebarWriteReplyHint => 'Написать ответ…';
+
+  @override
+  String get markupsTitle => 'Список пометок';
+
+  @override
+  String get markupsSearchHint => 'Поиск пометок';
+
+  @override
+  String get markupsEmpty => 'Пометок пока нет';
+
+  @override
+  String get markupsNoMatches => 'Нет подходящих пометок';
+
+  @override
+  String markupsCount(int shown, int total) {
+    return '$shown из $total';
+  }
+
+  @override
+  String get markupsReading => 'Чтение пометок…';
+
+  @override
+  String get markupsSubject => 'Тема';
+
+  @override
+  String get markupsPageLabel => 'Метка страницы';
+
+  @override
+  String get markupsComment => 'Комментарий';
+
+  @override
+  String get markupsStatus => 'Статус';
+
+  @override
+  String get markupsMeasurement => 'Измерение';
+
+  @override
+  String get markupsReplies => 'Ответы';
+
+  @override
+  String get markupsLocked => 'Заблокировано';
+
+  @override
+  String get markupsCreated => 'Создано';
+
+  @override
+  String get markupsModified => 'Изменено';
+
+  @override
+  String get markupsValue => 'Значение';
+
+  @override
+  String get markupsUnit => 'Единица';
+
+  @override
+  String get markupsCurrentPage => 'Текущая страница';
+
+  @override
+  String get markupsSort => 'Сортировка';
+
+  @override
+  String get markupsSortAscending => 'По возрастанию';
+
+  @override
+  String get markupsSortDescending => 'По убыванию';
+
+  @override
+  String get markupsSetStatus => 'Задать статус';
+
+  @override
+  String get markupsExport => 'Экспорт в CSV';
+
+  @override
+  String markupsExportShown(int count) {
+    return 'Показанные пометки ($count)';
+  }
+
+  @override
+  String markupsExportAll(int count) {
+    return 'Все пометки ($count)';
+  }
 
   @override
   String get sigTitle => 'Подпись';
