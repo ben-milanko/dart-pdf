@@ -177,7 +177,8 @@ String _f(double v) => v.toStringAsFixed(2);
 /// hermetic `FlateDecode` scanned-drawing tile (mostly-white paper, sparse
 /// dark linework - the shape that compresses like a real scan rather than
 /// noise).
-CosStream _baseImage(PdfUnderlaySpec u, CosReference maskRef, ZLibEncoder zlib) {
+CosStream _baseImage(
+    PdfUnderlaySpec u, CosReference maskRef, ZLibEncoder zlib) {
   final w = u.width, h = u.height;
   final payload = u.payload;
   if (payload != null) {
@@ -278,9 +279,8 @@ class _Lcg {
   _Lcg(this._state);
   int _state;
 
-  int _next() =>
-      _state = (_state * 6364136223846793005 + 1442695040888963407) &
-          0x7FFFFFFFFFFFFFFF;
+  int _next() => _state =
+      (_state * 6364136223846793005 + 1442695040888963407) & 0x7FFFFFFFFFFFFFFF;
 
   double unit() => (_next() >> 11) * (1.0 / (1 << 52));
 
