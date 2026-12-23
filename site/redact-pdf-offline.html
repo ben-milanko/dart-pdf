@@ -1,0 +1,322 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Redact a PDF offline: remove the text, not just hide it | DartPDF</title>
+  <meta name="description"
+    content="Redact a PDF without uploading it. DartPDF removes the covered text and images from the file itself, on your own computer or phone. Free and open source." />
+  <link rel="canonical" href="https://dart-pdf.com/redact-pdf-offline" />
+
+  <!-- Open Graph -->
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="DartPDF" />
+  <meta property="og:url" content="https://dart-pdf.com/redact-pdf-offline" />
+  <meta property="og:title" content="Redact a PDF offline" />
+  <meta property="og:description"
+    content="Redact a PDF without uploading it. DartPDF removes the covered text and images from the file itself, on your own computer or phone. Free and open source." />
+  <meta property="og:image" content="https://dart-pdf.com/assets/og-image.png" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="Redact a PDF offline" />
+  <meta name="twitter:description"
+    content="Redact a PDF without uploading it. DartPDF removes the covered text and images from the file itself, on your own computer or phone. Free and open source." />
+  <meta name="twitter:image" content="https://dart-pdf.com/assets/og-image.png" />
+
+  <link rel="icon" href="/favicon.ico" sizes="any" />
+  <link rel="icon" type="image/svg+xml" href="/assets/favicon.svg" />
+  <meta name="theme-color" content="#0169b4" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+
+  <style>
+    :root {
+      --paper: #ffffff;
+      --bg: #fbfcfd;
+      --ink: #202124;
+      --ink-soft: #3c4043;
+      --grey: #6b7177;
+      --grey-muted: #9aa0a6;
+      --line: #e7ebee;
+      --line-soft: #eef2f5;
+      --tint: #c6e3f8;
+      --tint-soft: #eaf5fe;
+      --blue-2: #0169b4;
+      --amber: #ffc93c;
+      --dark: #202124;
+      --radius: 14px;
+      --radius-lg: 22px;
+      --maxw: 1080px;
+      --grad: linear-gradient(135deg, #16bafd 0%, #0169b4 100%);
+      --shadow-sm: 0 1px 2px rgba(32, 33, 36, .06), 0 1px 3px rgba(32, 33, 36, .05);
+      --shadow-md: 0 6px 16px rgba(32, 33, 36, .08), 0 2px 6px rgba(32, 33, 36, .05);
+    }
+
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; scroll-padding-top: 70px; }
+    body {
+      margin: 0;
+      font-family: "Manrope", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      color: var(--ink); background: var(--bg);
+      -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; line-height: 1.6;
+    }
+    h1, h2, h3 { line-height: 1.1; letter-spacing: -0.02em; margin: 0; font-weight: 800; }
+    p { margin: 0; text-wrap: pretty; }
+    a { color: var(--blue-2); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    ::selection { background: rgba(255, 201, 60, .5); }
+
+    .wrap { width: 100%; max-width: var(--maxw); margin: 0 auto; padding: 0 28px; }
+    .eyebrow { font-size: 13px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: var(--blue-2); }
+
+    /* header */
+    header {
+      position: sticky; top: 0; z-index: 50;
+      background: rgba(251, 252, 253, .82); backdrop-filter: saturate(180%) blur(14px);
+      border-bottom: 1px solid var(--line);
+    }
+    .nav { width: 100%; max-width: var(--maxw); margin: 0 auto; padding: 0 28px; height: 70px; display: flex; align-items: center; justify-content: space-between; }
+    .brand { display: inline-flex; align-items: center; gap: 11px; font-weight: 800; font-size: 19px; letter-spacing: -.02em; color: var(--ink); }
+    .brand:hover { text-decoration: none; }
+    .mark { width: 30px; height: 30px; flex: none; }
+    .back { font-size: 15px; font-weight: 600; color: var(--ink-soft); display: inline-flex; align-items: center; gap: 7px; }
+    .back:hover { color: var(--blue-2); text-decoration: none; }
+
+    /* buttons */
+    .btn { display: inline-flex; align-items: center; gap: 8px; font-family: inherit; font-size: 15px; font-weight: 700; padding: 12px 20px; border-radius: 11px; border: 1px solid transparent; cursor: pointer; transition: transform .15s ease, box-shadow .2s ease; white-space: nowrap; }
+    .btn-primary { background: var(--grad); color: #fff; box-shadow: 0 6px 18px -6px rgba(1, 105, 180, .6); }
+    .btn-primary:hover { transform: translateY(-1px); text-decoration: none; }
+    .btn-ghost { background: var(--paper); color: var(--ink); border-color: var(--line); box-shadow: var(--shadow-sm); }
+    .btn-ghost:hover { border-color: var(--tint); background: var(--tint-soft); transform: translateY(-1px); text-decoration: none; }
+
+    /* hero */
+    .hero { position: relative; overflow: hidden; padding: 72px 0 40px; }
+    .hero::before { content: ""; position: absolute; inset: 0; background: radial-gradient(60% 55% at 82% 4%, rgba(22, 186, 253, .10), transparent 70%), radial-gradient(48% 42% at 6% 0%, rgba(198, 227, 248, .35), transparent 70%); pointer-events: none; }
+    .hero-inner { position: relative; }
+    .hero h1 { font-size: clamp(34px, 4.4vw, 50px); max-width: 15ch; }
+    .hero .hl { background-image: linear-gradient(var(--amber), var(--amber)); background-repeat: no-repeat; background-position: 0 92%; background-size: 100% .28em; }
+    .hero p.sub { margin-top: 22px; font-size: 18.5px; color: var(--grey); max-width: 46ch; }
+    .hero-cta { margin-top: 30px; display: flex; gap: 14px; flex-wrap: wrap; }
+    .hero-note { margin-top: 18px; font-size: 14px; color: var(--grey-muted); display: flex; align-items: center; gap: 8px; }
+    .dot { width: 6px; height: 6px; border-radius: 50%; background: #2bb673; display: inline-block; }
+
+    /* sections */
+    .section { padding-block: 62px; }
+    .section h2 { font-size: clamp(26px, 3vw, 34px); }
+    .section .lede { margin-top: 14px; font-size: 17px; color: var(--grey); max-width: 62ch; }
+
+    /* feature grid */
+    .features { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin-top: 34px; }
+    .feature { background: var(--paper); border: 1px solid var(--line); border-radius: var(--radius); padding: 22px; box-shadow: var(--shadow-sm); }
+    .feature h3 { font-size: 16px; font-weight: 700; }
+    .feature p { margin-top: 6px; font-size: 14px; color: var(--grey); }
+
+    /* hero picture */
+    .hero-grid { display: grid; grid-template-columns: 1fr auto; gap: 48px; align-items: center; }
+    .shot { display: block; height: auto; border: 1px solid var(--line); box-shadow: var(--shadow-md); background: var(--paper); }
+    .shot.phone { width: 270px; border-radius: 28px; }
+    .shot.desk { width: 100%; border-radius: 12px; }
+    .hero .shot.desk { margin-top: 40px; }
+
+    /* steps */
+    .steps { list-style: none; counter-reset: s; margin: 34px 0 0; padding: 0; max-width: 760px; }
+    .steps li { counter-increment: s; position: relative; padding: 0 0 26px 54px; }
+    .steps li::before { content: counter(s); position: absolute; left: 0; top: 0; width: 34px; height: 34px; border-radius: 50%; background: var(--tint-soft); color: var(--blue-2); font-weight: 800; font-size: 15px; display: grid; place-items: center; }
+    .steps strong { display: block; font-size: 16.5px; }
+    .steps span { display: block; margin-top: 3px; font-size: 15px; color: var(--grey); }
+    .note { max-width: 760px; margin-top: 6px; padding: 16px 20px; border-left: 3px solid var(--amber); background: var(--paper); font-size: 15px; color: var(--ink-soft); }
+
+    /* closing links */
+    .more { margin-top: 26px; font-size: 15px; color: var(--grey); }
+
+    /* faq */
+    details { border: 1px solid var(--line); border-radius: var(--radius); background: var(--paper); padding: 4px 20px; margin-top: 12px; box-shadow: var(--shadow-sm); }
+    details summary { cursor: pointer; font-weight: 700; font-size: 16px; padding: 14px 0; list-style: none; display: flex; justify-content: space-between; gap: 14px; }
+    details summary::-webkit-details-marker { display: none; }
+    details summary::after { content: "+"; color: var(--grey-muted); font-weight: 700; }
+    details[open] summary::after { content: "\2013"; }
+    details .a { padding: 0 0 16px; font-size: 15px; color: var(--ink-soft); }
+
+    /* footer */
+    footer { background: var(--paper); border-top: 1px solid var(--line); padding: 40px 0; }
+    .foot { width: 100%; max-width: var(--maxw); margin: 0 auto; padding: 0 28px; display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap; font-size: 14px; color: var(--grey-muted); }
+    .foot a { color: var(--ink-soft); font-weight: 600; }
+
+    @media (max-width: 820px) {
+      .hero-grid { grid-template-columns: 1fr; gap: 36px; }
+      .hero-grid .shot.phone { margin: 0 auto; }
+      .features { grid-template-columns: 1fr; }
+    }
+  </style>
+
+  <script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "SoftwareApplication",
+  "name": "DartPDF",
+  "applicationCategory": "BusinessApplication",
+  "operatingSystem": "iOS, iPadOS, macOS, Windows, Linux, Android, Web",
+  "offers": {
+    "@type": "Offer",
+    "price": "0",
+    "priceCurrency": "USD"
+  },
+  "url": "https://dart-pdf.com/redact-pdf-offline",
+  "downloadUrl": "https://dart-pdf.com/#download",
+  "license": "https://www.apache.org/licenses/LICENSE-2.0",
+  "description": "Redact a PDF without uploading it. DartPDF removes the covered text and images from the file itself, on your own computer or phone. Free and open source."
+}
+  </script>
+  <script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  "mainEntity": [
+    {
+      "@type": "Question",
+      "name": "Is black highlighter in a PDF safe?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "No. A black highlight or rectangle sits on top of the text, which stays in the file and can be copied out. Use a redaction tool that removes the content, then check the saved file."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Does DartPDF upload the file to redact it?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "No. Redaction runs on your device in every version, including the browser one. The installed apps also redact with your internet connection turned off."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Can I redact a scanned document?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Yes. Drag over the area and the covered part of the scan is cleared. If the scan has a text layer, the text under the mark is removed as well."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Can I undo a redaction?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "You can remove a mark before you apply it. After you apply redactions, the content is gone from that file, so keep the original if you need it."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Does redacting break a digital signature?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Yes. Any change to a signed PDF shows up when the signature is checked, and redacting is a change. Redact first, then sign."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "How do I know it worked?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Open the saved file in any PDF reader, search for the removed words, and try to select text around each box."
+      }
+    }
+  ]
+}
+  </script>
+</head>
+
+<body>
+
+  <header>
+    <div class="nav">
+      <a class="brand" href="/" aria-label="DartPDF home">
+        <span class="mark" aria-hidden="true">
+          <svg viewBox="0 0 32 32" width="30" height="30" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <defs><linearGradient id="g-ink" x1="6" y1="20" x2="26" y2="26" gradientUnits="userSpaceOnUse"><stop stop-color="#16BAFD"/><stop offset="1" stop-color="#0169B4"/></linearGradient></defs>
+            <path d="M7 3.5h12.5L26 10v17.2A1.3 1.3 0 0 1 24.7 28.5H7A1.3 1.3 0 0 1 5.7 27.2V4.8A1.3 1.3 0 0 1 7 3.5Z" fill="#fff" stroke="#d8dde1" stroke-width="1.2"/>
+            <path d="M19.5 3.5 26 10h-5.2A1.3 1.3 0 0 1 19.5 8.7V3.5Z" fill="#eef2f5" stroke="#d8dde1" stroke-width="1.2"/>
+            <rect x="9.4" y="12.2" width="13.2" height="3.5" rx="1.2" fill="#FFC93C"/>
+            <path d="M9.6 21.4c2.2-1.5 4.1-1.5 6.2 0 2.1 1.5 4 1.5 6.2-.2" stroke="url(#g-ink)" stroke-width="2.1" stroke-linecap="round"/>
+          </svg>
+        </span>
+        DartPDF
+      </a>
+      <a class="back" href="/">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>
+        <span>Back to DartPDF</span>
+      </a>
+    </div>
+  </header>
+
+  <section class="hero">
+    <div class="wrap hero-inner">
+      <div class="hero-grid">
+      <div>
+      <p class="eyebrow">Redact a PDF offline</p>
+      <h1 style="margin-top:14px;">Redact a PDF <span class="hl">without uploading it.</span></h1>
+      <p class="sub">DartPDF is a free app that redacts a PDF on your own device. It removes the covered text and images from the file, and the document is never uploaded.</p>
+      <div class="hero-cta">
+        <a class="btn btn-primary" href="/#download">Get DartPDF</a>
+        <a class="btn btn-ghost" href="https://app.dart-pdf.com" target="_blank" rel="noopener">Redact in your browser</a>
+      </div>
+      <p class="hero-note"><span class="dot"></span> Free and open source. No account. The browser version also works on your device.</p>
+      </div>
+      <img class="shot phone" src="/assets/task-redact-iphone.webp" width="660" height="1434" alt="A bank statement in DartPDF with the address, account number, and two payments blacked out" />
+      </div>
+    </div>
+  </section>
+
+  <section class="section wrap" id="steps">
+    <h2>How to redact a PDF</h2>
+    <ol class="steps">
+      <li><strong>Work on a copy</strong><span>Redaction can&rsquo;t be undone once it is applied. Keep the original somewhere safe if you may need it.</span></li>
+      <li><strong>Mark what should go</strong><span>Open <b>Edit</b> (on a phone, tap <b>Tools</b> first), choose <b>Redact</b>, and drag over each part. To catch every mention of a name or number, use <b>Find text to redact</b> and mark all the matches.</span></li>
+      <li><strong>Check the marks</strong><span>Marks are only marks at this point. Look through the pages, and delete any you don&rsquo;t want.</span></li>
+      <li><strong>Apply the redactions</strong><span>Choose <b>Apply redactions</b> and confirm. This is the step that takes the content out of the file.</span></li>
+      <li><strong>Save, reopen, and check</strong><span>Save the file, open it again, and search for something you removed. It should find nothing.</span></li>
+    </ol>
+    <p class="note">Apply before you share. A PDF with marks that haven&rsquo;t been applied still contains everything underneath them.</p>
+  </section>
+
+  <section class="section wrap">
+    <h2>What is removed from the file</h2>
+    <p class="lede">A black rectangle drawn on a page only covers the text. Anyone can still select it, copy it, or delete the rectangle. Applying a redaction in DartPDF changes the file itself.</p>
+    <div class="features">
+      <div class="feature"><h3>Text</h3><p>The covered characters are deleted from the page, including the hidden text layer that OCR adds to scans.</p></div>
+      <div class="feature"><h3>Images</h3><p>A picture that is fully covered is removed. One that is partly covered is saved again with the covered part cleared.</p></div>
+      <div class="feature"><h3>Notes and form answers</h3><p>Comments and form fields under a mark go too, along with the values stored in them.</p></div>
+      <div class="feature"><h3>Copies elsewhere</h3><p>Copies of the removed text in the title, bookmarks, and other hidden parts are cleaned up, and document metadata and attachments are dropped.</p></div>
+      <div class="feature"><h3>Pages as pictures</h3><p>For the strictest result, replace each redacted page with an image of it. Text on those pages can no longer be selected or searched.</p></div>
+      <div class="feature"><h3>What it can&rsquo;t know</h3><p>DartPDF removes what you mark, and hidden copies of it. If a name also appears on page nine, mark it there as well.</p></div>
+    </div>
+  </section>
+
+  <section class="section wrap">
+    <h2>Questions</h2>
+    <details><summary>Is black highlighter in a PDF safe?</summary>
+      <div class="a">No. A black highlight or rectangle sits on top of the text, which stays in the file and can be copied out. Use a redaction tool that removes the content, then check the saved file.</div></details>
+    <details><summary>Does DartPDF upload the file to redact it?</summary>
+      <div class="a">No. Redaction runs on your device in every version, including the browser one. The installed apps also redact with your internet connection turned off.</div></details>
+    <details><summary>Can I redact a scanned document?</summary>
+      <div class="a">Yes. Drag over the area and the covered part of the scan is cleared. If the scan has a text layer, the text under the mark is removed as well.</div></details>
+    <details><summary>Can I undo a redaction?</summary>
+      <div class="a">You can remove a mark before you apply it. After you apply redactions, the content is gone from that file, so keep the original if you need it.</div></details>
+    <details><summary>Does redacting break a digital signature?</summary>
+      <div class="a">Yes. Any change to a signed PDF shows up when the signature is checked, and redacting is a change. Redact first, then sign.</div></details>
+    <details><summary>How do I know it worked?</summary>
+      <div class="a">Open the saved file in any PDF reader, search for the removed words, and try to select text around each box.</div></details>
+    <p class="more">Also useful: <a href="/sign-pdf-iphone">Sign a PDF on iPhone</a> &middot; <a href="/free-pdf-editor-mac">Free PDF editor for Mac</a> &middot; <a href="/pdf-editor-linux">PDF editor for Linux</a></p>
+  </section>
+
+  <footer>
+    <div class="foot">
+      <span>&copy; Ben Milanko</span>
+      <span><a href="https://github.com/ben-milanko/dart-pdf" target="_blank" rel="noopener">GitHub</a> &middot; <a href="/privacy">Privacy</a> &middot; <a href="/">DartPDF</a></span>
+    </div>
+  </footer>
+
+</body>
+</html>
