@@ -228,6 +228,11 @@ on `main`, so delete them only once a release with the new AppStream file is out
 `doc/marketing` + `doc/screenshots` trees as artifacts. The macOS window crop
 depends on the runner allowing System Events automation; iOS and Android do not.
 
+When GitHub has no Apple silicon Mac free, set `apple_runner` to `macos-15-intel`
+and ask for one platform per run. Each scene is then held for a minute, because
+the simulators are slow, and only raw captures are uploaded: frame them with the
+`compose` command above.
+
 The Mac app opens at 800 × 600 and cannot be resized through Accessibility, so
 the workflow edits the window size in `MainMenu.xib` for the capture build. Do the
 same locally (without committing it) for a capture that is not scaled up.
