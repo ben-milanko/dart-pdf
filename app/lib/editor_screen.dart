@@ -24,6 +24,7 @@ import 'app_menu_sheet.dart';
 import 'autosave.dart';
 import 'combine_incoming.dart';
 import 'command_palette.dart';
+import 'compare_documents.dart';
 import 'devtools.dart';
 import 'devtools_panel.dart';
 import 'digital_signature.dart';
@@ -2868,22 +2869,39 @@ class _EditorScreenState extends State<EditorScreen>
     unawaited(_openRecent(recents.first));
   }
 
-  /// Opens a second PDF and compares it against the active document. The
-  /// active document is the "before".
+  /// Compares the active document with another: an open one, or a file. See
+  /// [ComparisonSetup] for which of them counts as the older.
   Future<void> _compareWith() async {
     final tab = _active;
     final current = tab?.session?.bytes;
-    if (current == null) return;
+    if (tab == null || current == null) return;
     final l10n = appL10n(context);
+    ComparedDocument? other;
     try {
-      final other = await pickPdfBytes(l10n.fileTypePdf);
-      if (other == null) return;
+      other = await chooseComparedDocument(context, [
+        for (final open in _tabs)
+          if (!identical(open, tab))
+            if (open.session?.bytes ?? open.deferredBytes case final bytes?)
+              (title: open.title, bytes: bytes)
+      ]);
+      if (other == null || !mounted) return;
+      final setup =
+          ComparisonSetup.of((title: tab.title, bytes: current), other);
       _tabsModel.add(DocumentTab.comparison(
-        title: l10n.editorCompareTitle(tab!.title),
-        before: current,
-        after: other,
+        title: l10n.editorCompareTitle(tab.title),
+        before: setup.before.bytes,
+        after: setup.after.bytes,
+        beforeName: setup.before.title,
+        afterName: setup.after.title,
+        overlay: setup.overlay,
       ));
     } catch (e) {
+      if (!mounted) return;
+      if (other != null) {
+        // a damaged or locked file: no tab to be left with, just say so
+        _toast(pdfL10n(context).insertPagesOpenFailed(other.title));
+        return;
+      }
       _openError(l10n.editorCompareFailedTitle,
           l10n.editorCouldNotOpenSecond(openErrorSummary(e)));
     }
@@ -5275,6 +5293,13 @@ class _EditorScreenState extends State<EditorScreen>
         key: ValueKey(tab),
         before: tab.compareBefore!,
         after: tab.compareAfter!,
+        beforeName: tab.compareBeforeName,
+        afterName: tab.compareAfterName,
+        // two panes on a phone are too small to start with
+        initialMode:
+            tab.compareOverlay || MediaQuery.sizeOf(context).shortestSide < 600
+                ? PdfComparisonMode.overlay
+                : PdfComparisonMode.sideBySide,
         pageRasterCachePolicy: pageRasterCachePolicy,
         pageRasterWarmPolicy: pageRasterWarmPolicy,
         tileRasterBackend: tileRasterBackend,

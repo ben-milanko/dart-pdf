@@ -225,7 +225,33 @@ class DartPdfEditorLocalizationsJa extends DartPdfEditorLocalizations {
   String get colorWholeDocument => 'ドキュメント全体';
 
   @override
+  String get compareAdded => '追加';
+
+  @override
   String get compareAfter => '変更後';
+
+  @override
+  String get compareAlignAllPages => 'すべてのページに適用';
+
+  @override
+  String get compareAlignAutomatic => '自動';
+
+  @override
+  String compareAlignDetail(double scale, double distance) {
+    final intl.NumberFormat scaleNumberFormat =
+        intl.NumberFormat.decimalPatternDigits(
+            locale: localeName, decimalDigits: 1);
+    final String scaleString = scaleNumberFormat.format(scale);
+    final intl.NumberFormat distanceNumberFormat =
+        intl.NumberFormat.decimalPatternDigits(
+            locale: localeName, decimalDigits: 1);
+    final String distanceString = distanceNumberFormat.format(distance);
+
+    return 'サイズ $scaleString%、移動 $distanceString mm';
+  }
+
+  @override
+  String get compareAllHidden => 'すべての変更が非表示です';
 
   @override
   String get compareBefore => '変更前';
@@ -242,6 +268,12 @@ class DartPdfEditorLocalizationsJa extends DartPdfEditorLocalizations {
   }
 
   @override
+  String get compareChanged => '変更';
+
+  @override
+  String get compareChangeList => '変更の一覧';
+
+  @override
   String compareChangePosition(int current, int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
@@ -253,7 +285,24 @@ class DartPdfEditorLocalizationsJa extends DartPdfEditorLocalizations {
   }
 
   @override
+  String get compareComparing => '比較しています…';
+
+  @override
   String get compareEmptyLabel => '(空)';
+
+  @override
+  String compareFailedPage(int page) {
+    return '$page ページは比較できませんでした';
+  }
+
+  @override
+  String get compareLineUp => '図面を重ね合わせる';
+
+  @override
+  String get compareMoveLeft => '左へ移動';
+
+  @override
+  String get compareMoveRight => '右へ移動';
 
   @override
   String get compareNextChange => '次の変更';
@@ -268,15 +317,56 @@ class DartPdfEditorLocalizationsJa extends DartPdfEditorLocalizations {
   String get compareOverlay => 'オーバーレイ';
 
   @override
+  String comparePageAdded(int page) {
+    return '$page ページを追加';
+  }
+
+  @override
   String comparePageHeader(int page) {
     return '$page ページ';
   }
 
   @override
+  String comparePageOnlyBefore(int page) {
+    return '$page ページは「変更前」のドキュメントにのみあります';
+  }
+
+  @override
+  String comparePageRemoved(int page) {
+    return '$page ページを削除';
+  }
+
+  @override
+  String comparePickNew(int number) {
+    return '2 点中 $number 点目: 「変更後」の同じ角をタップしてください';
+  }
+
+  @override
+  String comparePickOld(int number) {
+    return '2 点中 $number 点目: 「変更前」のはっきりした角をタップしてください';
+  }
+
+  @override
+  String get comparePickPoints => '2 点を選ぶ';
+
+  @override
+  String get comparePointsDoNotFit =>
+      'これらの点ではシートが揃いません。両方のシートで、離れた同じ 2 か所を選んでください。';
+
+  @override
   String get comparePreviousChange => '前の変更';
 
   @override
+  String get compareRemoved => '削除';
+
+  @override
   String get compareSideBySide => '並べて表示';
+
+  @override
+  String get compareSwap => '変更前と変更後を入れ替える';
+
+  @override
+  String get compareUnchanged => '変更なし';
 
   @override
   String get copy => 'コピー';

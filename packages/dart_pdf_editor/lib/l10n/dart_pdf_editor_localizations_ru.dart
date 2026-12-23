@@ -227,7 +227,33 @@ class DartPdfEditorLocalizationsRu extends DartPdfEditorLocalizations {
   String get colorWholeDocument => 'Весь документ';
 
   @override
+  String get compareAdded => 'Добавлено';
+
+  @override
   String get compareAfter => 'После';
+
+  @override
+  String get compareAlignAllPages => 'Применить ко всем страницам';
+
+  @override
+  String get compareAlignAutomatic => 'Автоматически';
+
+  @override
+  String compareAlignDetail(double scale, double distance) {
+    final intl.NumberFormat scaleNumberFormat =
+        intl.NumberFormat.decimalPatternDigits(
+            locale: localeName, decimalDigits: 1);
+    final String scaleString = scaleNumberFormat.format(scale);
+    final intl.NumberFormat distanceNumberFormat =
+        intl.NumberFormat.decimalPatternDigits(
+            locale: localeName, decimalDigits: 1);
+    final String distanceString = distanceNumberFormat.format(distance);
+
+    return 'Размер $scaleString%, сдвиг $distanceString мм';
+  }
+
+  @override
+  String get compareAllHidden => 'Все изменения скрыты';
 
   @override
   String get compareBefore => 'До';
@@ -246,6 +272,12 @@ class DartPdfEditorLocalizationsRu extends DartPdfEditorLocalizations {
   }
 
   @override
+  String get compareChanged => 'Изменено';
+
+  @override
+  String get compareChangeList => 'Список изменений';
+
+  @override
   String compareChangePosition(int current, int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
@@ -259,7 +291,24 @@ class DartPdfEditorLocalizationsRu extends DartPdfEditorLocalizations {
   }
 
   @override
+  String get compareComparing => 'Сравнение…';
+
+  @override
   String get compareEmptyLabel => '(пусто)';
+
+  @override
+  String compareFailedPage(int page) {
+    return 'Не удалось сравнить страницу $page';
+  }
+
+  @override
+  String get compareLineUp => 'Совместить листы';
+
+  @override
+  String get compareMoveLeft => 'Сдвинуть влево';
+
+  @override
+  String get compareMoveRight => 'Сдвинуть вправо';
 
   @override
   String get compareNextChange => 'Следующее изменение';
@@ -274,15 +323,56 @@ class DartPdfEditorLocalizationsRu extends DartPdfEditorLocalizations {
   String get compareOverlay => 'Наложение';
 
   @override
+  String comparePageAdded(int page) {
+    return 'Страница $page добавлена';
+  }
+
+  @override
   String comparePageHeader(int page) {
     return 'Страница $page';
   }
 
   @override
+  String comparePageOnlyBefore(int page) {
+    return 'Страница $page есть только в документе «До»';
+  }
+
+  @override
+  String comparePageRemoved(int page) {
+    return 'Страница $page удалена';
+  }
+
+  @override
+  String comparePickNew(int number) {
+    return 'Точка $number из 2: коснитесь того же угла в «После»';
+  }
+
+  @override
+  String comparePickOld(int number) {
+    return 'Точка $number из 2: коснитесь чёткого угла в «До»';
+  }
+
+  @override
+  String get comparePickPoints => 'Указать две точки';
+
+  @override
+  String get comparePointsDoNotFit =>
+      'По этим точкам листы не совмещаются. Выберите на обоих листах одни и те же два места, удалённые друг от друга.';
+
+  @override
   String get comparePreviousChange => 'Предыдущее изменение';
 
   @override
+  String get compareRemoved => 'Удалено';
+
+  @override
   String get compareSideBySide => 'Рядом';
+
+  @override
+  String get compareSwap => 'Поменять местами «до» и «после»';
+
+  @override
+  String get compareUnchanged => 'Без изменений';
 
   @override
   String get copy => 'Копировать';

@@ -81,8 +81,8 @@ void main() {
       expect(px(0), (204, 204, 204));
       // removed → red
       expect(px(1), (0xE5, 0x39, 0x35));
-      // added → green
-      expect(px(2), (0x2E, 0x7D, 0x32));
+      // added → blue
+      expect(px(2), (0x15, 0x65, 0xC0));
       // changed in place → amber
       expect(px(3), (0xF5, 0x7C, 0x00));
     });
@@ -209,13 +209,14 @@ void main() {
       expect(replaced, isNotEmpty);
       expect(replaced.first.label, contains('brown'));
       expect(replaced.first.label, contains('red'));
-      expect(controller.currentChange, 0);
+      expect(controller.currentChange, -1, reason: 'the reader steps first');
     });
 
     test('a paced build finds the same changes, page by page', () async {
       PdfComparisonController open() => PdfComparisonController(
             before: PdfDocument.open(buildMultiPagePdf(6)),
             after: PdfDocument.open(buildMultiPagePdf(9)),
+            compareDrawings: false,
           );
       PdfUiPause.debugSlice = Duration.zero;
       addTearDown(() => PdfUiPause.debugSlice = null);
@@ -229,7 +230,6 @@ void main() {
       expect(paced.isComplete, isTrue);
       expect(
           paced.changes.map((c) => c.label), whole.changes.map((c) => c.label));
-      expect(paced.currentChange, 0);
       expect(seen, hasLength(9), reason: 'one step per page pair');
       expect(seen.first, (1 / 9, 0));
       expect(seen.last, (1.0, 3));

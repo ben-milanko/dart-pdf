@@ -35,6 +35,7 @@ export 'src/canvas_device.dart';
 export 'src/font_substitution.dart';
 export 'src/comparison/comparison_view.dart';
 export 'src/comparison/document_comparison.dart';
+export 'src/comparison/page_alignment.dart';
 export 'src/comparison/page_comparison.dart';
 export 'src/editing/editing_bookmarks.dart';
 export 'src/editing/editing_color_picker.dart';
