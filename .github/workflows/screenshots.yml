@@ -15,9 +15,9 @@ on:
         description: 'Apple platforms: ios ipad macos'
         default: 'ios macos'
       apple_runner:
-        description: 'Runner for the Apple platforms; Intel is often free when Apple silicon is not, but uploads unframed captures'
+        description: 'Runner for the Apple platforms. Intel is often free sooner, but only suits macos (its simulators are too slow) and uploads unframed captures'
         type: choice
-        options: [macos-15, macos-15-intel]
+        options: [macos-15, macos-26, macos-15-intel]
         default: macos-15
       locales:
         description: 'Caption locales to frame (en de ja ...); blank frames English only'
