@@ -315,7 +315,8 @@ class PdfPageView extends StatefulWidget {
   /// a material win and the visual corpora pass through it.
   static bool webDomRasterPresentation = false;
 
-  /// Lets the web render worker paint page rasters, sharp patches and tiles.
+  /// Lets the web render worker paint page rasters, sharp patches, tiles and
+  /// the previews of neighbouring pages.
   ///
   /// CanvasKit rasterizes on the UI thread, so a dense drawing's base raster
   /// or tile slab holds a frame for as long as it takes to paint. With this on

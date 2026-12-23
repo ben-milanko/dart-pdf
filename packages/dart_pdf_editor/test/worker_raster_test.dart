@@ -1,3 +1,5 @@
+import 'dart:ui' as ui;
+
 import 'package:dart_pdf_editor/dart_pdf_editor.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
@@ -26,6 +28,65 @@ void main() {
     final worker = await _show(tester, enabled: false);
     expect(worker.requests, isEmpty);
   });
+
+  testWidgets('the worker paints a neighbour\'s previews itself',
+      (tester) async {
+    final (worker, cache) = await _warm(tester, paints: true);
+    expect(worker.records, 0,
+        reason: 'the page is never sent back to be painted here');
+    expect([for (final r in worker.requests) r.$2.pixelRatio], hasLength(3));
+    expect(cache.isFresh(0, _warmed, requireImages: true), isTrue);
+    for (final side in _levels) {
+      expect(cache.hasIntermediate(0, targetLongestSide: side), isTrue);
+    }
+  });
+
+  testWidgets('previews the worker cannot paint are painted here',
+      (tester) async {
+    final (worker, cache) = await _warm(tester, paints: false);
+    expect(worker.requests, hasLength(1), reason: 'asked once, not per size');
+    expect(worker.records, 1);
+    expect(cache.isFresh(0, _warmed, requireImages: true), isTrue);
+    for (final side in _levels) {
+      expect(cache.hasIntermediate(0, targetLongestSide: side), isTrue);
+    }
+  });
+
+  testWidgets('a warm called off while the worker paints stores nothing',
+      (tester) async {
+    var moving = false;
+    final (worker, cache) = await _warm(tester,
+        paints: true, onRequest: () => moving = true, defer: () => moving);
+    expect(worker.requests, hasLength(1));
+    expect(worker.records, 0);
+    expect(cache.isFresh(0, _warmed, requireImages: true), isFalse);
+  });
+}
+
+const _levels = [400.0, 800.0];
+final _warmed = PdfDocument.open(buildHighZoomPagePdf()).page(0);
+
+/// Warms every preview size of one page through a worker.
+Future<(_DecliningWorker, PdfPagePreviewCache)> _warm(WidgetTester tester,
+    {required bool paints,
+    void Function()? onRequest,
+    bool Function()? defer}) async {
+  PdfPageView.webWorkerRaster = true;
+  final worker = _DecliningWorker(paints: paints, onRequest: onRequest);
+  final cache = PdfPagePreviewCache(
+    lodPolicy: const PdfPagePreviewLodPolicy(
+      intermediateLongestSides: _levels,
+      maxBytes: 8 * 1024 * 1024,
+      maxEntryBytes: 4 * 1024 * 1024,
+    ),
+  );
+  addTearDown(() {
+    PdfPageView.webWorkerRaster = false;
+    cache.dispose();
+  });
+  await tester.runAsync(() => cache.renderPreview(0, _warmed,
+      worker: worker, alsoFillLongestSides: _levels, deferUiWork: defer));
+  return (worker, cache);
 }
 
 /// Shows one page that needs a base raster and waits until it is painted.
@@ -95,6 +156,11 @@ Future<_DecliningWorker> _show(WidgetTester tester,
 }
 
 class _DecliningWorker extends PdfRenderWorker {
+  _DecliningWorker({this.paints = false, this.onRequest});
+
+  final bool paints;
+  final void Function()? onRequest;
+  int records = 0;
   final requests = <(int, PdfPageSurfaceRegion, int)>[];
   bool _active = true;
 
@@ -115,33 +181,45 @@ class _DecliningWorker extends PdfRenderWorker {
     int priority = 0,
   }) async {
     requests.add((pageIndex, region, pageColor));
-    return null;
+    onRequest?.call();
+    if (!paints) return null;
+    final recorder = ui.PictureRecorder();
+    ui.Canvas(recorder).drawColor(ui.Color(pageColor), ui.BlendMode.src);
+    final picture = recorder.endRecording();
+    try {
+      return await picture.toImage((region.width * region.pixelRatio).ceil(),
+          (region.height * region.pixelRatio).ceil());
+    } finally {
+      picture.dispose();
+    }
   }
 
   @override
   Future<List<PdfRenderCommand>?> record(int pageIndex,
-          {bool annotations = true,
-          Set<String> hiddenAnnotationSubtypes = const {},
-          int priority = 0,
-          double? imagePixelRatio,
-          bool decodeImages = true,
-          int? commandLimit,
-          PdfRect? imageDecodeRegion,
-          PdfPartialRecordSink? onPartial,
-          PdfRecordDecodeGate? decodeGate}) async =>
-      const [
-        PdfFillPathCommand(
-          PdfPath([
-            PdfMoveTo(30, 30),
-            PdfLineTo(120, 30),
-            PdfLineTo(120, 120),
-            PdfClosePath(),
-          ]),
-          PdfColor(0, 0, 1),
-          PdfFillRule.nonzero,
-          1,
-        ),
-      ];
+      {bool annotations = true,
+      Set<String> hiddenAnnotationSubtypes = const {},
+      int priority = 0,
+      double? imagePixelRatio,
+      bool decodeImages = true,
+      int? commandLimit,
+      PdfRect? imageDecodeRegion,
+      PdfPartialRecordSink? onPartial,
+      PdfRecordDecodeGate? decodeGate}) async {
+    records++;
+    return const [
+      PdfFillPathCommand(
+        PdfPath([
+          PdfMoveTo(30, 30),
+          PdfLineTo(120, 30),
+          PdfLineTo(120, 120),
+          PdfClosePath(),
+        ]),
+        PdfColor(0, 0, 1),
+        PdfFillRule.nonzero,
+        1,
+      ),
+    ];
+  }
 
   @override
   void cancel(int pageIndex, {int priority = 0}) {}

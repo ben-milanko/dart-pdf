@@ -8,8 +8,11 @@ import 'package:flutter/scheduler.dart';
 import 'package:pdf_document/pdf_document.dart';
 
 import 'annotation_display_filter.dart';
+import 'browser_jpeg_decode_stub.dart'
+    if (dart.library.js_interop) 'browser_jpeg_decode_web.dart';
 import 'budgeted_cache.dart';
 import 'perf_log.dart';
+import 'pdf_page_view.dart' show PdfPageView;
 import 'performance_policy.dart';
 import 'raster_cache.dart';
 import 'raster_warm.dart';
@@ -1448,6 +1451,19 @@ class PdfPagePreviewCache extends ChangeNotifier {
         buildRatio =
             math.max(buildRatio, _ratioFor(size, targetLongestSide: side));
       }
+      if (decodeImages &&
+          commandLimit == null &&
+          worker != null &&
+          await _renderPreviewOnWorker(index, page, worker, targets,
+              size: size,
+              pageColor: pageColor,
+              annotations: annotations,
+              hiddenAnnotationSubtypes: hiddenAnnotationSubtypes,
+              rotation: rotation,
+              priority: priority,
+              deferUiWork: deferUiWork)) {
+        return;
+      }
       // The page the viewer is still holding is the cheapest source of all.
       // A retained scene carries exactly the commands a worker record would
       // ship back, without the transfer or the main-thread reconstruction, and
@@ -1573,6 +1589,85 @@ class PdfPagePreviewCache extends ChangeNotifier {
     } catch (_) {
       // no preview is strictly better than a crash mid-scroll
     }
+  }
+
+  /// Fills [targets] with bitmaps the render worker painted itself
+  /// ([PdfPageView.webWorkerRaster]).
+  ///
+  /// The ordinary path ships the whole page's commands back and rasterizes
+  /// them on the UI thread, which on a dense neighbour is one long freeze in
+  /// the middle of whatever the reader is doing.
+  ///
+  /// False when the worker cannot paint this page, so the caller goes on with
+  /// the ordinary path. True when there is nothing left for it to do, which
+  /// includes a warm that was called off.
+  Future<bool> _renderPreviewOnWorker(
+    int index,
+    PdfPage page,
+    PdfRenderWorker worker,
+    List<double?> targets, {
+    required Size size,
+    required Color pageColor,
+    required bool annotations,
+    required Set<String> hiddenAnnotationSubtypes,
+    required int? rotation,
+    required int priority,
+    required bool Function()? deferUiWork,
+  }) async {
+    if (!PdfPageView.webWorkerRaster ||
+        !worker.isActive ||
+        !worker.supportsRegionRaster) {
+      return false;
+    }
+    bool calledOff() =>
+        (deferUiWork?.call() ?? false) ||
+        _disposed ||
+        !_acceptsPage(index, page);
+    final sw = Stopwatch()..start();
+    for (final side in targets) {
+      if (calledOff()) return true;
+      if (isFresh(index, page, requireImages: true, targetLongestSide: side)) {
+        continue;
+      }
+      final ui.Image image;
+      try {
+        final bitmap = await worker.rasterizeRegion(
+          index,
+          annotations: annotations,
+          hiddenAnnotationSubtypes: hiddenAnnotationSubtypes,
+          region: PdfPageSurfaceRegion(
+            left: 0,
+            top: 0,
+            right: size.width,
+            bottom: size.height,
+            pixelRatio: _ratioFor(size, targetLongestSide: side),
+          ),
+          pageColor: pageColor.toARGB32(),
+          rotation: rotation,
+          priority: priority,
+        );
+        if (bitmap == null) return calledOff();
+        image = await imageFromWorkerBitmap(bitmap);
+      } catch (error) {
+        PdfPerfLog.log('worker preview failed page=$index error=$error');
+        return calledOff();
+      }
+      if (calledOff()) {
+        image.dispose();
+        return true;
+      }
+      if (isFresh(index, page, requireImages: true, targetLongestSide: side)) {
+        image.dispose();
+        continue;
+      }
+      PdfPerfLog.log('prerender page=$index '
+          'lod=${side == null ? 'base' : '${side.toStringAsFixed(0)}px'} '
+          'worker-painted full '
+          'warm=${(sw.elapsedMicroseconds / 1000).toStringAsFixed(1)}ms');
+      sw.reset();
+      _store(index, page, image, includesImages: true, targetLongestSide: side);
+    }
+    return true;
   }
 
   /// The retained scene [renderPreview] may build this page's rungs from, or
