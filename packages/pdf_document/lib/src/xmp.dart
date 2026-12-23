@@ -90,10 +90,8 @@ Uint8List buildXmpPacket({
   return Uint8List.fromList(utf8.encode(b.toString()));
 }
 
-String _esc(String s) => s
-    .replaceAll('&', '&amp;')
-    .replaceAll('<', '&lt;')
-    .replaceAll('>', '&gt;');
+String _esc(String s) =>
+    s.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
 
 /// Reads the `pdfuaid:part` value from an XMP packet's bytes, or null. Lenient
 /// substring/regex scan - XMP is RDF/XML but the identifier is unambiguous.
@@ -118,8 +116,8 @@ int? _readIntField(Uint8List xmp, String field) {
   final text = _decode(xmp);
   final el = RegExp('${RegExp.escape(field)}>\\s*(\\d+)').firstMatch(text);
   if (el != null) return int.tryParse(el.group(1)!);
-  final attr = RegExp('${RegExp.escape(field)}\\s*=\\s*"(\\d+)"')
-      .firstMatch(text);
+  final attr =
+      RegExp('${RegExp.escape(field)}\\s*=\\s*"(\\d+)"').firstMatch(text);
   return attr == null ? null : int.tryParse(attr.group(1)!);
 }
 

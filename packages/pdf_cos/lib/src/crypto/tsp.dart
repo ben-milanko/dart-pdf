@@ -131,8 +131,8 @@ class TimeStampToken {
         break;
       }
     }
-    return TimeStampToken._(cms, cms.signerInfos.first, messageImprint,
-        genTime, serialNumber, policy, nonce);
+    return TimeStampToken._(cms, cms.signerInfos.first, messageImprint, genTime,
+        serialNumber, policy, nonce);
   }
 
   final CmsSignedData cms;
@@ -191,7 +191,8 @@ TimeStampVerification verifyTimeStampToken(
     );
   }
   final digest = hash.convert(stampedData).bytes;
-  final imprintMatches = _bytesEqual(digest, token.messageImprint.hashedMessage);
+  final imprintMatches =
+      _bytesEqual(digest, token.messageImprint.hashedMessage);
 
   // The token's CMS signs the TSTInfo (the eContent), via signed attributes.
   final verification = cmsVerify(token.cms, token.signer, token.cms.eContent!);

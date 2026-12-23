@@ -286,9 +286,8 @@ class PdfImageDocument {
     // Clip whenever the drawn image can spill past the content box (cover,
     // none, or a non-zero margin), so margins are honoured and overflow is
     // trimmed. Harmless when the image already fits.
-    final clip = fit == PdfImageFit.cover ||
-        fit == PdfImageFit.none ||
-        margin > 0;
+    final clip =
+        fit == PdfImageFit.cover || fit == PdfImageFit.none || margin > 0;
     return _Placement(drawW, drawH, x, y, clip: clip);
   }
 }

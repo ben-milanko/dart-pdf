@@ -60,8 +60,10 @@ class _PdfAValidator {
   // 6.1.3 - a conforming file shall not be encrypted.
   void _checkEncryption() {
     if (cos.isEncrypted) {
-      _err('A$part:6.1.3', 'The document is encrypted; PDF/A forbids '
-          'encryption and any security handler.');
+      _err(
+          'A$part:6.1.3',
+          'The document is encrypted; PDF/A forbids '
+              'encryption and any security handler.');
     }
   }
 
@@ -77,8 +79,7 @@ class _PdfAValidator {
   // A-2/A-3 → 1.7). A catalog /Version name overrides the header.
   void _checkVersion() {
     final catVersion = cos.resolve(document.catalog['Version']);
-    final version =
-        catVersion is CosName ? catVersion.value : document.version;
+    final version = catVersion is CosName ? catVersion.value : document.version;
     final max = part == 1 ? 1.4 : 1.7;
     final value = double.tryParse(version) ?? 0;
     if (value > max + 1e-9) {
@@ -93,9 +94,10 @@ class _PdfAValidator {
   void _checkOutputIntent() {
     final intents = cos.resolve(document.catalog['OutputIntents']);
     if (intents is! CosArray || intents.length == 0) {
-      _err('A$part:6.2.2',
+      _err(
+          'A$part:6.2.2',
           'No /OutputIntents: a PDF/A OutputIntent with an ICC '
-          'DestOutputProfile is required.');
+              'DestOutputProfile is required.');
       return;
     }
     var foundPdfa = false;
@@ -112,16 +114,16 @@ class _PdfAValidator {
         } else {
           final n = cos.resolve(profileStream.dictionary['N']);
           if (n is! CosInteger || ![1, 3, 4].contains(n.value)) {
-            _err('A$part:6.2.2',
+            _err(
+                'A$part:6.2.2',
                 'The OutputIntent ICC profile has an invalid /N '
-                '(must be 1, 3 or 4).');
+                    '(must be 1, 3 or 4).');
           }
         }
       }
     }
     if (!foundPdfa) {
-      _err('A$part:6.2.2',
-          'No OutputIntent with /S /GTS_PDFA1 was found.');
+      _err('A$part:6.2.2', 'No OutputIntent with /S /GTS_PDFA1 was found.');
     }
   }
 
@@ -140,9 +142,10 @@ class _PdfAValidator {
           'XMP pdfaid:part is ${declaredPart ?? 'absent'}, expected $part.');
     }
     if (declaredLevel?.toUpperCase() != level) {
-      _err('A$part:6.7.3',
+      _err(
+          'A$part:6.7.3',
           'XMP pdfaid:conformance is ${declaredLevel ?? 'absent'}, '
-          'expected $level.');
+              'expected $level.');
     }
   }
 
@@ -164,8 +167,8 @@ class _PdfAValidator {
           if (!_fontEmbedded(font)) {
             final base = cos.resolve(font['BaseFont']);
             final label = base is CosName ? base.value : name;
-            _err('A$part:6.3.4',
-                'Font "$label" is not embedded.', pageIndex: pageIndex);
+            _err('A$part:6.3.4', 'Font "$label" is not embedded.',
+                pageIndex: pageIndex);
           }
         }
       });
@@ -227,8 +230,7 @@ class _PdfAValidator {
             if (cos.resolve(f) is CosName) (cos.resolve(f) as CosName).value,
       ];
       if (names.contains('LZWDecode')) {
-        _err('A$part:6.1.10',
-            'LZWDecode filter is used (forbidden in PDF/A).',
+        _err('A$part:6.1.10', 'LZWDecode filter is used (forbidden in PDF/A).',
             objectNumber: number);
         reported = true;
       }
@@ -244,8 +246,7 @@ class _PdfAValidator {
           'Document-level JavaScript (/Names /JavaScript) is forbidden.');
     }
     if (cos.resolve(document.catalog['AA']) is CosDictionary) {
-      _err('A$part:6.6.1',
-          'Catalog additional-actions (/AA) are forbidden.');
+      _err('A$part:6.6.1', 'Catalog additional-actions (/AA) are forbidden.');
     }
     for (var p = 0; p < document.pageCount; p++) {
       final page = document.page(p);
@@ -259,8 +260,8 @@ class _PdfAValidator {
           final s = cos.resolve(action['S']);
           final type = s is CosName ? s.value : '';
           if (type == 'JavaScript' || type == 'Launch') {
-            _err('A$part:6.6.1',
-                'A $type action is forbidden in PDF/A.', pageIndex: p);
+            _err('A$part:6.6.1', 'A $type action is forbidden in PDF/A.',
+                pageIndex: p);
           }
         }
       }
@@ -274,9 +275,10 @@ class _PdfAValidator {
     if (names is CosDictionary) {
       final ef = cos.resolve(names['EmbeddedFiles']);
       if (ef is CosDictionary) {
-        _err('A$part:6.x',
+        _err(
+            'A$part:6.x',
             'Embedded files (/Names /EmbeddedFiles) are forbidden in '
-            'PDF/A-$part.');
+                'PDF/A-$part.');
       }
     }
   }
@@ -296,8 +298,8 @@ class _PdfAValidator {
               pageIndex: p);
         }
         if (flags & hiddenBit != 0) {
-          _warn('A$part:6.5.3',
-              '${annot.subtype} annotation is Hidden.', pageIndex: p);
+          _warn('A$part:6.5.3', '${annot.subtype} annotation is Hidden.',
+              pageIndex: p);
         }
       }
     }

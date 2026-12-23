@@ -143,9 +143,8 @@ double pdfSlopeDegrees((double, double) a, (double, double) b) {
   final leg2 = norm(am, a1);
   // If the two legs disagree in sign the mid point isn't between; fall back
   // to the direct sweep.
-  final sweepRad = (leg1.sign == leg2.sign)
-      ? (leg1.abs() + leg2.abs())
-      : norm(a0, a1).abs();
+  final sweepRad =
+      (leg1.sign == leg2.sign) ? (leg1.abs() + leg2.abs()) : norm(a0, a1).abs();
   return (
     radius: radius,
     length: radius * sweepRad,
@@ -235,7 +234,9 @@ class PdfNumberFormat {
         : math.max(0, (math.log(precision) / math.ln10).round());
     var text = rounded.toStringAsFixed(decimals);
     if (text.contains('.')) {
-      text = text.replaceFirst(RegExp(r'0+$'), '').replaceFirst(RegExp(r'\.$'), '');
+      text = text
+          .replaceFirst(RegExp(r'0+$'), '')
+          .replaceFirst(RegExp(r'\.$'), '');
     }
     return _applySeparators(text);
   }
@@ -391,7 +392,10 @@ class PdfMeasure {
     final volumeUnit = volumeUnitLabel ?? '$unitLabel³';
     return PdfMeasure(
       ratio: ratioLabel ?? _defaultRatioLabel(unitsPerPoint, unitLabel),
-      x: [PdfNumberFormat(unit: unitLabel, conversion: unitsPerPoint, precision: precision)],
+      x: [
+        PdfNumberFormat(
+            unit: unitLabel, conversion: unitsPerPoint, precision: precision)
+      ],
       distance: [PdfNumberFormat(unit: unitLabel, precision: precision)],
       area: [PdfNumberFormat(unit: areaUnit, precision: precision)],
       volume: [PdfNumberFormat(unit: volumeUnit, precision: precision)],
@@ -401,7 +405,8 @@ class PdfMeasure {
 
   static String _defaultRatioLabel(double unitsPerPoint, String unitLabel) {
     // express as "1 in = N unit" (72 points = 1 inch)
-    final perInch = PdfNumberFormat(unit: '', precision: 100).format(unitsPerPoint * 72);
+    final perInch =
+        PdfNumberFormat(unit: '', precision: 100).format(unitsPerPoint * 72);
     return '1 in = $perInch $unitLabel';
   }
 
@@ -525,7 +530,8 @@ class PdfMeasure {
       ratio: r is CosString ? r.text : '',
       x: xFormats ?? const [PdfNumberFormat(unit: '')],
       y: formats('Y'),
-      distance: distanceFormats ?? xFormats ?? const [PdfNumberFormat(unit: '')],
+      distance:
+          distanceFormats ?? xFormats ?? const [PdfNumberFormat(unit: '')],
       area: areaFormats ?? const [PdfNumberFormat(unit: '')],
       angle: formats('T'),
       volume: formats('V'),

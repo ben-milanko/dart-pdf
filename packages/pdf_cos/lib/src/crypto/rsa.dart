@@ -102,7 +102,8 @@ Uint8List _emsaPkcs1v15(String digestOid, List<int> digest, int length) {
     throw ArgumentError('RSA key too small for digest');
   }
   return Uint8List.fromList([
-    0x00, 0x01,
+    0x00,
+    0x01,
     ...List.filled(length - info.length - 3, 0xFF),
     0x00,
     ...info,
@@ -146,7 +147,8 @@ bool rsaVerify(
     derOctetString(digest),
   ]);
   final alt = Uint8List.fromList([
-    0x00, 0x01,
+    0x00,
+    0x01,
     ...List.filled(key.byteLength - altInfo.length - 3, 0xFF),
     0x00,
     ...altInfo,

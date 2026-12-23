@@ -271,10 +271,7 @@ class UnicodeCmap extends CjkCmap {
     final codes = <int>[];
     for (var i = 0; i + 1 < bytes.length; i += 2) {
       final unit = (bytes[i] << 8) | bytes[i + 1];
-      if (utf16 &&
-          unit >= 0xD800 &&
-          unit <= 0xDBFF &&
-          i + 3 < bytes.length) {
+      if (utf16 && unit >= 0xD800 && unit <= 0xDBFF && i + 3 < bytes.length) {
         final low = (bytes[i + 2] << 8) | bytes[i + 3];
         if (low >= 0xDC00 && low <= 0xDFFF) {
           codes.add(0x10000 + ((unit - 0xD800) << 10) + (low - 0xDC00));

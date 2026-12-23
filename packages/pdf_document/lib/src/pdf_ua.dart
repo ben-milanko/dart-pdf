@@ -18,12 +18,55 @@ import 'xmp.dart';
 /// Standard structure types (PDF 1.7 Table 333). Any other type must be
 /// mapped onto one of these through the structure tree's /RoleMap.
 const Set<String> kStandardStructureTypes = {
-  'Document', 'Part', 'Art', 'Sect', 'Div', 'BlockQuote', 'Caption', 'TOC',
-  'TOCI', 'Index', 'NonStruct', 'Private', 'P', 'H', 'H1', 'H2', 'H3', 'H4',
-  'H5', 'H6', 'L', 'LI', 'Lbl', 'LBody', 'Table', 'TR', 'TH', 'TD', 'THead',
-  'TBody', 'TFoot', 'Span', 'Quote', 'Note', 'Reference', 'BibEntry', 'Code',
-  'Link', 'Annot', 'Ruby', 'RB', 'RT', 'RP', 'Warichu', 'WT', 'WP', 'Figure',
-  'Formula', 'Form',
+  'Document',
+  'Part',
+  'Art',
+  'Sect',
+  'Div',
+  'BlockQuote',
+  'Caption',
+  'TOC',
+  'TOCI',
+  'Index',
+  'NonStruct',
+  'Private',
+  'P',
+  'H',
+  'H1',
+  'H2',
+  'H3',
+  'H4',
+  'H5',
+  'H6',
+  'L',
+  'LI',
+  'Lbl',
+  'LBody',
+  'Table',
+  'TR',
+  'TH',
+  'TD',
+  'THead',
+  'TBody',
+  'TFoot',
+  'Span',
+  'Quote',
+  'Note',
+  'Reference',
+  'BibEntry',
+  'Code',
+  'Link',
+  'Annot',
+  'Ruby',
+  'RB',
+  'RT',
+  'RP',
+  'Warichu',
+  'WT',
+  'WP',
+  'Figure',
+  'Formula',
+  'Form',
 };
 
 /// Validates [document] against PDF/UA-1.
@@ -72,7 +115,8 @@ class _PdfUaValidator {
 
     // 7.1 - a structure tree is required.
     if (tree == null) {
-      _err('UA1:7.1', 'No /StructTreeRoot: the document has no structure tree.');
+      _err(
+          'UA1:7.1', 'No /StructTreeRoot: the document has no structure tree.');
     }
 
     // 7.2 - natural language must be specified for the document.
@@ -108,9 +152,10 @@ class _PdfUaValidator {
     final display =
         vp is CosDictionary ? cos.resolve(vp['DisplayDocTitle']) : null;
     if (display is! CosBoolean || !display.value) {
-      _err('UA1:7.1',
+      _err(
+          'UA1:7.1',
           '/ViewerPreferences /DisplayDocTitle must be true so the title '
-          '(not the file name) is shown.');
+              '(not the file name) is shown.');
     }
   }
 
@@ -123,9 +168,10 @@ class _PdfUaValidator {
     final bytes = cos.decodeStreamData(meta);
     final part = readPdfUaPart(bytes);
     if (part != 1) {
-      _err('UA1:5',
+      _err(
+          'UA1:5',
           'XMP metadata does not declare pdfuaid:part = 1 '
-          '(found ${part ?? 'none'}).');
+              '(found ${part ?? 'none'}).');
     }
   }
 
@@ -138,9 +184,10 @@ class _PdfUaValidator {
         continue;
       }
       if (!kStandardStructureTypes.contains(standard)) {
-        _err('UA1:7.1',
+        _err(
+            'UA1:7.1',
             'Structure type "$type" is not a standard type and is not mapped '
-            'to one through /RoleMap.');
+                'to one through /RoleMap.');
       }
       // 7.3 - figures need a text alternative.
       if (standard == 'Figure') {
@@ -172,17 +219,19 @@ class _PdfUaValidator {
       final page = document.page(p);
       final scan = _scanContent(page.contentBytes(), page.resources);
       if (scan.untagged > 0) {
-        _err('UA1:7.1',
+        _err(
+            'UA1:7.1',
             '${scan.untagged} piece(s) of real content are outside any '
-            'marked-content sequence (not tagged, not artifacts).',
+                'marked-content sequence (not tagged, not artifacts).',
             pageIndex: p);
       }
       final known = structMcids[p] ?? const <int>{};
       final orphans = scan.mcids.difference(known);
       if (orphans.isNotEmpty) {
-        _err('UA1:7.1',
+        _err(
+            'UA1:7.1',
             'Marked content with MCID(s) ${orphans.toList()..sort()} is not '
-            'referenced by the structure tree.',
+                'referenced by the structure tree.',
             pageIndex: p);
       }
     }
@@ -208,9 +257,10 @@ class _PdfUaValidator {
         if (annot.subtype != 'Link') continue;
         final sp = cos.resolve(annot.dict['StructParent']);
         if (sp is! CosInteger) {
-          _warn('UA1:7.18',
+          _warn(
+              'UA1:7.18',
               'Link annotation is not tied to the structure tree '
-              '(no /StructParent).',
+                  '(no /StructParent).',
               pageIndex: p);
         }
       }
@@ -236,14 +286,11 @@ class _PdfUaValidator {
           stack.add(frame);
         case 'BMC':
           final tag = op.operands.isNotEmpty ? op.operands[0] : null;
-          stack.add(_McFrame(
-              null, tag is CosName && tag.value == 'Artifact'));
+          stack.add(_McFrame(null, tag is CosName && tag.value == 'Artifact'));
         case 'EMC':
           if (stack.isNotEmpty) stack.removeLast();
         default:
-          if (_isRealContentOp(op.operator) &&
-              !inMcid() &&
-              !inArtifact()) {
+          if (_isRealContentOp(op.operator) && !inMcid() && !inArtifact()) {
             untagged++;
           }
       }
