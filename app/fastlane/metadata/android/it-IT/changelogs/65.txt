@@ -1,0 +1,3 @@
+DartPDF 16.7.1
+
+Allinea due versioni di un disegno, vedi cosa è stato aggiunto, rimosso o modificato e scorri ogni modifica. Il nuovo elenco dei markup permette di ordinarli, filtrarli ed esportarli. I disegni dettagliati sono più veloci e abbiamo corretto l’ordine di lettura dei valori allineati a destra nei moduli. Abbiamo anche corretto i markup tagliati al bordo della pagina o sfocati dopo lo zoom.

@@ -1,0 +1,3 @@
+DartPDF 16.7.1
+
+Căn khớp hai phiên bản của một bản vẽ, xem nội dung nào được thêm, xóa hoặc thay đổi và duyệt qua từng thay đổi. Danh sách đánh dấu mới cho phép bạn sắp xếp, lọc và xuất mọi đánh dấu. Bản vẽ chi tiết chạy nhanh hơn và thứ tự đọc của các giá trị căn phải trong biểu mẫu đã được sửa. Chúng tôi cũng sửa lỗi đánh dấu bị cắt ở mép trang hoặc bị mờ sau khi thu phóng.

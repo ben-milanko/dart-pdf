@@ -1,5 +1,9 @@
 # Changelog
 
+## 16.7.1
+
+- Align with the DartPDF 16.7.1 SDK release.
+
 ## 16.7.0
 
 - `CcittDecoder` reports `damaged` and `decodedRows`, so a caller can tell a sound CCITT image from a broken one.

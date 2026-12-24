@@ -1,5 +1,9 @@
 # Changelog
 
+## 16.7.1
+
+- Keep markups whole past the page edge and sharp after a zoom, on pages with 64 or more markups.
+
 ## 16.7.0
 
 - Compare drawings: line up two revisions automatically or by hand, find changed linework as well as text, and step through the changes. Added content is now blue, removed is red and changed is orange.
