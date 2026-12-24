@@ -410,7 +410,10 @@ class _PdfReaderState extends State<PdfReader> {
 
   /// Whether the header shows on a compact layout - see
   /// [PdfReaderFeatures.autoHideChrome].
-  final _chrome = PdfChromeAutoHide();
+  late final _chrome = PdfChromeAutoHide(
+    contentScale: () => _viewer.scrollScale,
+    onHeaderResized: (dy) => _viewer.holdPageThroughHeader(dy),
+  );
 
   PdfEditingController get _session => _shell.session;
   PdfViewerController get _viewer => _shell.viewer;
@@ -701,6 +704,9 @@ class _PdfReaderState extends State<PdfReader> {
           final autoHide = features.autoHideChrome && compact;
           // the header stays while a panel sheet it opened is up
           _chrome.pinned = !autoHide ||
+              // a screen reader can neither see that the bars have gone nor
+              // tap an empty bit of page to call them back
+              MediaQuery.accessibleNavigationOf(context) ||
               (useSheets && (showThumbnailsPanel || showBookmarksPanel));
           return Column(children: [
             if (features.headerBar)
@@ -708,12 +714,16 @@ class _PdfReaderState extends State<PdfReader> {
                 controller: _chrome,
                 edge: AxisDirection.up,
                 enabled: autoHide,
-                child: _buildHeader(
-                  context,
-                  prefs: prefs,
-                  reflowActive: reflowActive,
-                  showThumbnails: showThumbnails,
-                  compact: compact,
+                // under the bar, so a header sized by the status-bar inset
+                // reads the one the bar holds steady
+                child: Builder(
+                  builder: (context) => _buildHeader(
+                    context,
+                    prefs: prefs,
+                    reflowActive: reflowActive,
+                    showThumbnails: showThumbnails,
+                    compact: compact,
+                  ),
                 ),
               ),
             Expanded(

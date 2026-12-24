@@ -9,6 +9,8 @@ import 'design/material_host.dart';
 import 'image_decoder.dart';
 import 'image_readback.dart';
 import 'l10n/pdf_l10n.dart';
+import 'design/auto_hide_chrome.dart'
+    show PdfHeaderShiftBackend, pdfScrollThroughHeader;
 import 'pdf_viewer.dart';
 
 /// Receives a figure the reader tapped in [PdfReflowView], rendered as a PNG,
@@ -73,7 +75,7 @@ class PdfReflowView extends StatefulWidget {
 }
 
 class _PdfReflowViewState extends State<PdfReflowView>
-    implements PdfReflowBackend {
+    implements PdfReflowBackend, PdfHeaderShiftBackend {
   final ScrollController _scroll = ScrollController();
 
   /// The list's viewport, keyed so we can read its render box for scroll math.
@@ -212,6 +214,24 @@ class _PdfReflowViewState extends State<PdfReflowView>
     // thumbnail indicator and the shell's saved-position memory follow the
     // scroll.
     widget.controller?.reflowReportPage(page);
+  }
+
+  @override
+  void holdPageThroughHeader(double dy) {
+    if (!_scroll.hasClients) return;
+    final position = _scroll.position;
+    if (!position.hasContentDimensions || !position.hasPixels) return;
+    final pixels = pdfScrollThroughHeader(
+      position.pixels,
+      dy,
+      atTop: position.pixels < 0.5,
+      // the header's own share of the new height; nothing is docked below
+      // the reading view
+      maxExtent: position.maxScrollExtent + dy,
+    );
+    if (pixels != position.pixels) {
+      position.correctBy(pixels - position.pixels);
+    }
   }
 
   // --- PdfReflowBackend ------------------------------------------------------
