@@ -10088,6 +10088,11 @@ class _AnnotationAppearanceLayerState extends State<_AnnotationAppearanceLayer>
   // page itself is. Anything that changes the pictures drops the image at once
   // and the layer paints them directly until it is still again. During a zoom
   // the image stretches with the page raster and is redone on settle.
+  //
+  // The image covers the markups, not the page: they may hang over its edge.
+  // Its pixels sit on the screen's pixels, so it is also redone when the page
+  // comes to rest at another fraction of a pixel. Resampled across that
+  // fraction, text pales and thin lines soften.
 
   /// Fewer pictures than this replay cheaply enough not to spend an image.
   static const _minFlattenedPictures = 64;
@@ -10096,13 +10101,24 @@ class _AnnotationAppearanceLayerState extends State<_AnnotationAppearanceLayer>
   /// screen and the pictures are drawn directly.
   static const _maxFlattenedPixels = 8 << 20;
 
+  /// How far past the page, as a share of its longer side, a markup may reach
+  /// and still be in the image. One further out is drawn directly, so a stray
+  /// markup cannot stretch the image over empty space.
+  static const _maxFlattenedOverhang = 0.1;
+
+  /// How far, in physical pixels, the image may sit from the screen's pixels
+  /// at rest before it is redone.
+  static const _maxFlattenedDrift = 0.05;
+
   static const _flattenDelay = Duration(milliseconds: 300);
 
   final Object _flattenToken = Object();
   Timer? _flattenTimer;
   int _flattenGeneration = 0;
   ui.Image? _flat;
-  double _flatScale = 0;
+
+  /// Where [_flat] is drawn, in page units.
+  Rect _flatRect = Rect.zero;
 
   /// The pictures [_flat] leaves out, in paint order; drawn over it.
   List<ui.Picture> _unflattened = const [];
@@ -10134,7 +10150,7 @@ class _AnnotationAppearanceLayerState extends State<_AnnotationAppearanceLayer>
     final image = _flat;
     if (image == null) return;
     _flat = null;
-    _flatScale = 0;
+    _flatRect = Rect.zero;
     _unflattened = const [];
     PdfViewer.debugAnnotationFlattenObserver?.call(null, null);
     // The current painter may still be asked to paint before the rebuild.
@@ -10156,35 +10172,51 @@ class _AnnotationAppearanceLayerState extends State<_AnnotationAppearanceLayer>
     final permitted = await widget.renderScheduler.paceUiWork(
       _flattenToken,
       widget.pageIndex,
-      motion: PdfRenderMotionClass.quiet,
+      // Not during a scroll: where the page rests decides the pixels.
+      motion: PdfRenderMotionClass.held,
       focusDistance: widget.focusDistance,
     );
     if (!permitted || !mounted || !widget.active || !widget.onScreen) return;
     final pageSize = _picturePageSize;
-    final size = context.size;
     if (pageSize == null ||
-        size == null ||
         pageSize.isEmpty ||
         _pictures.length < _minFlattenedPictures) {
       return;
     }
-    final scale = size.width /
-        pageSize.width *
-        widget.transformScale.value *
-        MediaQuery.devicePixelRatioOf(context);
-    if (!scale.isFinite || scale <= 0) return;
-    if (_flat != null && (scale / _flatScale - 1).abs() < 0.005) return;
-    final width = (pageSize.width * scale).ceil();
-    final height = (pageSize.height * scale).ceil();
+    final grid = _screenGrid(pageSize);
+    if (grid == null) return;
+    final (:flat, :direct, :bounds) = _splitForFlatten(pageSize);
+    if (flat.length < _minFlattenedPictures) return;
+    // Whole screen pixels around the markups, with one to spare for
+    // antialiasing.
+    final left = (bounds.left * grid.scaleX + grid.phase.dx).floor() - 1;
+    final top = (bounds.top * grid.scaleY + grid.phase.dy).floor() - 1;
+    final width =
+        (bounds.right * grid.scaleX + grid.phase.dx).ceil() + 1 - left;
+    final height =
+        (bounds.bottom * grid.scaleY + grid.phase.dy).ceil() + 1 - top;
     if (width * height > _maxFlattenedPixels) {
       if (_flat != null) setState(_dropFlat);
       return;
     }
-    final (:flat, :direct) = _splitByBackdrop();
-    if (flat.length < _minFlattenedPictures) return;
+    final origin = Offset(left - grid.phase.dx, top - grid.phase.dy);
+    final rect = Rect.fromLTWH(
+      origin.dx / grid.scaleX,
+      origin.dy / grid.scaleY,
+      width / grid.scaleX,
+      height / grid.scaleY,
+    );
+    if (_flat case final current?
+        when current.width == width &&
+            current.height == height &&
+            _drift(_flatRect, rect, grid) <= _maxFlattenedDrift) {
+      return;
+    }
     final generation = ++_flattenGeneration;
     final recorder = ui.PictureRecorder();
-    final canvas = Canvas(recorder)..scale(scale);
+    final canvas = Canvas(recorder)
+      ..translate(-origin.dx, -origin.dy)
+      ..scale(grid.scaleX, grid.scaleY);
     for (final picture in flat) {
       canvas.drawPicture(picture);
     }
@@ -10204,7 +10236,7 @@ class _AnnotationAppearanceLayerState extends State<_AnnotationAppearanceLayer>
     final old = _flat;
     setState(() {
       _flat = image;
-      _flatScale = scale;
+      _flatRect = rect;
       _unflattened = direct;
     });
     if (old != null) {
@@ -10214,18 +10246,83 @@ class _AnnotationAppearanceLayerState extends State<_AnnotationAppearanceLayer>
     PdfLiveRasterBudget.instance.rebalance();
   }
 
+  /// How page units land on the screen's physical pixels right now: the scale
+  /// each way, and the fraction of a pixel the page's corner sits past a whole
+  /// one. Null before layout or for a degenerate transform.
+  ({double scaleX, double scaleY, Offset phase})? _screenGrid(Size pageSize) {
+    final box = context.findRenderObject();
+    if (box is! RenderBox || !box.hasSize || !box.attached) return null;
+    final ratio = MediaQuery.devicePixelRatioOf(context);
+    final fitX = box.size.width / pageSize.width;
+    final fitY = box.size.height / pageSize.height;
+    final m = box.getTransformTo(null).storage;
+    // Turned or skewed by the host: no pixel grid to line up with.
+    final upright = m[1].abs() < 1e-9 &&
+        m[4].abs() < 1e-9 &&
+        m[3] == 0 &&
+        m[7] == 0 &&
+        m[15] == 1 &&
+        m[0] > 0 &&
+        m[5] > 0;
+    final zoom = widget.transformScale.value;
+    final scaleX = fitX * ratio * (upright ? m[0] : zoom);
+    final scaleY = fitY * ratio * (upright ? m[5] : zoom);
+    if (!scaleX.isFinite || !scaleY.isFinite || scaleX <= 0 || scaleY <= 0) {
+      return null;
+    }
+    double fraction(double value) =>
+        value.isFinite ? value - value.floorToDouble() : 0;
+    return (
+      scaleX: scaleX,
+      scaleY: scaleY,
+      phase: upright
+          ? Offset(fraction(m[12] * ratio), fraction(m[13] * ratio))
+          : Offset.zero,
+    );
+  }
+
+  /// The furthest any corner of [a] is from the same corner of [b], in
+  /// physical pixels.
+  static double _drift(
+    Rect a,
+    Rect b,
+    ({double scaleX, double scaleY, Offset phase}) grid,
+  ) =>
+      math.max(
+        math.max((a.left - b.left).abs(), (a.right - b.right).abs()) *
+            grid.scaleX,
+        math.max((a.top - b.top).abs(), (a.bottom - b.bottom).abs()) *
+            grid.scaleY,
+      );
+
   /// Splits [_pictures] into those one image can stand for and those that must
-  /// still be drawn over it: every picture that blends with its backdrop, and
-  /// every later picture whose rectangle meets one that was left out, so
-  /// nothing changes places with something it overlaps.
-  ({List<ui.Picture> flat, List<ui.Picture> direct}) _splitByBackdrop() {
+  /// still be drawn over it: every picture that blends with its backdrop or
+  /// reaches far off the page, and every later picture whose rectangle meets
+  /// one that was left out, so nothing changes places with something it
+  /// overlaps. The bounds cover the flat ones, in page units.
+  ({List<ui.Picture> flat, List<ui.Picture> direct, Rect bounds})
+      _splitForFlatten(Size pageSize) {
+    final geometry = PdfPageGeometry(
+      cropBox: widget.page.cropBox,
+      rotation: widget.rotation,
+      viewSize: pageSize,
+    );
+    final reach = (Offset.zero & pageSize)
+        .inflate(pageSize.longestSide * _maxFlattenedOverhang);
+    Rect? bounds;
     final flat = <ui.Picture>[];
     final direct = <ui.Picture>[];
     final directRects = <PdfRect>[];
     for (var i = 0; i < _pictures.length; i++) {
       final key = _pictureKeys[i];
       final rect = key.$2;
+      final view = geometry.toViewRect(rect);
+      final inReach = view.left >= reach.left &&
+          view.top >= reach.top &&
+          view.right <= reach.right &&
+          view.bottom <= reach.bottom;
       if (_readsBackdrop.contains(key) ||
+          !inReach ||
           directRects.any((other) =>
               rect.left <= other.right + 1 &&
               rect.right >= other.left - 1 &&
@@ -10235,9 +10332,10 @@ class _AnnotationAppearanceLayerState extends State<_AnnotationAppearanceLayer>
         directRects.add(rect);
       } else {
         flat.add(_pictures[i]);
+        bounds = bounds?.expandToInclude(view) ?? view;
       }
     }
-    return (flat: flat, direct: direct);
+    return (flat: flat, direct: direct, bounds: bounds ?? Rect.zero);
   }
 
   @override
@@ -10662,7 +10760,7 @@ class _AnnotationAppearanceLayerState extends State<_AnnotationAppearanceLayer>
       child: CustomPaint(
         painter: _AnnotationAppearancePainter(
           flat: _flat,
-          flatScale: _flatScale,
+          flatRect: _flatRect,
           pictures: _flat == null ? _pictures : _unflattened,
           pageSize: _picturePageSize ??
               PdfPageRenderer.pageSize(widget.page, rotation: widget.rotation),
@@ -10675,14 +10773,15 @@ class _AnnotationAppearanceLayerState extends State<_AnnotationAppearanceLayer>
 class _AnnotationAppearancePainter extends CustomPainter {
   const _AnnotationAppearancePainter({
     required this.flat,
-    required this.flatScale,
+    required this.flatRect,
     required this.pictures,
     required this.pageSize,
   });
 
-  /// The flattened markups, [flatScale] pixels per page unit; under [pictures].
+  /// The flattened markups, drawn over [flatRect] in page units; under
+  /// [pictures].
   final ui.Image? flat;
-  final double flatScale;
+  final Rect flatRect;
 
   final List<ui.Picture> pictures;
   final Size pageSize;
@@ -10696,7 +10795,7 @@ class _AnnotationAppearancePainter extends CustomPainter {
       canvas.drawImageRect(
         image,
         Offset.zero & Size(image.width.toDouble(), image.height.toDouble()),
-        Offset.zero & Size(image.width / flatScale, image.height / flatScale),
+        flatRect,
         Paint()..filterQuality = FilterQuality.medium,
       );
     }
