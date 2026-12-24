@@ -640,7 +640,11 @@ class _PdfAutoHideBarState extends State<PdfAutoHideBar>
       return;
     }
     if (MediaQuery.disableAnimationsOf(context) ||
-        MediaQuery.reduceMotionOf(context)) {
+        // iOS's Reduce Motion; not in MediaQuery on Flutter 3.47, the floor
+        View.of(context)
+            .platformDispatcher
+            .accessibilityFeatures
+            .reduceMotion) {
       _heading = null;
       _shown.value = end;
       return;

@@ -418,8 +418,11 @@ void main() {
   group('accessibility', () {
     testWidgets('reduced motion: the bars follow, but never slide',
         (tester) async {
-      await pump(tester, reader(),
-          media: (data) => data.copyWith(reduceMotion: true));
+      tester.platformDispatcher.accessibilityFeaturesTestValue =
+          const FakeAccessibilityFeatures(reduceMotion: true);
+      addTearDown(
+          tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
+      await pump(tester, reader());
       final header = top(tester);
       final finger = await grab(tester);
       expect(top(tester), lessThan(header));
