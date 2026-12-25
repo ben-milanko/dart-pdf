@@ -4262,7 +4262,24 @@ class _EditingPageOverlayState extends State<EditingPageOverlay>
           () => 'page=${widget.pageIndex} kind=${details.kind?.name}');
       _beginInteraction(PdfEditingInteractionIntent.viewportPan, details.kind);
       _viewportPanning = true;
+      _viewportPanSlop = computePanSlop(details.kind ?? PointerDeviceKind.touch,
+          MediaQuery.maybeGestureSettingsOf(context));
     }
+  }
+
+  /// Travel still to leave out of a viewport pan. This detector anchors its
+  /// drags at the press point (a shape starts where the pen went down), so
+  /// its first update carries everything the finger did before the drag was
+  /// recognized. A stroke wants that; a page scroll would lurch by it on
+  /// every swipe, which a list's own drag never does.
+  double _viewportPanSlop = 0;
+
+  Offset _withoutPanSlop(Offset delta) {
+    final slop = _viewportPanSlop;
+    _viewportPanSlop = 0;
+    final distance = delta.distance;
+    if (slop == 0 || distance < slop) return delta;
+    return delta * (1 - slop / distance);
   }
 
   /// Whether a touch/stylus long-press at [position] would open an
@@ -4349,7 +4366,7 @@ class _EditingPageOverlayState extends State<EditingPageOverlay>
       return;
     }
     if (_viewportPanning) {
-      _host.panViewport?.call(details.delta);
+      _host.panViewport?.call(_withoutPanSlop(details.delta));
       return;
     }
     if (_signatureDrag) {

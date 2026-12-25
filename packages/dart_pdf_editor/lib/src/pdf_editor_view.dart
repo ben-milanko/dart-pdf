@@ -824,7 +824,10 @@ class _PdfEditorViewState extends State<PdfEditorView> {
 
   /// Whether the header and docked toolbar show on a compact layout - see
   /// [PdfEditorFeatures.autoHideChrome].
-  final _chrome = PdfChromeAutoHide();
+  late final _chrome = PdfChromeAutoHide(
+    contentScale: () => _viewer.scrollScale,
+    onHeaderResized: (dy) => _viewer.holdPageThroughHeader(dy),
+  );
 
   // Routes the Apple Pencil's native double-tap to the session's eraser
   // toggle. Created only on iOS (the only platform with the gesture) so the
@@ -2058,20 +2061,24 @@ class _PdfEditorViewState extends State<PdfEditorView> {
           ];
           final compact = constraints.maxWidth < pdfCompactWidthOf(context);
           final header = features.headerBar
-              ? _buildHeader(
-                  context,
-                  altView: altView,
-                  prefs: prefs,
-                  viewMode: viewMode,
-                  features: features,
-                  session: session,
-                  availableShortcuts: availableShortcuts,
-                  availableTools: availableTools,
-                  panelItems: panelItems,
-                  viewModeControls: viewModeControls,
-                  viewOptionsControl: viewOptionsControl,
-                  compact: compact,
-                  roomy: constraints.maxWidth >= 960,
+              // under the bar, so a header sized by the status-bar inset
+              // reads the one the bar holds steady
+              ? Builder(
+                  builder: (context) => _buildHeader(
+                    context,
+                    altView: altView,
+                    prefs: prefs,
+                    viewMode: viewMode,
+                    features: features,
+                    session: session,
+                    availableShortcuts: availableShortcuts,
+                    availableTools: availableTools,
+                    panelItems: panelItems,
+                    viewModeControls: viewModeControls,
+                    viewOptionsControl: viewOptionsControl,
+                    compact: compact,
+                    roomy: constraints.maxWidth >= 960,
+                  ),
                 )
               : null;
           // Phone chrome steps aside for reading (scroll on to hide, back or
@@ -2080,6 +2087,9 @@ class _PdfEditorViewState extends State<PdfEditorView> {
           // navigates from.
           final autoHide = features.autoHideChrome && compact;
           _chrome.pinned = !autoHide ||
+              // a screen reader can neither see that the bars have gone nor
+              // tap an empty bit of page to call them back
+              MediaQuery.accessibleNavigationOf(context) ||
               sheets.isNotEmpty ||
               gridActive ||
               // Select is the resting mode the app opens in - reading, not

@@ -3,12 +3,15 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
+import 'design/auto_hide_chrome.dart'
+    show PdfHeaderShiftBackend, PdfTopPullNotification, pdfScrollThroughHeader;
 import 'design/viewer_tokens.dart';
 
 import 'package:flutter/foundation.dart'
     show
         ValueListenable,
         immutable,
+        internal,
         kIsWeb,
         listEquals,
         setEquals,
@@ -411,6 +414,24 @@ class PdfViewerController extends ChangeNotifier {
     final state = _state;
     if (!_disposed && state != null && state.mounted) {
       state._focusNode.requestFocus();
+    }
+  }
+
+  /// Screen pixels per scroll pixel: the zoom window rides over the list.
+  @internal
+  double get scrollScale => _state?._transform.value.getMaxScaleOnAxis() ?? 1;
+
+  /// A header above the viewer has just grown by [dy] pixels (negative:
+  /// shrunk) as it slides, moving the viewer's top edge with it. Called
+  /// during layout, before the viewer's own: the document is scrolled by the
+  /// same amount as it lays out, so the page holds still on screen.
+  @internal
+  void holdPageThroughHeader(double dy) {
+    final state = _state;
+    if (state != null) {
+      state._pendingHeaderShift += dy;
+    } else if (_reflow case final PdfHeaderShiftBackend reflow) {
+      reflow.holdPageThroughHeader(dy);
     }
   }
 
@@ -4931,6 +4952,47 @@ class _PdfViewerState extends State<PdfViewer>
     });
   }
 
+  /// Pixels the header above has grown by since the last layout.
+  double _pendingHeaderShift = 0;
+
+  /// Scrolls by what the header's slide has moved the viewer's top edge, so
+  /// the page stays put under the finger. Runs inside layout, where the new
+  /// height is known and the list has yet to use its offset: a drag or a
+  /// fling in flight carries on from the corrected offset, with no frame in
+  /// between where the page is in the wrong place.
+  void _holdPageThroughHeader(double newHeight) {
+    final dy = _pendingHeaderShift;
+    _pendingHeaderShift = 0;
+    // Sideways pages fit themselves to the height; there is no offset to
+    // hold them by.
+    if (dy == 0 || _horizontal || !_scroll.hasClients || _viewHeight <= 0) {
+      return;
+    }
+    final position = _scroll.position;
+    if (!position.hasContentDimensions || !position.hasPixels) return;
+    final matrix = _transform.value;
+    final scale = matrix.getMaxScaleOnAxis();
+    final pixels = pdfScrollThroughHeader(
+      position.pixels,
+      dy,
+      scale: scale,
+      atTop: position.pixels < 0.5 && matrix.storage[_mainTranslate] > -0.5,
+      maxExtent: position.maxScrollExtent + _viewHeight - newHeight,
+    );
+    if (pixels == position.pixels) return;
+    position.correctBy(pixels - position.pixels);
+    // Corrections notify nobody. The page on show hasn't changed; the
+    // offset that everything watching the viewport reads has.
+    if (_headerShiftReported) return;
+    _headerShiftReported = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _headerShiftReported = false;
+      if (mounted) _onScroll();
+    });
+  }
+
+  bool _headerShiftReported = false;
+
   PdfViewSync _captureViewSync() => PdfViewSync(
         scrollPixels: _scroll.hasClients ? _scroll.position.pixels : 0,
         layoutZoom: _layoutZoom,
@@ -8311,8 +8373,18 @@ class _PdfViewerState extends State<PdfViewer>
     _touchPanning = true;
     _work.beginMotion();
     _hBounceController.stop();
-    _scrollbarScrollBy(-_mainOf(delta));
+    final main = _mainOf(delta);
+    final top = !_horizontal &&
+        main > 0 &&
+        _scroll.hasClients &&
+        _scroll.position.pixels <= 0 &&
+        _transform.value.storage[_mainTranslate] > -0.5;
+    _scrollbarScrollBy(-main);
     _scrollbarPanBy(-_crossOf(delta));
+    if (top) {
+      PdfTopPullNotification(main * _transform.value.getMaxScaleOnAxis())
+          .dispatch(context);
+    }
   }
 
   /// How thick the viewport's auto-scroll edge band is (logical px) and how
@@ -9215,6 +9287,7 @@ class _PdfViewerState extends State<PdfViewer>
           _pages.isNotEmpty) {
         _preserveReadingAnchor();
       }
+      _holdPageThroughHeader(constraints.maxHeight);
       _viewWidth = constraints.maxWidth;
       _viewHeight = constraints.maxHeight;
       if (_viewWidth > 0 && _viewHeight > 0) {
