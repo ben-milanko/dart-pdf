@@ -1121,6 +1121,22 @@
       color: var(--grey);
     }
 
+    .related-app {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      margin-top: 12px;
+      min-height: 44px;
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--blue-2);
+    }
+
+    .related-app:hover {
+      text-decoration: underline;
+      text-underline-offset: .2em;
+    }
+
     .foot-cols {
       display: flex;
       gap: 64px;
@@ -1900,6 +1916,12 @@
             DartPDF
           </a>
           <p data-i18n="foot_tagline">A private, local PDF editor for every device.</p>
+          <a class="related-app" href="https://dart-cad.com/" target="_blank" rel="noopener">
+            <img src="/assets/dartcad.svg" width="22" height="22" alt="" />
+            DartCAD
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+              stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7M9 7h8v8" /></svg>
+          </a>
         </div>
         <div class="foot-cols">
           <div class="foot-col">
