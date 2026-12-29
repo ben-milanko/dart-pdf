@@ -1,6 +1,6 @@
 # DartPDF privacy policy
 
-_Last updated: 22 December 2026_
+_Last updated: 24 December 2026_
 
 DartPDF is a PDF viewer and editor published by Railway Engineering Solutions
 Pty Ltd ("we", "us"). This policy explains how the app handles your
@@ -10,9 +10,12 @@ features connect to the internet, and this policy lists them.**
 
 ## What we collect
 
-**Nothing.** DartPDF has no analytics, no advertising, and no accounts, and we
-run no servers that receive your data. We do not collect or log any personal
-information, usage data, or device identifiers.
+**We receive nothing from the app.** DartPDF has no analytics of its own, no
+advertising, and no accounts, and we run no servers that receive your data.
+Two optional features send data to other organisations: signing with your
+email sends your email address to Sigstore, and scanning on Android sends
+Google technical data about your device and the scanner. Both are described
+below.
 
 ## Your documents and OCR
 
@@ -49,10 +52,11 @@ internet request, the service that answers can see your IP address.
 - **Text recognition (OCR).** On first use, the installed apps ask before
   downloading the recognition model from GitHub. The web version loads the
   model from its own site and the software that runs it from jsDelivr.
-- **Scanning on Android.** The scanner is Google ML Kit. Google says it
-  processes images on your device and [sends Google
-  metrics](https://developers.google.com/ml-kit/terms) about its performance
-  and use.
+- **Scanning on Android.** The scanner is Google ML Kit. Your scans are
+  processed on your device. Google
+  [receives](https://developers.google.com/ml-kit/terms) your device model
+  and Android version, a device identifier and an identifier for this
+  installation, and data about how the scanner performs and is used.
 - **On the web.** The web version is hosted on Google's Firebase Hosting and
   may load fonts and components from Google. The DartPDF website loads its
   fonts from Google. PDFs you open stay in your browser.
