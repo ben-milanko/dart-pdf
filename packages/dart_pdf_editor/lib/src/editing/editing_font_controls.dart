@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:pdf_document/pdf_document.dart';
 
+import '../design/pdf_icon.dart';
 import 'editing_color_picker.dart';
 import '../l10n/pdf_l10n.dart';
 import '../design/editor_presenter.dart';
@@ -120,7 +121,7 @@ class TextVerticalAlignToggles extends StatelessWidget {
           },
           isSelected: align == value,
           onPressed: () => onChanged(value),
-          icon: Icon(
+          icon: PdfIcon(
               switch (value) {
                 PdfTextVerticalAlign.top => Icons.vertical_align_top,
                 PdfTextVerticalAlign.center => Icons.vertical_align_center,
@@ -180,7 +181,7 @@ class TextAlignToggles extends StatelessWidget {
               border:
                   Border.all(color: selected ? scheme.primary : scheme.outline),
             ),
-            child: Icon(
+            child: PdfIcon(
               icon,
               size: 17,
               color: selected ? scheme.onPrimary : scheme.onSurface,
@@ -315,7 +316,7 @@ class PdfColorSwatchRow extends StatelessWidget {
           ),
         IconButton(
           key: ValueKey('$keyPrefix-more'),
-          icon: const Icon(Icons.palette_outlined, size: 18),
+          icon: const PdfIcon(Icons.palette_outlined, size: 18),
           tooltip: pdfL10n(context).propMoreColors,
           visualDensity: VisualDensity.compact,
           onPressed: () async {

@@ -9,6 +9,7 @@ import 'package:pdf_document/pdf_document.dart';
 
 import '../design/editor_theme.dart';
 import '../design/material_host.dart';
+import '../design/pdf_icon.dart';
 import '../l10n/pdf_l10n.dart';
 import '../pdf_viewer.dart';
 import '../search_field_style.dart';
@@ -179,12 +180,12 @@ class PdfPanelSearchField extends StatelessWidget {
         decoration: InputDecoration(
           hintText: hint,
           isDense: true,
-          prefixIcon: const Icon(Icons.search, size: 18),
+          prefixIcon: const PdfIcon(Icons.search, size: 18),
           suffixIcon: controller.text.isEmpty
               ? null
               : IconButton(
                   key: clearKey,
-                  icon: const Icon(Icons.close, size: 18),
+                  icon: const PdfIcon(Icons.close, size: 18),
                   tooltip: pdfL10n(context).sidebarClearSearch,
                   onPressed: () {
                     controller.clear();

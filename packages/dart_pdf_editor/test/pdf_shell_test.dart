@@ -1,5 +1,5 @@
 import 'dart:typed_data';
-import 'dart:ui' show SemanticsFlag;
+import 'dart:ui' show CheckedState, SemanticsFlag;
 
 import 'package:flutter/gestures.dart'
     show PointerDeviceKind, kSecondaryMouseButton;
@@ -377,8 +377,14 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('pdf-shell-view-options')),
           kind: PointerDeviceKind.mouse);
       await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const ValueKey('pdf-shell-show-annotations')),
-          kind: PointerDeviceKind.mouse);
+      final annotations =
+          find.byKey(const ValueKey('pdf-shell-show-annotations'));
+      final tick =
+          find.descendant(of: annotations, matching: find.byIcon(Icons.check));
+      expect(tester.widget(tick), isA<PdfIcon>());
+      expect(tester.getSemantics(annotations).flagsCollection.isChecked,
+          CheckedState.isTrue);
+      await tester.tap(annotations, kind: PointerDeviceKind.mouse);
       await tester.pumpAndSettle();
       expect(prefs.showAnnotations, isFalse);
 
@@ -386,6 +392,9 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('pdf-shell-view-options')),
           kind: PointerDeviceKind.mouse);
       await tester.pumpAndSettle();
+      expect(tick, findsNothing);
+      expect(tester.getSemantics(annotations).flagsCollection.isChecked,
+          CheckedState.isFalse);
       await tester.tap(
           find.byKey(const ValueKey('pdf-shell-show-scrollbar-chapters')),
           kind: PointerDeviceKind.mouse);
@@ -2630,7 +2639,8 @@ void main() {
 
   group('shell header bar', () {
     Color? iconColorOf(WidgetTester tester, Finder button) {
-      final icon = find.descendant(of: button, matching: find.byType(Icon));
+      final icon =
+          find.descendant(of: button, matching: find.bySubtype<Icon>());
       return tester.widget<Icon>(icon.first).color ??
           IconTheme.of(tester.element(icon.first)).color;
     }

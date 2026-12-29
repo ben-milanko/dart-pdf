@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:pdf_document/pdf_document.dart';
 
 import '../design/material_host.dart';
+import '../design/pdf_icon.dart';
 import '../dialog.dart';
 import '../l10n/pdf_l10n.dart';
 import '../pdf_viewer.dart';
@@ -161,7 +162,7 @@ class _PdfBookmarkSidebarState extends State<PdfBookmarkSidebar> {
             key: const ValueKey('pdf-bookmark-add'),
             tooltip: pdfL10n(context).bookmarkAdd,
             visualDensity: VisualDensity.compact,
-            icon: const Icon(Icons.add),
+            icon: const PdfIcon(Icons.add),
             onPressed: () => _addBookmark(context),
           ),
         if (moveHandle != null) moveHandle,
@@ -178,7 +179,7 @@ class _PdfBookmarkSidebarState extends State<PdfBookmarkSidebar> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(Icons.bookmarks_outlined,
+            PdfIcon(Icons.bookmarks_outlined,
                 size: 34, color: scheme.onSurfaceVariant),
             const SizedBox(height: 10),
             Text(pdfL10n(context).bookmarkEmpty,
@@ -191,7 +192,7 @@ class _PdfBookmarkSidebarState extends State<PdfBookmarkSidebar> {
               FilledButton.icon(
                 key: const ValueKey('pdf-bookmark-empty-add'),
                 onPressed: () => _addBookmark(context),
-                icon: const Icon(Icons.add),
+                icon: const PdfIcon(Icons.add),
                 label: Text(pdfL10n(context).bookmarkAdd),
               ),
             ],
@@ -253,7 +254,7 @@ class _PdfBookmarkSidebarState extends State<PdfBookmarkSidebar> {
                         padding: EdgeInsets.zero,
                         visualDensity: VisualDensity.compact,
                         iconSize: 18,
-                        icon: Icon(
+                        icon: PdfIcon(
                             expanded ? Icons.expand_more : Icons.chevron_right),
                         onPressed: () {
                           setState(() => _expanded[pathKey] = !expanded);
@@ -297,21 +298,21 @@ class _PdfBookmarkSidebarState extends State<PdfBookmarkSidebar> {
                     IconButton(
                       key: ValueKey('pdf-bookmark-add-child-$pathKey'),
                       tooltip: pdfL10n(context).bookmarkAddChild,
-                      icon:
-                          const Icon(Icons.subdirectory_arrow_right, size: 19),
+                      icon: const PdfIcon(Icons.subdirectory_arrow_right,
+                          size: 19),
                       onPressed: () =>
                           _addBookmark(context, parentPath: row.path),
                     ),
                     IconButton(
                       key: ValueKey('pdf-bookmark-edit-$pathKey'),
                       tooltip: pdfL10n(context).bookmarkEdit,
-                      icon: const Icon(Icons.edit_outlined, size: 19),
+                      icon: const PdfIcon(Icons.edit_outlined, size: 19),
                       onPressed: () => _editBookmark(context, row),
                     ),
                     IconButton(
                       key: ValueKey('pdf-bookmark-delete-$pathKey'),
                       tooltip: pdfL10n(context).bookmarkDelete,
-                      icon: const Icon(Icons.delete_outline, size: 19),
+                      icon: const PdfIcon(Icons.delete_outline, size: 19),
                       onPressed: () => _deleteBookmark(row),
                     ),
                   ]),
@@ -328,13 +329,13 @@ class _PdfBookmarkSidebarState extends State<PdfBookmarkSidebar> {
   Widget _moreMenu(BuildContext context, _BookmarkRow row, String pathKey) {
     final l10n = pdfL10n(context);
     Widget item(IconData icon, String label) => Row(children: [
-          Icon(icon, size: 20),
+          PdfIcon(icon, size: 20),
           const SizedBox(width: 12),
           Flexible(child: Text(label)),
         ]);
     return PopupMenuButton<_BookmarkAction>(
       key: ValueKey('pdf-bookmark-more-$pathKey'),
-      icon: const Icon(Icons.more_vert, size: 20),
+      icon: const PdfIcon(Icons.more_vert, size: 20),
       tooltip: l10n.sidebarMore,
       onSelected: (action) {
         switch (action) {

@@ -15,6 +15,7 @@ import 'package:pdf_document/pdf_document.dart'
         PdfTextFont;
 
 import '../design/editor_theme.dart';
+import '../design/pdf_icon.dart';
 import '../dialog.dart';
 import '../l10n/pdf_l10n.dart';
 import '../pdf_viewer.dart';
@@ -85,7 +86,7 @@ Future<void> showPdfEditingGuidesDialog(
               children: [
                 SwitchListTile(
                   key: const ValueKey('pdf-smart-alignment-guides'),
-                  secondary: const Icon(Icons.align_horizontal_center),
+                  secondary: const PdfIcon(Icons.align_horizontal_center),
                   title: Text(pdfL10n(context).guidesSmartAlignment),
                   subtitle: Text(pdfL10n(context).guidesSnapHint),
                   value: preferences.smartAlignmentGuides,
@@ -94,7 +95,7 @@ Future<void> showPdfEditingGuidesDialog(
                 ),
                 SwitchListTile(
                   key: const ValueKey('pdf-page-rulers'),
-                  secondary: const Icon(Icons.straighten),
+                  secondary: const PdfIcon(Icons.straighten),
                   title: Text(pdfL10n(context).guidesPageRulers),
                   subtitle: Text(pdfL10n(context).guidesPageRulersHint),
                   value: preferences.showPageRulers,
@@ -103,7 +104,7 @@ Future<void> showPdfEditingGuidesDialog(
                 const Divider(height: 1),
                 SwitchListTile(
                   key: const ValueKey('pdf-cursor-guide-vertical'),
-                  secondary: const Icon(Icons.vertical_align_center),
+                  secondary: const PdfIcon(Icons.vertical_align_center),
                   title: Text(pdfL10n(context).guidesVerticalCursorLine),
                   value: preferences.showVerticalCursorGuide,
                   onChanged: (value) =>
@@ -111,7 +112,7 @@ Future<void> showPdfEditingGuidesDialog(
                 ),
                 SwitchListTile(
                   key: const ValueKey('pdf-cursor-guide-horizontal'),
-                  secondary: const Icon(Icons.horizontal_rule),
+                  secondary: const PdfIcon(Icons.horizontal_rule),
                   title: Text(pdfL10n(context).guidesHorizontalCursorLine),
                   value: preferences.showHorizontalCursorGuide,
                   onChanged: (value) =>
@@ -120,7 +121,7 @@ Future<void> showPdfEditingGuidesDialog(
                 const Divider(height: 1),
                 SwitchListTile(
                   key: const ValueKey('pdf-grid-snap'),
-                  secondary: const Icon(Icons.grid_4x4),
+                  secondary: const PdfIcon(Icons.grid_4x4),
                   title: Text(pdfL10n(context).guidesSnapToGrid),
                   subtitle: PdfKeyboardAvailability.of(context)
                       ? Text(pdfL10n(context).guidesSnapToGridHint)
@@ -130,7 +131,7 @@ Future<void> showPdfEditingGuidesDialog(
                 ),
                 SwitchListTile(
                   key: const ValueKey('pdf-grid-visible'),
-                  secondary: const Icon(Icons.grid_on_outlined),
+                  secondary: const PdfIcon(Icons.grid_on_outlined),
                   title: Text(pdfL10n(context).guidesShowGrid),
                   subtitle: Text(pdfL10n(context).guidesShowGridHint),
                   value: preferences.showSnapGrid,
@@ -249,7 +250,7 @@ Future<void> showPdfToolbarLayoutDialog(
         // distinct from "no selection"
         final index = choices.indexWhere((c) => c.$1 == value);
         return ListTile(
-          leading: Icon(icon),
+          leading: PdfIcon(icon),
           title: Text(label),
           contentPadding: const EdgeInsets.symmetric(horizontal: 24),
           trailing: PdfDropdown<int>(
@@ -283,7 +284,7 @@ Future<void> showPdfToolbarLayoutDialog(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   ListTile(
-                    leading: const Icon(Icons.view_quilt_outlined),
+                    leading: const PdfIcon(Icons.view_quilt_outlined),
                     title: Text(l10n.tbToolbarMode),
                     contentPadding: const EdgeInsets.symmetric(horizontal: 24),
                     trailing: PdfDropdown<bool>(
@@ -310,7 +311,7 @@ Future<void> showPdfToolbarLayoutDialog(
                   if (!preferences.toolbarFloating)
                     SwitchListTile(
                       key: const ValueKey('pdf-layout-pack'),
-                      secondary: const Icon(Icons.view_compact_outlined),
+                      secondary: const PdfIcon(Icons.view_compact_outlined),
                       title: Text(l10n.tbPackToolbars),
                       subtitle: Text(l10n.tbPackToolbarsHint),
                       contentPadding:
@@ -322,7 +323,7 @@ Future<void> showPdfToolbarLayoutDialog(
                   if (!preferences.toolbarFloating)
                     SwitchListTile(
                       key: const ValueKey('pdf-layout-main-in-header'),
-                      secondary: const Icon(Icons.vertical_align_top),
+                      secondary: const PdfIcon(Icons.vertical_align_top),
                       title: Text(l10n.tbMainInHeader),
                       subtitle: Text(l10n.tbMainInHeaderHint),
                       contentPadding:
@@ -334,7 +335,7 @@ Future<void> showPdfToolbarLayoutDialog(
                   if (!preferences.toolbarFloating)
                     SwitchListTile(
                       key: const ValueKey('pdf-layout-show-names'),
-                      secondary: const Icon(Icons.label_outline),
+                      secondary: const PdfIcon(Icons.label_outline),
                       title: Text(l10n.tbShowToolbarNames),
                       subtitle: Text(l10n.tbShowToolbarNamesHint),
                       contentPadding:
@@ -345,7 +346,7 @@ Future<void> showPdfToolbarLayoutDialog(
                     ),
                   ListTile(
                     key: const ValueKey('pdf-layout-customize'),
-                    leading: const Icon(Icons.drag_indicator),
+                    leading: const PdfIcon(Icons.drag_indicator),
                     title: Text(l10n.tbCustomizeToolbars),
                     subtitle: Text(l10n.tbCustomizeToolbarsHint),
                     contentPadding: const EdgeInsets.symmetric(horizontal: 24),
@@ -1505,13 +1506,13 @@ class _PdfEditingToolbarState extends State<PdfEditingToolbar> {
     return [
       IconButton(
         key: const ValueKey('pdf-selected-form-edit'),
-        icon: Icon(edit.icon),
+        icon: PdfIcon(edit.icon),
         tooltip: edit.tooltip,
         onPressed: edit.enabled ? () => _editSelectedFormField(context) : null,
       ),
       IconButton(
         key: const ValueKey('pdf-selected-form-rename'),
-        icon: const Icon(Icons.drive_file_rename_outline),
+        icon: const PdfIcon(Icons.drive_file_rename_outline),
         tooltip: pdfL10n(context).tbRenameField,
         onPressed: () => _renameSelectedFormField(context),
       ),
@@ -1519,7 +1520,7 @@ class _PdfEditingToolbarState extends State<PdfEditingToolbar> {
           field.type == PdfFieldType.listBox)
         IconButton(
           key: const ValueKey('pdf-selected-form-options'),
-          icon: const Icon(Icons.format_list_bulleted),
+          icon: const PdfIcon(Icons.format_list_bulleted),
           tooltip: pdfL10n(context).menuEditOptions,
           onPressed: () => showPdfFormOptionsDialog(
             context: context,
@@ -1530,7 +1531,7 @@ class _PdfEditingToolbarState extends State<PdfEditingToolbar> {
       if (field.type == PdfFieldType.radioGroup)
         IconButton(
           key: const ValueKey('pdf-selected-form-add-radio'),
-          icon: const Icon(Icons.add_circle_outline),
+          icon: const PdfIcon(Icons.add_circle_outline),
           tooltip: pdfL10n(context).menuAddRadioButton,
           onPressed: () => controller.addFormRadioButton(field.name),
         ),
@@ -1541,14 +1542,14 @@ class _PdfEditingToolbarState extends State<PdfEditingToolbar> {
       ),
       IconButton(
         key: const ValueKey('pdf-selected-form-delete'),
-        icon: const Icon(Icons.delete_outline),
+        icon: const PdfIcon(Icons.delete_outline),
         tooltip: pdfL10n(context).tbDeleteField,
         onPressed: controller.deleteSelected,
       ),
       if (widget.showFlatten)
         IconButton(
           key: const ValueKey('pdf-selected-form-flatten'),
-          icon: const Icon(Icons.layers_clear_outlined),
+          icon: const PdfIcon(Icons.layers_clear_outlined),
           tooltip: pdfL10n(context).tbFlattenFormBakeValues,
           onPressed: () => _flattenForm(context),
         ),
@@ -1571,7 +1572,7 @@ class _PdfEditingToolbarState extends State<PdfEditingToolbar> {
       PopupMenuButton<_SelectedFormOverflowAction>(
         key: const ValueKey('pdf-selected-form-more'),
         tooltip: pdfL10n(context).tbFieldActions,
-        icon: const Icon(Icons.dynamic_form_outlined),
+        icon: const PdfIcon(Icons.dynamic_form_outlined),
         onSelected: (action) async {
           switch (action) {
             case _SelectedFormOverflowAction.edit:
@@ -1629,7 +1630,7 @@ class _PdfEditingToolbarState extends State<PdfEditingToolbar> {
             enabled: edit.enabled,
             child: ListTile(
               dense: true,
-              leading: Icon(edit.icon),
+              leading: PdfIcon(edit.icon),
               title: Text(edit.tooltip),
             ),
           ),
@@ -1638,7 +1639,7 @@ class _PdfEditingToolbarState extends State<PdfEditingToolbar> {
             value: _SelectedFormOverflowAction.rename,
             child: ListTile(
               dense: true,
-              leading: const Icon(Icons.drive_file_rename_outline),
+              leading: const PdfIcon(Icons.drive_file_rename_outline),
               title: Text(pdfL10n(context).tbRenameFieldEllipsis),
             ),
           ),
@@ -1648,7 +1649,7 @@ class _PdfEditingToolbarState extends State<PdfEditingToolbar> {
               value: _SelectedFormOverflowAction.style,
               child: ListTile(
                 dense: true,
-                leading: const Icon(Icons.text_format),
+                leading: const PdfIcon(Icons.text_format),
                 title: Text(pdfL10n(context).tbTextStyleEllipsis),
               ),
             ),
@@ -1659,7 +1660,7 @@ class _PdfEditingToolbarState extends State<PdfEditingToolbar> {
               value: _SelectedFormOverflowAction.options,
               child: ListTile(
                 dense: true,
-                leading: const Icon(Icons.format_list_bulleted),
+                leading: const PdfIcon(Icons.format_list_bulleted),
                 title: Text(pdfL10n(context).menuEditOptions),
               ),
             ),
@@ -1669,7 +1670,7 @@ class _PdfEditingToolbarState extends State<PdfEditingToolbar> {
               value: _SelectedFormOverflowAction.addRadio,
               child: ListTile(
                 dense: true,
-                leading: const Icon(Icons.add_circle_outline),
+                leading: const PdfIcon(Icons.add_circle_outline),
                 title: Text(pdfL10n(context).menuAddRadioButton),
               ),
             ),
@@ -1679,7 +1680,7 @@ class _PdfEditingToolbarState extends State<PdfEditingToolbar> {
             enabled: field.type != PdfFieldType.text,
             child: ListTile(
               dense: true,
-              leading: const Icon(Icons.text_fields),
+              leading: const PdfIcon(Icons.text_fields),
               title: Text(pdfL10n(context).tbConvertToTextField),
             ),
           ),
@@ -1689,7 +1690,7 @@ class _PdfEditingToolbarState extends State<PdfEditingToolbar> {
             enabled: field.type != PdfFieldType.checkBox,
             child: ListTile(
               dense: true,
-              leading: const Icon(Icons.check_box_outlined),
+              leading: const PdfIcon(Icons.check_box_outlined),
               title: Text(pdfL10n(context).tbConvertToCheckBox),
             ),
           ),
@@ -1699,7 +1700,7 @@ class _PdfEditingToolbarState extends State<PdfEditingToolbar> {
             enabled: field.type != PdfFieldType.pushButton,
             child: ListTile(
               dense: true,
-              leading: const Icon(Icons.smart_button),
+              leading: const PdfIcon(Icons.smart_button),
               title: Text(pdfL10n(context).tbConvertToImageButton),
             ),
           ),
@@ -1739,7 +1740,7 @@ class _PdfEditingToolbarState extends State<PdfEditingToolbar> {
               enabled: field.type != kind,
               child: ListTile(
                 dense: true,
-                leading: Icon(icon),
+                leading: PdfIcon(icon),
                 title: Text(label),
               ),
             ),
@@ -1748,7 +1749,7 @@ class _PdfEditingToolbarState extends State<PdfEditingToolbar> {
             value: _SelectedFormOverflowAction.delete,
             child: ListTile(
               dense: true,
-              leading: const Icon(Icons.delete_outline),
+              leading: const PdfIcon(Icons.delete_outline),
               title: Text(pdfL10n(context).tbDeleteField),
             ),
           ),
@@ -1758,7 +1759,7 @@ class _PdfEditingToolbarState extends State<PdfEditingToolbar> {
               value: _SelectedFormOverflowAction.flatten,
               child: ListTile(
                 dense: true,
-                leading: const Icon(Icons.layers_clear_outlined),
+                leading: const PdfIcon(Icons.layers_clear_outlined),
                 title: Text(pdfL10n(context).tbFlattenForm),
               ),
             ),
@@ -1773,7 +1774,7 @@ class _PdfEditingToolbarState extends State<PdfEditingToolbar> {
   ) =>
       IconButton(
         key: const ValueKey('pdf-selected-signature-delete'),
-        icon: const Icon(Icons.delete_outline),
+        icon: const PdfIcon(Icons.delete_outline),
         tooltip: pdfL10n(context).sidebarDeleteSignature,
         onPressed: () async {
           if (!await pdfConfirmRemoveSignature(context, signature) ||
@@ -1953,7 +1954,7 @@ class _PdfEditingToolbarState extends State<PdfEditingToolbar> {
           }
           return IconButton(
             key: key,
-            icon: Icon(command.icon),
+            icon: PdfIcon(command.icon),
             tooltip: command.tooltipOf(context),
             isSelected: command.selected.value,
             onPressed: enabled ? () => command.invoke(context) : null,
@@ -2094,12 +2095,12 @@ class _PdfEditingToolbarState extends State<PdfEditingToolbar> {
   ThemeData _denseTheme(ThemeData source) {
     if (!identical(source, _denseSource) && source != _denseSource) {
       _denseSource = source;
-      // the armed tool is a tinted tile, the Hand/Select pill's active
-      // fill: with every group's toolbar out at once, a recoloured icon
-      // alone is lost among ~45 others. A host's own selected background
-      // (its icon button theme) still wins.
+      // Tint the active tile so it stands out among the other tools.
+      // A host's own selected background (its icon button theme) still wins.
       final primary = source.colorScheme.primary;
       final selected = ButtonStyle(
+        shape: const WidgetStatePropertyAll(RoundedRectangleBorder(
+            borderRadius: BorderRadius.all(Radius.circular(5)))),
         // a 38px tile rather than 40 (the glyph keeps its 24px): two pixels
         // a button is what lets the docked toolbars fit two rows at 1280px
         // instead of three. An M3 icon button ignores the theme's density
@@ -2299,13 +2300,42 @@ class _PdfEditingToolbarState extends State<PdfEditingToolbar> {
           data: dense,
           child: LayoutBuilder(
             builder: (context, constraints) {
+              // Pair tools within their groups when that keeps a whole edge
+              // together. A single flat row still wins on very wide screens.
+              // Customizing, first-fit and side rails use the linear strips.
+              final groups =
+                  segments.map((s) => s.child).whereType<_RibbonGroup>();
+              // Per segment: 4 px padding on each side, plus the divider.
+              const inset = 9.0;
+              const tile = _RibbonGroup._tile;
+              final mainWidth = segments.length == groups.length
+                  ? 0.0
+                  : inset +
+                      (widget.showUndoRedo ? 2 * tile + 9 : 0) +
+                      (_visibleGroups
+                              .any((g) => g.kind == PdfEditToolGroup.select)
+                          ? 2 * tile + 1
+                          : 0) +
+                      (widget.onSave == null ? 0 : tile + 9);
+              final width = constraints.maxWidth;
+              final ribbon = groups.isNotEmpty &&
+                  !widget.packToolbars &&
+                  horizontal &&
+                  widget.leading.isEmpty &&
+                  widget.trailing.isEmpty &&
+                  groups.fold(mainWidth, (w, g) => w + g.width + inset) <=
+                      width &&
+                  groups.fold(mainWidth, (w, g) => w + g.flatWidth + inset) >
+                      width;
+              final height =
+                  ribbon ? (widget.showNames ? 96.0 : 80.0) : _toolbarRowExtent;
               final children = [
                 for (final segment in segments)
                   Container(
                     // the key names the visible toolbar, not its scrolled
                     // contents
                     key: segment.key,
-                    height: horizontal ? _toolbarRowExtent : null,
+                    height: horizontal ? height : null,
                     // a toolbar longer than the whole edge scrolls along it
                     // rather than overflowing - a wrap cannot split one
                     constraints: horizontal
@@ -2321,7 +2351,9 @@ class _PdfEditingToolbarState extends State<PdfEditingToolbar> {
                     ),
                     child: SingleChildScrollView(
                       scrollDirection: axis,
-                      child: segment.child,
+                      child: ribbon && segment.child is _RibbonGroup
+                          ? (segment.child as _RibbonGroup).paired
+                          : segment.child,
                     ),
                   ),
               ];
@@ -2363,7 +2395,7 @@ class _PdfEditingToolbarState extends State<PdfEditingToolbar> {
       Theme.of(context),
       Localizations.localeOf(context),
       widget.onToolStripDock != null,
-      widget.showNames,
+      widget.showNames ? _StripLabel.metrics(context) : null,
       widget.showGrips,
       widget.onToolStripOrder != null,
       Object.hashAll(_orderedKinds),
@@ -2390,13 +2422,23 @@ class _PdfEditingToolbarState extends State<PdfEditingToolbar> {
     final actions = group.kind == null
         ? const <Widget>[]
         : _groupActions(context, group.kind!);
+    final tools = _groupToolButtons(context, group);
+    if (axis == Axis.horizontal && !widget.showGrips) {
+      final label = widget.showNames ? group.label(context) : null;
+      return _RibbonGroup(
+        label: label,
+        labelWidth: label == null ? 0 : _StripLabel.widthOf(context, label),
+        tools: tools,
+        actions: actions,
+      );
+    }
     return Flex(
       direction: axis,
       mainAxisSize: MainAxisSize.min,
       children: [
         if (_toolBarGrip(context, group) case final grip?) grip,
         if (widget.showNames) _StripLabel(group.label(context), axis: axis),
-        ..._groupToolButtons(context, group),
+        ...tools,
         if (actions.isNotEmpty) ...[_MiniDivider(axis: axis), ...actions],
       ],
     );
@@ -2423,7 +2465,7 @@ class _PdfEditingToolbarState extends State<PdfEditingToolbar> {
       PdfEditToolGroup.insert when widget.showAnnotationLibrary => [
           IconButton(
             key: const ValueKey('pdf-annotation-library'),
-            icon: const Icon(Icons.collections_bookmark_outlined),
+            icon: const PdfIcon(Icons.collections_bookmark_outlined),
             tooltip: l10n.annotationLibraryTitle,
             onPressed: () => _manageAnnotationLibrary(context),
           ),
@@ -2847,8 +2889,8 @@ class _PdfEditingToolbarState extends State<PdfEditingToolbar> {
     final scheme = Theme.of(context).colorScheme;
     final dark = Theme.of(context).brightness == Brightness.dark;
     return BoxDecoration(
-      color: scheme.surface,
-      borderRadius: BorderRadius.circular(15),
+      color: scheme.surfaceContainerLow,
+      borderRadius: BorderRadius.circular(8),
       border: Border.all(color: scheme.outlineVariant),
       // border-first depth: a soft lift in light themes, flat in dark
       boxShadow: dark
@@ -2915,13 +2957,13 @@ class _PdfEditingToolbarState extends State<PdfEditingToolbar> {
       if (widget.showUndoRedo) ...[
         IconButton(
           key: const ValueKey('pdf-undo'),
-          icon: const Icon(Icons.undo),
+          icon: const PdfIcon(Icons.undo),
           tooltip: _historyTooltip(context, redo: false),
           onPressed: controller.canUndo ? controller.undo : null,
         ),
         IconButton(
           key: const ValueKey('pdf-redo'),
-          icon: const Icon(Icons.redo),
+          icon: const PdfIcon(Icons.redo),
           tooltip: _historyTooltip(context, redo: true),
           onPressed: controller.canRedo ? controller.redo : null,
         ),
@@ -2956,7 +2998,7 @@ class _PdfEditingToolbarState extends State<PdfEditingToolbar> {
         _DockDivider(axis: axis),
         IconButton(
           key: const ValueKey('pdf-toolbar-save'),
-          icon: const Icon(Icons.save_alt),
+          icon: const PdfIcon(Icons.save_alt),
           tooltip: PdfKeyboardAvailability.of(context)
               ? pdfL10n(context).tbSaveShortcut
               : pdfL10n(context).save,
@@ -3078,7 +3120,7 @@ class _PdfEditingToolbarState extends State<PdfEditingToolbar> {
       } else if (entry.markup != null) {
         toolButtons.add(IconButton(
           key: ValueKey('pdf-markup-${entry.markup!.name}'),
-          icon: Icon(entry.icon),
+          icon: PdfIcon(entry.icon),
           tooltip: _markupTip(context, entry.markup!),
           isSelected: controller.markupTool == entry.markup,
           onPressed: () => _chooseMarkup(entry.markup!),
@@ -3107,7 +3149,7 @@ class _PdfEditingToolbarState extends State<PdfEditingToolbar> {
         } else {
           toolButtons.add(IconButton(
             key: ValueKey('pdf-tool-${tool.name}'),
-            icon: Icon(entry.icon),
+            icon: PdfIcon(entry.icon),
             tooltip: _entryTip(context, entry),
             isSelected: controller.tool == tool,
             onPressed: () => _armGroupTool(context, tool),
@@ -3118,7 +3160,7 @@ class _PdfEditingToolbarState extends State<PdfEditingToolbar> {
     if (group.kind == PdfEditToolGroup.insert) {
       toolButtons.add(IconButton(
           key: const ValueKey('pdf-insert-table'),
-          icon: const Icon(Icons.table_chart_outlined),
+          icon: const PdfIcon(Icons.table_chart_outlined),
           tooltip: pdfL10n(context).table,
           onPressed: () => showPdfTableEditor(context,
               controller: controller,
@@ -3312,7 +3354,7 @@ class _PdfEditingToolbarState extends State<PdfEditingToolbar> {
               tool == PdfEditTool.eraser) &&
           controller.hasTouchInput)
         IconButton(
-          icon: const Icon(Icons.touch_app),
+          icon: const PdfIcon(Icons.touch_app),
           tooltip: controller.preferences.fingerDrawsInk
               ? pdfL10n(context).tbFingerDraws
               : pdfL10n(context).tbFingerScrolls,
@@ -3323,13 +3365,13 @@ class _PdfEditingToolbarState extends State<PdfEditingToolbar> {
       if (controller.hasPendingInk && !controller.inkAutoCommits) ...[
         IconButton(
           key: const ValueKey('pdf-ink-confirm'),
-          icon: const Icon(Icons.check),
+          icon: const PdfIcon(Icons.check),
           tooltip: pdfL10n(context).tbAddInkAnnotation,
           onPressed: controller.finishInk,
         ),
         IconButton(
           key: const ValueKey('pdf-ink-discard'),
-          icon: const Icon(Icons.close),
+          icon: const PdfIcon(Icons.close),
           tooltip: pdfL10n(context).tbDiscardDrawing,
           onPressed: controller.discardInk,
         ),
@@ -3343,13 +3385,13 @@ class _PdfEditingToolbarState extends State<PdfEditingToolbar> {
       if (controller.tool == PdfEditTool.signature)
         IconButton(
           key: const ValueKey('pdf-signature-library'),
-          icon: const Icon(Icons.library_books_outlined),
+          icon: const PdfIcon(Icons.library_books_outlined),
           tooltip: pdfL10n(context).signatureLibraryManage,
           onPressed: () => _manageSignatures(context),
         ),
       if (controller.tool == PdfEditTool.signature)
         IconButton(
-          icon: const Icon(Icons.restart_alt),
+          icon: const PdfIcon(Icons.restart_alt),
           tooltip: pdfL10n(context).tbDrawNewSignature,
           onPressed: () => _drawSignature(context),
         ),
@@ -3360,7 +3402,7 @@ class _PdfEditingToolbarState extends State<PdfEditingToolbar> {
           message: pdfL10n(context).tbCheckMarksOnDocument,
           child: Chip(
             key: const ValueKey('pdf-count-tally'),
-            avatar: const Icon(Icons.task_alt, size: 18),
+            avatar: const PdfIcon(Icons.task_alt, size: 18),
             label: Text('${controller.checkMarkCount}'),
             visualDensity: VisualDensity.compact,
           ),
@@ -3387,7 +3429,7 @@ class _PdfEditingToolbarState extends State<PdfEditingToolbar> {
         PopupMenuButton<PdfFormFieldKind>(
           key: const ValueKey('pdf-form-field-type'),
           tooltip: pdfL10n(context).tbNewFieldType,
-          icon: Icon(switch (controller.newFormFieldKind) {
+          icon: PdfIcon(switch (controller.newFormFieldKind) {
             PdfFormFieldKind.text => Icons.text_fields,
             PdfFormFieldKind.checkBox => Icons.check_box_outlined,
             PdfFormFieldKind.pushButton => Icons.smart_button,
@@ -3448,7 +3490,7 @@ class _PdfEditingToolbarState extends State<PdfEditingToolbar> {
           ],
         ),
         IconButton(
-          icon: const Icon(Icons.layers_clear_outlined),
+          icon: const PdfIcon(Icons.layers_clear_outlined),
           tooltip: pdfL10n(context).tbFlattenFormBakeValues,
           onPressed:
               controller.acroForm == null ? null : () => _flattenForm(context),
@@ -3462,13 +3504,13 @@ class _PdfEditingToolbarState extends State<PdfEditingToolbar> {
         if (findToRedact != null)
           IconButton(
             key: const ValueKey('pdf-find-to-redact'),
-            icon: const Icon(Icons.manage_search),
+            icon: const PdfIcon(Icons.manage_search),
             tooltip: pdfL10n(context).tbFindToRedact,
             onPressed: findToRedact,
           ),
         IconButton(
           key: const ValueKey('pdf-apply-redactions'),
-          icon: const Icon(Icons.check),
+          icon: const PdfIcon(Icons.check),
           tooltip: pdfL10n(context).tbApplyRedactionsTooltip,
           onPressed: controller.hasRedactionMarks
               ? () => _applyRedactions(context)
@@ -3509,7 +3551,7 @@ class _PdfEditingToolbarState extends State<PdfEditingToolbar> {
             else
               IconButton(
                 key: const ValueKey('pdf-delete-selected'),
-                icon: const Icon(Icons.delete_outline),
+                icon: const PdfIcon(Icons.delete_outline),
                 tooltip: pdfL10n(context).tbDeleteAnnotations(
                     controller.selectedAnnotationSlots.length),
                 onPressed: controller.deleteSelected,
@@ -3517,28 +3559,28 @@ class _PdfEditingToolbarState extends State<PdfEditingToolbar> {
             if (controller.canCropSelected)
               IconButton(
                 key: const ValueKey('pdf-crop-image'),
-                icon: const Icon(Icons.crop),
+                icon: const PdfIcon(Icons.crop),
                 tooltip: pdfL10n(context).tbCropImage,
                 onPressed: controller.beginImageCrop,
               ),
             if (controller.canEditSelectedText)
               IconButton(
                 key: const ValueKey('pdf-edit-selected-text'),
-                icon: const Icon(Icons.edit),
+                icon: const PdfIcon(Icons.edit),
                 tooltip: pdfL10n(context).tbEditAnnotationText,
                 onPressed: () => _editSelectedText(context),
               ),
             if (controller.canRestyleSelectedText)
               IconButton(
                 key: const ValueKey('pdf-autosize-text-box'),
-                icon: const Icon(Icons.fit_screen),
+                icon: const PdfIcon(Icons.fit_screen),
                 tooltip: pdfL10n(context).tbAutosizeTextBox,
                 onPressed: controller.autosizeSelectedTextBox,
               ),
             if (controller.canAutosizeSelectedTextFont)
               IconButton(
                 key: const ValueKey('pdf-autosize-text-font'),
-                icon: const Icon(Icons.format_size),
+                icon: const PdfIcon(Icons.format_size),
                 tooltip: pdfL10n(context).tbAutosizeTextFont,
                 onPressed: controller.autosizeSelectedTextFont,
               ),
@@ -3607,7 +3649,7 @@ class _PdfEditingToolbarState extends State<PdfEditingToolbar> {
             if (hasCrop)
               IconButton(
                 key: const ValueKey('pdf-crop-reset'),
-                icon: const Icon(Icons.restart_alt),
+                icon: const PdfIcon(Icons.restart_alt),
                 tooltip: l10n.tbCropReset,
                 onPressed: () {
                   controller.cancelImageCrop();
@@ -3622,13 +3664,13 @@ class _PdfEditingToolbarState extends State<PdfEditingToolbar> {
           child: _stripFlex([
             IconButton(
               key: const ValueKey('pdf-crop-cancel-toolbar'),
-              icon: const Icon(Icons.close),
+              icon: const PdfIcon(Icons.close),
               tooltip: l10n.tbCropCancel,
               onPressed: controller.cancelImageCrop,
             ),
             IconButton(
               key: const ValueKey('pdf-crop-apply-toolbar'),
-              icon: const Icon(Icons.check),
+              icon: const PdfIcon(Icons.check),
               tooltip: l10n.tbCropApply,
               onPressed: controller.commitImageCrop,
             ),
@@ -3685,7 +3727,7 @@ class _PdfEditingToolbarState extends State<PdfEditingToolbar> {
       {bool enabled = true}) {
     return IconButton(
       key: ValueKey('pdf-align-${alignment.name}'),
-      icon: Icon(icon),
+      icon: PdfIcon(icon),
       tooltip: tooltip,
       visualDensity: VisualDensity.compact,
       onPressed: enabled ? () => controller.alignSelected(alignment) : null,
@@ -3697,32 +3739,32 @@ class _PdfEditingToolbarState extends State<PdfEditingToolbar> {
     final strip = _stripFlex([
       _StripLabel(pdfL10n(context).tbElement, axis: _stripAxis),
       IconButton(
-        icon: const Icon(Icons.delete_outline),
+        icon: const PdfIcon(Icons.delete_outline),
         tooltip: pdfL10n(context).tbDeleteElement,
         onPressed: controller.deleteSelectedElement,
       ),
       if (controller.canEditSelectedElementText) ...[
         IconButton(
           key: const ValueKey('pdf-replace-element-text'),
-          icon: const Icon(Icons.edit),
+          icon: const PdfIcon(Icons.edit),
           tooltip: pdfL10n(context).tbReplaceText,
           onPressed: () => _editElementText(context),
         ),
         IconButton(
           key: const ValueKey('pdf-style-element-text'),
-          icon: const Icon(Icons.format_color_text),
+          icon: const PdfIcon(Icons.format_color_text),
           tooltip: pdfL10n(context).tbEditTextStyle,
           onPressed: () => _editElementTextStyle(context),
         ),
         IconButton(
           key: const ValueKey('pdf-reflow-element-text'),
-          icon: const Icon(Icons.wrap_text),
+          icon: const PdfIcon(Icons.wrap_text),
           tooltip: pdfL10n(context).tbReflowParagraph,
           onPressed: () => _reflowElementText(context),
         ),
         IconButton(
           key: const ValueKey('pdf-convert-element-text-to-free-text'),
-          icon: const Icon(Icons.text_fields),
+          icon: const PdfIcon(Icons.text_fields),
           tooltip: pdfL10n(context).tbConvertToFreeText,
           onPressed: controller.convertSelectedElementTextToFreeText,
         ),
@@ -3736,7 +3778,7 @@ class _PdfEditingToolbarState extends State<PdfEditingToolbar> {
                   dimension: 20,
                   child: CircularProgressIndicator(strokeWidth: 2),
                 )
-              : const Icon(Icons.download_outlined),
+              : const PdfIcon(Icons.download_outlined),
           tooltip: pdfL10n(context).tbSaveImage,
           onPressed: _exportingElementImage
               ? null
@@ -3751,7 +3793,7 @@ class _PdfEditingToolbarState extends State<PdfEditingToolbar> {
                   dimension: 20,
                   child: CircularProgressIndicator(strokeWidth: 2),
                 )
-              : const Icon(Icons.image_outlined),
+              : const PdfIcon(Icons.image_outlined),
           tooltip: pdfL10n(context).tbReplaceImage,
           onPressed: _replacingElementImage
               ? null
@@ -3830,7 +3872,8 @@ class _PdfEditingToolbarState extends State<PdfEditingToolbar> {
                 width: 36,
                 height: 36,
                 child: Center(
-                  child: Icon(Icons.palette_outlined, color: current, size: 20),
+                  child:
+                      PdfIcon(Icons.palette_outlined, color: current, size: 20),
                 ),
               ),
             ),
@@ -3838,7 +3881,7 @@ class _PdfEditingToolbarState extends State<PdfEditingToolbar> {
         ),
       ),
       IconButton(
-        icon: const Icon(Icons.colorize),
+        icon: const PdfIcon(Icons.colorize),
         tooltip: pdfL10n(context).tbPickColorFromPage,
         isSelected: controller.isPickingColor,
         onPressed: () => controller.isPickingColor
@@ -3944,7 +3987,7 @@ class _PdfEditingToolbarState extends State<PdfEditingToolbar> {
             padding: side
                 ? const EdgeInsets.only(bottom: 6)
                 : const EdgeInsetsDirectional.only(end: 2),
-            child: const Icon(Icons.opacity, size: 18),
+            child: const PdfIcon(Icons.opacity, size: 18),
           ),
           if (side) RotatedBox(quarterTurns: 3, child: slider) else slider,
           PdfSliderValueField(
@@ -3973,7 +4016,7 @@ class _PdfEditingToolbarState extends State<PdfEditingToolbar> {
     if (_sideStrip) {
       return IconButton(
         key: const ValueKey('pdf-measure-scale'),
-        icon: const Icon(Icons.square_foot),
+        icon: const PdfIcon(Icons.square_foot),
         tooltip: '${l10n.tbScale} '
             '${controller.preferences.measurementScale?.ratioLabel ?? l10n.tbSetEllipsis}',
         onPressed: () => _setScale(context),
@@ -4358,14 +4401,14 @@ class _PdfEditingToolbarState extends State<PdfEditingToolbar> {
           if (widget.showUndoRedo) ...[
             IconButton(
               key: const ValueKey('pdf-undo'),
-              icon: const Icon(Icons.undo),
+              icon: const PdfIcon(Icons.undo),
               tooltip: _historyTooltip(context, redo: false),
               visualDensity: VisualDensity.compact,
               onPressed: controller.canUndo ? controller.undo : null,
             ),
             IconButton(
               key: const ValueKey('pdf-redo'),
-              icon: const Icon(Icons.redo),
+              icon: const PdfIcon(Icons.redo),
               tooltip: _historyTooltip(context, redo: true),
               visualDensity: VisualDensity.compact,
               onPressed: controller.canRedo ? controller.redo : null,
@@ -4398,8 +4441,8 @@ class _PdfEditingToolbarState extends State<PdfEditingToolbar> {
                       : '$activeLabel, ${pdfL10n(context).propRecentlyUsed}';
                   return Material(
                     key: const ValueKey('pdf-mobile-current-tool-surface'),
-                    color: scheme.primary.withValues(alpha: 0.10),
-                    borderRadius: BorderRadius.circular(10),
+                    color: scheme.primaryContainer,
+                    borderRadius: BorderRadius.circular(5),
                     clipBehavior: Clip.antiAlias,
                     child: Semantics(
                       button: true,
@@ -4415,7 +4458,7 @@ class _PdfEditingToolbarState extends State<PdfEditingToolbar> {
                               padding: EdgeInsets.symmetric(
                                   horizontal: horizontalPadding),
                               child: Row(children: [
-                                Icon(_activeToolIcon(activeChoice),
+                                PdfIcon(_activeToolIcon(activeChoice),
                                     size: 22, color: scheme.primary),
                                 if (showLabel) ...[
                                   const SizedBox(width: 7),
@@ -4434,7 +4477,7 @@ class _PdfEditingToolbarState extends State<PdfEditingToolbar> {
                                 ] else
                                   const Spacer(),
                                 if (showChevron)
-                                  Icon(Icons.expand_less,
+                                  PdfIcon(Icons.expand_less,
                                       size: 17, color: scheme.primary),
                               ]),
                             ),
@@ -4474,7 +4517,7 @@ class _PdfEditingToolbarState extends State<PdfEditingToolbar> {
       return [
         IconButton(
           key: const ValueKey('pdf-delete-selected'),
-          icon: const Icon(Icons.delete_outline),
+          icon: const PdfIcon(Icons.delete_outline),
           tooltip: pdfL10n(context)
               .tbDeleteAnnotations(controller.selectedAnnotationSlots.length),
           visualDensity: VisualDensity.compact,
@@ -4483,7 +4526,7 @@ class _PdfEditingToolbarState extends State<PdfEditingToolbar> {
         if (controller.canEditSelectedText)
           IconButton(
             key: const ValueKey('pdf-edit-selected-text'),
-            icon: const Icon(Icons.edit),
+            icon: const PdfIcon(Icons.edit),
             tooltip: pdfL10n(context).tbEditAnnotationText,
             visualDensity: VisualDensity.compact,
             onPressed: () => _editSelectedText(context),
@@ -4501,7 +4544,7 @@ class _PdfEditingToolbarState extends State<PdfEditingToolbar> {
       return [
         IconButton(
           key: const ValueKey('pdf-mobile-delete-element'),
-          icon: const Icon(Icons.delete_outline),
+          icon: const PdfIcon(Icons.delete_outline),
           tooltip: pdfL10n(context).tbDeleteElement,
           visualDensity: VisualDensity.compact,
           onPressed: controller.deleteSelectedElement,
@@ -4512,7 +4555,7 @@ class _PdfEditingToolbarState extends State<PdfEditingToolbar> {
           // the text and, optionally, its colour/size/weight).
           IconButton(
             key: const ValueKey('pdf-replace-element-text'),
-            icon: const Icon(Icons.format_color_text),
+            icon: const PdfIcon(Icons.format_color_text),
             tooltip: pdfL10n(context).tbEditTextStyle,
             visualDensity: VisualDensity.compact,
             onPressed: () => _editElementTextStyle(context),
@@ -4522,7 +4565,7 @@ class _PdfEditingToolbarState extends State<PdfEditingToolbar> {
           PopupMenuButton<_ElementTextAction>(
             key: const ValueKey('pdf-mobile-element-text-more'),
             tooltip: pdfL10n(context).overlayMore,
-            icon: const Icon(Icons.more_vert),
+            icon: const PdfIcon(Icons.more_vert),
             onSelected: (action) {
               switch (action) {
                 case _ElementTextAction.reflow:
@@ -4536,7 +4579,7 @@ class _PdfEditingToolbarState extends State<PdfEditingToolbar> {
                 key: const ValueKey('pdf-reflow-element-text'),
                 value: _ElementTextAction.reflow,
                 child: ListTile(
-                  leading: const Icon(Icons.wrap_text),
+                  leading: const PdfIcon(Icons.wrap_text),
                   title: Text(pdfL10n(context).tbReflowParagraph),
                 ),
               ),
@@ -4544,7 +4587,7 @@ class _PdfEditingToolbarState extends State<PdfEditingToolbar> {
                 key: const ValueKey('pdf-convert-element-text-to-free-text'),
                 value: _ElementTextAction.convertToFreeText,
                 child: ListTile(
-                  leading: const Icon(Icons.text_fields),
+                  leading: const PdfIcon(Icons.text_fields),
                   title: Text(pdfL10n(context).tbConvertToFreeText),
                 ),
               ),
@@ -4560,7 +4603,7 @@ class _PdfEditingToolbarState extends State<PdfEditingToolbar> {
                     dimension: 20,
                     child: CircularProgressIndicator(strokeWidth: 2),
                   )
-                : const Icon(Icons.download_outlined),
+                : const PdfIcon(Icons.download_outlined),
             tooltip: pdfL10n(context).tbSaveImage,
             visualDensity: VisualDensity.compact,
             onPressed: _exportingElementImage
@@ -4576,7 +4619,7 @@ class _PdfEditingToolbarState extends State<PdfEditingToolbar> {
                     dimension: 20,
                     child: CircularProgressIndicator(strokeWidth: 2),
                   )
-                : const Icon(Icons.image_outlined),
+                : const PdfIcon(Icons.image_outlined),
             tooltip: pdfL10n(context).tbReplaceImage,
             visualDensity: VisualDensity.compact,
             onPressed: _replacingElementImage
@@ -4706,7 +4749,7 @@ class _PdfEditingToolbarState extends State<PdfEditingToolbar> {
           label: pdfL10n(targetContext).clear,
           icon: Icons.close,
           child: Row(children: [
-            const Icon(Icons.close, size: 20),
+            const PdfIcon(Icons.close, size: 20),
             const SizedBox(width: 12),
             Text(pdfL10n(targetContext).clear),
           ]),
@@ -4734,7 +4777,7 @@ class _PdfEditingToolbarState extends State<PdfEditingToolbar> {
           label: _activeToolLabel(targetContext, choice),
           icon: _activeToolIcon(choice),
           child: Row(children: [
-            Icon(_activeToolIcon(choice), size: 20),
+            PdfIcon(_activeToolIcon(choice), size: 20),
             const SizedBox(width: 12),
             Text(_activeToolLabel(targetContext, choice)),
           ]),
@@ -4814,7 +4857,7 @@ class _PdfEditingToolbarState extends State<PdfEditingToolbar> {
                           key: const ValueKey('pdf-tools-close'),
                           tooltip: MaterialLocalizations.of(context)
                               .closeButtonTooltip,
-                          icon: const Icon(Icons.close),
+                          icon: const PdfIcon(Icons.close),
                           onPressed: () => Navigator.of(sheetContext).pop(),
                         ),
                       ]),
@@ -5072,7 +5115,9 @@ class _NavigationModeGroup extends StatelessWidget {
     return Material(
       key: const ValueKey('pdf-navigation-modes'),
       color: Colors.transparent,
-      shape: StadiumBorder(side: BorderSide(color: scheme.outline)),
+      shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(5),
+          side: BorderSide(color: scheme.outlineVariant)),
       clipBehavior: Clip.antiAlias,
       child: Flex(direction: axis, mainAxisSize: MainAxisSize.min, children: [
         _button(
@@ -5109,7 +5154,7 @@ class _NavigationModeGroup extends StatelessWidget {
   }) {
     return IconButton(
       key: key,
-      icon: Icon(icon, size: 19),
+      icon: PdfIcon(icon, size: 19),
       tooltip: label,
       isSelected: active,
       style: IconButton.styleFrom(
@@ -5150,6 +5195,97 @@ class _StripDivider extends StatelessWidget {
   }
 }
 
+/// One set of buttons for both the linear strip and the two-row ribbon.
+/// Build both arrangements from the same cached segment so resizing does
+/// not change tool identity, activation logic, or keyboard shortcuts.
+class _RibbonGroup extends StatelessWidget {
+  _RibbonGroup(
+      {required this.label,
+      required this.labelWidth,
+      required this.tools,
+      required this.actions})
+      : buttons = [...tools, ...actions];
+
+  final String? label;
+  final double labelWidth;
+  final List<Widget> tools;
+  final List<Widget> actions;
+  final List<Widget> buttons;
+
+  static const _tile = 38.0;
+  static const _lead = 48.0;
+
+  // Flat groups show the label inline and divide tools from actions.
+  double get flatWidth =>
+      labelWidth + buttons.length * _tile + (actions.isEmpty ? 0 : 13);
+
+  // An odd group gives its first tool a larger target instead of leaving a
+  // hole in the second row. The remaining pairs read top to bottom.
+  double get width =>
+      (buttons.length ~/ 2) * _tile + (buttons.length.isOdd ? _lead : 0);
+
+  late final Widget paired = _PairedTools(group: this);
+
+  @override
+  Widget build(BuildContext context) =>
+      Row(mainAxisSize: MainAxisSize.min, children: [
+        if (label != null) _StripLabel(label!),
+        ...tools,
+        if (actions.isNotEmpty) ...[const _MiniDivider(), ...actions],
+      ]);
+}
+
+class _PairedTools extends StatelessWidget {
+  const _PairedTools({required this.group});
+
+  final _RibbonGroup group;
+
+  @override
+  Widget build(BuildContext context) {
+    final buttons = group.buttons;
+    final first = buttons.length.isOdd ? 1 : 0;
+    final style = IconButtonTheme.of(context).style ?? const ButtonStyle();
+    return SizedBox(
+      width: group.width,
+      child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+        Row(children: [
+          if (first == 1)
+            SizedBox.square(
+              dimension: _RibbonGroup._lead,
+              child: IconButtonTheme(
+                data: IconButtonThemeData(
+                    style: style.copyWith(
+                        iconSize: const WidgetStatePropertyAll(32))),
+                child: buttons.first,
+              ),
+            ),
+          for (var i = first; i < buttons.length; i += 2)
+            Column(mainAxisSize: MainAxisSize.min, children: [
+              SizedBox.square(dimension: _RibbonGroup._tile, child: buttons[i]),
+              SizedBox.square(
+                  dimension: _RibbonGroup._tile, child: buttons[i + 1]),
+            ]),
+        ]),
+        if (group.label case final text?)
+          SizedBox(
+              height: 16,
+              child: Center(
+                  child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(text.toUpperCase(),
+                    maxLines: 1,
+                    style: TextStyle(
+                      fontSize: 10,
+                      fontWeight: FontWeight.w600,
+                      letterSpacing: .4,
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+                    )),
+              ))),
+      ]),
+    );
+  }
+}
+
 /// A short divider between setting clusters within a strip.
 class _MiniDivider extends StatelessWidget {
   const _MiniDivider({this.axis = Axis.horizontal});
@@ -5187,6 +5323,35 @@ class _StripLabel extends StatelessWidget {
   final String? hint;
   final Axis axis;
 
+  static const _padding = EdgeInsetsDirectional.only(end: 8, start: 2);
+
+  static TextStyle _style(BuildContext context) => TextStyle(
+        fontSize: 11,
+        fontWeight: FontWeight.w600,
+        letterSpacing: 0.4,
+        color: Theme.of(context).colorScheme.onSurfaceFaintOr,
+      ).merge(PdfEditorThemeData.of(context).sectionLabel);
+
+  // Include the text metrics in the segment cache so the width is measured
+  // only when a named group changes, never on each frame of a slider drag.
+  static (TextStyle, TextScaler, TextDirection) metrics(BuildContext context) =>
+      (
+        DefaultTextStyle.of(context).style.merge(_style(context)),
+        MediaQuery.textScalerOf(context),
+        Directionality.of(context),
+      );
+
+  static double widthOf(BuildContext context, String text) {
+    final (style, scaler, direction) = metrics(context);
+    return _padding.horizontal +
+        TextPainter.computeWidth(
+          text: TextSpan(text: text.toUpperCase(), style: style),
+          textScaler: scaler,
+          textDirection: direction,
+          locale: Localizations.localeOf(context),
+        );
+  }
+
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
@@ -5198,25 +5363,20 @@ class _StripLabel extends StatelessWidget {
         padding: const EdgeInsets.only(bottom: 4),
         child: Tooltip(
           message: '$text\n$hint',
-          child: Icon(Icons.info_outline,
+          child: PdfIcon(Icons.info_outline,
               size: 18, color: scheme.onSurfaceVariant),
         ),
       );
     }
     return Padding(
-      padding: const EdgeInsetsDirectional.only(end: 8, start: 2),
+      padding: _padding,
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
             text.toUpperCase(),
-            style: TextStyle(
-              fontSize: 11,
-              fontWeight: FontWeight.w600,
-              letterSpacing: 0.4,
-              color: scheme.onSurfaceFaintOr,
-            ).merge(PdfEditorThemeData.of(context).sectionLabel),
+            style: _style(context),
           ),
           if (hint != null)
             Padding(
@@ -5315,7 +5475,7 @@ class _SheetSectionLabel extends StatelessWidget {
   }
 }
 
-/// A pill-shaped dock group chip (icon + label), or the mobile "Tools"
+/// A dock group chip (icon + label), or the mobile "Tools"
 /// handle.
 class _GroupChip extends StatelessWidget {
   const _GroupChip({
@@ -5354,13 +5514,16 @@ class _GroupChip extends StatelessWidget {
     final icon = _toolsHandle ? Icons.keyboard_arrow_up : group!.icon;
     final chip = Material(
       color: on ? scheme.primary.withValues(alpha: 0.15) : Colors.transparent,
-      shape: StadiumBorder(
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(5),
         side: BorderSide(
-          color: on ? scheme.primary.withValues(alpha: 0.55) : scheme.outline,
+          color: on
+              ? scheme.primary.withValues(alpha: 0.55)
+              : scheme.outlineVariant,
         ),
       ),
       child: InkWell(
-        customBorder: const StadiumBorder(),
+        borderRadius: BorderRadius.circular(5),
         onTap: onTap,
         child: SizedBox(
           width: vertical ? 36 : null,
@@ -5377,7 +5540,7 @@ class _GroupChip extends StatelessWidget {
                   vertical ? MainAxisAlignment.center : MainAxisAlignment.start,
               children: [
                 if (vertical)
-                  Icon(icon, size: 19, color: fg, semanticLabel: label)
+                  PdfIcon(icon, size: 19, color: fg, semanticLabel: label)
                 else if (_toolsHandle && !_compact) ...[
                   Text(label,
                       style: TextStyle(
@@ -5385,9 +5548,9 @@ class _GroupChip extends StatelessWidget {
                           fontSize: 14,
                           color: fg)),
                   const SizedBox(width: 6),
-                  Icon(icon, size: 18, color: fg),
+                  PdfIcon(icon, size: 18, color: fg),
                 ] else if (!_toolsHandle) ...[
-                  Icon(icon, size: 19, color: fg),
+                  PdfIcon(icon, size: 19, color: fg),
                   const SizedBox(width: 8),
                   Text(label,
                       style: TextStyle(
@@ -5395,7 +5558,7 @@ class _GroupChip extends StatelessWidget {
                           fontSize: 14,
                           color: fg)),
                 ] else
-                  Icon(icon, size: 18, color: fg, semanticLabel: label),
+                  PdfIcon(icon, size: 18, color: fg, semanticLabel: label),
               ],
             ),
           ),
@@ -5439,7 +5602,7 @@ class _LabeledToolButton extends StatelessWidget {
   Widget build(BuildContext context) {
     if (iconOnly) {
       return IconButton(
-        icon: Icon(icon),
+        icon: PdfIcon(icon),
         tooltip: tooltip,
         isSelected: active,
         onPressed: onTap,
@@ -5473,7 +5636,7 @@ class _LabeledToolButton extends StatelessWidget {
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
               child: Row(mainAxisSize: MainAxisSize.min, children: [
-                Icon(icon, size: 18, color: fg),
+                PdfIcon(icon, size: 18, color: fg),
                 const SizedBox(width: 6),
                 Text(label,
                     style: TextStyle(
@@ -5515,7 +5678,7 @@ class _StampToolPopupButton extends StatelessWidget {
       ],
       builder: (context, menuController, child) => IconButton(
         key: const ValueKey('pdf-stamp-tool-popup'),
-        icon: const Icon(Icons.approval),
+        icon: const PdfIcon(Icons.approval),
         tooltip: tooltip,
         isSelected: active,
         onPressed: () {
@@ -5659,7 +5822,7 @@ class _StampMenuPanel extends StatelessWidget {
                         MenuItemButton(
                           key: const ValueKey('pdf-stamp-menu-classic'),
                           leadingIcon: active == null
-                              ? const Icon(Icons.check)
+                              ? const PdfIcon(Icons.check)
                               : const SizedBox(width: 24),
                           onPressed: () => _select(menuController, null),
                           child: Text(pdfL10n(context).tbTypeTextEachTime),
@@ -5696,7 +5859,7 @@ class _StampMenuPanel extends StatelessWidget {
                 const Divider(height: 1),
                 MenuItemButton(
                   key: const ValueKey('pdf-stamp-menu-manage'),
-                  leadingIcon: const Icon(Icons.tune),
+                  leadingIcon: const PdfIcon(Icons.tune),
                   onPressed: () {
                     onArm();
                     menuController.close();
@@ -5735,7 +5898,7 @@ class _StampMenuItem extends StatelessWidget {
     return MenuItemButton(
       onPressed: onPressed,
       leadingIcon:
-          selected ? const Icon(Icons.check) : const SizedBox(width: 24),
+          selected ? const PdfIcon(Icons.check) : const SizedBox(width: 24),
       child: SizedBox(
         width: 230,
         child: Row(children: [
@@ -5828,7 +5991,7 @@ class _SheetToolTile extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                Icon(icon, size: 22, color: fg),
+                PdfIcon(icon, size: 22, color: fg),
                 const SizedBox(height: 6),
                 Text(
                   label,
@@ -5886,7 +6049,8 @@ class _SettingChip extends StatelessWidget {
                   color: scheme.onSurfaceVariant,
                 )),
             const SizedBox(width: 2),
-            Icon(Icons.expand_more, size: 16, color: scheme.onSurfaceVariant),
+            PdfIcon(Icons.expand_more,
+                size: 16, color: scheme.onSurfaceVariant),
           ]),
         ),
       ),
@@ -6584,7 +6748,8 @@ class _StyleMenuState extends State<_StyleMenu> {
                         // the inline editor's style chip)
                         IconButton(
                           key: const ValueKey('pdf-text-underline'),
-                          icon: const Icon(Icons.format_underlined, size: 18),
+                          icon:
+                              const PdfIcon(Icons.format_underlined, size: 18),
                           tooltip: pdfL10n(context).tbUnderline,
                           isSelected:
                               controller.selectedFreeTextStyle?.underline ??
@@ -6732,7 +6897,7 @@ class _StyleMenuState extends State<_StyleMenu> {
           }
           return holdOnPointerDown(
             IconButton(
-              icon: const Icon(Icons.tune),
+              icon: const PdfIcon(Icons.tune),
               tooltip: tip,
               onPressed: toggle,
             ),
@@ -6855,7 +7020,8 @@ class _FontChip extends StatelessWidget {
                     color: scheme.onSurfaceVariant,
                   )),
               const SizedBox(width: 2),
-              Icon(Icons.expand_more, size: 16, color: scheme.onSurfaceVariant),
+              PdfIcon(Icons.expand_more,
+                  size: 16, color: scheme.onSurfaceVariant),
             ]),
           ),
         ),
@@ -7005,7 +7171,7 @@ class _InlineFillButton extends StatelessWidget {
             const Positioned(
               left: 2,
               top: 0,
-              child: Icon(Icons.format_color_fill, size: 20),
+              child: PdfIcon(Icons.format_color_fill, size: 20),
             ),
             Positioned(
               left: 2,

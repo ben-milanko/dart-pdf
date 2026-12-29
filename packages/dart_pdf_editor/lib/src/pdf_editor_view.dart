@@ -7,6 +7,7 @@ import 'package:pdf_cos/pdf_cos.dart';
 import 'package:pdf_document/pdf_document.dart';
 import 'package:pdf_graphics/pdf_graphics.dart';
 
+import 'design/pdf_icon.dart';
 import 'editing/editing_bookmarks.dart';
 import 'editing/editing_annotation_library.dart';
 import 'editing/editing_controller.dart';
@@ -1347,7 +1348,7 @@ class _PdfEditorViewState extends State<PdfEditorView> {
             visualDensity: VisualDensity.compact,
             padding: const EdgeInsets.symmetric(horizontal: 12),
           ),
-          icon: Icon(widget.saveButtonIcon, size: 18),
+          icon: PdfIcon(widget.saveButtonIcon, size: 18),
           label: Text(widget.saveButtonLabel ?? pdfL10n(context).save),
           onPressed: _canSave
               ? _save

@@ -2,10 +2,12 @@ import 'dart:async';
 
 import 'package:dart_pdf_editor/dart_pdf_editor.dart';
 import 'package:dart_pdf_editor_assets/dart_pdf_editor_assets.dart';
+import 'package:dart_pdf_tabs/dart_pdf_tabs.dart' show DocumentTabIconTheme;
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'adaptive_memory.dart';
+import 'app_theme.dart';
 import 'build_channel.dart';
 import 'devtools.dart';
 import 'document_tab.dart';
@@ -261,7 +263,9 @@ class _DartPdfWindow extends StatelessWidget {
         title: kProductDisplayName,
         builder: (context, child) => WebSafeArea(
             child: KeyboardAvailability(
-                child: PdfDismissKeyboardOnTapOutside(child: child!))),
+                child: DocumentTabIconTheme(
+                    builder: PdfIcon.new,
+                    child: PdfDismissKeyboardOnTapOutside(child: child!)))),
         localizationsDelegates: appLocalizationsDelegates,
         // With no matching platform locale (e.g. Linux's C locale), use
         // English instead of the generated list's first language, Arabic.
@@ -295,12 +299,8 @@ class _DartPdfWindow extends StatelessWidget {
         },
         showPerformanceOverlay:
             AppDevTools.instance.showPerformanceOverlay.value,
-        theme: ThemeData(colorSchemeSeed: Colors.indigo, useMaterial3: true),
-        darkTheme: ThemeData(
-          colorSchemeSeed: Colors.indigo,
-          brightness: Brightness.dark,
-          useMaterial3: true,
-        ),
+        theme: editorTheme(Brightness.light),
+        darkTheme: editorTheme(Brightness.dark),
         themeMode: materialThemeMode(prefs.themePreference),
         home: LauncherOffer(
           enabled: ownsApplicationSession &&
@@ -403,3 +403,11 @@ class _WindowShellSelectorState extends State<_WindowShellSelector> {
   @override
   Widget build(BuildContext context) => widget.builder(context);
 }
+
+/// Keep the vector library in the deferred editor loading unit.
+ThemeData editorTheme(Brightness brightness) => appTheme(brightness,
+    selectedIcon: const PdfIcon(Icons.check),
+    actionIcons: ActionIconThemeData(
+      backButtonIconBuilder: (_) => const PdfIcon(Icons.arrow_back),
+      closeButtonIconBuilder: (_) => const PdfIcon(Icons.close),
+    ));

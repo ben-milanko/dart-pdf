@@ -26,6 +26,11 @@ multi-document app can use them.
 All strings come from `DocumentTabsLabels` (English defaults), so you can pass
 your own localizations.
 
+To use your own artwork across the strip, compact button and overview,
+wrap their common ancestor in `DocumentTabIconTheme`. Its `builder` receives
+the icon identifier and optional `size` and `color` arguments. DartPDF
+passes `PdfIcon.new`. Without a builder the widgets use Flutter's `Icon`.
+
 ## Use
 
 ```dart

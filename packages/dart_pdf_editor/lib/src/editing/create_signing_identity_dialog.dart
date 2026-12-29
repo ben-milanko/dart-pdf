@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:pdf_document/pdf_document.dart';
 
 import '../design/material_host.dart';
+import '../design/pdf_icon.dart';
 import '../dialog.dart';
 import '../l10n/pdf_l10n.dart';
 import 'signing_identity_store.dart';
@@ -157,7 +158,7 @@ class _CreateSigningIdentityFormState extends State<CreateSigningIdentityForm> {
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Icon(Icons.info_outline,
+                  PdfIcon(Icons.info_outline,
                       size: 18, color: theme.colorScheme.onSurfaceVariant),
                   const SizedBox(width: 8),
                   Expanded(

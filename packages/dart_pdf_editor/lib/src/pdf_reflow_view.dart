@@ -6,6 +6,7 @@ import 'package:pdf_document/pdf_document.dart';
 import 'package:pdf_graphics/pdf_graphics.dart';
 
 import 'design/material_host.dart';
+import 'design/pdf_icon.dart';
 import 'image_decoder.dart';
 import 'image_readback.dart';
 import 'l10n/pdf_l10n.dart';
@@ -684,7 +685,7 @@ class _ImagePlaceholder extends StatelessWidget {
           borderRadius: BorderRadius.circular(4),
         ),
         child: Center(
-          child: Icon(
+          child: PdfIcon(
             Icons.image_outlined,
             color: theme.colorScheme.onSurfaceVariant,
           ),
@@ -760,7 +761,7 @@ class _FullscreenReflowImageState extends State<_FullscreenReflowImage> {
                 children: [
                   IconButton(
                     key: const ValueKey('pdf-reflow-image-close'),
-                    icon: const Icon(Icons.close),
+                    icon: const PdfIcon(Icons.close),
                     color: Colors.white,
                     tooltip: pdfL10n(context).close,
                     onPressed: () => Navigator.of(context).maybePop(),
@@ -776,7 +777,7 @@ class _FullscreenReflowImageState extends State<_FullscreenReflowImage> {
                               child: CircularProgressIndicator(
                                   strokeWidth: 2, color: Colors.white),
                             )
-                          : const Icon(Icons.ios_share),
+                          : const PdfIcon(Icons.ios_share),
                       color: Colors.white,
                       tooltip: pdfL10n(context).reflowSaveOrShare,
                       onPressed: _sharing ? null : _share,

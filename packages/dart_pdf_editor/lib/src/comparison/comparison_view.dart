@@ -11,6 +11,7 @@ import 'package:pdf_graphics/pdf_graphics.dart'
     show PdfCancellationToken, PdfCancelledException;
 
 import '../design/material_host.dart';
+import '../design/pdf_icon.dart';
 import '../design/viewer_tokens.dart';
 import '../editing/editing_panel.dart';
 import '../l10n/pdf_l10n.dart';
@@ -1066,7 +1067,7 @@ class _Notice extends StatelessWidget {
           if (busy) ...[
             // Still, not spinning: a spinner repaints the whole view between
             // the slices of the work it is waiting for.
-            Icon(Icons.hourglass_empty,
+            PdfIcon(Icons.hourglass_empty,
                 size: 16, color: scheme.onInverseSurface),
             const SizedBox(width: 10),
           ],

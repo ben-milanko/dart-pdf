@@ -776,7 +776,7 @@ class _EditorScreenState extends State<EditorScreen>
       key: const ValueKey('update-available-banner'),
       content:
           Text(appL10n(context).editorUpdateAvailable(release.displayVersion)),
-      leading: const Icon(Icons.system_update_alt),
+      leading: const PdfIcon(Icons.system_update_alt),
       actions: [
         TextButton(
           onPressed: () {
@@ -4315,7 +4315,7 @@ class _EditorScreenState extends State<EditorScreen>
   }) =>
       Builder(
           builder: (context) => ListTile(
-                leading: Icon(icon),
+                leading: PdfIcon(icon),
                 title: middleEllipsis
                     ? MiddleEllipsisText(
                         title,
@@ -4360,7 +4360,7 @@ class _EditorScreenState extends State<EditorScreen>
                   ),
                   const SizedBox(width: 12),
                 ],
-                const Icon(Icons.arrow_right),
+                const PdfIcon(Icons.arrow_right),
               ],
             ));
     final buttonKey = GlobalKey<PopupMenuButtonState<VoidCallback>>();
@@ -4483,7 +4483,7 @@ class _EditorScreenState extends State<EditorScreen>
           child: _appMenuTile(
             icon: icon,
             title: title,
-            trailing: const Icon(Icons.arrow_right),
+            trailing: const PdfIcon(Icons.arrow_right),
           ),
         ),
       ),
@@ -5089,7 +5089,7 @@ class _EditorScreenState extends State<EditorScreen>
                 ],
               )
             : parts.bar(
-                color: Colors.transparent,
+                color: Theme.of(context).colorScheme.surfaceContainerLow,
                 leading: [
                   if (parts.pageNumber case final pageNumber?) pageNumber,
                   if (parts.zoom case final zoom?) zoom,
@@ -5110,6 +5110,7 @@ class _EditorScreenState extends State<EditorScreen>
         : null;
     return AppBar(
       key: const ValueKey('editor-app-bar'),
+      toolbarHeight: parts != null && !parts.compact ? 44 : null,
       leading: app.leading,
       leadingWidth: _appMenuLeadingWidth,
       centerTitle: false,
@@ -5489,7 +5490,7 @@ class _EditorScreenState extends State<EditorScreen>
               ? const SizedBox.shrink()
               : IconButton(
                   key: const ValueKey('selection-copy-action'),
-                  icon: const Icon(Icons.copy),
+                  icon: const PdfIcon(Icons.copy),
                   tooltip: appL10n(context).editorCopySelectedTextTooltip,
                   onPressed: () async {
                     await tab.viewer!.copySelection();
@@ -6040,7 +6041,7 @@ class _EditorScreenState extends State<EditorScreen>
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(
+              PdfIcon(
                 overStrip
                     ? (movingToAnotherWindow
                         ? Icons.move_to_inbox_outlined
@@ -6110,7 +6111,7 @@ class _OpenErrorDocument extends StatelessWidget {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(Icons.file_open_outlined, size: 48, color: scheme.error),
+              PdfIcon(Icons.file_open_outlined, size: 48, color: scheme.error),
               const SizedBox(height: 16),
               Text(
                 message,
@@ -6120,7 +6121,7 @@ class _OpenErrorDocument extends StatelessWidget {
               const SizedBox(height: 20),
               FilledButton.icon(
                 onPressed: onOpen,
-                icon: const Icon(Icons.folder_open),
+                icon: const PdfIcon(Icons.folder_open),
                 label: Text(appL10n(context).editorOpenPdfNewTab),
               ),
             ],
@@ -6444,7 +6445,8 @@ class _DesktopTabPreviewCard extends StatelessWidget {
                   Padding(
                     // Centre the dot on the first line of the title.
                     padding: const EdgeInsetsDirectional.only(end: 6, top: 6),
-                    child: Icon(Icons.circle, size: 8, color: scheme.primary),
+                    child:
+                        PdfIcon(Icons.circle, size: 8, color: scheme.primary),
                   ),
                 Expanded(
                   // The strip truncates names, so the card spells the whole
@@ -6521,7 +6523,7 @@ class _DropOverlay extends StatelessWidget {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(Icons.file_download_outlined,
+              PdfIcon(Icons.file_download_outlined,
                   size: 40, color: scheme.primary),
               const SizedBox(height: 8),
               Text(canInsert
@@ -6688,7 +6690,7 @@ class _TabPreview extends StatelessWidget {
                 child: CircularProgressIndicator(strokeWidth: 2.5),
               )
             else
-              Icon(icon, size: 36, color: scheme.onSurfaceVariant),
+              PdfIcon(icon, size: 36, color: scheme.onSurfaceVariant),
             const SizedBox(height: 8),
             Text(
               label,

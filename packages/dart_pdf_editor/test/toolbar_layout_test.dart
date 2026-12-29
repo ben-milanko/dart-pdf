@@ -423,6 +423,45 @@ void main() {
       expect(find.byKey(const ValueKey('pdf-undo')), findsOneWidget);
     });
 
+    testWidgets(
+        'paired ribbon adapts to space without changing the active tool',
+        (tester) async {
+      final prefs = await pumpEditor(tester, customizing: false);
+      Rect tool(String name) => rectOf(tester, ValueKey('pdf-tool-$name'));
+      final rectangle = find.byKey(const ValueKey('pdf-tool-rectangle'));
+      expect(tool('ellipse').center.dx, closeTo(tool('line').center.dx, .5));
+      expect(tool('ellipse').bottom, lessThanOrEqualTo(tool('line').top));
+      expect(tool('rectangle').width, greaterThan(tool('ellipse').width));
+      await tapMouse(tester, rectangle);
+      for (final width in [800.0, 1920.0, 1280.0]) {
+        tester.view.physicalSize = Size(width, 860);
+        await tester.pumpAndSettle();
+        expect(tester.widget<IconButton>(rectangle).isSelected, isTrue);
+        expect(tester.takeException(), isNull);
+      }
+      prefs.toolbarPackTightly = true;
+      await tester.pumpAndSettle();
+      expect(tool('ellipse').top, tool('line').top);
+      expect(tester.widget<IconButton>(rectangle).isSelected, isTrue);
+    });
+
+    testWidgets('inline group names count towards the single-row width',
+        (tester) async {
+      final prefs = await pumpEditor(tester, customizing: false);
+      Rect tool(String name) => rectOf(tester, ValueKey('pdf-tool-$name'));
+      tester.view.physicalSize = const Size(1920, 860);
+      await tester.pumpAndSettle();
+      expect(tool('ellipse').top, tool('line').top);
+      prefs.toolbarShowNames = true;
+      await tester.pumpAndSettle();
+      expect(tool('ellipse').bottom, lessThanOrEqualTo(tool('line').top));
+      expect(rectOf(tester, const ValueKey('pdf-tool-bar-edit')).top,
+          rectOf(tester, const ValueKey('pdf-tool-bar-markup')).top);
+      tester.view.physicalSize = const Size(2560, 860);
+      await tester.pumpAndSettle();
+      expect(tool('ellipse').top, tool('line').top);
+    });
+
     testWidgets('the stock bars are just their tools: no grips, no names',
         (tester) async {
       final prefs = await pumpEditor(tester, customizing: false);

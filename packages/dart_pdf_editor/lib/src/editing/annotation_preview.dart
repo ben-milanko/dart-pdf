@@ -5,6 +5,7 @@ import 'dart:ui' as ui;
 import 'package:material_ui/material_ui.dart';
 import 'package:pdf_document/pdf_document.dart';
 
+import '../design/pdf_icon.dart';
 import '../page_geometry.dart';
 import '../renderer.dart';
 
@@ -159,7 +160,7 @@ class _PdfAnnotationAppearancePreviewState
           : Center(
               // the card is white in every theme, so the icon is too dark
               // to read if it followed onSurface in a dark theme
-              child: Icon(widget.icon,
+              child: PdfIcon(widget.icon,
                   size: math.min(22, widget.height * 0.55),
                   color: const Color(0xFF5F6368)),
             ),

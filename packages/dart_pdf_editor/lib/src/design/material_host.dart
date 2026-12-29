@@ -24,6 +24,7 @@ import 'package:material_ui/material_ui.dart';
 import '../legacy/legacy_host_bridge.dart';
 import 'editor_presenter.dart';
 import 'editor_theme.dart';
+import 'pdf_icon.dart';
 
 /// Supplies what the editor's stock (material_ui) chrome needs when the host
 /// app does not: Material and Cupertino localizations, a [Theme], and a
@@ -516,7 +517,7 @@ class _PdfDropdownState<T> extends State<PdfDropdown<T>> {
           );
     final icon = IconTheme(
       data: IconThemeData(color: _iconColor(context), size: 24),
-      child: const Icon(Icons.arrow_drop_down),
+      child: const PdfIcon(Icons.arrow_drop_down),
     );
     final scale = MediaQuery.textScalerOf(context);
     final denseHeight = [

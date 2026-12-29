@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/scheduler.dart';
 
+import '../design/pdf_icon.dart';
 import '../dialog.dart';
 import '../l10n/pdf_l10n.dart';
 import 'editing_controller.dart';
@@ -518,7 +519,7 @@ class _ColorRow extends StatelessWidget {
               key: pickerKey,
               onPressed: enabled ? onTap : null,
               tooltip: pdfL10n(context).colorPickColor,
-              icon: const Icon(Icons.colorize),
+              icon: const PdfIcon(Icons.colorize),
             ),
           ],
         ),

@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:pdf_document/pdf_document.dart';
 
 import '../design/material_host.dart';
+import '../design/pdf_icon.dart';
 import '../dialog.dart';
 import '../l10n/pdf_l10n.dart';
 import 'annotation_presentation.dart';
@@ -153,7 +154,7 @@ class _PdfAnnotationLibraryPanelState extends State<PdfAnnotationLibraryPanel> {
               const _AnnotationGroupChoice.create(),
             ),
             child: Row(children: [
-              const Icon(Icons.create_new_folder_outlined),
+              const PdfIcon(Icons.create_new_folder_outlined),
               const SizedBox(width: 12),
               Text(pdfL10n(context).annotationLibraryNewGroup),
             ]),
@@ -216,8 +217,10 @@ class _PdfAnnotationLibraryPanelState extends State<PdfAnnotationLibraryPanel> {
     return Padding(
       padding: const EdgeInsetsDirectional.fromSTEB(16, 10, 4, 2),
       child: Row(children: [
-        Icon(group == null ? Icons.folder_off_outlined : Icons.folder_outlined,
-            size: 17, color: theme.colorScheme.primary),
+        PdfIcon(
+            group == null ? Icons.folder_off_outlined : Icons.folder_outlined,
+            size: 17,
+            color: theme.colorScheme.primary),
         const SizedBox(width: 8),
         Expanded(
           child: Text(
@@ -230,14 +233,14 @@ class _PdfAnnotationLibraryPanelState extends State<PdfAnnotationLibraryPanel> {
         if (group != null) ...[
           IconButton(
             key: ValueKey('pdf-annotation-library-group-rename-$group'),
-            icon: const Icon(Icons.edit_outlined, size: 17),
+            icon: const PdfIcon(Icons.edit_outlined, size: 17),
             tooltip: pdfL10n(context).rename,
             visualDensity: VisualDensity.compact,
             onPressed: () => _renameGroup(group),
           ),
           IconButton(
             key: ValueKey('pdf-annotation-library-group-delete-$group'),
-            icon: const Icon(Icons.folder_delete_outlined, size: 17),
+            icon: const PdfIcon(Icons.folder_delete_outlined, size: 17),
             tooltip: pdfL10n(context).annotationLibraryRemoveGroup,
             visualDensity: VisualDensity.compact,
             onPressed: () => _controller.removeSavedAnnotationGroup(group),
@@ -263,6 +266,7 @@ class _PdfAnnotationLibraryPanelState extends State<PdfAnnotationLibraryPanel> {
       ),
       onTap: () => _activate(annotation),
       trailing: PopupMenuButton<_LibraryItemAction>(
+        icon: const PdfIcon(Icons.more_vert),
         key: ValueKey('pdf-annotation-library-menu-${annotation.id}'),
         tooltip: pdfL10n(context).sidebarMore,
         onSelected: (action) => _itemAction(annotation, action),
@@ -271,7 +275,7 @@ class _PdfAnnotationLibraryPanelState extends State<PdfAnnotationLibraryPanel> {
             value: _LibraryItemAction.rename,
             child: ListTile(
               dense: true,
-              leading: const Icon(Icons.edit_outlined),
+              leading: const PdfIcon(Icons.edit_outlined),
               title: Text(pdfL10n(context).rename),
             ),
           ),
@@ -279,7 +283,7 @@ class _PdfAnnotationLibraryPanelState extends State<PdfAnnotationLibraryPanel> {
             value: _LibraryItemAction.group,
             child: ListTile(
               dense: true,
-              leading: const Icon(Icons.drive_file_move_outline),
+              leading: const PdfIcon(Icons.drive_file_move_outline),
               title: Text(pdfL10n(context).annotationLibraryChooseGroup),
             ),
           ),
@@ -287,7 +291,7 @@ class _PdfAnnotationLibraryPanelState extends State<PdfAnnotationLibraryPanel> {
             value: _LibraryItemAction.delete,
             child: ListTile(
               dense: true,
-              leading: const Icon(Icons.delete_outline),
+              leading: const PdfIcon(Icons.delete_outline),
               title: Text(pdfL10n(context).delete),
             ),
           ),
@@ -366,7 +370,8 @@ class _PdfAnnotationLibraryPanelState extends State<PdfAnnotationLibraryPanel> {
                         IconButton(
                           key: const ValueKey('pdf-annotation-library-stamps'),
                           onPressed: _stamps,
-                          icon: const Icon(Icons.approval_outlined, size: 19),
+                          icon:
+                              const PdfIcon(Icons.approval_outlined, size: 19),
                           tooltip:
                               pdfL10n(context).annotationLibraryCustomStamps,
                           visualDensity: VisualDensity.compact,
@@ -388,7 +393,7 @@ class _PdfAnnotationLibraryPanelState extends State<PdfAnnotationLibraryPanel> {
                         decoration: InputDecoration(
                           hintText:
                               pdfL10n(context).annotationLibrarySearchHint,
-                          prefixIcon: const Icon(Icons.search, size: 18),
+                          prefixIcon: const PdfIcon(Icons.search, size: 18),
                           isDense: true,
                           suffixIcon: query.isEmpty
                               ? null
@@ -396,7 +401,7 @@ class _PdfAnnotationLibraryPanelState extends State<PdfAnnotationLibraryPanel> {
                                   key: const ValueKey(
                                       'pdf-annotation-library-search-clear'),
                                   onPressed: () => setState(_search.clear),
-                                  icon: const Icon(Icons.close, size: 17),
+                                  icon: const PdfIcon(Icons.close, size: 17),
                                   tooltip: pdfL10n(context).searchClearSearch,
                                 ),
                           border: const OutlineInputBorder(),
@@ -416,7 +421,7 @@ class _PdfAnnotationLibraryPanelState extends State<PdfAnnotationLibraryPanel> {
                             6,
                           ),
                           child: Row(children: [
-                            const Icon(Icons.ads_click, size: 18),
+                            const PdfIcon(Icons.ads_click, size: 18),
                             const SizedBox(width: 8),
                             Expanded(
                               child: Text(
@@ -429,7 +434,7 @@ class _PdfAnnotationLibraryPanelState extends State<PdfAnnotationLibraryPanel> {
                                   'pdf-annotation-library-placement-cancel'),
                               onPressed:
                                   _controller.cancelSavedAnnotationPlacement,
-                              icon: const Icon(Icons.close, size: 18),
+                              icon: const PdfIcon(Icons.close, size: 18),
                               tooltip: pdfL10n(context).cancel,
                               visualDensity: VisualDensity.compact,
                             ),
@@ -575,7 +580,7 @@ class PdfAnnotationLibraryDialog extends StatelessWidget {
                                     IconButton(
                                       key: ValueKey(
                                           'pdf-annotation-library-rename-$index'),
-                                      icon: const Icon(Icons.edit_outlined),
+                                      icon: const PdfIcon(Icons.edit_outlined),
                                       tooltip: pdfL10n(context).rename,
                                       onPressed: () =>
                                           _rename(context, annotation),
@@ -583,7 +588,7 @@ class PdfAnnotationLibraryDialog extends StatelessWidget {
                                     IconButton(
                                       key: ValueKey(
                                           'pdf-annotation-library-delete-$index'),
-                                      icon: const Icon(Icons.delete_outline),
+                                      icon: const PdfIcon(Icons.delete_outline),
                                       tooltip: pdfL10n(context).delete,
                                       onPressed: () => controller
                                           .removeSavedAnnotation(annotation),
@@ -609,7 +614,7 @@ class PdfAnnotationLibraryDialog extends StatelessWidget {
         TextButton.icon(
           key: const ValueKey('pdf-annotation-library-stamps'),
           onPressed: () => _stamps(context),
-          icon: const Icon(Icons.approval_outlined),
+          icon: const PdfIcon(Icons.approval_outlined),
           label: Text(pdfL10n(context).annotationLibraryCustomStamps),
         ),
         PdfDialogSubmit.action(
@@ -693,7 +698,7 @@ class _PdfSavedAnnotationPreviewState extends State<PdfSavedAnnotationPreview> {
                 color: Theme.of(context).colorScheme.secondaryContainer,
                 borderRadius: BorderRadius.circular(7),
               ),
-              child: Icon(icon,
+              child: PdfIcon(icon,
                   size: 23,
                   color: Theme.of(context).colorScheme.onSecondaryContainer),
             )

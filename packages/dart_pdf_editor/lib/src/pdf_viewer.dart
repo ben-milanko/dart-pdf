@@ -5,6 +5,7 @@ import 'dart:ui' as ui;
 
 import 'design/auto_hide_chrome.dart'
     show PdfHeaderShiftBackend, PdfTopPullNotification, pdfScrollThroughHeader;
+import 'design/pdf_icon.dart';
 import 'design/viewer_tokens.dart';
 
 import 'package:flutter/foundation.dart'
@@ -6709,7 +6710,7 @@ class _PdfViewerState extends State<PdfViewer>
       child: Row(children: [
         Expanded(child: row.child!),
         const SizedBox(width: 10),
-        const Icon(Icons.chevron_right, size: 18),
+        const PdfIcon(Icons.chevron_right, size: 18),
       ]),
     );
   }
@@ -11997,7 +11998,7 @@ class _TextSelectionChrome extends StatelessWidget {
                   IconButton(
                     key: const ValueKey('pdf-text-selection-chip-edit'),
                     tooltip: pdfL10n(context).viewerEditTextStyle,
-                    icon: const Icon(Icons.edit, size: 20),
+                    icon: const PdfIcon(Icons.edit, size: 20),
                     onPressed: selection.onEdit,
                   ),
                   const SizedBox(height: 24, child: VerticalDivider(width: 1)),
@@ -12012,7 +12013,7 @@ class _TextSelectionChrome extends StatelessWidget {
                   PopupMenuButton<PdfMarkupKind>(
                     key: const ValueKey('pdf-text-selection-chip-markup'),
                     tooltip: pdfL10n(context).viewerMarkup,
-                    icon: const Icon(Icons.edit_note, size: 20),
+                    icon: const PdfIcon(Icons.edit_note, size: 20),
                     onSelected: selection.onMarkup,
                     itemBuilder: (context) => [
                       PopupMenuItem(
@@ -12020,7 +12021,7 @@ class _TextSelectionChrome extends StatelessWidget {
                         value: PdfMarkupKind.highlight,
                         child: ListTile(
                           dense: true,
-                          leading: const Icon(Icons.border_color),
+                          leading: const PdfIcon(Icons.border_color),
                           title: Text(pdfL10n(context).viewerMarkupHighlight),
                         ),
                       ),
@@ -12029,7 +12030,7 @@ class _TextSelectionChrome extends StatelessWidget {
                         value: PdfMarkupKind.underline,
                         child: ListTile(
                           dense: true,
-                          leading: const Icon(Icons.format_underlined),
+                          leading: const PdfIcon(Icons.format_underlined),
                           title: Text(pdfL10n(context).viewerMarkupUnderline),
                         ),
                       ),
@@ -12038,7 +12039,7 @@ class _TextSelectionChrome extends StatelessWidget {
                         value: PdfMarkupKind.strikeOut,
                         child: ListTile(
                           dense: true,
-                          leading: const Icon(Icons.format_strikethrough),
+                          leading: const PdfIcon(Icons.format_strikethrough),
                           title: Text(pdfL10n(context).viewerMarkupStrikeOut),
                         ),
                       ),
@@ -12047,7 +12048,7 @@ class _TextSelectionChrome extends StatelessWidget {
                         value: PdfMarkupKind.squiggly,
                         child: ListTile(
                           dense: true,
-                          leading: const Icon(Icons.gesture),
+                          leading: const PdfIcon(Icons.gesture),
                           title: Text(pdfL10n(context).viewerMarkupSquiggly),
                         ),
                       ),
@@ -12059,7 +12060,7 @@ class _TextSelectionChrome extends StatelessWidget {
                   IconButton(
                     key: const ValueKey('pdf-text-selection-chip-link'),
                     tooltip: pdfL10n(context).linkDialogTitle,
-                    icon: const Icon(Icons.link, size: 20),
+                    icon: const PdfIcon(Icons.link, size: 20),
                     onPressed: selection.onAddLink,
                   ),
                 ],
@@ -12068,7 +12069,7 @@ class _TextSelectionChrome extends StatelessWidget {
                   IconButton(
                     key: const ValueKey('pdf-text-selection-chip-redact'),
                     tooltip: pdfL10n(context).tbToolRedact,
-                    icon: const Icon(Icons.gradient, size: 20),
+                    icon: const PdfIcon(Icons.gradient, size: 20),
                     onPressed: selection.onRedact,
                   ),
                 ],
@@ -12410,7 +12411,7 @@ class _NoteCardButton extends StatelessWidget {
       key: ValueKey(open ? 'pdf-note-popup-close' : 'pdf-note-popup-pin'),
       tooltip: open ? l10n.close : l10n.notePopupKeepOpen,
       onPressed: onPressed,
-      icon: Icon(open ? Icons.close : Icons.push_pin_outlined),
+      icon: PdfIcon(open ? Icons.close : Icons.push_pin_outlined),
       iconSize: 16,
       color: PdfViewerTheme.of(context).chipForeground,
       padding: EdgeInsets.zero,

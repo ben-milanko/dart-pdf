@@ -339,8 +339,13 @@ editor from scratch. None of them needs a `MaterialApp`.
 
 ### Setup
 
-The stock chrome draws Material Icons, so the host app's `pubspec.yaml` must
-bundle that font:
+The editor draws its own vector icons in light and dark themes. The tool
+and command APIs still use `IconData`, so a custom button can use
+`PdfIcon(command.icon, size: 20)` for the same artwork. An identifier
+outside the editor's set uses its original icon font.
+
+Keep the Material Icons font enabled in the host's `pubspec.yaml` for
+framework controls and any Material icons supplied by the host.
 
 ```yaml
 flutter:
@@ -602,7 +607,15 @@ Actions(
 )
 ```
 
-`toolGroups` orders the dock and takes groups of your own; an entry can be a
+**Toolbars.** On desktop the default toolbar docks at the top. A wide
+window shows tools in one row. At intermediate widths the editor pairs
+tools within each group, and at narrower widths it wraps the groups.
+Phones use a compact tool sheet. In **View**, users can move groups to
+other edges, reorder them, show group names or switch to floating palettes.
+`PdfEditingPreferences` saves the docked and floating arrangements
+separately.
+
+`toolGroups` orders the dock and takes groups of your own. An entry can be a
 stock tool, a markup kind or a `PdfCommand`:
 
 ```dart
@@ -660,8 +673,7 @@ notices appear as a toast in the root overlay. Wrap any stock widget you
 mount on its own (a `PdfEditingToolbar` next to your own viewer) in
 `PdfMaterialHost`, give text fields in your own dialogs
 `contextMenuBuilder: pdfTextContextMenu`, and use `PdfDropdown` rather than
-`DropdownButton`. The chrome still draws Material Icons, so
-`uses-material-design: true` is still needed.
+`DropdownButton`.
 
 [`example/lib/cupertino_host.dart`](example/lib/cupertino_host.dart) puts the
 layers together: a `CupertinoApp` whose nav bar is built from the header

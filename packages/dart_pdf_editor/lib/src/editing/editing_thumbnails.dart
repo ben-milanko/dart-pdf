@@ -12,6 +12,7 @@ import 'package:pdf_document/pdf_document.dart';
 
 import '../annotation_display_filter.dart';
 import '../debug_overlays.dart';
+import '../design/pdf_icon.dart';
 import '../l10n/pdf_l10n.dart';
 import '../pdf_page_view.dart';
 import '../pdf_viewer.dart';
@@ -1340,7 +1341,7 @@ class _PdfThumbnailSidebarState extends State<PdfThumbnailSidebar> {
 
                     final addPage = TextButton.icon(
                       key: const ValueKey('pdf-thumbnail-add-page'),
-                      icon: const Icon(Icons.add, size: 16),
+                      icon: const PdfIcon(Icons.add, size: 16),
                       label: Text(pdfL10n(context).thumbAddPage),
                       style: TextButton.styleFrom(
                         visualDensity: VisualDensity.compact,
@@ -1577,7 +1578,7 @@ class _PageSelectionBar extends StatelessWidget {
   }) =>
       IconButton(
         key: ValueKey(key),
-        icon: Icon(icon, size: 18),
+        icon: PdfIcon(icon, size: 18),
         tooltip: tooltip,
         style: IconButton.styleFrom(
           padding: EdgeInsets.zero,
@@ -1895,7 +1896,7 @@ class _PageActionsButton extends StatelessWidget {
     return PopupMenuButton<_PageAction>(
       key: const ValueKey('pdf-thumbnail-page-actions'),
       tooltip: pdfL10n(context).thumbPageActions,
-      icon: const Icon(Icons.file_copy_outlined, size: 18),
+      icon: const PdfIcon(Icons.file_copy_outlined, size: 18),
       style: const ButtonStyle(visualDensity: VisualDensity.compact),
       onSelected: (action) {
         switch (action) {
@@ -2937,7 +2938,7 @@ class _PdfThumbnailViewState extends State<PdfThumbnailView>
                           padding: const EdgeInsets.all(4),
                           child: TextButton.icon(
                             key: const ValueKey('pdf-thumbnail-view-add-page'),
-                            icon: const Icon(Icons.add, size: 18),
+                            icon: const PdfIcon(Icons.add, size: 18),
                             label: Text(pdfL10n(context).thumbAddPage),
                             onPressed: () => controller.addBlankPage(),
                           ),
@@ -2975,7 +2976,7 @@ class _ThumbnailSizeControl extends StatelessWidget {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Icon(Icons.photo_size_select_small, size: 18, color: color),
+        PdfIcon(Icons.photo_size_select_small, size: 18, color: color),
         SizedBox(
           width: 120,
           child: Slider(
@@ -2986,7 +2987,7 @@ class _ThumbnailSizeControl extends StatelessWidget {
             onChanged: onChanged,
           ),
         ),
-        Icon(Icons.photo_size_select_large, size: 22, color: color),
+        PdfIcon(Icons.photo_size_select_large, size: 22, color: color),
       ],
     );
   }
@@ -3246,7 +3247,7 @@ class _DragFeedback extends StatelessWidget {
           ],
         ),
         child: Row(mainAxisSize: MainAxisSize.min, children: [
-          Icon(Icons.description_outlined, size: 18, color: scheme.primary),
+          PdfIcon(Icons.description_outlined, size: 18, color: scheme.primary),
           const SizedBox(width: 8),
           Flexible(
             child: Text(label,
@@ -3681,7 +3682,7 @@ class _PageTileState extends State<_PageTile> {
                         button: true,
                         child: IconButton(
                           key: ValueKey('pdf-thumbnail-rotate-$pageIndex'),
-                          icon: const Icon(Icons.rotate_right, size: 16),
+                          icon: const PdfIcon(Icons.rotate_right, size: 16),
                           style: IconButton.styleFrom(
                             padding: EdgeInsets.zero,
                             minimumSize: const Size(28, 28),
@@ -3700,7 +3701,7 @@ class _PageTileState extends State<_PageTile> {
                         button: true,
                         child: IconButton(
                           key: ValueKey('pdf-thumbnail-delete-$pageIndex'),
-                          icon: const Icon(Icons.delete_outline, size: 16),
+                          icon: const PdfIcon(Icons.delete_outline, size: 16),
                           style: IconButton.styleFrom(
                             padding: EdgeInsets.zero,
                             minimumSize: const Size(28, 28),

@@ -7,6 +7,7 @@ import 'package:pdf_cos/pdf_cos.dart' show CosInteger, CosReal;
 import 'package:pdf_document/pdf_document.dart';
 
 import '../design/editor_presenter.dart';
+import '../design/pdf_icon.dart';
 import '../l10n/pdf_l10n.dart';
 import '../page_arrange_dialog.dart';
 import '../page_crop_content_dialog.dart';
@@ -350,7 +351,7 @@ PdfMenuItem<Object> _hostPageMenuRow(
     height: densePopupMenuHeight,
     child: Row(children: [
       if (icon != null)
-        Icon(icon, size: 16, color: enabled ? null : disabledColor)
+        PdfIcon(icon, size: 16, color: enabled ? null : disabledColor)
       else
         const SizedBox(width: 16),
       const SizedBox(width: 8),
@@ -383,7 +384,7 @@ PdfMenuItem<_PageTileAction> _pageMenuRow(
       height: densePopupMenuHeight,
       child: Row(children: [
         // PopupMenuItem dims only its text when disabled; match it on the icon
-        Icon(icon,
+        PdfIcon(icon,
             size: 16, color: enabled ? null : Theme.of(context).disabledColor),
         const SizedBox(width: 8),
         Flexible(

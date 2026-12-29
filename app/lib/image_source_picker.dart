@@ -1,3 +1,4 @@
+import 'package:dart_pdf_editor/dart_pdf_editor.dart' show PdfIcon;
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -61,12 +62,12 @@ Future<ImagePickSource?> _showImageSourceSheet(BuildContext context) {
         mainAxisSize: MainAxisSize.min,
         children: [
           ListTile(
-            leading: const Icon(Icons.photo_camera_outlined),
+            leading: const PdfIcon(Icons.photo_camera_outlined),
             title: Text(l10n.imageSourceTakePhoto),
             onTap: () => Navigator.pop(context, ImagePickSource.camera),
           ),
           ListTile(
-            leading: const Icon(Icons.image_outlined),
+            leading: const PdfIcon(Icons.image_outlined),
             title: Text(l10n.imageSourceChooseFile),
             onTap: () => Navigator.pop(context, ImagePickSource.file),
           ),

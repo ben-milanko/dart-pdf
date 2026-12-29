@@ -6,6 +6,7 @@ import 'package:pdf_document/pdf_document.dart';
 
 import 'design/editor_presenter.dart';
 import 'design/material_host.dart';
+import 'design/pdf_icon.dart';
 import 'dialog.dart';
 import 'editing/editing_controller.dart';
 import 'l10n/pdf_l10n.dart';
@@ -335,13 +336,13 @@ class _InsertPagesDialogState extends State<_InsertPagesDialog> {
                       key: const ValueKey('pdf-insert-pages-sort'),
                       tooltip: l10n.insertPagesSortByName,
                       onPressed: canSort ? _sortByName : null,
-                      icon: const Icon(Icons.sort_by_alpha, size: 20),
+                      icon: const PdfIcon(Icons.sort_by_alpha, size: 20),
                     )
                   else
                     TextButton.icon(
                       key: const ValueKey('pdf-insert-pages-sort'),
                       onPressed: canSort ? _sortByName : null,
-                      icon: const Icon(Icons.sort_by_alpha, size: 18),
+                      icon: const PdfIcon(Icons.sort_by_alpha, size: 18),
                       label: Text(l10n.insertPagesSortByName),
                     ),
                   const SizedBox(width: 4),
@@ -351,7 +352,7 @@ class _InsertPagesDialogState extends State<_InsertPagesDialog> {
                     child: FilledButton.tonalIcon(
                       key: const ValueKey('pdf-insert-pages-add'),
                       onPressed: _picking ? null : () => unawaited(_pickMore()),
-                      icon: const Icon(Icons.add, size: 18),
+                      icon: const PdfIcon(Icons.add, size: 18),
                       label: Text(l10n.insertPagesAddFiles,
                           maxLines: 1, overflow: TextOverflow.ellipsis),
                     ),
@@ -378,7 +379,7 @@ class _InsertPagesDialogState extends State<_InsertPagesDialog> {
                   child: Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Icon(Icons.error_outline,
+                      PdfIcon(Icons.error_outline,
                           size: 18, color: theme.colorScheme.error),
                       const SizedBox(width: 8),
                       Expanded(
@@ -541,7 +542,7 @@ class _InsertPagesDialogState extends State<_InsertPagesDialog> {
                     padding: const EdgeInsets.symmetric(
                         horizontal: 12, vertical: 10),
                     child: Row(children: [
-                      Icon(Icons.info_outline,
+                      PdfIcon(Icons.info_outline,
                           size: 18,
                           color: theme.colorScheme.onSecondaryContainer),
                       const SizedBox(width: 10),
@@ -620,7 +621,7 @@ class _EmptyFiles extends StatelessWidget {
       child: Padding(
         padding: const EdgeInsets.symmetric(vertical: 24, horizontal: 16),
         child: Column(children: [
-          Icon(Icons.picture_as_pdf_outlined,
+          PdfIcon(Icons.picture_as_pdf_outlined,
               size: 28, color: theme.colorScheme.onSurfaceVariant),
           const SizedBox(height: 8),
           Text(message,
@@ -735,7 +736,7 @@ class _EntryTile extends StatelessWidget {
                 color: scheme.primaryContainer,
                 borderRadius: BorderRadius.circular(8),
               ),
-              child: Icon(Icons.picture_as_pdf_outlined,
+              child: PdfIcon(Icons.picture_as_pdf_outlined,
                   size: 20, color: scheme.onPrimaryContainer),
             ),
             const SizedBox(width: 12),
@@ -757,21 +758,21 @@ class _EntryTile extends StatelessWidget {
               key: ValueKey('pdf-insert-pages-up-$index'),
               tooltip: l10n.insertPagesMoveUp,
               visualDensity: VisualDensity.compact,
-              icon: const Icon(Icons.arrow_upward, size: 18),
+              icon: const PdfIcon(Icons.arrow_upward, size: 18),
               onPressed: canMoveUp ? () => onMove(-1) : null,
             ),
             IconButton(
               key: ValueKey('pdf-insert-pages-down-$index'),
               tooltip: l10n.insertPagesMoveDown,
               visualDensity: VisualDensity.compact,
-              icon: const Icon(Icons.arrow_downward, size: 18),
+              icon: const PdfIcon(Icons.arrow_downward, size: 18),
               onPressed: canMoveDown ? () => onMove(1) : null,
             ),
             IconButton(
               key: ValueKey('pdf-insert-pages-remove-$index'),
               tooltip: l10n.insertPagesRemoveFile,
               visualDensity: VisualDensity.compact,
-              icon: const Icon(Icons.close, size: 18),
+              icon: const PdfIcon(Icons.close, size: 18),
               onPressed: onRemove,
             ),
           ]),
@@ -915,7 +916,7 @@ class _ToggleField extends StatelessWidget {
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 12),
               child: Row(mainAxisSize: MainAxisSize.min, children: [
-                Icon(selected ? Icons.check : icon,
+                PdfIcon(selected ? Icons.check : icon,
                     size: 18, color: foreground),
                 const SizedBox(width: 8),
                 Flexible(
