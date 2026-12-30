@@ -14,7 +14,11 @@ void main() {
   final swatch = find.byKey(const ValueKey('pdf-mobile-swatch-0'));
 
   Future<PdfEditingController> pumpToolbar(WidgetTester tester,
-      {Uint8List? bytes, double width = 380}) async {
+      {Uint8List? bytes,
+      double width = 380,
+      double textScale = 1,
+      Set<PdfEditToolGroup>? groups,
+      List<PdfToolGroup> toolGroups = pdfToolGroups}) async {
     SharedPreferences.setMockInitialValues({});
     final editing =
         PdfEditingController(bytes ?? buildAppearanceAnnotationsPdf());
@@ -22,6 +26,11 @@ void main() {
     addTearDown(editing.dispose);
     addTearDown(viewer.dispose);
     await tester.pumpWidget(MaterialApp(
+      builder: (context, child) => MediaQuery(
+        data: MediaQuery.of(context)
+            .copyWith(textScaler: TextScaler.linear(textScale)),
+        child: child!,
+      ),
       home: Scaffold(
         // a width under the 600px mobile breakpoint forces the dock layout
         body: Align(
@@ -29,7 +38,10 @@ void main() {
           child: SizedBox(
             width: width,
             child: PdfEditingToolbar(
-                controller: editing, viewerController: viewer),
+                controller: editing,
+                viewerController: viewer,
+                groups: groups,
+                toolGroups: toolGroups),
           ),
         ),
       ),
@@ -118,6 +130,112 @@ void main() {
     expect(close, findsNothing);
     expect(editing.tool, PdfEditTool.rectangle);
     expect(find.byKey(const ValueKey('pdf-undo')), findsOneWidget);
+  });
+
+  for (final width in [320.0, 390.0]) {
+    testWidgets('all tool groups are reachable in a ${width.toInt()}px grid',
+        (tester) async {
+      tester.view.physicalSize = Size(width, 760);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+
+      final editing = await pumpToolbar(tester, width: width);
+      await tester.tap(find.byKey(const ValueKey('pdf-tools-handle')));
+      await tester.pumpAndSettle();
+
+      final grid = find.byKey(const ValueKey('pdf-tools-group-grid'));
+      expect(grid, findsOneWidget);
+      expect(find.descendant(of: grid, matching: find.byType(Scrollable)),
+          findsNothing);
+      final gridRect = tester.getRect(grid);
+      for (final group in pdfToolGroups) {
+        final tab = find.byKey(ValueKey('pdf-group-tab-${group.id}'));
+        expect(tab.hitTestable(), findsOneWidget,
+            reason: '${group.id} must be reachable without scrolling');
+        final rect = tester.getRect(tab);
+        expect(rect.left, greaterThanOrEqualTo(gridRect.left));
+        expect(rect.right, lessThanOrEqualTo(gridRect.right + 0.01));
+        expect(rect.width, greaterThanOrEqualTo(48));
+        expect(rect.height, greaterThanOrEqualTo(48));
+        expect(tester.getSemantics(tab).label, isNotEmpty);
+      }
+      final select = find.byKey(const ValueKey('pdf-group-tab-select'));
+      final edit = find.byKey(const ValueKey('pdf-group-tab-edit'));
+      expect(tester.getRect(edit).top, greaterThan(tester.getRect(select).top),
+          reason: 'the later groups wrap into the next row');
+      expect(tester.getSemantics(select), isSemantics(isSelected: true));
+
+      await tester.tap(edit.hitTestable());
+      await tester.pumpAndSettle();
+      expect(editing.tool, PdfEditTool.content);
+      expect(tester.getSemantics(edit), isSemantics(isSelected: true));
+      expect(tester.getSemantics(select), isSemantics(isSelected: false));
+      expect(tester.takeException(), isNull);
+    });
+  }
+
+  testWidgets('large text wraps group labels and keeps the close button pinned',
+      (tester) async {
+    tester.view.physicalSize = const Size(320, 380);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final longLabel = 'Detailed drawing and annotation tools';
+    final editing =
+        await pumpToolbar(tester, width: 320, textScale: 1.6, toolGroups: [
+      ...pdfToolGroups,
+      PdfToolGroup(
+        'custom',
+        Icons.edit_note,
+        const [PdfToolEntry.tool(PdfEditTool.ink, Icons.draw)],
+        labelBuilder: (_) => longLabel,
+      ),
+    ]);
+    await tester.tap(find.byKey(const ValueKey('pdf-tools-handle')));
+    await tester.pumpAndSettle();
+    final close = find.byKey(const ValueKey('pdf-tools-close'));
+    expect(close.hitTestable(), findsOneWidget);
+    final closeRect = tester.getRect(close);
+    expect(closeRect.height, greaterThanOrEqualTo(48));
+    final custom = find.byKey(const ValueKey('pdf-group-tab-custom'));
+    final scroll = find.byKey(const ValueKey('pdf-tools-sheet-scroll'));
+    expect(find.descendant(of: scroll, matching: close), findsNothing,
+        reason: 'closing the sheet must not depend on its scroll position');
+    await tester.ensureVisible(custom);
+    await tester.pumpAndSettle();
+    expect(custom.hitTestable(), findsOneWidget);
+    expect(tester.getSemantics(custom).label, longLabel);
+    final scrollable =
+        find.descendant(of: scroll, matching: find.byType(Scrollable)).first;
+    expect(tester.state<ScrollableState>(scrollable).position.pixels,
+        greaterThan(0),
+        reason: 'short sheet actually scrolled vertically');
+    expect(tester.getRect(close), closeRect);
+    expect(close.hitTestable(), findsOneWidget);
+    await tester.tap(custom);
+    await tester.pumpAndSettle();
+    expect(editing.tool, PdfEditTool.ink);
+    await tester.tap(close);
+    await tester.pumpAndSettle();
+    expect(close, findsNothing);
+    expect(editing.tool, PdfEditTool.ink);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets("the group grid still respects the host's group filter",
+      (tester) async {
+    await pumpToolbar(tester,
+        groups: const {PdfEditToolGroup.select, PdfEditToolGroup.shapes});
+    await tester.tap(find.byKey(const ValueKey('pdf-tools-handle')));
+    await tester.pumpAndSettle();
+    final grid = find.byKey(const ValueKey('pdf-tools-group-grid'));
+    final children = tester.widget<Wrap>(grid).children;
+    expect(children, hasLength(2));
+    expect(find.byKey(const ValueKey('pdf-group-tab-select')).hitTestable(),
+        findsOneWidget);
+    expect(find.byKey(const ValueKey('pdf-group-tab-shapes')).hitTestable(),
+        findsOneWidget);
+    expect(find.byKey(const ValueKey('pdf-group-tab-measure')), findsNothing);
+    expect(find.byKey(const ValueKey('pdf-group-tab-draw')), findsNothing);
   });
 
   testWidgets('current tool popup recalls previous tools in MRU order',
