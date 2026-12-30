@@ -48,6 +48,82 @@ void main() {
         findsNothing);
   });
 
+  testWidgets('vector ink follows the live theme and keeps semantic accents',
+      (tester) async {
+    final key = GlobalKey();
+    Future<Set<int>> paintColors(ColorScheme scheme,
+        {IconData icon = Icons.rectangle_outlined,
+        Color? color,
+        double opacity = 1}) async {
+      await tester.pumpWidget(MaterialApp(
+        theme: ThemeData(colorScheme: scheme),
+        home: Center(
+          child: RepaintBoundary(
+            key: key,
+            child: IconTheme(
+              data: IconThemeData(
+                  color: const Color(0xFF222222), opacity: opacity),
+              child: PdfIcon(icon, size: 64, color: color),
+            ),
+          ),
+        ),
+      ));
+      await tester.pumpAndSettle();
+      final boundary =
+          key.currentContext!.findRenderObject() as RenderRepaintBoundary;
+      return (await tester.runAsync(() async {
+        final image = await boundary.toImage();
+        try {
+          final data = (await image.toByteData())!;
+          return {
+            for (var i = 0; i < data.lengthInBytes; i += 4)
+              if (data.getUint8(i + 3) == 255)
+                0xFF000000 |
+                    (data.getUint8(i) << 16) |
+                    (data.getUint8(i + 1) << 8) |
+                    data.getUint8(i + 2),
+          };
+        } finally {
+          image.dispose();
+        }
+      }))!;
+    }
+
+    final base = ColorScheme.fromSeed(seedColor: Colors.blue);
+    final scheme = base.copyWith(
+      primary: const Color(0xFF14672D),
+      tertiary: const Color(0xFF834716),
+      error: const Color(0xFFA50020),
+    );
+    final first = await paintColors(scheme);
+    expect(first, contains(scheme.primary.toARGB32()));
+    expect(first, contains(scheme.tertiary.toARGB32()));
+
+    final next = scheme.copyWith(
+      primary: const Color(0xFF58249B),
+      tertiary: const Color(0xFF875300),
+    );
+    final second = await paintColors(next);
+    expect(second, contains(next.primary.toARGB32()));
+    expect(second, contains(next.tertiary.toARGB32()));
+    expect(second, isNot(contains(scheme.primary.toARGB32())));
+    final destructive = await paintColors(next, icon: Icons.cloud_outlined);
+    expect(destructive, contains(next.error.toARGB32()));
+
+    final solid = await paintColors(next, color: next.onPrimary);
+    expect(solid, {next.onPrimary.toARGB32()});
+    const swatch = Color(0xFF18B365);
+    final swatchColors =
+        await paintColors(next, icon: Icons.palette_outlined, color: swatch);
+    expect(swatchColors, {swatch.toARGB32()});
+    final textColors =
+        await paintColors(next, icon: Icons.format_color_text, color: swatch);
+    expect(textColors, {swatch.toARGB32()});
+    final disabled =
+        await paintColors(next, icon: Icons.horizontal_rule, opacity: 0.2);
+    expect(disabled, isEmpty, reason: 'no disabled stroke is fully opaque');
+  });
+
   // Set PDF_ICON_SHEETS to an output directory for a visual review.
   for (final brightness in Brightness.values) {
     for (final size in [16, 32]) {

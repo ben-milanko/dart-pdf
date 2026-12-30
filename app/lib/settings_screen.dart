@@ -250,6 +250,40 @@ class _SettingsDialogState extends State<_SettingsDialog> {
                   onSelectionChanged: (s) =>
                       widget.prefs.themePreference = s.first,
                 ),
+                ListTile(
+                  key: const ValueKey('settings-theme-accent'),
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(pdfL10n(context).propColor),
+                  leading: Container(
+                    width: 24,
+                    height: 24,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: widget.prefs.themeAccent ??
+                          Theme.of(context).colorScheme.primary,
+                      border: Border.all(
+                        color: Theme.of(context).colorScheme.outline,
+                      ),
+                    ),
+                  ),
+                  trailing: IconButton(
+                    key: const ValueKey('settings-theme-accent-reset'),
+                    tooltip: pdfL10n(context).reset,
+                    icon: const PdfIcon(Icons.restart_alt),
+                    onPressed: widget.prefs.themeAccent == null
+                        ? null
+                        : () => widget.prefs.themeAccent = null,
+                  ),
+                  onTap: () async {
+                    final picked = await showPdfColorPicker(
+                      context,
+                      initial: widget.prefs.themeAccent ??
+                          Theme.of(context).colorScheme.primary,
+                    );
+                    if (!mounted || picked == null) return;
+                    widget.prefs.themeAccent = picked;
+                  },
+                ),
                 SwitchListTile(
                   key: const ValueKey('settings-floating-toolbars'),
                   contentPadding: EdgeInsets.zero,

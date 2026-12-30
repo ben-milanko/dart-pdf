@@ -214,6 +214,7 @@ class PdfEditingPreferences extends ChangeNotifier
   PdfStampDateFormat _stampDateFormat = PdfStampDateFormat.iso;
   PdfStampTimeFormat _stampTimeFormat = PdfStampTimeFormat.twentyFourHour;
   PdfThemePreference _themePreference = PdfThemePreference.system;
+  Color? _themeAccent;
   Locale? _locale;
   PdfColorFormat _colorPickerFormat = PdfColorFormat.hex;
   List<Color> _recentColors = const [];
@@ -463,6 +464,10 @@ class PdfEditingPreferences extends ChangeNotifier
       if (theme != null) {
         _themePreference =
             PdfThemePreference.values.asNameMap()[theme] ?? _themePreference;
+      }
+      final accent = store.getInt('${_prefix}themeAccent');
+      if (accent != null) {
+        _themeAccent = Color(0xFF000000 | (accent & 0xFFFFFF));
       }
       final locale = store.getString('${_prefix}locale');
       if (locale != null && locale.isNotEmpty) {
@@ -1449,6 +1454,22 @@ class PdfEditingPreferences extends ChangeNotifier
     if (value == _themePreference) return;
     _themePreference = value;
     _write((s) => s.setString('${_prefix}themeMode', value.name));
+    notifyListeners();
+  }
+
+  /// The user's custom app accent, or null for the host's default. This is
+  /// a UI preference only and never changes annotation or document colours.
+  Color? get themeAccent => _themeAccent;
+
+  set themeAccent(Color? value) {
+    final opaque = value == null
+        ? null
+        : Color(0xFF000000 | (value.toARGB32() & 0xFFFFFF));
+    if (opaque == _themeAccent) return;
+    _themeAccent = opaque;
+    _write((s) => opaque == null
+        ? s.remove('${_prefix}themeAccent')
+        : s.setInt('${_prefix}themeAccent', opaque.toARGB32() & 0xFFFFFF));
     notifyListeners();
   }
 

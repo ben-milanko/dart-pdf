@@ -54,7 +54,7 @@ class PdfIcon extends Icon {
           heightFactor: 1,
           child: CustomPaint(
             size: Size.square(scaled),
-            painter: _IconPainter(draw, scheme.brightness, foreground,
+            painter: _IconPainter(draw, scheme, foreground,
                 foreground.a * (theme.opacity ?? 1), mono, flip),
           )),
     );
@@ -64,10 +64,10 @@ class PdfIcon extends Icon {
 typedef _Drawing = void Function(_Pen);
 
 class _IconPainter extends CustomPainter {
-  const _IconPainter(this.draw, this.brightness, this.foreground, this.opacity,
+  const _IconPainter(this.draw, this.scheme, this.foreground, this.opacity,
       this.monochrome, this.flip);
   final _Drawing draw;
-  final Brightness brightness;
+  final ColorScheme scheme;
   final Color foreground;
   final double opacity;
   final bool monochrome;
@@ -80,7 +80,7 @@ class _IconPainter extends CustomPainter {
     canvas.translate(
         (size.width + (flip ? side : -side)) / 2, (size.height - side) / 2);
     canvas.scale((flip ? -side : side) / 32, side / 32);
-    draw(_Pen(canvas, brightness, foreground, opacity, monochrome,
+    draw(_Pen(canvas, scheme, foreground, opacity, monochrome,
         small: side < 22));
     canvas.restore();
   }
@@ -88,7 +88,7 @@ class _IconPainter extends CustomPainter {
   @override
   bool shouldRepaint(_IconPainter old) =>
       old.draw != draw ||
-      old.brightness != brightness ||
+      old.scheme != scheme ||
       old.foreground != foreground ||
       old.opacity != opacity ||
       old.monochrome != monochrome ||
@@ -120,15 +120,14 @@ enum _Ink {
 
 /// Draws icons on a grid of 32 by 32, with y down.
 class _Pen {
-  _Pen(this.canvas, this.brightness, this.foreground, this.opacity,
-      this.monochrome,
+  _Pen(this.canvas, this.scheme, this.foreground, this.opacity, this.monochrome,
       {required this.small});
 
   final Canvas canvas;
   final Color foreground;
   final double opacity;
   final bool monochrome;
-  final Brightness brightness;
+  final ColorScheme scheme;
 
   /// For the design with less in it.
   final bool small;
@@ -137,19 +136,23 @@ class _Pen {
   double get _width => small ? 2.5 : 2;
 
   Color color(_Ink ink) {
-    final dark = brightness == Brightness.dark;
     if (monochrome) return foreground.withValues(alpha: opacity);
-    return Color(switch (ink) {
-      _Ink.ink => foreground.toARGB32(),
-      _Ink.soft => dark ? 0xFF818A98 : 0xFF9AA3B0,
-      _Ink.blue => dark ? 0xFF5FA8FF : 0xFF1769E0,
-      _Ink.orange => dark ? 0xFFFFB454 : 0xFFE07A00,
-      _Ink.red => dark ? 0xFFFF7A70 : 0xFFD63A2F,
-      _Ink.top => dark ? 0xFFA9D0FF : 0xFFBBD8FF,
-      _Ink.left => dark ? 0xFF4C8FE0 : 0xFF6CA6F2,
-      _Ink.right => dark ? 0xFF2C62A8 : 0xFF3C7DD6,
-    })
-        .withValues(alpha: opacity);
+    // Use the host's live palette, not a second hard-coded colour theme.
+    // Picks and destructive actions retain distinct semantic roles, while
+    // faces use three shades of the primary colour for depth.
+    final dark = scheme.brightness == Brightness.dark;
+    final paintColor = switch (ink) {
+      _Ink.ink => foreground,
+      _Ink.soft => scheme.outline,
+      _Ink.blue => scheme.primary,
+      _Ink.orange => scheme.tertiary,
+      _Ink.red => scheme.error,
+      _Ink.top => Color.lerp(scheme.primary, Colors.white, dark ? 0.36 : 0.68)!,
+      _Ink.left => Color.lerp(scheme.primary, Colors.white, dark ? 0.08 : 0.4)!,
+      _Ink.right =>
+        Color.lerp(scheme.primary, Colors.black, dark ? 0.36 : 0.1)!,
+    };
+    return paintColor.withValues(alpha: opacity);
   }
 
   Paint _stroke(_Ink ink, double? width) => Paint()

@@ -76,6 +76,33 @@ void main() {
     expect(prefs.locale, const Locale('es'));
   });
 
+  testWidgets('appearance color picks and resets the saved app accent',
+      (tester) async {
+    await openSettings(tester);
+    final accent = find.byKey(const ValueKey('settings-theme-accent'));
+    final pickerOk = find.byKey(const ValueKey('pdf-color-picker-ok'));
+    expect(prefs.themeAccent, isNull);
+    final toolColor = prefs.color;
+    await tester.ensureVisible(accent);
+    await tester.tap(accent);
+    await tester.pumpAndSettle();
+    final swatch =
+        find.byKey(const ValueKey('pdf-color-swatch-palette-43A047'));
+    await tester.ensureVisible(swatch);
+    await tester.tap(swatch);
+    await tester.pumpAndSettle();
+    await tester.tap(pickerOk);
+    await tester.pumpAndSettle();
+    expect(prefs.themeAccent, const Color(0xFF43A047));
+    expect(prefs.color, toolColor);
+
+    final reset = find.byKey(const ValueKey('settings-theme-accent-reset'));
+    await tester.ensureVisible(reset);
+    await tester.tap(reset);
+    await tester.pumpAndSettle();
+    expect(prefs.themeAccent, isNull);
+  });
+
   testWidgets('settings switch the docked toolbars to tight packing and back',
       (tester) async {
     await openSettings(tester);

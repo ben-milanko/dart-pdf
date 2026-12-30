@@ -5,26 +5,35 @@ import 'package:material_ui/material_ui.dart';
 const _seed = Color(0xFF2F6FDE);
 
 /// The app's look: neutral greys, so that the only colours are those of the
-/// document and its tools, and one blue for what is chosen.
+/// document and its tools, and an accent for what is chosen (blue by default).
 ///
 /// From the back of the window to the front: `surface` is the title row and
 /// the pages, `surfaceContainerLow` the panels, bars and dialogs,
 /// `surfaceContainerHigh` a heading in them, `surfaceContainerLowest` a
 /// field to type in. `outlineVariant` is every dividing line.
 ThemeData appTheme(Brightness brightness,
-    {ActionIconThemeData? actionIcons, Widget? selectedIcon}) {
+    {Color? accent, ActionIconThemeData? actionIcons, Widget? selectedIcon}) {
   final dark = brightness == Brightness.dark;
   final scheme =
-      ColorScheme.fromSeed(seedColor: _seed, brightness: brightness).copyWith(
-    primary: dark ? const Color(0xFF75AEFF) : const Color(0xFF1B62C9),
-    onPrimary: dark ? const Color(0xFF08203F) : Colors.white,
-    primaryContainer: dark ? const Color(0xFF29486F) : const Color(0xFFCFE2FC),
-    onPrimaryContainer:
-        dark ? const Color(0xFFDDEBFF) : const Color(0xFF0E3468),
-    secondaryContainer:
-        dark ? const Color(0xFF34475F) : const Color(0xFFD8E5F7),
-    onSecondaryContainer:
-        dark ? const Color(0xFFE2ECF9) : const Color(0xFF17365F),
+      ColorScheme.fromSeed(seedColor: accent ?? _seed, brightness: brightness)
+          .copyWith(
+    primary: accent == null
+        ? (dark ? const Color(0xFF75AEFF) : const Color(0xFF1B62C9))
+        : null,
+    onPrimary:
+        accent == null ? (dark ? const Color(0xFF08203F) : Colors.white) : null,
+    primaryContainer: accent == null
+        ? (dark ? const Color(0xFF29486F) : const Color(0xFFCFE2FC))
+        : null,
+    onPrimaryContainer: accent == null
+        ? (dark ? const Color(0xFFDDEBFF) : const Color(0xFF0E3468))
+        : null,
+    secondaryContainer: accent == null
+        ? (dark ? const Color(0xFF34475F) : const Color(0xFFD8E5F7))
+        : null,
+    onSecondaryContainer: accent == null
+        ? (dark ? const Color(0xFFE2ECF9) : const Color(0xFF17365F))
+        : null,
     surface: dark ? const Color(0xFF1D1F23) : const Color(0xFFE4E7EB),
     surfaceDim: dark ? const Color(0xFF17191C) : const Color(0xFFD5D9DE),
     surfaceBright: dark ? const Color(0xFF42464E) : Colors.white,
