@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 import 'package:pdf_document/pdf_document.dart';
 
+import '../design/pdf_icon.dart';
 import '../l10n/pdf_l10n.dart';
 import 'annotation_presentation.dart';
 import 'editing_controller.dart';
@@ -243,7 +244,7 @@ PdfMenuItem<PdfTextMenuItem> pdfTextMenuEntry(PdfTextMenuItem item) =>
         children: [
           if (item.icon != null) ...[
             Builder(
-              builder: (context) => Icon(item.icon,
+              builder: (context) => PdfIcon(item.icon,
                   size: 18,
                   color: item.enabled ? null : Theme.of(context).disabledColor),
             ),
@@ -401,7 +402,7 @@ Future<void> showPdfAnnotationMenu({
       PdfAnnotationMenuItem(
         key: const ValueKey('pdf-annot-menu-cut'),
         label: pdfL10n(context).cut,
-        icon: Icons.cut,
+        icon: Icons.content_cut,
         onSelected: (request) => request.controller.cutSelectedAnnotations(),
       ),
       PdfAnnotationMenuItem(
@@ -435,7 +436,7 @@ Future<void> showPdfAnnotationMenu({
       PdfAnnotationMenuItem(
         key: const ValueKey('pdf-annot-menu-paste'),
         label: pdfL10n(context).paste,
-        icon: Icons.paste,
+        icon: Icons.content_paste,
         enabled: canPaste,
         onSelected: (request) {
           if (onPaste != null) {
@@ -1009,7 +1010,7 @@ PdfMenuItem<PdfAnnotationMenuItem> _menuRow(PdfAnnotationMenuItem item) =>
             children: [
               if (item.icon != null) ...[
                 // PopupMenuItem dims only text when disabled; match it
-                Icon(item.icon, size: 16, color: color),
+                PdfIcon(item.icon, size: 16, color: color),
                 const SizedBox(width: 8),
               ],
               // flexible: long labels ellipsize at the popup's width cap

@@ -62,8 +62,8 @@ void main() {
 
     final preview = find.byKey(const ValueKey('pdf-annotation-preview-0-0'));
     expect(preview, findsOneWidget);
-    expect(
-        find.descendant(of: preview, matching: find.byType(Icon)), findsNothing,
+    expect(find.descendant(of: preview, matching: find.bySubtype<Icon>()),
+        findsNothing,
         reason: 'the rendered appearance replaces the subtype icon');
     final card =
         find.descendant(of: preview, matching: find.byType(RepaintBoundary));
@@ -125,7 +125,7 @@ void main() {
 
     final preview = find.byType(PdfAnnotationAppearancePreview);
     expect(preview, findsOneWidget);
-    expect(find.descendant(of: preview, matching: find.byType(Icon)),
+    expect(find.descendant(of: preview, matching: find.bySubtype<Icon>()),
         findsNothing);
     final card =
         find.descendant(of: preview, matching: find.byType(RepaintBoundary));

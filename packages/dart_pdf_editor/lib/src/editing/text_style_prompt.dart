@@ -8,6 +8,7 @@ import 'package:pdf_document/pdf_document.dart'
         PdfTextStyle;
 
 import '../design/material_host.dart';
+import '../design/pdf_icon.dart';
 import '../dialog.dart';
 import '../l10n/pdf_l10n.dart';
 import 'editing_font_controls.dart';
@@ -198,7 +199,8 @@ class _StyledTextDialogState extends State<_StyledTextDialog> {
                   if (widget.pickFont != null)
                     OutlinedButton.icon(
                       key: const ValueKey('pdf-styled-font'),
-                      icon: const Icon(Icons.font_download_outlined, size: 18),
+                      icon:
+                          const PdfIcon(Icons.font_download_outlined, size: 18),
                       label: ConstrainedBox(
                         constraints: const BoxConstraints(maxWidth: 150),
                         child: Text(_fontLabel,

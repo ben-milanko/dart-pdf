@@ -1,3 +1,4 @@
+import 'package:dart_pdf_editor/dart_pdf_editor.dart' show PdfIcon;
 import 'package:material_ui/material_ui.dart';
 import 'package:intl/intl.dart';
 
@@ -108,7 +109,7 @@ class _CachedDocumentsSettingsState extends State<CachedDocumentsSettings> {
                             snapshot.connectionState != ConnectionState.done
                         ? null
                         : _clear,
-                    icon: const Icon(Icons.delete_outline),
+                    icon: const PdfIcon(Icons.delete_outline),
                     label: Text(l10n.settingsClearCachedDocuments),
                   ),
                 ]);

@@ -1,3 +1,4 @@
+import 'package:dart_pdf_editor/dart_pdf_editor.dart' show PdfIcon;
 import 'package:material_ui/material_ui.dart';
 
 import 'l10n/app_l10n.dart';
@@ -59,7 +60,7 @@ class OcrStatusChip extends StatelessWidget {
                       key: const ValueKey('ocr-status-cancel'),
                       visualDensity: VisualDensity.compact,
                       iconSize: 18,
-                      icon: const Icon(Icons.close),
+                      icon: const PdfIcon(Icons.close),
                       tooltip: appL10n(context).editorCancelOcr,
                       onPressed: onCancel,
                     ),

@@ -43,7 +43,7 @@ class _CompareWithDialog extends StatelessWidget {
           ListTile(
             key: ValueKey('compare-with-open-$i'),
             contentPadding: const EdgeInsets.symmetric(horizontal: 24),
-            leading: const Icon(Icons.description_outlined),
+            leading: const PdfIcon(Icons.description_outlined),
             title: Text(document.title,
                 maxLines: 2, overflow: TextOverflow.ellipsis),
             onTap: () => Navigator.of(context).pop(document),
@@ -52,7 +52,7 @@ class _CompareWithDialog extends StatelessWidget {
         ListTile(
           key: const ValueKey('compare-with-file'),
           contentPadding: const EdgeInsets.symmetric(horizontal: 24),
-          leading: const Icon(Icons.folder_open_outlined),
+          leading: const PdfIcon(Icons.folder_open_outlined),
           title: Text(l10n.imageSourceChooseFile),
           onTap: () => Navigator.of(context).pop(true),
         ),

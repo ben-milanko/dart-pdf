@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 import 'package:pdf_document/pdf_document.dart' show pdfInkCurveControls;
 
+import '../design/pdf_icon.dart';
 import '../dialog.dart';
 import '../l10n/pdf_l10n.dart';
 import 'editing_color_picker.dart';
@@ -148,6 +149,7 @@ class _PdfSignatureLibraryDialogState extends State<PdfSignatureLibraryDialog> {
                       title: Text(signature.name),
                       onTap: () => _select(signature),
                       trailing: PopupMenuButton<String>(
+                        icon: const PdfIcon(Icons.more_vert),
                         key: ValueKey('pdf-signature-library-menu-$index'),
                         onSelected: (action) {
                           switch (action) {
@@ -180,7 +182,7 @@ class _PdfSignatureLibraryDialogState extends State<PdfSignatureLibraryDialog> {
         TextButton.icon(
           key: const ValueKey('pdf-signature-library-add'),
           onPressed: _add,
-          icon: const Icon(Icons.add),
+          icon: const PdfIcon(Icons.add),
           label: Text(pdfL10n(context).tbDrawNewSignature),
         ),
         PdfDialogSubmit.action(
@@ -434,7 +436,7 @@ class _PdfSignatureDialogState extends State<PdfSignatureDialog> {
               TextButton.icon(
                 key: const ValueKey('pdf-signature-trackpad'),
                 onPressed: trackpadActive ? null : _pad.startTrackpad,
-                icon: const Icon(Icons.touch_app_outlined, size: 18),
+                icon: const PdfIcon(Icons.touch_app_outlined, size: 18),
                 label: Text(pdfL10n(context).sigUseTrackpad),
               ),
             TextButton(
@@ -528,7 +530,7 @@ class _InkSwatch extends StatelessWidget {
         ),
         child: icon == null
             ? null
-            : Icon(
+            : PdfIcon(
                 icon,
                 size: 13,
                 // the icon rides on the ink itself, so pick the side of

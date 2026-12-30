@@ -12,7 +12,7 @@
 // "Panel"), because the palette is meant to *teach* where a command lives
 // rather than become a second place to learn.
 import 'package:dart_pdf_editor/dart_pdf_editor.dart'
-    show PdfKeyboardAvailability;
+    show PdfIcon, PdfKeyboardAvailability;
 import 'package:dart_pdf_tabs/dart_pdf_tabs.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
@@ -311,7 +311,7 @@ class _CommandPaletteState extends State<_CommandPalette> {
       padding: const EdgeInsets.fromLTRB(18, 0, 12, 0),
       child: Row(
         children: [
-          Icon(Icons.search, size: 22, color: scheme.onSurfaceVariant),
+          PdfIcon(Icons.search, size: 22, color: scheme.onSurfaceVariant),
           const SizedBox(width: 14),
           Expanded(
             child: TextField(
@@ -336,7 +336,7 @@ class _CommandPaletteState extends State<_CommandPalette> {
             ),
           ),
           IconButton(
-            icon: const Icon(Icons.close),
+            icon: const PdfIcon(Icons.close),
             iconSize: 20,
             tooltip: MaterialLocalizations.of(context).closeButtonTooltip,
             onPressed: () => Navigator.of(context).pop(),
@@ -395,7 +395,7 @@ class _CommandRow extends StatelessWidget {
               padding: const EdgeInsets.symmetric(horizontal: 18),
               child: Row(
                 children: [
-                  Icon(
+                  PdfIcon(
                     command.selected ? Icons.check : command.icon,
                     size: 22,
                     color: command.selected ? scheme.primary : fg,

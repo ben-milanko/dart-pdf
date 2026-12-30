@@ -266,6 +266,7 @@ class DigitalSignatureDialog extends StatefulWidget {
 }
 
 class _DigitalSignatureDialogState extends State<DigitalSignatureDialog> {
+  bool _advancedOpen = false;
   final _fieldName = TextEditingController();
   final _reason = TextEditingController(text: 'Approved');
   final _location = TextEditingController();
@@ -686,7 +687,7 @@ class _DigitalSignatureDialogState extends State<DigitalSignatureDialog> {
     final theme = Theme.of(context);
     return AlertDialog(
       title: Row(children: [
-        const Icon(Icons.verified_user_outlined),
+        const PdfIcon(Icons.verified_user_outlined),
         const SizedBox(width: 10),
         Flexible(child: Text(appL10n(context).appSigDigitallySign)),
       ]),
@@ -713,7 +714,7 @@ class _DigitalSignatureDialogState extends State<DigitalSignatureDialog> {
                           height: 18,
                           child: CircularProgressIndicator(strokeWidth: 2),
                         )
-                      : const Icon(Icons.mail_lock_outlined),
+                      : const PdfIcon(Icons.mail_lock_outlined),
                   label: Text(_keylessBusy
                       ? appL10n(context).appSigSigningYouIn
                       : appL10n(context).appSigSignInWithEmail),
@@ -729,7 +730,7 @@ class _DigitalSignatureDialogState extends State<DigitalSignatureDialog> {
                   key: const ValueKey('digital-signature-keyless-log-note'),
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Icon(Icons.info_outline,
+                    PdfIcon(Icons.info_outline,
                         size: 16, color: theme.colorScheme.onSurface),
                     const SizedBox(width: 8),
                     Expanded(
@@ -754,7 +755,7 @@ class _DigitalSignatureDialogState extends State<DigitalSignatureDialog> {
               OutlinedButton.icon(
                 key: const ValueKey('digital-signature-create-identity'),
                 onPressed: _createSelfSignedIdentity,
-                icon: const Icon(Icons.badge_outlined),
+                icon: const PdfIcon(Icons.badge_outlined),
                 label: Text(appL10n(context).appSigCreateOnDevice),
               ),
               const SizedBox(height: 6),
@@ -768,6 +769,14 @@ class _DigitalSignatureDialogState extends State<DigitalSignatureDialog> {
                 data: theme.copyWith(dividerColor: Colors.transparent),
                 child: ExpansionTile(
                   key: const ValueKey('digital-signature-advanced'),
+                  initiallyExpanded: _advancedOpen,
+                  onExpansionChanged: (open) =>
+                      setState(() => _advancedOpen = open),
+                  trailing: AnimatedRotation(
+                    turns: _advancedOpen ? 0.5 : 0,
+                    duration: const Duration(milliseconds: 180),
+                    child: const PdfIcon(Icons.expand_more),
+                  ),
                   tilePadding: EdgeInsets.zero,
                   childrenPadding: const EdgeInsets.only(bottom: 8),
                   title: Text(appL10n(context).appSigUseOwnCertificate,
@@ -787,7 +796,7 @@ class _DigitalSignatureDialogState extends State<DigitalSignatureDialog> {
                     OutlinedButton.icon(
                       key: const ValueKey('digital-signature-private-key'),
                       onPressed: _selectPrivateKey,
-                      icon: const Icon(Icons.key_outlined),
+                      icon: const PdfIcon(Icons.key_outlined),
                       label: Text(_privateKeyName ??
                           appL10n(context).appSigChoosePrivateKey),
                     ),
@@ -795,7 +804,7 @@ class _DigitalSignatureDialogState extends State<DigitalSignatureDialog> {
                     OutlinedButton.icon(
                       key: const ValueKey('digital-signature-certificates'),
                       onPressed: _selectCertificates,
-                      icon: const Icon(Icons.workspace_premium_outlined),
+                      icon: const PdfIcon(Icons.workspace_premium_outlined),
                       label: Text(_certificateNames.isEmpty
                           ? appL10n(context).appSigChooseCertificate
                           : _certificateNames.join(', ')),
@@ -820,7 +829,7 @@ class _DigitalSignatureDialogState extends State<DigitalSignatureDialog> {
                   margin: EdgeInsets.zero,
                   child: ListTile(
                     key: const ValueKey('digital-signature-identity'),
-                    leading: const Icon(Icons.verified_outlined),
+                    leading: const PdfIcon(Icons.verified_outlined),
                     title: Text(identity.signerName ??
                         appL10n(context).appSigX509Signer),
                     subtitle: Text(
@@ -840,7 +849,7 @@ class _DigitalSignatureDialogState extends State<DigitalSignatureDialog> {
                   margin: EdgeInsets.zero,
                   child: ListTile(
                     key: const ValueKey('digital-signature-self-signed'),
-                    leading: const Icon(Icons.badge_outlined),
+                    leading: const PdfIcon(Icons.badge_outlined),
                     title: Text(selfSigned.name ??
                         appL10n(context).appSigSelfSignedIdentity),
                     subtitle: Text(appL10n(context).appSigSelfSignedSubtitle),
@@ -852,7 +861,7 @@ class _DigitalSignatureDialogState extends State<DigitalSignatureDialog> {
                   margin: EdgeInsets.zero,
                   child: ListTile(
                     key: const ValueKey('digital-signature-keyless-identity'),
-                    leading: const Icon(Icons.mail_lock_outlined),
+                    leading: const PdfIcon(Icons.mail_lock_outlined),
                     title: Text(keylessAccount),
                     subtitle: Text(appL10n(context).appSigKeylessSubtitle),
                   ),
@@ -907,7 +916,7 @@ class _DigitalSignatureDialogState extends State<DigitalSignatureDialog> {
                     child: OutlinedButton.icon(
                       key: const ValueKey('digital-signature-draw'),
                       onPressed: _drawSignature,
-                      icon: const Icon(Icons.draw_outlined),
+                      icon: const PdfIcon(Icons.draw_outlined),
                       label: Text(_signaturePng == null
                           ? appL10n(context).appSigDrawSignature
                           : appL10n(context).appSigSignatureAdded),
@@ -919,7 +928,7 @@ class _DigitalSignatureDialogState extends State<DigitalSignatureDialog> {
                       child: OutlinedButton.icon(
                         key: const ValueKey('digital-signature-logo'),
                         onPressed: _pickLogo,
-                        icon: const Icon(Icons.image_outlined),
+                        icon: const PdfIcon(Icons.image_outlined),
                         label: Text(_logoBytes == null
                             ? appL10n(context).appSigAddLogo
                             : appL10n(context).appSigLogoAdded),
@@ -938,7 +947,7 @@ class _DigitalSignatureDialogState extends State<DigitalSignatureDialog> {
                     TextButton.icon(
                       key: const ValueKey('digital-signature-apply-pages'),
                       onPressed: _chooseApplyPages,
-                      icon: const Icon(Icons.copy_all_outlined, size: 18),
+                      icon: const PdfIcon(Icons.copy_all_outlined, size: 18),
                       label: Text(appL10n(context).appSigApplyToPages),
                     ),
                   ]),
@@ -998,7 +1007,7 @@ class _DigitalSignatureDialogState extends State<DigitalSignatureDialog> {
                       height: 18,
                       child: CircularProgressIndicator(strokeWidth: 2),
                     )
-                  : const Icon(Icons.draw_outlined),
+                  : const PdfIcon(Icons.draw_outlined),
               label: Text(_submitting
                   ? appL10n(context).editorMenuDigitallySigning
                   : appL10n(context).appSigSign),

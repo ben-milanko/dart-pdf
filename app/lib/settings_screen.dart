@@ -98,7 +98,7 @@ Future<void> _showDefaultAppSetup(BuildContext context) {
             child: _canOpenDefaultAppsSettings
                 ? FilledButton.icon(
                     key: const ValueKey('default-app-open-settings'),
-                    icon: const Icon(Icons.open_in_new),
+                    icon: const PdfIcon(Icons.open_in_new),
                     label: Text(appL10n(context).settingsOpenSettings),
                     onPressed: openSettings,
                   )
@@ -164,13 +164,14 @@ class _LanguagePicker extends StatelessWidget {
       }
     }
     return DropdownButtonFormField<Locale?>(
+      icon: const PdfIcon(Icons.arrow_drop_down),
       key: const ValueKey('settings-language'),
       initialValue: selected,
       isExpanded: true,
       decoration: const InputDecoration(
         border: OutlineInputBorder(),
         isDense: true,
-        prefixIcon: Icon(Icons.language),
+        prefixIcon: PdfIcon(Icons.language),
       ),
       items: [
         DropdownMenuItem<Locale?>(
@@ -234,20 +235,61 @@ class _SettingsDialogState extends State<_SettingsDialog> {
                   segments: [
                     ButtonSegment(
                         value: PdfThemePreference.system,
-                        icon: const Icon(Icons.brightness_auto),
+                        icon: const PdfIcon(Icons.brightness_auto),
                         label: Text(appL10n(context).settingsThemeSystem)),
                     ButtonSegment(
                         value: PdfThemePreference.light,
-                        icon: const Icon(Icons.light_mode),
+                        icon: const PdfIcon(Icons.light_mode),
                         label: Text(appL10n(context).settingsThemeLight)),
                     ButtonSegment(
                         value: PdfThemePreference.dark,
-                        icon: const Icon(Icons.dark_mode),
+                        icon: const PdfIcon(Icons.dark_mode),
                         label: Text(appL10n(context).settingsThemeDark)),
                   ],
                   selected: {widget.prefs.themePreference},
                   onSelectionChanged: (s) =>
                       widget.prefs.themePreference = s.first,
+                ),
+                SwitchListTile(
+                  key: const ValueKey('settings-floating-toolbars'),
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(pdfL10n(context).tbFloatingToolbars),
+                  subtitle: Text(pdfL10n(context).tbFloatingToolbarsHint),
+                  value: widget.prefs.toolbarFloating,
+                  onChanged: (value) => widget.prefs.toolbarFloating = value,
+                ),
+                SwitchListTile(
+                  key: const ValueKey('settings-pack-toolbars'),
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(pdfL10n(context).tbPackToolbars),
+                  subtitle: Text(pdfL10n(context).tbPackToolbarsHint),
+                  value: widget.prefs.toolbarPackTightly,
+                  // only docked toolbars wrap into rows
+                  onChanged: widget.prefs.toolbarFloating
+                      ? null
+                      : (value) => widget.prefs.toolbarPackTightly = value,
+                ),
+                SwitchListTile(
+                  key: const ValueKey('settings-main-toolbar-in-header'),
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(pdfL10n(context).tbMainInHeader),
+                  subtitle: Text(pdfL10n(context).tbMainInHeaderHint),
+                  value: widget.prefs.toolbarMainInHeader,
+                  // only the docked main toolbar has a header place
+                  onChanged: widget.prefs.toolbarFloating
+                      ? null
+                      : (value) => widget.prefs.toolbarMainInHeader = value,
+                ),
+                SwitchListTile(
+                  key: const ValueKey('settings-toolbar-names'),
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(pdfL10n(context).tbShowToolbarNames),
+                  subtitle: Text(pdfL10n(context).tbShowToolbarNamesHint),
+                  value: widget.prefs.toolbarShowNames,
+                  // only the docked toolbars label their groups
+                  onChanged: widget.prefs.toolbarFloating
+                      ? null
+                      : (value) => widget.prefs.toolbarShowNames = value,
                 ),
                 const SizedBox(height: 16),
                 Text(appL10n(context).settingsLanguage,
@@ -293,10 +335,10 @@ class _SettingsDialogState extends State<_SettingsDialog> {
                 ListTile(
                   key: const ValueKey('settings-default-app'),
                   contentPadding: EdgeInsets.zero,
-                  leading: const Icon(Icons.assignment_turned_in_outlined),
+                  leading: const PdfIcon(Icons.assignment_turned_in_outlined),
                   title: Text(appL10n(context).settingsSetUpAsDefault),
                   subtitle: Text(_defaultAppSubtitle(context)),
-                  trailing: const Icon(Icons.chevron_right),
+                  trailing: const PdfIcon(Icons.chevron_right),
                   onTap: () => _showDefaultAppSetup(context),
                 ),
                 if (kIsWeb) const WebChannelSwitchTile(),
@@ -304,11 +346,11 @@ class _SettingsDialogState extends State<_SettingsDialog> {
                   ListTile(
                     key: const ValueKey('settings-devtools'),
                     contentPadding: EdgeInsets.zero,
-                    leading: const Icon(Icons.build_outlined),
+                    leading: const PdfIcon(Icons.build_outlined),
                     title: Text(appL10n(context).settingsDeveloperTools),
                     subtitle:
                         Text(appL10n(context).settingsDeveloperToolsSubtitle),
-                    trailing: const Icon(Icons.chevron_right),
+                    trailing: const PdfIcon(Icons.chevron_right),
                     onTap: () {
                       Navigator.of(context).pop();
                       widget.onOpenDevTools!();
@@ -331,7 +373,7 @@ class _SettingsDialogState extends State<_SettingsDialog> {
                 const SizedBox(height: 4),
                 TextButton.icon(
                   style: TextButton.styleFrom(padding: EdgeInsets.zero),
-                  icon: const Icon(Icons.code, size: 18),
+                  icon: const PdfIcon(Icons.code, size: 18),
                   label: Text(appL10n(context).settingsViewSource),
                   onPressed: () => launchUrl(Uri.parse(AppInfo.sourceUrl),
                       mode: LaunchMode.externalApplication),
@@ -339,36 +381,36 @@ class _SettingsDialogState extends State<_SettingsDialog> {
                 ListTile(
                   key: const ValueKey('settings-report-issue'),
                   contentPadding: EdgeInsets.zero,
-                  leading: const Icon(Icons.bug_report_outlined),
+                  leading: const PdfIcon(Icons.bug_report_outlined),
                   title: Text(appL10n(context).settingsReportIssue),
-                  trailing: const Icon(Icons.open_in_new, size: 18),
+                  trailing: const PdfIcon(Icons.open_in_new, size: 18),
                   onTap: () => launchUrl(Uri.parse(AppInfo.feedbackIssueUrl),
                       mode: LaunchMode.externalApplication),
                 ),
                 ListTile(
                   key: const ValueKey('settings-email-feedback'),
                   contentPadding: EdgeInsets.zero,
-                  leading: const Icon(Icons.mail_outline),
+                  leading: const PdfIcon(Icons.mail_outline),
                   title: Text(appL10n(context).settingsEmailFeedback),
                   subtitle: const Text(AppInfo.feedbackEmail),
-                  trailing: const Icon(Icons.open_in_new, size: 18),
+                  trailing: const PdfIcon(Icons.open_in_new, size: 18),
                   onTap: () => _emailFeedback(context),
                 ),
                 ListTile(
                   key: const ValueKey('settings-whats-new'),
                   contentPadding: EdgeInsets.zero,
-                  leading: const Icon(Icons.new_releases_outlined),
+                  leading: const PdfIcon(Icons.new_releases_outlined),
                   title: Text(appL10n(context).whatsNew),
-                  trailing: const Icon(Icons.chevron_right),
+                  trailing: const PdfIcon(Icons.chevron_right),
                   onTap: () => showWhatsNew(context),
                 ),
                 ListTile(
                   key: const ValueKey('settings-licenses'),
                   contentPadding: EdgeInsets.zero,
-                  leading: const Icon(Icons.article_outlined),
+                  leading: const PdfIcon(Icons.article_outlined),
                   title: Text(MaterialLocalizations.of(context)
                       .viewLicensesButtonLabel),
-                  trailing: const Icon(Icons.chevron_right),
+                  trailing: const PdfIcon(Icons.chevron_right),
                   onTap: () => showLicensePage(
                     context: context,
                     applicationName: AppInfo.displayName,
@@ -470,7 +512,7 @@ class _UpdateSection extends StatelessWidget {
                 alignment: AlignmentDirectional.centerStart,
                 child: FilledButton.icon(
                   key: const ValueKey('settings-download-update'),
-                  icon: const Icon(Icons.download_outlined, size: 18),
+                  icon: const PdfIcon(Icons.download_outlined, size: 18),
                   label: Text(appL10n(context)
                       .settingsDownloadVersion(updates.latest!.displayVersion)),
                   onPressed: () => _install(context),
@@ -554,7 +596,7 @@ class _TextRecognitionSectionState extends State<_TextRecognitionSection> {
           builder: (context, enabled, _) => SwitchListTile(
             key: const ValueKey('settings-auto-ocr'),
             contentPadding: EdgeInsets.zero,
-            secondary: const Icon(Icons.document_scanner_outlined),
+            secondary: const PdfIcon(Icons.document_scanner_outlined),
             title: Text(l10n.settingsAutoOcrTitle),
             subtitle: Text(l10n.settingsAutoOcrSubtitle),
             value: enabled,
@@ -587,7 +629,7 @@ class _SignatureTrustSection extends StatelessWidget {
           builder: (context, enabled, _) => SwitchListTile(
             key: const ValueKey('settings-aatl'),
             contentPadding: EdgeInsets.zero,
-            secondary: const Icon(Icons.verified_user_outlined),
+            secondary: const PdfIcon(Icons.verified_user_outlined),
             title: Text(l10n.settingsAatlTitle),
             subtitle: Text(l10n.settingsAatlSubtitle),
             value: enabled,

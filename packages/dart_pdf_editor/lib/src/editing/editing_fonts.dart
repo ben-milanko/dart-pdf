@@ -6,6 +6,7 @@ import 'package:pdf_document/pdf_document.dart';
 
 import '../design/editor_presenter.dart';
 import '../design/material_host.dart';
+import '../design/pdf_icon.dart';
 import '../search_field_style.dart';
 import 'editing_controller.dart';
 import 'text_prompt.dart';
@@ -206,7 +207,7 @@ class PdfFontMenuButton extends StatelessWidget {
   Widget build(BuildContext context) {
     return OutlinedButton.icon(
       key: buttonKey ?? const ValueKey('pdf-font-menu'),
-      icon: const Icon(Icons.font_download_outlined, size: 18),
+      icon: const PdfIcon(Icons.font_download_outlined, size: 18),
       label: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 120),
         child: Text(
@@ -517,7 +518,7 @@ class _PdfFontPickerDialogState extends State<_PdfFontPickerDialog> {
                 autofocus: true,
                 decoration: InputDecoration(
                   isDense: true,
-                  prefixIcon: const Icon(Icons.search),
+                  prefixIcon: const PdfIcon(Icons.search),
                   hintText: pdfL10n(context).propSearchFonts,
                   border: const OutlineInputBorder(
                       borderRadius: pdfSearchFieldBorderRadius),
@@ -567,7 +568,7 @@ class _PdfFontPickerDialogState extends State<_PdfFontPickerDialog> {
                                 ? Tooltip(
                                     message:
                                         pdfL10n(context).propFontSubsetTooltip,
-                                    child: Icon(
+                                    child: PdfIcon(
                                       Icons.warning_amber_rounded,
                                       size: 18,
                                       color:

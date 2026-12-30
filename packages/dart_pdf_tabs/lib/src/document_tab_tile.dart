@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'document_tab_icon.dart';
 import 'document_tabs_labels.dart';
 import 'middle_ellipsis_text.dart';
 
@@ -111,7 +112,7 @@ class DocumentTabTile extends StatelessWidget {
                         border: Border.all(color: scheme.outlineVariant),
                       ),
                       child: Center(
-                        child: Icon(
+                        child: DocumentTabIcon(
                           Icons.description_outlined,
                           size: 40,
                           color: scheme.onSurfaceVariant,
@@ -127,7 +128,8 @@ class DocumentTabTile extends StatelessWidget {
                   if (isDirty)
                     Padding(
                       padding: const EdgeInsetsDirectional.only(end: 6),
-                      child: Icon(Icons.circle, size: 8, color: scheme.primary),
+                      child: DocumentTabIcon(Icons.circle,
+                          size: 8, color: scheme.primary),
                     ),
                   Expanded(
                     child: MiddleEllipsisText(
@@ -154,7 +156,7 @@ class DocumentTabTile extends StatelessWidget {
                     )
                   else
                     IconButton(
-                      icon: const Icon(Icons.close, size: 18),
+                      icon: const DocumentTabIcon(Icons.close, size: 18),
                       tooltip: labels.closeTab,
                       visualDensity: VisualDensity.compact,
                       padding: EdgeInsets.zero,

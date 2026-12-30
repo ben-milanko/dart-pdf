@@ -56,6 +56,7 @@ Future<ImageExportOptions?> showImageExportDialog(BuildContext context) {
             Text(appL10n(context).imgExportResolution),
             const SizedBox(height: 8),
             DropdownButton<double>(
+              icon: const PdfIcon(Icons.arrow_drop_down),
               key: const ValueKey('export-image-dpi'),
               value: dpi,
               isExpanded: true,

@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'design/pdf_icon.dart';
 import 'design/viewer_tokens.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -128,7 +129,9 @@ class _PdfSearchFieldState extends State<PdfSearchField> {
                 hintText: widget.hintText == 'Search'
                     ? pdfL10n(context).searchFieldHint
                     : widget.hintText,
-                prefixIcon: const Icon(Icons.search, size: 18),
+                filled: true,
+                fillColor: Theme.of(context).colorScheme.surfaceContainerLowest,
+                prefixIcon: const PdfIcon(Icons.search, size: 18),
                 prefixIconConstraints:
                     const BoxConstraints(minWidth: 32, minHeight: 32),
                 isDense: true,
@@ -148,7 +151,7 @@ class _PdfSearchFieldState extends State<PdfSearchField> {
                     : hasQuery
                         ? IconButton(
                             key: const ValueKey('pdf-search-clear'),
-                            icon: const Icon(Icons.close, size: 16),
+                            icon: const PdfIcon(Icons.close, size: 16),
                             tooltip: pdfL10n(context).searchClearSearch,
                             visualDensity: VisualDensity.compact,
                             onPressed: _clear,
@@ -185,7 +188,7 @@ class _PdfSearchFieldState extends State<PdfSearchField> {
             ),
             IconButton(
               key: const ValueKey('pdf-search-prev'),
-              icon: const Icon(Icons.keyboard_arrow_up),
+              icon: const PdfIcon(Icons.keyboard_arrow_up),
               tooltip: pdfL10n(context).searchPreviousMatch,
               visualDensity: VisualDensity.compact,
               onPressed:
@@ -193,7 +196,7 @@ class _PdfSearchFieldState extends State<PdfSearchField> {
             ),
             IconButton(
               key: const ValueKey('pdf-search-next'),
-              icon: const Icon(Icons.keyboard_arrow_down),
+              icon: const PdfIcon(Icons.keyboard_arrow_down),
               tooltip: pdfL10n(context).searchNextMatch,
               visualDensity: VisualDensity.compact,
               onPressed:
@@ -375,7 +378,7 @@ class _PdfSearchResultsPanelState extends State<PdfSearchResultsPanel> {
       // Annotation hits (note bodies, comments, free text) carry a small
       // comment glyph so they read apart from page-text hits in the list.
       leading: result.isAnnotation
-          ? Icon(Icons.comment_outlined,
+          ? PdfIcon(Icons.comment_outlined,
               size: 16, color: scheme.onSurfaceVariant)
           : null,
       horizontalTitleGap: result.isAnnotation ? 8 : null,
@@ -383,7 +386,7 @@ class _PdfSearchResultsPanelState extends State<PdfSearchResultsPanel> {
       trailing: marked
           ? Tooltip(
               message: pdfL10n(context).tbToolRedact,
-              child: Icon(Icons.gradient,
+              child: PdfIcon(Icons.gradient,
                   key: ValueKey('pdf-search-result-marked-$index'),
                   size: 16,
                   color: scheme.onSurfaceVariant),
@@ -1054,7 +1057,7 @@ class PdfPanelToggleButton extends StatelessWidget {
       ),
       onPressed: onPressed,
       icon: iconData != null
-          ? Icon(iconData, size: 16)
+          ? PdfIcon(iconData, size: 16)
           : Text(
               glyph!,
               style: const TextStyle(

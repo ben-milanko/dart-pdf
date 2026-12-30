@@ -1,8 +1,7 @@
 import 'dart:async';
 
 import 'package:dart_pdf_editor/dart_pdf_editor.dart'
-    show PdfDialogSubmit, showPdfDialog;
-
+    show PdfDialogSubmit, PdfIcon, showPdfDialog;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
@@ -196,19 +195,19 @@ class _FeedbackDialogState extends State<_FeedbackDialog> {
                   widget.log.clear();
                   setState(() {});
                 },
-          icon: const Icon(Icons.delete_outline),
+          icon: const PdfIcon(Icons.delete_outline),
           label: Text(appL10n(context).feedbackClearLog),
         ),
         TextButton.icon(
           onPressed: _copy,
-          icon: const Icon(Icons.copy_outlined),
+          icon: const PdfIcon(Icons.copy_outlined),
           label: Text(appL10n(context).feedbackCopyDiagnostics),
         ),
         PdfDialogSubmit.action(
             onSubmit: _open,
             child: FilledButton.icon(
               onPressed: _open,
-              icon: const Icon(Icons.open_in_new),
+              icon: const PdfIcon(Icons.open_in_new),
               label: Text(appL10n(context).feedbackOpenForm),
             )),
       ],
