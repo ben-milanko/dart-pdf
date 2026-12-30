@@ -1,7 +1,7 @@
-# Linux packaging + launch kit (Flathub/AUR, landing page, launch drafts)
+# Linux packaging (Flathub/AUR, landing page)
 
 Follow-up to the #547 Linux-desktop groundwork. Prepared everything needed to
-publish DartPDF on the Linux desktop and run the launch, and fixed a packaging
+publish DartPDF on the Linux desktop, and fixed a packaging
 correctness bug found by inspecting the actual release artifact.
 
 ## The bug: no released tarball carries the desktop files
@@ -50,10 +50,6 @@ so GNOME Software/Discover show current "what's new".
   competitor names), SoftwareApplication + FAQ structured data. Install cards:
   AppImage/tarball live now; Flathub/AUR marked "coming soon" with HTML comments
   marking exactly what to flip when they go live.
-- **Launch kit** `doc/marketing/linux-launch/`: Show HN, r/linux, and press-pitch
-  (Phoronix/OMG!/It's FOSS) drafts, with honesty guardrails and a sequencing
-  rule: **do not post until Flathub is live, the landing page is flipped, and
-  hardware testing has passed.**
 - **Test matrix** `doc/dev-log/2026-07-25-linux-test-matrix.md`: manual pass for
   Wayland/X11, fractional scaling, no-keyring, portal save, single-instance file
   open — each row tied to the specific code path.
@@ -65,16 +61,3 @@ so GNOME Software/Discover show current "what's new".
   resolve.
 - License is clean FOSS: root + all 8 packages Apache-2.0, nothing copyleft or
   proprietary. `metadata_license=CC0-1.0`, `project_license=Apache-2.0`.
-
-## Still needs the maintainer (accounts/hardware — can't be done from here)
-
-1. **Cut/confirm a release** whose tarball carries `share/` (optional cleanup),
-   or proceed with the decoupled manifest against `app-v3.0.0` as-is.
-2. **Real-hardware test pass** (the matrix) — Wayland + X11 + fractional +
-   no-keyring.
-3. **Flathub submission**: fork `flathub/flathub`, copy
-   `app/packaging/flatpak/{manifest,desktop-assets}`, PR against `new-pr`, then
-   verify the **`milanko.dev`** app-id domain via DNS TXT (keep the app id).
-4. **AUR publish**: push `dartpdf-bin` to `ssh://aur@aur.archlinux.org` (needs an
-   AUR account + SSH key).
-5. **Launch**: flip landing-page cards → Show HN → r/linux → press.

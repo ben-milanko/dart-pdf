@@ -13,6 +13,23 @@ Monorepo using **pub workspaces** (root `pubspec.yaml` lists members under
 - `cd packages/<pkg> && fvm dart test` (pure-Dart packages)
 - `cd packages/dart_pdf_editor && fvm flutter test`
 
+## This repository is public
+
+Write pull requests, issues, commits, comments, code and docs for a stranger.
+Leave out anything a stranger has no use for or that is not ours to publish:
+
+- business matters: growth and download numbers, store review status, billing,
+  launch and marketing plans;
+- other people's documents: the names, contents or pictures of customer or
+  third-party files, and the companies they came from. Describe the shape
+  instead ("a 291-page mixed-size report") and use made-up text in tests;
+- private set-up: machine names, accounts, local paths, session links, and
+  other products of the maintainer;
+- what the maintainer said, was asked or has to decide. State the decision and
+  its reason, not the conversation.
+
+Put those in your report to the maintainer instead.
+
 ## Performance tooling
 
 `tool/perf.sh` is the front door (sweep/render/web/compare-pdfium/gate/dce/
@@ -490,7 +507,7 @@ on the trailing pane. Flutter does not yet report the Duo's fold on iOS.
 `screenshots.sh duo` captures the two Duo App Store slots. See
 doc/dev-log/2026-10-16-iphone-duo-and-foldables.md.
 The app's browser-style tabs (strip, overview grid, `DocumentTabs` model,
-`MiddleEllipsisText`) live in `packages/dart_pdf_tabs` so other hosts (Trax)
+`MiddleEllipsisText`) live in `packages/dart_pdf_tabs` so other hosts
 can reuse them; the app keeps only its extras (cross-window drag, hover
 previews, menus) and wires them through `DocumentTabStrip.tabBuilder` - see
 doc/dev-log/2026-11-26-dart-pdf-tabs-package.md.

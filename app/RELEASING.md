@@ -210,9 +210,8 @@ package README for MCP registration commands.
 
 ## The credential boundary
 
-DartPDF ships to the **RES (Railway Engineering Solutions) Google Play
-Console**, the same account Trax uses. No separate Play developer registration
-is needed; DartPDF is just a new app under it.
+The Android app ships through the maintainer's existing Google Play Console
+account. No separate Play developer registration is needed.
 
 **Upload key.** A dedicated DartPDF upload keystore has been generated at
 `app/android/app/upload-keystore.jks` (RSA-2048, alias `upload`), referenced by
@@ -223,7 +222,7 @@ the upload key via Play Console support. (Until the first Play upload registers
 this cert, it is freely swappable.) Generate a replacement with:
 `keytool -genkeypair -v -keystore upload-keystore.jks -keyalg RSA -keysize 2048 -validity 10000 -alias upload`.
 
-**First release (Play Console UI, under RES's account):**
+**First release (Play Console UI):**
 1. Create app → name **DartPDF**, type *App*, *Free*, default language.
 2. Internal testing track → create release → upload `app-release.aab` → opt in
    to **Play App Signing** (Google holds the app signing key; our keystore is
@@ -235,13 +234,10 @@ this cert, it is freely swappable.) Generate a replacement with:
    content-rating questionnaire, target audience,
    ads = *no ads*, app access = *no login required*.
 
-**Automated uploads (later releases).** Trax already drives Play via the
-`androidpublisher` API using the GCP service account
-`codemagic-google-play-api@trax-eb28a.iam.gserviceaccount.com`
-(`~/repos/trax/tools/play-store-upload/`). Grant that service account access to
-the DartPDF app in Play Console (Users & permissions), then the same
-`play-store-upload.py` pattern (or `fastlane supply`) can push subsequent AABs
-to the internal track headlessly. The first release must still be created in the
+**Automated uploads (later releases).** A Google Cloud service account with
+access to the app in Play Console (Users & permissions) can push later AABs to
+the internal track through the `androidpublisher` API, for example with
+`fastlane supply`. The first release must still be created in the
 UI to clear the one-time declarations.
 
 In CI, provide the keystore + `key.properties` via repository secrets and write
@@ -250,32 +246,31 @@ you're ready to ship signed AABs from CI rather than locally).
 
 ### iOS / macOS (App Store / notarized DMG)
 
-DartPDF ships under the **RES Apple Developer account** (no separate
-membership needed). What that means concretely:
+DartPDF ships under an existing organization Apple Developer account. What that
+means concretely:
 
-- **App ID / Team.** In the RES account's Developer portal, register the bundle
-  id `dev.milanko.dartpdf` as an explicit App ID under the RES team. Apple does
-  **not** require the bundle id to match RES's reverse-domain. An App ID is
+- **App ID / Team.** In the Developer portal, register the bundle
+  id `dev.milanko.dartpdf` as an explicit App ID under the team. Apple does
+  **not** require the bundle id to match the organization's reverse-domain. An App ID is
   just a unique string owned by a team, so the existing id can stay. In Xcode,
-  set **Signing → Team** to RES's team (Team ID `N5K9GK8B27`) for the Runner
-  target (iOS and macOS). Automatic signing then provisions against RES.
-- **Seller name.** If RES is an *Organization* account, the App Store listing's
-  developer/seller name shown to users is **RES**, not an individual. That is the
-  accepted trade for reusing the account. (A Personal account would show the
+  set **Signing → Team** to that team for the Runner
+  target (iOS and macOS). Automatic signing then provisions against it.
+- **Seller name.** With an *Organization* account, the App Store listing's
+  developer/seller name shown to users is the organization, not an individual. (A Personal account would show the
   account holder's name.)
-- **App Store Connect.** You need an **App Manager** (or Admin) role on RES's App
+- **App Store Connect.** You need an **App Manager** (or Admin) role on App
   Store Connect to create the DartPDF app record and upload builds.
-- **iOS:** open `app/ios/Runner.xcworkspace`, pick the RES team, archive in Xcode
+- **iOS:** open `app/ios/Runner.xcworkspace`, pick the team, archive in Xcode
   (or add Fastlane), then upload to App Store Connect / TestFlight.
 - **macOS:** the build re-signs the `.app` and embedded native libraries
   consistently, and Release carries a library-validation exception so the
   ad-hoc hardened app can load the bundled ONNX Runtime dylib. This is only a
   local consistency signature, not Developer ID signing. For the
-  **App Store**, archive with the RES team and submit via
+  **App Store**, archive with the team and submit via
   Xcode/Transporter. For a **notarized DMG** distributed outside the store, sign
-  with RES's *Developer ID Application* cert
-  (`codesign --deep --options runtime`), then `xcrun notarytool submit` with a
-  RES App Store Connect API key (or Apple ID + app-specific password) and staple.
+  with the *Developer ID Application* cert
+  (`codesign --deep --options runtime`), then `xcrun notarytool submit` with an
+  App Store Connect API key (or Apple ID + app-specific password) and staple.
   Wire those as CI secrets to automate the release-app.yml macOS/iOS jobs.
 - Add privacy-usage strings to `Info.plist` if you later use the camera/photos.
 

@@ -83,7 +83,7 @@ key / add a stray `{x}` → non-zero exit) before wiring it in.
 
 ### The runtime-switch bug (deferred loading off + re-resolution)
 
-Ben caught this on the preview: **picking Spanish appeared to do nothing.** Two
+Found on the preview: **picking Spanish appeared to do nothing.** Two
 compounding causes, both fixed:
 
 1. **Deferred loading.** `use-deferred-loading: true` made each locale a lazily

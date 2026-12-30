@@ -1,6 +1,6 @@
 # Blank page from an inverted clip range in the colorant buffer
 
-A real-world A3 engineering drawing (an ARTC level-crossing GA sheet, one
+A real-world A3 engineering drawing (a general arrangement sheet, one
 page, ~38k strokes) rendered as a completely blank page. The page declares
 `/OP` in its ExtGStates, so the overprint colorant buffer
 (`PdfOverprintCompositor` + `PdfColorantRaster`) is built for it, and part

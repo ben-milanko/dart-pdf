@@ -204,7 +204,7 @@ raster cache (instant re-open) - both larger, noted for a future session.
 
 ## Follow-up 4: parallel worker pool + on-disk thumbnail persistence
 
-Ben opted into both levers above.
+Both levers above were taken.
 
 **Worker pool** (`PdfRenderWorkerPool`, render_worker.dart): itself a
 `PdfRenderWorker`, holds N child workers and routes each `record` to the

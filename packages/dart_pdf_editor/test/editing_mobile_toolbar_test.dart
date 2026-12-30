@@ -8,8 +8,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 // The mobile dock shows its colour swatches only when colour is relevant to
 // the moment - a colour-using tool armed, or a recolourable selection - and
-// gives the space to a selection's quick actions otherwise (Ben: "Only show
-// the colours on the mobile toolbar if it's relevant to the current tool").
+// gives the space to a selection's quick actions otherwise.
 void main() {
   final swatch = find.byKey(const ValueKey('pdf-mobile-swatch-0'));
 

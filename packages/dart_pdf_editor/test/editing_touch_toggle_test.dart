@@ -9,7 +9,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 // The toolbar's finger-draws toggle only governs what TOUCH pointers do,
 // so it hides until touch input is in play: always shown on touch-first
 // platforms, revealed elsewhere by the first touch pointer the viewer or
-// toolbar sees (Ben: "the control is still shown on non-touch displays").
+// toolbar sees.
 void main() {
   Future<PdfEditingController> pumpEditor(WidgetTester tester) async {
     SharedPreferences.setMockInitialValues({});

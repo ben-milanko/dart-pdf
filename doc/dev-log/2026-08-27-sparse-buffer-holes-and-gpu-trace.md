@@ -6,7 +6,7 @@ outside it.
 
 ## The 219 MB pack froze for 11.6 s on open
 
-A real correlation pack (83 A3 pages, 219 MB, pypdf) beachballed the macOS app
+A large drawing set (83 A3 pages, 219 MB, pypdf) beachballed the macOS app
 on open. `--dart-define=PDF_PERF_LOG=true` on a profile run named it in one
 line:
 

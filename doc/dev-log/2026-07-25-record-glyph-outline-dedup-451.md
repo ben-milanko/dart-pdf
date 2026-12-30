@@ -92,7 +92,7 @@ caveat — two rounds produced identical figures.
 | tide-quickstart (the traced book) | 394.0 MB | **270.8 MB** | −31% |
 | Flutter_CTO_Report | 423.5 MB | 413.1 MB | −2.5% |
 | FST-AT-8720-EN | 927.1 MB | 913.0 MB | −1.5% |
-| AMT-SP-101 | 208.3 MB | 207.0 MB | −0.6% |
+| 291-page report | 208.3 MB | 207.0 MB | −0.6% |
 | Combined Design Pack | 1261.3 MB | 1261.3 MB | 0% |
 | ghent + pdfjs (495 pages) | 384.6 MB | 376.3 MB | −2.2% |
 
