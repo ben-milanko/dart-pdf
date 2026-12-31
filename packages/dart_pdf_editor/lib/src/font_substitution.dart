@@ -321,14 +321,27 @@ bool pdfSubstituteIsItalic(String? fontName) {
   return name.contains('Italic') || name.contains('Oblique');
 }
 
+/// Prefer the real symbol face where installed, before the bundled fallback.
+String? pdfSymbolFamily(String? name) {
+  if (name == null) return null;
+  if (name.contains('ZapfDingbats')) return 'Zapf Dingbats';
+  return name.contains('Symbol') ? 'Symbol' : null;
+}
+
 /// Canvas2D font-family value for substituted [fontName].
 ///
 /// The worker registers the bundled faces when their optional assets are
 /// present (see `_loadWorkerSubstituteFonts`); a self-hosted worker without them
 /// falls through to the host faces that share the same metrics, then to the CSS
 /// generic.
-String pdfCanvas2dSubstituteFamily(String? fontName, {bool serif = false}) =>
-    pdfBundledSubstituteFor(fontName, serif: serif).canvas2dFamilyList;
+String pdfCanvas2dSubstituteFamily(String? fontName, {bool serif = false}) {
+  final symbol = pdfSymbolFamily(fontName);
+  if (symbol != null) {
+    final primary = symbol.contains(' ') ? '"$symbol"' : symbol;
+    return '$primary, "DejaVu Sans", sans-serif';
+  }
+  return pdfBundledSubstituteFor(fontName, serif: serif).canvas2dFamilyList;
+}
 
 /// How far, in em, a substituted piece's drawn width may differ from the
 /// width the PDF gives it before [pdfFitSubstitutedPiece] moves or squeezes

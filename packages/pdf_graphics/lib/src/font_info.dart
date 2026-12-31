@@ -313,7 +313,17 @@ class PdfFontInfo {
       // extraction bounds drifted from what was painted.
       if (widths.isEmpty && subtypeName != 'Type3') {
         declaresNoWidths = true;
-        _fillStandardWidths(baseFont, widths);
+        if (_isZapfDingbats(baseFont) &&
+            trueType == null &&
+            cff == null &&
+            type1 == null) {
+          // ZapfDingbats AFM advances for the two check marks (a19, a20).
+          // The half-em default squeezes them into the left of a checkbox.
+          widths[0x33] = 0.755;
+          widths[0x34] = 0.846;
+        } else {
+          _fillStandardWidths(baseFont, widths);
+        }
       }
     }
 
@@ -356,7 +366,7 @@ class PdfFontInfo {
   /// styles share a table; Times' italics genuinely differ (`A` is 611
   /// against the roman's 722) and take their own, which is what the
   /// bundled metric-compatible substitute draws them at.
-  /// Symbol/ZapfDingbats keep the default.
+  /// Symbolic fonts are handled separately.
   static void _fillStandardWidths(String? baseFont, Map<int, double> widths) {
     if (baseFont == null) return;
     // strip any ABCDEF+ subset prefix
