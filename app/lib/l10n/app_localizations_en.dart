@@ -11,6 +11,34 @@ class AppLocalizationsEn extends AppLocalizations {
   AppLocalizationsEn([String locale = 'en']) : super(locale);
 
   @override
+  String get layoutChoiceTitle => 'Choose a toolbar layout';
+
+  @override
+  String get layoutChoiceNew => 'New layout';
+
+  @override
+  String get layoutChoiceNewDescription =>
+      'Every tool in view, in bars fixed above the page.';
+
+  @override
+  String get layoutChoiceUseNew => 'Use new layout';
+
+  @override
+  String get layoutChoiceOld => 'Old layout';
+
+  @override
+  String get layoutChoiceOldDescription =>
+      'One set of tools at a time, in bars that float over the page.';
+
+  @override
+  String get layoutChoiceUseOld => 'Use old layout';
+
+  @override
+  String layoutChoiceFooter(String setting) {
+    return 'You can change this in Settings: $setting';
+  }
+
+  @override
   String get updateSkipVersion => 'Skip this version';
 
   @override
@@ -1463,6 +1491,32 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get tiledPdfSourceUnsupported =>
       'Tiling requires a fully loaded, unencrypted PDF.';
+
+  @override
+  String get crashTitle => 'DartPDF crashed last time';
+
+  @override
+  String get crashQuestion =>
+      'Send this note to help fix it? This is everything that gets sent.';
+
+  @override
+  String get crashSend => 'Send';
+
+  @override
+  String get crashDecline => 'Don\'t send';
+
+  @override
+  String get crashSent => 'Crash note sent';
+
+  @override
+  String get crashFailure =>
+      'The note couldn\'t be sent. Check your connection and try again.';
+
+  @override
+  String get privacyPolicy => 'Privacy policy';
+
+  @override
+  String get crashWebTitle => 'DartPDF ran into an error last time';
 }
 
 /// The translations for English, as used in Australia (`en_AU`).
@@ -1470,6 +1524,34 @@ class AppLocalizationsEnAu extends AppLocalizationsEn {
   AppLocalizationsEnAu() : super('en_AU');
 
   @override
+  String get layoutChoiceTitle => 'Choose a toolbar layout';
+
+  @override
+  String get layoutChoiceNew => 'New layout';
+
+  @override
+  String get layoutChoiceNewDescription =>
+      'Every tool in view, in bars fixed above the page.';
+
+  @override
+  String get layoutChoiceUseNew => 'Use new layout';
+
+  @override
+  String get layoutChoiceOld => 'Old layout';
+
+  @override
+  String get layoutChoiceOldDescription =>
+      'One set of tools at a time, in bars that float over the page.';
+
+  @override
+  String get layoutChoiceUseOld => 'Use old layout';
+
+  @override
+  String layoutChoiceFooter(String setting) {
+    return 'You can change this in Settings: $setting';
+  }
+
+  @override
   String get updateSkipVersion => 'Skip this version';
 
   @override
@@ -2922,6 +3004,32 @@ class AppLocalizationsEnAu extends AppLocalizationsEn {
   @override
   String get tiledPdfSourceUnsupported =>
       'Tiling requires a fully loaded, unencrypted PDF.';
+
+  @override
+  String get crashTitle => 'DartPDF crashed last time';
+
+  @override
+  String get crashQuestion =>
+      'Send this note to help fix it? This is everything that gets sent.';
+
+  @override
+  String get crashSend => 'Send';
+
+  @override
+  String get crashDecline => 'Don\'t send';
+
+  @override
+  String get crashSent => 'Crash note sent';
+
+  @override
+  String get crashFailure =>
+      'The note couldn\'t be sent. Check your connection and try again.';
+
+  @override
+  String get privacyPolicy => 'Privacy policy';
+
+  @override
+  String get crashWebTitle => 'DartPDF ran into an error last time';
 }
 
 /// The translations for English, as used in the United Kingdom (`en_GB`).
@@ -2929,6 +3037,34 @@ class AppLocalizationsEnGb extends AppLocalizationsEn {
   AppLocalizationsEnGb() : super('en_GB');
 
   @override
+  String get layoutChoiceTitle => 'Choose a toolbar layout';
+
+  @override
+  String get layoutChoiceNew => 'New layout';
+
+  @override
+  String get layoutChoiceNewDescription =>
+      'Every tool in view, in bars fixed above the page.';
+
+  @override
+  String get layoutChoiceUseNew => 'Use new layout';
+
+  @override
+  String get layoutChoiceOld => 'Old layout';
+
+  @override
+  String get layoutChoiceOldDescription =>
+      'One set of tools at a time, in bars that float over the page.';
+
+  @override
+  String get layoutChoiceUseOld => 'Use old layout';
+
+  @override
+  String layoutChoiceFooter(String setting) {
+    return 'You can change this in Settings: $setting';
+  }
+
+  @override
   String get updateSkipVersion => 'Skip this version';
 
   @override
@@ -4381,4 +4517,30 @@ class AppLocalizationsEnGb extends AppLocalizationsEn {
   @override
   String get tiledPdfSourceUnsupported =>
       'Tiling requires a fully loaded, unencrypted PDF.';
+
+  @override
+  String get crashTitle => 'DartPDF crashed last time';
+
+  @override
+  String get crashQuestion =>
+      'Send this note to help fix it? This is everything that gets sent.';
+
+  @override
+  String get crashSend => 'Send';
+
+  @override
+  String get crashDecline => 'Don\'t send';
+
+  @override
+  String get crashSent => 'Crash note sent';
+
+  @override
+  String get crashFailure =>
+      'The note couldn\'t be sent. Check your connection and try again.';
+
+  @override
+  String get privacyPolicy => 'Privacy policy';
+
+  @override
+  String get crashWebTitle => 'DartPDF ran into an error last time';
 }

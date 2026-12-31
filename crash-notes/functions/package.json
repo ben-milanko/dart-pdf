@@ -1,0 +1,11 @@
+{
+  "name": "crash-notes",
+  "private": true,
+  "type": "module",
+  "engines": { "node": "22" },
+  "overrides": { "@firebase/database-compat": "2.1.7" },
+  "dependencies": {
+    "firebase-admin": "^14.7.0",
+    "firebase-functions": "^7.1.0"
+  }
+}

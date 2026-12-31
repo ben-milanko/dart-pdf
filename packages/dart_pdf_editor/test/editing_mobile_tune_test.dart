@@ -61,8 +61,7 @@ void main() {
       (tester) async {
     // The dock fits only two swatches beside the tune button, so the popup
     // must reach the rest of the palette - a pen's style fields carry no
-    // colour row of their own (Ben: "I only see 2 colours and have to go
-    // into tools to see more").
+    // colour row of their own.
     final (editing, _) = await pumpMobileToolbar(tester);
     editing.tool = PdfEditTool.ink;
     await tester.pump();

@@ -11,6 +11,34 @@ class AppLocalizationsHi extends AppLocalizations {
   AppLocalizationsHi([String locale = 'hi']) : super(locale);
 
   @override
+  String get layoutChoiceTitle => 'टूलबार का लेआउट चुनें';
+
+  @override
+  String get layoutChoiceNew => 'नया लेआउट';
+
+  @override
+  String get layoutChoiceNewDescription =>
+      'सभी टूल पेज के ऊपर स्थिर टूलबार में दिखते हैं।';
+
+  @override
+  String get layoutChoiceUseNew => 'नया लेआउट इस्तेमाल करें';
+
+  @override
+  String get layoutChoiceOld => 'पुराना लेआउट';
+
+  @override
+  String get layoutChoiceOldDescription =>
+      'पेज पर तैरते टूलबार में एक बार में टूल का एक समूह दिखता है।';
+
+  @override
+  String get layoutChoiceUseOld => 'पुराना लेआउट इस्तेमाल करें';
+
+  @override
+  String layoutChoiceFooter(String setting) {
+    return 'आप इसे सेटिंग्स में बदल सकते हैं: $setting';
+  }
+
+  @override
   String get updateSkipVersion => 'इस संस्करण को छोड़ें';
 
   @override
@@ -1470,4 +1498,30 @@ class AppLocalizationsHi extends AppLocalizations {
   @override
   String get tiledPdfSourceUnsupported =>
       'टाइलों में बाँटने के लिए PDF पूरी तरह लोड और एन्क्रिप्शन से मुक्त होनी चाहिए।';
+
+  @override
+  String get crashTitle => 'पिछली बार DartPDF क्रैश हो गया था';
+
+  @override
+  String get crashQuestion =>
+      'क्या समस्या ठीक करने में मदद के लिए यह रिपोर्ट भेजें? सिर्फ़ यही जानकारी भेजी जाएगी।';
+
+  @override
+  String get crashSend => 'भेजें';
+
+  @override
+  String get crashDecline => 'न भेजें';
+
+  @override
+  String get crashSent => 'क्रैश रिपोर्ट भेज दी गई';
+
+  @override
+  String get crashFailure =>
+      'रिपोर्ट नहीं भेजी जा सकी। अपना कनेक्शन जाँचें और फिर कोशिश करें।';
+
+  @override
+  String get privacyPolicy => 'निजता नीति';
+
+  @override
+  String get crashWebTitle => 'पिछली बार DartPDF में कोई गड़बड़ी हुई थी';
 }

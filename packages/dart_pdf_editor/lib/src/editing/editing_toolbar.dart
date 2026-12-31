@@ -15,6 +15,7 @@ import 'package:pdf_document/pdf_document.dart'
         PdfTextFont;
 
 import '../design/editor_theme.dart';
+import '../design/pdf_icon.dart';
 import '../dialog.dart';
 import '../l10n/pdf_l10n.dart';
 import '../pdf_viewer.dart';
@@ -22,9 +23,7 @@ import 'annotation_presentation.dart';
 import 'digital_signature_removal.dart';
 import 'editing_annotation_library.dart';
 import 'editing_color_pick.dart';
-import 'editing_color_processing.dart';
 import 'editing_controller.dart';
-import 'editing_table.dart';
 import 'text_edit_session.dart';
 import 'editor_commands.dart';
 import 'editing_tool_catalog.dart';
@@ -34,16 +33,16 @@ import 'editing_form_options.dart';
 import 'editing_form_style.dart';
 import 'editing_panel.dart';
 import 'editing_value_field.dart';
+import 'first_fit_wrap.dart';
 import 'editing_preferences.dart';
-import 'editing_takeoff.dart';
 import 'line_style.dart';
-import 'editing_signature.dart';
 import 'editing_stamps.dart';
 import 'editing_tool_behavior.dart';
 import 'text_prompt.dart';
 import 'text_style_prompt.dart';
 import 'tool_shortcuts.dart';
 import '../keyboard_availability.dart';
+import '../shell_chrome.dart' show PdfToolbarDragData, PdfToolbarMoveHandle;
 import '../design/editor_presenter.dart';
 import '../design/material_host.dart';
 
@@ -83,7 +82,7 @@ Future<void> showPdfEditingGuidesDialog(
               children: [
                 SwitchListTile(
                   key: const ValueKey('pdf-smart-alignment-guides'),
-                  secondary: const Icon(Icons.align_horizontal_center),
+                  secondary: const PdfIcon(Icons.align_horizontal_center),
                   title: Text(pdfL10n(context).guidesSmartAlignment),
                   subtitle: Text(pdfL10n(context).guidesSnapHint),
                   value: preferences.smartAlignmentGuides,
@@ -92,7 +91,7 @@ Future<void> showPdfEditingGuidesDialog(
                 ),
                 SwitchListTile(
                   key: const ValueKey('pdf-page-rulers'),
-                  secondary: const Icon(Icons.straighten),
+                  secondary: const PdfIcon(Icons.straighten),
                   title: Text(pdfL10n(context).guidesPageRulers),
                   subtitle: Text(pdfL10n(context).guidesPageRulersHint),
                   value: preferences.showPageRulers,
@@ -101,7 +100,7 @@ Future<void> showPdfEditingGuidesDialog(
                 const Divider(height: 1),
                 SwitchListTile(
                   key: const ValueKey('pdf-cursor-guide-vertical'),
-                  secondary: const Icon(Icons.vertical_align_center),
+                  secondary: const PdfIcon(Icons.vertical_align_center),
                   title: Text(pdfL10n(context).guidesVerticalCursorLine),
                   value: preferences.showVerticalCursorGuide,
                   onChanged: (value) =>
@@ -109,7 +108,7 @@ Future<void> showPdfEditingGuidesDialog(
                 ),
                 SwitchListTile(
                   key: const ValueKey('pdf-cursor-guide-horizontal'),
-                  secondary: const Icon(Icons.horizontal_rule),
+                  secondary: const PdfIcon(Icons.horizontal_rule),
                   title: Text(pdfL10n(context).guidesHorizontalCursorLine),
                   value: preferences.showHorizontalCursorGuide,
                   onChanged: (value) =>
@@ -118,7 +117,7 @@ Future<void> showPdfEditingGuidesDialog(
                 const Divider(height: 1),
                 SwitchListTile(
                   key: const ValueKey('pdf-grid-snap'),
-                  secondary: const Icon(Icons.grid_4x4),
+                  secondary: const PdfIcon(Icons.grid_4x4),
                   title: Text(pdfL10n(context).guidesSnapToGrid),
                   subtitle: PdfKeyboardAvailability.of(context)
                       ? Text(pdfL10n(context).guidesSnapToGridHint)
@@ -128,7 +127,7 @@ Future<void> showPdfEditingGuidesDialog(
                 ),
                 SwitchListTile(
                   key: const ValueKey('pdf-grid-visible'),
-                  secondary: const Icon(Icons.grid_on_outlined),
+                  secondary: const PdfIcon(Icons.grid_on_outlined),
                   title: Text(pdfL10n(context).guidesShowGrid),
                   subtitle: Text(pdfL10n(context).guidesShowGridHint),
                   value: preferences.showSnapGrid,
@@ -178,6 +177,309 @@ Future<void> showPdfEditingGuidesDialog(
   );
 }
 
+/// The four edges as toolbar placement choices, labelled for menus.
+List<(PdfPanelDock?, String)> pdfToolbarEdgeChoices(BuildContext context) {
+  final l10n = pdfL10n(context);
+  return [
+    (PdfPanelDock.top, l10n.tbDockTop),
+    (PdfPanelDock.bottom, l10n.tbDockBottom),
+    (PdfPanelDock.left, l10n.tbDockLeft),
+    (PdfPanelDock.right, l10n.tbDockRight),
+  ];
+}
+
+/// Opens the stock toolbar layout settings: which edge the main toolbar
+/// docks to, where the style controls live (inside the tool bars or in a
+/// style bar on an edge), and where each tool group's bar lives (with the
+/// main toolbar, or docked to an edge), plus a reset.
+///
+/// The same choices the bars' grips offer by drag and by their placement
+/// menus, gathered in one place for keyboard and screen-reader users and for
+/// anyone who would rather pick than drag. [groups] limits the tool bars
+/// listed (null lists every stock group but Select); [toolGroups] supplies
+/// their names and icons. Changes apply live and persist through
+/// [preferences].
+Future<void> showPdfToolbarLayoutDialog(
+  BuildContext context, {
+  required PdfEditingPreferences preferences,
+  Set<PdfEditToolGroup>? groups,
+  List<PdfToolGroup> toolGroups = pdfToolGroups,
+}) async {
+  await pdfPresentDialog<void>(
+    context,
+    builder: (context) {
+      final l10n = pdfL10n(context);
+      final theme = Theme.of(context);
+      final edges = pdfToolbarEdgeChoices(context);
+      final bars = [
+        for (final group in toolGroups)
+          if (group.kind case final kind?
+              when kind != PdfEditToolGroup.select &&
+                  (groups == null || groups.contains(kind)))
+            (kind, group),
+      ];
+      Widget section(String title, {String? hint}) => Padding(
+            padding: const EdgeInsets.fromLTRB(24, 16, 24, 4),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(title, style: theme.textTheme.titleSmall),
+                if (hint != null)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 2),
+                    child: Text(hint,
+                        style: theme.textTheme.bodySmall?.copyWith(
+                            color: theme.colorScheme.onSurfaceVariant)),
+                  ),
+              ],
+            ),
+          );
+      Widget picker({
+        required Key key,
+        required IconData icon,
+        required String label,
+        required List<(PdfPanelDock?, String)> choices,
+        required PdfPanelDock? value,
+        required ValueChanged<PdfPanelDock?> onChanged,
+      }) {
+        // a sentinel index keeps the null ("not on its own edge") choice
+        // distinct from "no selection"
+        final index = choices.indexWhere((c) => c.$1 == value);
+        return ListTile(
+          leading: PdfIcon(icon),
+          title: Text(label),
+          contentPadding: const EdgeInsets.symmetric(horizontal: 24),
+          trailing: PdfDropdown<int>(
+            key: key,
+            value: index < 0 ? null : index,
+            isDense: true,
+            items: [
+              for (final (i, (dock, text)) in choices.indexed)
+                PdfDropdownItem<int>(
+                  key: ValueKey('${(key as ValueKey<String>).value}-'
+                      '${dock?.name ?? 'attached'}'),
+                  value: i,
+                  label: text,
+                ),
+            ],
+            onChanged: (i) => onChanged(choices[i].$1),
+          ),
+        );
+      }
+
+      return AlertDialog(
+        title: Text(l10n.tbToolbarLayout),
+        contentPadding: const EdgeInsets.only(top: 8),
+        content: SizedBox(
+          width: 440,
+          child: ListenableBuilder(
+            listenable: preferences,
+            builder: (context, _) => SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  ListTile(
+                    leading: const PdfIcon(Icons.view_quilt_outlined),
+                    title: Text(l10n.tbToolbarMode),
+                    contentPadding: const EdgeInsets.symmetric(horizontal: 24),
+                    trailing: PdfDropdown<bool>(
+                      key: const ValueKey('pdf-layout-mode'),
+                      value: preferences.toolbarFloating,
+                      isDense: true,
+                      items: [
+                        PdfDropdownItem<bool>(
+                          key: const ValueKey('pdf-layout-mode-docked'),
+                          value: false,
+                          label: l10n.tbToolbarDocked,
+                        ),
+                        PdfDropdownItem<bool>(
+                          key: const ValueKey('pdf-layout-mode-floating'),
+                          value: true,
+                          label: l10n.tbToolbarFloating,
+                        ),
+                      ],
+                      onChanged: (value) => preferences.toolbarFloating = value,
+                    ),
+                  ),
+                  // the floating layout shows one group at a time, so only
+                  // the docked toolbars have rows to pack
+                  if (!preferences.toolbarFloating)
+                    SwitchListTile(
+                      key: const ValueKey('pdf-layout-pack'),
+                      secondary: const PdfIcon(Icons.view_compact_outlined),
+                      title: Text(l10n.tbPackToolbars),
+                      subtitle: Text(l10n.tbPackToolbarsHint),
+                      contentPadding:
+                          const EdgeInsets.symmetric(horizontal: 24),
+                      value: preferences.toolbarPackTightly,
+                      onChanged: (value) =>
+                          preferences.toolbarPackTightly = value,
+                    ),
+                  if (!preferences.toolbarFloating)
+                    SwitchListTile(
+                      key: const ValueKey('pdf-layout-main-in-header'),
+                      secondary: const PdfIcon(Icons.vertical_align_top),
+                      title: Text(l10n.tbMainInHeader),
+                      subtitle: Text(l10n.tbMainInHeaderHint),
+                      contentPadding:
+                          const EdgeInsets.symmetric(horizontal: 24),
+                      value: preferences.toolbarMainInHeader,
+                      onChanged: (value) =>
+                          preferences.toolbarMainInHeader = value,
+                    ),
+                  if (!preferences.toolbarFloating)
+                    SwitchListTile(
+                      key: const ValueKey('pdf-layout-show-names'),
+                      secondary: const PdfIcon(Icons.label_outline),
+                      title: Text(l10n.tbShowToolbarNames),
+                      subtitle: Text(l10n.tbShowToolbarNamesHint),
+                      contentPadding:
+                          const EdgeInsets.symmetric(horizontal: 24),
+                      value: preferences.toolbarShowNames,
+                      onChanged: (value) =>
+                          preferences.toolbarShowNames = value,
+                    ),
+                  ListTile(
+                    key: const ValueKey('pdf-layout-customize'),
+                    leading: const PdfIcon(Icons.drag_indicator),
+                    title: Text(l10n.tbCustomizeToolbars),
+                    subtitle: Text(l10n.tbCustomizeToolbarsHint),
+                    contentPadding: const EdgeInsets.symmetric(horizontal: 24),
+                    onTap: () {
+                      preferences.toolbarCustomizing = true;
+                      Navigator.of(context).pop();
+                    },
+                  ),
+                  picker(
+                    key: const ValueKey('pdf-layout-main'),
+                    icon: Icons.build_outlined,
+                    label: l10n.tbToolbarLayoutMain,
+                    choices: edges,
+                    value: preferences.toolbarDock,
+                    onChanged: (dock) {
+                      if (dock != null) preferences.toolbarDock = dock;
+                    },
+                  ),
+                  // docked, the style controls always have a bar of their
+                  // own - the properties bar - and only its edge is a choice
+                  if (preferences.toolbarFloating)
+                    section(l10n.tbToolbarLayoutStyle,
+                        hint: l10n.tbToolbarLayoutStyleHint)
+                  else
+                    section(l10n.propPropertiesTitle,
+                        hint: l10n.tbToolbarLayoutPropertiesHint),
+                  picker(
+                    key: const ValueKey('pdf-layout-style'),
+                    icon: Icons.palette_outlined,
+                    label: preferences.toolbarFloating
+                        ? l10n.tbStyle
+                        : l10n.propPropertiesTitle,
+                    choices: [
+                      (
+                        null,
+                        preferences.toolbarFloating
+                            ? l10n.tbStyleInToolBars
+                            : l10n.tbDockWithMainToolbar,
+                      ),
+                      ...edges,
+                    ],
+                    value: preferences.styleBarDock,
+                    onChanged: (dock) => preferences.styleBarDock = dock,
+                  ),
+                  if (bars.isNotEmpty) ...[
+                    // the open-on-pick behaviour is the floating layout's;
+                    // docked, every tool bar is always shown
+                    section(l10n.tbToolbarLayoutToolBars,
+                        hint: preferences.toolbarFloating
+                            ? l10n.tbToolbarLayoutToolBarsHint
+                            : null),
+                    for (final (kind, group) in bars)
+                      picker(
+                        key: ValueKey('pdf-layout-bar-${kind.name}'),
+                        icon: group.icon,
+                        label: group.label(context),
+                        choices: [
+                          (null, l10n.tbDockWithMainToolbar),
+                          ...edges,
+                        ],
+                        value: preferences.toolStripDock(kind),
+                        onChanged: (dock) =>
+                            preferences.setToolStripDock(kind, dock),
+                      ),
+                  ],
+                ],
+              ),
+            ),
+          ),
+        ),
+        actions: [
+          TextButton(
+            key: const ValueKey('pdf-layout-reset'),
+            onPressed: preferences.resetToolbarLayout,
+            child: Text(l10n.tbToolbarLayoutReset),
+          ),
+          PdfDialogSubmit.action(
+            onSubmit: () => Navigator.of(context).pop(),
+            child: TextButton(
+              key: const ValueKey('pdf-layout-done'),
+              onPressed: () => Navigator.of(context).pop(),
+              child: Text(l10n.done),
+            ),
+          ),
+        ],
+      );
+    },
+  );
+}
+
+/// Lays the toolbar's per-edge bar groups out over the viewer
+/// ([PdfEditingToolbar.overlay]): the top and bottom groups span the width
+/// and claim their height first, then the side groups are centred in the band
+/// between them - so a side rail can never run underneath a horizontal bar.
+class _ToolbarEdgesLayout extends MultiChildLayoutDelegate {
+  _ToolbarEdgesLayout();
+
+  @override
+  void performLayout(Size size) {
+    var top = 0.0;
+    var bottom = 0.0;
+    if (hasChild(PdfPanelDock.top)) {
+      top = layoutChild(
+        PdfPanelDock.top,
+        BoxConstraints.tightFor(width: size.width)
+            .copyWith(maxHeight: size.height / 2),
+      ).height;
+      positionChild(PdfPanelDock.top, Offset.zero);
+    }
+    if (hasChild(PdfPanelDock.bottom)) {
+      bottom = layoutChild(
+        PdfPanelDock.bottom,
+        BoxConstraints.tightFor(width: size.width)
+            .copyWith(maxHeight: size.height - top),
+      ).height;
+      positionChild(PdfPanelDock.bottom, Offset(0, size.height - bottom));
+    }
+    final band = (size.height - top - bottom).clamp(0.0, size.height);
+    final side = BoxConstraints(
+      minHeight: band,
+      maxHeight: band,
+      maxWidth: size.width / 2,
+    );
+    if (hasChild(PdfPanelDock.left)) {
+      layoutChild(PdfPanelDock.left, side);
+      positionChild(PdfPanelDock.left, Offset(0, top));
+    }
+    if (hasChild(PdfPanelDock.right)) {
+      final width = layoutChild(PdfPanelDock.right, side).width;
+      positionChild(PdfPanelDock.right, Offset(size.width - width, top));
+    }
+  }
+
+  @override
+  bool shouldRelayout(_ToolbarEdgesLayout oldDelegate) => false;
+}
+
 /// A ready-made toolbar for [PdfEditingController].
 ///
 /// The bar is organised as a **dock** with a compact Hand / Select navigation
@@ -189,6 +491,14 @@ Future<void> showPdfEditingGuidesDialog(
 /// only the settings it supports. Selecting an annotation or a page element
 /// raises its own strip with the actions and restyle controls that apply to
 /// it.
+///
+/// Every bar can move. [dock] picks the main toolbar's edge; with [overlay]
+/// each group's tool bar can be docked to an edge of its own
+/// ([toolStripDocks]), where it stays as a persistent palette, and
+/// [styleBarDock] moves the style controls into one style bar that serves the
+/// selection and every tool from the same place. The `on…Dock` callbacks give
+/// each bar a grip: drag it onto an edge, or click it for a placement menu.
+/// [showPdfToolbarLayoutDialog] offers the same choices as settings.
 ///
 /// On narrow (phone) widths the dock collapses to an active-tool switcher, a
 /// quick-colour row and a *Tools* handle. The switcher recalls recently used
@@ -228,6 +538,23 @@ class PdfEditingToolbar extends StatefulWidget {
     this.showColorProcessing = true,
     this.showAnnotationLibrary = true,
     this.dock = PdfPanelDock.bottom,
+    this.onDock,
+    this.toolStripDocks = const {},
+    this.onToolStripDock,
+    this.styleBarDock,
+    this.onStyleBarDock,
+    this.overlay = false,
+    this.packToolbars = false,
+    this.mainInHeader = false,
+    this.mainToolbarOnly = false,
+    this.showNames = true,
+    this.showGrips = true,
+    this.onDoneCustomizing,
+    this.layoutPreferences,
+    this.toolStripOrder = const [],
+    this.onToolStripOrder,
+    this.body,
+    this.onFloatingChanged,
     this.compact,
     this.cardAlignment = Alignment.center,
     this.leading = const [],
@@ -366,6 +693,119 @@ class PdfEditingToolbar extends StatefulWidget {
   /// with any contextual strip opening inward. Top and bottom docks retain
   /// the standard horizontal layout. Compact/mobile mode remains horizontal.
   final PdfPanelDock dock;
+
+  /// Moves the main toolbar to another edge. When set, the dock leads with a
+  /// grip: drag it onto an edge drop zone (inside a shell that shows them),
+  /// or click it for a placement menu. Null shows no grip.
+  final ValueChanged<PdfPanelDock>? onDock;
+
+  /// Tool bars docked to an edge of their own, by group ([PdfToolGroup.kind]).
+  ///
+  /// A group absent here rides with the main toolbar: its bar opens beside
+  /// the dock while the group is picked, as it always has. A docked group's
+  /// bar instead stays on its edge whether or not the group is open - a
+  /// persistent palette, as docked toolbars are in desktop PDF editors - and
+  /// shows its tool's settings while one of its tools is armed.
+  ///
+  /// Placing bars on several edges needs the whole viewer area, so this only
+  /// applies with [overlay]; a standalone toolbar keeps every bar beside its
+  /// dock.
+  final Map<PdfEditToolGroup, PdfPanelDock> toolStripDocks;
+
+  /// Docks a group's tool bar to an edge, or (null) returns it to the main
+  /// toolbar. When set, each tool bar leads with a grip and a placement
+  /// menu. See [PdfEditingPreferences.setToolStripDock].
+  final void Function(PdfEditToolGroup group, PdfPanelDock? dock)?
+      onToolStripDock;
+
+  /// Where the style controls live.
+  ///
+  /// Null (the default) keeps them inside each tool bar and the selection
+  /// bar, after the tools and the tool's own options. An edge moves them into
+  /// one **style bar** of their own: colour, stroke, opacity and the style
+  /// popup for whatever is being worked on - the selected annotations first,
+  /// otherwise the armed tool - always in the same place. The bar hides while
+  /// nothing restyles. Without [overlay] the bar sits beside the dock
+  /// whatever the edge. See [PdfEditingPreferences.styleBarDock].
+  final PdfPanelDock? styleBarDock;
+
+  /// Moves the style controls: an edge for the style bar, or null to put
+  /// them back inside the tool bars. When set, the style bar leads with a
+  /// grip and a placement menu, and each tool bar's menu offers the bar.
+  final ValueChanged<PdfPanelDock?>? onStyleBarDock;
+
+  /// Whether the toolbar fills the area it is given and lays its bars out on
+  /// several of its edges ([dock], [toolStripDocks], [styleBarDock]). The gaps
+  /// between bars let pointer events through, so a host stacks the toolbar
+  /// over its viewer. False (the default) sizes the toolbar to its content
+  /// with every bar beside the dock - the standalone layout.
+  final bool overlay;
+
+  /// Docked only: packs each edge's toolbars **first-fit** - a toolbar goes
+  /// into the first row (or rail column) with room for it, so a shorter one
+  /// back-fills the gap a longer one left when it wrapped (at 800px, Edit
+  /// joins Shapes' row and the area is a row shorter). False (the default)
+  /// keeps them strictly in order, wrapping to a new row like text. See
+  /// [PdfEditingPreferences.toolbarPackTightly].
+  final bool packToolbars;
+
+  /// Docked only: leaves the main toolbar (undo/redo, Hand/Select) out of
+  /// the toolbar area because the host shows it elsewhere - the editor's
+  /// header, through a second toolbar built with [mainToolbarOnly]. The
+  /// group toolbars and the properties bar stay where they are.
+  final bool mainInHeader;
+
+  /// Builds only the main toolbar - its grip, undo/redo and Hand/Select -
+  /// as one compact row with no surface of its own, for a host to place in
+  /// a header (see [mainInHeader]).
+  final bool mainToolbarOnly;
+
+  /// Docked only: whether each group's toolbar shows the group's name
+  /// (MARKUP, DRAW…) after its grip. The name is always in the grip's tooltip
+  /// and placement menu. See [PdfEditingPreferences.toolbarShowNames].
+  final bool showNames;
+
+  /// Whether the bars show their grips - drag one to another edge or onto
+  /// another toolbar, click it for the placement menu. A host hides them
+  /// outside customization (see [PdfEditingPreferences.toolbarCustomizing]).
+  /// The floating main bar keeps its leading grip whenever [onDock] is set.
+  final bool showGrips;
+
+  /// Ends the customize mode: when set and [showGrips] is on, the main
+  /// toolbar ends with a Done button that calls it.
+  final VoidCallback? onDoneCustomizing;
+
+  /// When provided by the editor shell, secondary-clicking a desktop
+  /// toolbar opens the same layout and customize options as View options.
+  /// Changes use the shell's existing persisted preferences. A standalone
+  /// host that manages its own layout can leave this null.
+  final PdfEditingPreferences? layoutPreferences;
+
+  /// The group toolbars' order, as arranged ([onToolStripOrder]); groups
+  /// missing from it keep their stock place after the listed ones.
+  final List<PdfEditToolGroup> toolStripOrder;
+
+  /// Reorders the group toolbars: dropping a toolbar's grip on another
+  /// toolbar puts it before or after that one (and on its edge), and each
+  /// grip's menu moves its toolbar one place earlier or later. Called with
+  /// the whole new order. Null leaves the order fixed.
+  final ValueChanged<List<PdfEditToolGroup>>? onToolStripOrder;
+
+  /// Docks the toolbar: when set, the toolbar lays [body] (the panels and
+  /// the page viewer) out with its bars as solid bands along the edges around
+  /// it, taking layout space the way docked toolbars do in desktop PDF
+  /// editors, instead of floating over the page.
+  ///
+  /// Docked, the open group's tools join the main toolbar's own band (so it
+  /// never changes size), a group in [toolStripDocks] gets a band or rail of
+  /// its own, and one **properties bar** - always present, on [styleBarDock]
+  /// or else beside the main toolbar - shows the selection's actions, the
+  /// armed tool's options and its style. Null keeps the floating layout.
+  final Widget? body;
+
+  /// Switches between docked ([body]) and floating bars from the main
+  /// toolbar's placement menu. Null leaves the choice out of the menu.
+  final ValueChanged<bool>? onFloatingChanged;
 
   /// Overrides the width-based compact/mobile layout decision.
   ///
@@ -533,16 +973,10 @@ class _PdfEditingToolbarState extends State<PdfEditingToolbar> {
   }
 
   bool get _showColorProcessingAction =>
-      widget.showColorProcessing &&
-      (widget.tools == null ||
-          widget.tools!.any((tool) => switch (tool) {
-                PdfEditTool.content ||
-                PdfEditTool.form ||
-                PdfEditTool.redact ||
-                PdfEditTool.snapshot =>
-                  true,
-                _ => false,
-              }));
+      PdfEditorCommands.allowsColorProcessing(
+        widget.tools,
+        showColorProcessing: widget.showColorProcessing,
+      );
 
   /// The dock groups, in order. Filtered by [PdfEditingToolbar.groups],
   /// [PdfEditingToolbar.tools] and [PdfEditingToolbar.showMarkup] before
@@ -621,8 +1055,57 @@ class _PdfEditingToolbarState extends State<PdfEditingToolbar> {
     return group.tools.any(_entryVisible);
   }
 
-  List<_ToolGroup> get _visibleGroups =>
-      _groups.where(_groupVisible).toList(growable: false);
+  List<_ToolGroup> get _visibleGroups {
+    final visible = _groups.where(_groupVisible).toList();
+    final order = widget.toolStripOrder;
+    if (order.isEmpty) return visible;
+    int rank(_ToolGroup group) {
+      final at = group.kind == null ? -1 : order.indexOf(group.kind!);
+      // listed groups first, in their order; the rest keep stock order after
+      return at < 0 ? order.length + _groups.indexOf(group) : at;
+    }
+
+    // a stable sort: List.sort isn't, so sort indices by (rank, index)
+    final indexed = [for (final (i, g) in visible.indexed) (rank(g), i, g)];
+    indexed.sort((a, b) => a.$1 != b.$1 ? a.$1 - b.$1 : a.$2 - b.$2);
+    return [for (final (_, _, g) in indexed) g];
+  }
+
+  /// The visible group kinds in their current order - the list a reorder
+  /// rewrites.
+  List<PdfEditToolGroup> get _orderedKinds => [
+        for (final group in _visibleGroups)
+          // Select lives in the main toolbar, not a toolbar of its own
+          if (group.kind case final kind? when kind != PdfEditToolGroup.select)
+            kind,
+      ];
+
+  /// Moves [group] next to [target] - before it, or after with [after] - in
+  /// the toolbar order.
+  void _reorderToolStrip(PdfEditToolGroup group, PdfEditToolGroup target,
+      {required bool after}) {
+    final onOrder = widget.onToolStripOrder;
+    if (onOrder == null || group == target) return;
+    final order = _orderedKinds..remove(group);
+    final at = order.indexOf(target);
+    if (at < 0) return;
+    order.insert(after ? at + 1 : at, group);
+    onOrder(order);
+  }
+
+  /// Moves [group] one place earlier ([by] -1) or later (+1) in the order.
+  void _shiftToolStrip(PdfEditToolGroup group, int by) {
+    final onOrder = widget.onToolStripOrder;
+    if (onOrder == null) return;
+    final order = _orderedKinds;
+    final from = order.indexOf(group);
+    final to = from + by;
+    if (from < 0 || to < 0 || to >= order.length) return;
+    order
+      ..removeAt(from)
+      ..insert(to, group);
+    onOrder(order);
+  }
 
   _ToolGroup? _groupForTool(PdfEditTool? tool) {
     if (tool == null) return null;
@@ -693,64 +1176,7 @@ class _PdfEditingToolbarState extends State<PdfEditingToolbar> {
       _commands.drawSignature(context);
 
   Future<void> _manageSignatures(BuildContext context) =>
-      showPdfSignatureLibrary(
-        context,
-        signatures: controller.savedSignatures,
-        activeId: controller.activeSavedSignature?.id,
-        onAdd: (context) async {
-          final drawing = await _captureSignature(context);
-          return drawing == null ? null : controller.addSavedSignature(drawing);
-        },
-        onRename: (context, signature) async {
-          final name = await widget.textPrompt(
-            context,
-            title: pdfL10n(context).signatureLibraryRenameTitle,
-            initial: signature.name,
-            multiline: false,
-          );
-          if (name == null ||
-              !controller.renameSavedSignature(signature, name)) {
-            return null;
-          }
-          return controller.savedSignatures
-              .firstWhere((entry) => entry.id == signature.id);
-        },
-        onRedraw: (context, signature) async {
-          final drawing = await _captureSignature(
-            context,
-            initial: signature.signature,
-          );
-          if (drawing == null ||
-              !controller.redrawSavedSignature(signature, drawing)) {
-            return null;
-          }
-          return controller.savedSignatures
-              .firstWhere((entry) => entry.id == signature.id);
-        },
-        onSelect: controller.selectSavedSignature,
-        onDelete: controller.removeSavedSignature,
-      );
-
-  Future<PdfInkSignature?> _captureSignature(
-    BuildContext context, {
-    PdfInkSignature? initial,
-  }) =>
-      PdfEditorPresenter.of(context).signature(
-        context,
-        PdfSignatureRequest(
-          initialColor: initial == null
-              ? controller.color
-              : Color(0xFF000000 | initial.color),
-          initialStrokeWidth:
-              initial?.strokeWidth ?? controller.preferences.strokeWidth,
-          pickColor: (context, color) => pickEditingColor(
-            context,
-            controller,
-            initial: color,
-            fromPage: false,
-          ),
-        ),
-      );
+      _commands.manageSignatures(context, renamePrompt: widget.textPrompt);
 
   Future<void> _manageAnnotationLibrary(BuildContext context) async {
     final toggle = widget.onAnnotationLibraryPressed;
@@ -770,12 +1196,11 @@ class _PdfEditingToolbarState extends State<PdfEditingToolbar> {
 
   void _armStampToolForMenu() => _commands.armStampTool();
 
-  Future<void> _manageStamps(BuildContext context) => showPdfStampPicker(
+  Future<void> _manageStamps(BuildContext context) => _commands.manageStamps(
         context,
-        controller: controller,
-        imagePicker: widget.imagePicker,
-        onExportStamps: widget.onExportCustomStamps,
-        onImportStamps: widget.onImportCustomStamps,
+        pickImage: widget.imagePicker,
+        exportStamps: widget.onExportCustomStamps,
+        importStamps: widget.onImportCustomStamps,
       );
 
   Future<void> _editElementText(BuildContext context) async {
@@ -1019,13 +1444,13 @@ class _PdfEditingToolbarState extends State<PdfEditingToolbar> {
     return [
       IconButton(
         key: const ValueKey('pdf-selected-form-edit'),
-        icon: Icon(edit.icon),
+        icon: PdfIcon(edit.icon),
         tooltip: edit.tooltip,
         onPressed: edit.enabled ? () => _editSelectedFormField(context) : null,
       ),
       IconButton(
         key: const ValueKey('pdf-selected-form-rename'),
-        icon: const Icon(Icons.drive_file_rename_outline),
+        icon: const PdfIcon(Icons.drive_file_rename_outline),
         tooltip: pdfL10n(context).tbRenameField,
         onPressed: () => _renameSelectedFormField(context),
       ),
@@ -1033,7 +1458,7 @@ class _PdfEditingToolbarState extends State<PdfEditingToolbar> {
           field.type == PdfFieldType.listBox)
         IconButton(
           key: const ValueKey('pdf-selected-form-options'),
-          icon: const Icon(Icons.format_list_bulleted),
+          icon: const PdfIcon(Icons.format_list_bulleted),
           tooltip: pdfL10n(context).menuEditOptions,
           onPressed: () => showPdfFormOptionsDialog(
             context: context,
@@ -1044,7 +1469,7 @@ class _PdfEditingToolbarState extends State<PdfEditingToolbar> {
       if (field.type == PdfFieldType.radioGroup)
         IconButton(
           key: const ValueKey('pdf-selected-form-add-radio'),
-          icon: const Icon(Icons.add_circle_outline),
+          icon: const PdfIcon(Icons.add_circle_outline),
           tooltip: pdfL10n(context).menuAddRadioButton,
           onPressed: () => controller.addFormRadioButton(field.name),
         ),
@@ -1055,14 +1480,14 @@ class _PdfEditingToolbarState extends State<PdfEditingToolbar> {
       ),
       IconButton(
         key: const ValueKey('pdf-selected-form-delete'),
-        icon: const Icon(Icons.delete_outline),
+        icon: const PdfIcon(Icons.delete_outline),
         tooltip: pdfL10n(context).tbDeleteField,
         onPressed: controller.deleteSelected,
       ),
       if (widget.showFlatten)
         IconButton(
           key: const ValueKey('pdf-selected-form-flatten'),
-          icon: const Icon(Icons.layers_clear_outlined),
+          icon: const PdfIcon(Icons.layers_clear_outlined),
           tooltip: pdfL10n(context).tbFlattenFormBakeValues,
           onPressed: () => _flattenForm(context),
         ),
@@ -1085,7 +1510,7 @@ class _PdfEditingToolbarState extends State<PdfEditingToolbar> {
       PopupMenuButton<_SelectedFormOverflowAction>(
         key: const ValueKey('pdf-selected-form-more'),
         tooltip: pdfL10n(context).tbFieldActions,
-        icon: const Icon(Icons.dynamic_form_outlined),
+        icon: const PdfIcon(Icons.dynamic_form_outlined),
         onSelected: (action) async {
           switch (action) {
             case _SelectedFormOverflowAction.edit:
@@ -1143,7 +1568,7 @@ class _PdfEditingToolbarState extends State<PdfEditingToolbar> {
             enabled: edit.enabled,
             child: ListTile(
               dense: true,
-              leading: Icon(edit.icon),
+              leading: PdfIcon(edit.icon),
               title: Text(edit.tooltip),
             ),
           ),
@@ -1152,7 +1577,7 @@ class _PdfEditingToolbarState extends State<PdfEditingToolbar> {
             value: _SelectedFormOverflowAction.rename,
             child: ListTile(
               dense: true,
-              leading: const Icon(Icons.drive_file_rename_outline),
+              leading: const PdfIcon(Icons.drive_file_rename_outline),
               title: Text(pdfL10n(context).tbRenameFieldEllipsis),
             ),
           ),
@@ -1162,7 +1587,7 @@ class _PdfEditingToolbarState extends State<PdfEditingToolbar> {
               value: _SelectedFormOverflowAction.style,
               child: ListTile(
                 dense: true,
-                leading: const Icon(Icons.text_format),
+                leading: const PdfIcon(Icons.text_format),
                 title: Text(pdfL10n(context).tbTextStyleEllipsis),
               ),
             ),
@@ -1173,7 +1598,7 @@ class _PdfEditingToolbarState extends State<PdfEditingToolbar> {
               value: _SelectedFormOverflowAction.options,
               child: ListTile(
                 dense: true,
-                leading: const Icon(Icons.format_list_bulleted),
+                leading: const PdfIcon(Icons.format_list_bulleted),
                 title: Text(pdfL10n(context).menuEditOptions),
               ),
             ),
@@ -1183,7 +1608,7 @@ class _PdfEditingToolbarState extends State<PdfEditingToolbar> {
               value: _SelectedFormOverflowAction.addRadio,
               child: ListTile(
                 dense: true,
-                leading: const Icon(Icons.add_circle_outline),
+                leading: const PdfIcon(Icons.add_circle_outline),
                 title: Text(pdfL10n(context).menuAddRadioButton),
               ),
             ),
@@ -1193,7 +1618,7 @@ class _PdfEditingToolbarState extends State<PdfEditingToolbar> {
             enabled: field.type != PdfFieldType.text,
             child: ListTile(
               dense: true,
-              leading: const Icon(Icons.text_fields),
+              leading: const PdfIcon(Icons.text_fields),
               title: Text(pdfL10n(context).tbConvertToTextField),
             ),
           ),
@@ -1203,7 +1628,7 @@ class _PdfEditingToolbarState extends State<PdfEditingToolbar> {
             enabled: field.type != PdfFieldType.checkBox,
             child: ListTile(
               dense: true,
-              leading: const Icon(Icons.check_box_outlined),
+              leading: const PdfIcon(Icons.check_box_outlined),
               title: Text(pdfL10n(context).tbConvertToCheckBox),
             ),
           ),
@@ -1213,7 +1638,7 @@ class _PdfEditingToolbarState extends State<PdfEditingToolbar> {
             enabled: field.type != PdfFieldType.pushButton,
             child: ListTile(
               dense: true,
-              leading: const Icon(Icons.smart_button),
+              leading: const PdfIcon(Icons.smart_button),
               title: Text(pdfL10n(context).tbConvertToImageButton),
             ),
           ),
@@ -1253,7 +1678,7 @@ class _PdfEditingToolbarState extends State<PdfEditingToolbar> {
               enabled: field.type != kind,
               child: ListTile(
                 dense: true,
-                leading: Icon(icon),
+                leading: PdfIcon(icon),
                 title: Text(label),
               ),
             ),
@@ -1262,7 +1687,7 @@ class _PdfEditingToolbarState extends State<PdfEditingToolbar> {
             value: _SelectedFormOverflowAction.delete,
             child: ListTile(
               dense: true,
-              leading: const Icon(Icons.delete_outline),
+              leading: const PdfIcon(Icons.delete_outline),
               title: Text(pdfL10n(context).tbDeleteField),
             ),
           ),
@@ -1272,7 +1697,7 @@ class _PdfEditingToolbarState extends State<PdfEditingToolbar> {
               value: _SelectedFormOverflowAction.flatten,
               child: ListTile(
                 dense: true,
-                leading: const Icon(Icons.layers_clear_outlined),
+                leading: const PdfIcon(Icons.layers_clear_outlined),
                 title: Text(pdfL10n(context).tbFlattenForm),
               ),
             ),
@@ -1287,7 +1712,7 @@ class _PdfEditingToolbarState extends State<PdfEditingToolbar> {
   ) =>
       IconButton(
         key: const ValueKey('pdf-selected-signature-delete'),
-        icon: const Icon(Icons.delete_outline),
+        icon: const PdfIcon(Icons.delete_outline),
         tooltip: pdfL10n(context).sidebarDeleteSignature,
         onPressed: () async {
           if (!await pdfConfirmRemoveSignature(context, signature) ||
@@ -1298,57 +1723,11 @@ class _PdfEditingToolbarState extends State<PdfEditingToolbar> {
         },
       );
 
-  void _flattenToast(BuildContext context, String message,
-          {required bool undoable}) =>
-      _commands.showUndoNotice(context, message, undoable: undoable);
+  Future<void> _showColorProcessing(BuildContext context) =>
+      _commands.showColorProcessing(context);
 
-  Future<void> _showColorProcessing(BuildContext context) async {
-    final count = await showPdfColorProcessingDialog(
-      context,
-      controller: controller,
-      preferences: controller.preferences,
-    );
-    if (count == null || !context.mounted) return;
-    PdfEditorPresenter.of(context).notice(
-        context,
-        PdfEditorNotice(pdfL10n(context).tbColorsReplaced(count),
-            kind: PdfNoticeKind.success));
-  }
-
-  Future<void> _applyRedactions(BuildContext context) async {
-    final asImages = ValueNotifier(false);
-    final confirmed = await PdfEditorPresenter.of(context).confirm(
-      context,
-      PdfConfirmRequest(
-        key: const ValueKey('pdf-redaction-confirm'),
-        confirmKey: const ValueKey('pdf-redaction-confirm-apply'),
-        title: pdfL10n(context).tbApplyRedactionsTitle,
-        message: pdfL10n(context).tbApplyRedactionsMessage,
-        confirmLabel: pdfL10n(context).apply,
-        destructive: true,
-        option: PdfConfirmOption(
-          key: const ValueKey('pdf-redaction-as-images'),
-          label: pdfL10n(context).tbRedactAsImages,
-          detail: pdfL10n(context).tbRedactAsImagesDetail,
-          value: asImages,
-        ),
-      ),
-    );
-    final images = asImages.value;
-    asImages.dispose();
-    if (!confirmed || !context.mounted) return;
-    final burned = images
-        ? await controller.applyRedactionsAsImages()
-        : controller.applyRedactions();
-    if (!context.mounted) return;
-    _flattenToast(
-      context,
-      burned
-          ? pdfL10n(context).tbRedactionsApplied
-          : pdfL10n(context).tbNoRedactionsToApply,
-      undoable: false,
-    );
-  }
+  Future<void> _applyRedactions(BuildContext context) =>
+      _commands.applyRedactions(context);
 
   Future<void> _editSelectedText(BuildContext context) async {
     final annotation = controller.selectedAnnotation;
@@ -1375,6 +1754,38 @@ class _PdfEditingToolbarState extends State<PdfEditingToolbar> {
 
   @override
   Widget build(BuildContext context) {
+    if (widget.mainToolbarOnly) {
+      final main = Material(
+        key: const ValueKey('pdf-header-main-toolbar'),
+        type: MaterialType.transparency,
+        child: Theme(
+          data: _denseTheme(Theme.of(context)),
+          child: ListenableBuilder(
+            listenable: Listenable.merge([controller, viewerController]),
+            builder: (context, _) =>
+                _onEdge(PdfPanelDock.top, () => _bare(() => _dock(context))),
+          ),
+        ),
+      );
+      final toolbar = _withLayoutMenu(context, main);
+      final own = _ownCommands;
+      return own == null
+          ? toolbar
+          : PdfEditorCommandsScope(commands: own, child: toolbar);
+    }
+    if (_docked) {
+      final docked = Material(
+        type: MaterialType.transparency,
+        child: ListenableBuilder(
+          listenable: Listenable.merge([controller, viewerController]),
+          builder: (context, _) => _buildDocked(context),
+        ),
+      );
+      final own = _ownCommands;
+      return own == null
+          ? docked
+          : PdfEditorCommandsScope(commands: own, child: docked);
+    }
     final toolbar = Listener(
       // a touch here (arming a tool is usually the first touch) reveals
       // the touch-only controls before the page is ever touched
@@ -1426,7 +1837,7 @@ class _PdfEditingToolbarState extends State<PdfEditingToolbar> {
           if (labelled) {
             return _LabeledToolButton(
               key: key,
-              iconOnly: _sideStrip,
+              iconOnly: _iconOnlyLabels,
               icon: command.icon,
               label: command.label(context),
               tooltip: command.tooltipOf(context),
@@ -1436,7 +1847,7 @@ class _PdfEditingToolbarState extends State<PdfEditingToolbar> {
           }
           return IconButton(
             key: key,
-            icon: Icon(command.icon),
+            icon: PdfIcon(command.icon),
             tooltip: command.tooltipOf(context),
             isSelected: command.selected.value,
             onPressed: enabled ? () => command.invoke(context) : null,
@@ -1444,18 +1855,55 @@ class _PdfEditingToolbarState extends State<PdfEditingToolbar> {
         },
       );
 
-  // ---- desktop: dock + contextual strip -----------------------------------
+  // ---- desktop: dock, context strip, docked tool bars, style bar ---------
 
-  /// The contextual toolbar follows the primary dock: a side dock stacks
-  /// controls vertically, while a top/bottom dock keeps the familiar row.
+  /// The edge of the bar being built. Every desktop bar is built inside
+  /// [_onEdge], so the shared strip helpers lay out along the edge that bar
+  /// is docked to - a tool bar on the right is a vertical rail even while the
+  /// main toolbar runs along the bottom.
+  PdfPanelDock _buildEdge = PdfPanelDock.bottom;
+
+  T _onEdge<T>(PdfPanelDock edge, T Function() build) {
+    final saved = _buildEdge;
+    _buildEdge = edge;
+    try {
+      return build();
+    } finally {
+      _buildEdge = saved;
+    }
+  }
+
+  /// A side edge stacks a bar's controls vertically; a top/bottom edge keeps
+  /// the familiar row.
   Axis get _stripAxis =>
-      widget.dock.isHorizontal ? Axis.vertical : Axis.horizontal;
+      _buildEdge.isHorizontal ? Axis.vertical : Axis.horizontal;
+
+  /// Where a card sits across its edge: centred along the edge in overlay
+  /// mode, the host's [PdfEditingToolbar.cardAlignment] otherwise.
+  AlignmentGeometry get _cardAlignment => !widget.overlay
+      ? widget.cardAlignment
+      : switch (_buildEdge) {
+          PdfPanelDock.left => Alignment.centerLeft,
+          PdfPanelDock.right => Alignment.centerRight,
+          PdfPanelDock.top || PdfPanelDock.bottom => Alignment.center,
+        };
 
   /// Whether the contextual strip is a column beside a side-docked rail.
   /// Its width then comes straight off the page, so it drops its text:
   /// labelled buttons go icon-only (the tooltip keeps the name) and the
   /// wide inline controls stack.
   bool get _sideStrip => _stripAxis == Axis.vertical;
+
+  /// Whether the labelled tool buttons (Edit's tools, Color, Flatten,
+  /// Totals) drop their text for a bare icon, leaving the name to the
+  /// tooltip: on a side strip, which has no width for it, and in every
+  /// docked bar - there every group's toolbar is out at once, and the
+  /// outlined labels alone took Edit to ~800px, a toolbar row of its own
+  /// (three rows at 1280px, five at 800px with Flatten clipped off the
+  /// edge). Icon-only, the docked area fits two rows from 1280px, like the
+  /// icon toolbars of other desktop editors. Floating strips show one group
+  /// at a time and keep the labels.
+  bool get _iconOnlyLabels => _sideStrip || _docked;
 
   Widget _stripFlex(List<Widget> children) => Flex(
         direction: _stripAxis,
@@ -1487,56 +1935,864 @@ class _PdfEditingToolbarState extends State<PdfEditingToolbar> {
     );
   }
 
-  Widget _buildDesktopCards(BuildContext context) {
-    final strip = _desktopStrip(context);
-    if (widget.dock.isHorizontal) {
-      final rail = _dock(context);
-      final children = <Widget>[
-        if (widget.dock == PdfPanelDock.right && strip != null) ...[
-          Flexible(child: strip),
-          const SizedBox(width: 8),
+  /// The edge [group]'s tool bar is docked to, or null when it rides with the
+  /// main toolbar (always null outside [PdfEditingToolbar.overlay]).
+  PdfPanelDock? _toolStripDockOf(_ToolGroup group) {
+    final kind = group.kind;
+    if (!(widget.overlay || _docked) ||
+        kind == null ||
+        kind == PdfEditToolGroup.select) {
+      return null;
+    }
+    return widget.toolStripDocks[kind];
+  }
+
+  bool get _separateStyleBar => widget.styleBarDock != null;
+
+  /// Whether the bars dock as solid bands around [PdfEditingToolbar.body].
+  bool get _docked => widget.body != null || widget.mainToolbarOnly;
+
+  /// Set while a strip is built as the properties bar's content, so it draws
+  /// no surface of its own.
+  bool _bareCards = false;
+
+  T _bare<T>(T Function() build) {
+    final saved = _bareCards;
+    _bareCards = true;
+    try {
+      return build();
+    } finally {
+      _bareCards = saved;
+    }
+  }
+
+  /// The cross-axis extent of a docked band: the fixed height of a
+  /// top/bottom bar - whatever it holds, so the page below never shifts as
+  /// tools and selections change - and the minimum width of a side rail.
+  static const _bandExtent = 48.0;
+
+  /// The fixed width of a side-docked properties bar, so its rail does not
+  /// change width as the selection or tool changes.
+  static const _propertiesRailWidth = 228.0;
+
+  ThemeData? _denseSource;
+  ThemeData? _dense;
+
+  /// The ambient theme at compact density, made once per ambient theme: a
+  /// fresh `copyWith` on every rebuild would read as a new theme and rebuild
+  /// every themed control in the bars each time a tool is armed. Keyed on
+  /// equality, not identity: a host can hand down an equal but new theme on
+  /// every tick (the app does, per style-slider frame), and the selected-tile
+  /// style below is a closure, so a remade dense theme never compares equal
+  /// to the last one (app_prefs_rebuild_test went 1,008 -> 2,423 per tick).
+  ThemeData _denseTheme(ThemeData source) {
+    if (!identical(source, _denseSource) && source != _denseSource) {
+      _denseSource = source;
+      // Tint the active tile so it stands out among the other tools.
+      // A host's own selected background (its icon button theme) still wins.
+      final primary = source.colorScheme.primary;
+      final selected = ButtonStyle(
+        shape: const WidgetStatePropertyAll(RoundedRectangleBorder(
+            borderRadius: BorderRadius.all(Radius.circular(5)))),
+        // a 38px tile rather than 40 (the glyph keeps its 24px): two pixels
+        // a button is what lets the docked toolbars fit two rows at 1280px
+        // instead of three. An M3 icon button ignores the theme's density
+        // and holds a 40px minimum of its own, so the minimum goes too.
+        padding: const WidgetStatePropertyAll(EdgeInsets.all(7)),
+        minimumSize: const WidgetStatePropertyAll(Size.square(38)),
+        backgroundColor: WidgetStateProperty.resolveWith(
+          (states) => states.contains(WidgetState.selected) &&
+                  !states.contains(WidgetState.disabled)
+              ? primary.withValues(alpha: 0.15)
+              : null,
+        ),
+      );
+      final hostStyle = source.iconButtonTheme.style;
+      // the densest standard setting: 32px buttons, as desktop editors'
+      // docked toolbars have
+      _dense = source.copyWith(
+        visualDensity: const VisualDensity(
+          horizontal: VisualDensity.minimumDensity,
+          vertical: VisualDensity.minimumDensity,
+        ),
+        materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+        iconButtonTheme: IconButtonThemeData(
+          style: hostStyle == null ? selected : hostStyle.merge(selected),
+        ),
+      );
+    }
+    return _dense!;
+  }
+
+  /// A docked bar: a solid surface along [_buildEdge] with a hairline on its
+  /// inner side, its controls starting at the leading end and scrolling along
+  /// the edge when they overflow.
+  Widget _band(
+    BuildContext context, {
+    required Widget child,
+    double? fixedWidth,
+  }) {
+    final edge = _buildEdge;
+    final axis = _stripAxis;
+    final scheme = Theme.of(context).colorScheme;
+    final side = BorderSide(color: scheme.outlineVariant);
+    final shape = switch (edge) {
+      PdfPanelDock.top => Border(bottom: side),
+      PdfPanelDock.bottom => Border(top: side),
+      PdfPanelDock.left => Border(right: side),
+      PdfPanelDock.right => Border(left: side),
+    };
+    final horizontal = axis == Axis.horizontal;
+    final dense = _denseTheme(Theme.of(context));
+    final band = Listener(
+      // a touch here (arming a tool is usually the first touch) reveals
+      // the touch-only controls before the page is ever touched
+      onPointerDown: (event) {
+        if (event.kind == PointerDeviceKind.touch) {
+          controller.noteTouchInput();
+        }
+      },
+      child: Material(
+        key: const ValueKey('pdf-editing-toolbar-band'),
+        color: scheme.surfaceContainerLow,
+        shape: shape,
+        child: ConstrainedBox(
+          constraints: horizontal
+              ? const BoxConstraints.tightFor(height: _bandExtent)
+              : fixedWidth != null
+                  ? BoxConstraints.tightFor(width: fixedWidth)
+                  : const BoxConstraints(minWidth: _bandExtent),
+          child: Align(
+            alignment: horizontal
+                ? AlignmentDirectional.centerStart
+                : Alignment.topCenter,
+            child: SingleChildScrollView(
+              scrollDirection: axis,
+              padding: horizontal
+                  ? const EdgeInsets.symmetric(horizontal: 6)
+                  : const EdgeInsets.symmetric(vertical: 6),
+              // docked toolbars are dense, and compact controls keep every
+              // bar's content inside the fixed band height
+              child: Theme(data: dense, child: child),
+            ),
+          ),
+        ),
+      ),
+    );
+    return _withLayoutMenu(context, band);
+  }
+
+  /// Docked: the bars as bands around [PdfEditingToolbar.body]. The top and
+  /// bottom bands span the full width; the side rails run between them.
+  Widget _buildDocked(BuildContext context) {
+    // each edge's bands, outermost (hugging the edge) first
+    final bands = {for (final edge in PdfPanelDock.values) edge: <Widget>[]};
+    _addDockedBands(context, bands);
+    return _dockedFrame(bands);
+  }
+
+  /// The edge [group]'s docked toolbar sits on: its own dock, else the main
+  /// toolbar's. Null for the Select group, which lives in the main toolbar.
+  PdfPanelDock? _dockedGroupEdge(_ToolGroup group) {
+    final kind = group.kind;
+    if (kind == PdfEditToolGroup.select) return null;
+    return (kind == null ? null : widget.toolStripDocks[kind]) ?? widget.dock;
+  }
+
+  /// Docked, Bluebeam-style: no group switcher. The main toolbar (undo/redo,
+  /// Hand/Select) and every group's toolbar sit side by side in a toolbar
+  /// area on their edge, wrapping into further rows (or rail columns) as
+  /// space runs out; each one drags to another edge on its own. The
+  /// properties bar follows, on its own edge or beside the main toolbar.
+  void _addDockedBands(
+      BuildContext context, Map<PdfPanelDock, List<Widget>> bands) {
+    final main = widget.dock;
+    final segments = {
+      for (final edge in PdfPanelDock.values) edge: <KeyedSubtree>[]
+    };
+    if (!widget.mainInHeader) {
+      segments[main]!.add(KeyedSubtree(
+        key: const ValueKey('pdf-docked-main'),
+        child: _onEdge(main, () => _bare(() => _dock(context))),
+      ));
+    }
+    for (final group in _visibleGroups) {
+      final edge = _dockedGroupEdge(group);
+      if (edge == null) continue;
+      final segment = _onEdge(edge, () => _cachedGroupSegment(context, group));
+      final kind = group.kind;
+      final onToolStripDock = widget.onToolStripDock;
+      segments[edge]!.add(KeyedSubtree(
+        key: ValueKey('pdf-tool-bar-${group.id}'),
+        child: widget.showGrips &&
+                kind != null &&
+                widget.onToolStripOrder != null &&
+                onToolStripDock != null
+            ? _ToolStripReorderTarget(
+                kind: kind,
+                // a side edge (left/right) stacks its bars: a vertical axis
+                axis: edge.isHorizontal ? Axis.vertical : Axis.horizontal,
+                onDrop: (dragged, {required after}) {
+                  // landing on a toolbar elsewhere moves it there too: it
+                  // takes the target's placement (an edge, or with the main
+                  // toolbar)
+                  final placement = widget.toolStripDocks[kind];
+                  if (widget.toolStripDocks[dragged] != placement) {
+                    onToolStripDock(dragged, placement);
+                  }
+                  _reorderToolStrip(dragged, kind, after: after);
+                },
+                child: segment,
+              )
+            : segment,
+      ));
+    }
+    for (final MapEntry(key: edge, value: list) in segments.entries) {
+      if (list.isEmpty) continue;
+      bands[edge]!.add(_onEdge(edge, () => _toolbarArea(context, list)));
+    }
+    // beside the main toolbar by default - but a row of sliders and swatches
+    // reads as a bar, not a rail, so a side-docked main toolbar puts it on top
+    final propertiesEdge =
+        widget.styleBarDock ?? (main.isHorizontal ? PdfPanelDock.top : main);
+    bands[propertiesEdge]!.add(KeyedSubtree(
+      key: const ValueKey('pdf-style-bar'),
+      child: _onEdge(propertiesEdge, () => _propertiesBar(context)),
+    ));
+  }
+
+  /// The height of one docked toolbar row on a top/bottom edge.
+  static const _toolbarRowExtent = 40.0;
+
+  /// The docked toolbars sharing an edge: one solid surface whose toolbars
+  /// flow into rows (top/bottom) or rail columns (left/right), each set off
+  /// by a hairline.
+  Widget _toolbarArea(BuildContext context, List<KeyedSubtree> segments) {
+    final edge = _buildEdge;
+    final axis = _stripAxis;
+    final horizontal = axis == Axis.horizontal;
+    final scheme = Theme.of(context).colorScheme;
+    final side = BorderSide(color: scheme.outlineVariant);
+    final shape = switch (edge) {
+      PdfPanelDock.top => Border(bottom: side),
+      PdfPanelDock.bottom => Border(top: side),
+      PdfPanelDock.left => Border(right: side),
+      PdfPanelDock.right => Border(left: side),
+    };
+    final dense = _denseTheme(Theme.of(context));
+    final band = Listener(
+      onPointerDown: (event) {
+        if (event.kind == PointerDeviceKind.touch) {
+          controller.noteTouchInput();
+        }
+      },
+      child: Material(
+        key: const ValueKey('pdf-editing-toolbar-band'),
+        color: scheme.surfaceContainerLow,
+        shape: shape,
+        child: Theme(
+          data: dense,
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              // Pair tools within their groups when that keeps a whole edge
+              // together. A single flat row still wins on very wide screens.
+              // Customizing, first-fit and side rails use the linear strips.
+              final groups =
+                  segments.map((s) => s.child).whereType<_RibbonGroup>();
+              // Per segment: 4 px padding on each side, plus the divider.
+              const inset = 9.0;
+              const tile = _RibbonGroup._tile;
+              final mainWidth = segments.length == groups.length
+                  ? 0.0
+                  : inset +
+                      (widget.showUndoRedo ? 2 * tile + 9 : 0) +
+                      (_visibleGroups
+                              .any((g) => g.kind == PdfEditToolGroup.select)
+                          ? 2 * tile + 1
+                          : 0) +
+                      (widget.onSave == null ? 0 : tile + 9);
+              final width = constraints.maxWidth;
+              final ribbon = groups.isNotEmpty &&
+                  !widget.packToolbars &&
+                  horizontal &&
+                  widget.leading.isEmpty &&
+                  widget.trailing.isEmpty &&
+                  groups.fold(mainWidth, (w, g) => w + g.width + inset) <=
+                      width &&
+                  groups.fold(mainWidth, (w, g) => w + g.flatWidth + inset) >
+                      width;
+              final height =
+                  ribbon ? (widget.showNames ? 96.0 : 80.0) : _toolbarRowExtent;
+              final children = [
+                for (final segment in segments)
+                  Container(
+                    // the key names the visible toolbar, not its scrolled
+                    // contents
+                    key: segment.key,
+                    height: horizontal ? height : null,
+                    // a toolbar longer than the whole edge scrolls along it
+                    // rather than overflowing - a wrap cannot split one
+                    constraints: horizontal
+                        ? BoxConstraints(maxWidth: constraints.maxWidth)
+                        : BoxConstraints(maxHeight: constraints.maxHeight),
+                    padding: horizontal
+                        ? const EdgeInsets.symmetric(horizontal: 4)
+                        : const EdgeInsets.symmetric(vertical: 4),
+                    decoration: BoxDecoration(
+                      border: horizontal
+                          ? Border(right: side)
+                          : Border(bottom: side),
+                    ),
+                    child: SingleChildScrollView(
+                      scrollDirection: axis,
+                      child: ribbon && segment.child is _RibbonGroup
+                          ? (segment.child as _RibbonGroup).paired
+                          : segment.child,
+                    ),
+                  ),
+              ];
+              return widget.packToolbars
+                  ? FirstFitWrap(direction: axis, children: children)
+                  : Wrap(
+                      direction: axis,
+                      // physical edges, not reading order
+                      textDirection: TextDirection.ltr,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: children,
+                    );
+            },
+          ),
+        ),
+      ),
+    );
+    return _withLayoutMenu(context, band);
+  }
+
+  /// The docked group toolbars as last built, with what each was built
+  /// from - see [_cachedGroupSegment].
+  final _groupSegments = <String, (Object, Widget)>{};
+
+  /// [_dockedGroupSegment], reused while nothing it reads has changed. Every
+  /// group's toolbar is always out when docked, and the toolbar rebuilds on
+  /// every controller tick - a style slider drag writes one per frame - so
+  /// handing back the same widget lets Flutter skip the toolbars the tick
+  /// cannot touch (app_prefs_rebuild_test pins the count). The signature is
+  /// everything the segment reads: the armed tool, the bar's edge and grip,
+  /// the theme and locale, and the toolbar's tool-visibility settings.
+  Widget _cachedGroupSegment(BuildContext context, _ToolGroup group) {
+    final kind = group.kind;
+    final signature = (
+      group,
+      _buildEdge,
+      _toolStripDockOf(group),
+      controller.tool,
+      controller.markupTool,
+      Theme.of(context),
+      Localizations.localeOf(context),
+      widget.onToolStripDock != null,
+      widget.showNames ? _StripLabel.metrics(context) : null,
+      widget.showGrips,
+      widget.onToolStripOrder != null,
+      Object.hashAll(_orderedKinds),
+      widget.imagePicker != null,
+      widget.showMarkup,
+      widget.showFlatten,
+      widget.showAnnotationLibrary,
+      _showColorProcessingAction,
+      Object.hashAll(group.tools.where(_entryVisible)),
+      kind,
+    );
+    final cached = _groupSegments[group.id];
+    if (cached != null && cached.$1 == signature) return cached.$2;
+    final segment = _dockedGroupSegment(context, group);
+    _groupSegments[group.id] = (signature, segment);
+    return segment;
+  }
+
+  /// One group's docked toolbar: its grip, its name, its tools and its
+  /// group-wide actions. The armed tool's options and style show in the
+  /// properties bar.
+  Widget _dockedGroupSegment(BuildContext context, _ToolGroup group) {
+    final axis = _stripAxis;
+    final actions = group.kind == null
+        ? const <Widget>[]
+        : _groupActions(context, group.kind!);
+    final tools = _groupToolButtons(context, group);
+    if (axis == Axis.horizontal && !widget.showGrips) {
+      final label = widget.showNames ? group.label(context) : null;
+      return _RibbonGroup(
+        label: label,
+        labelWidth: label == null ? 0 : _StripLabel.widthOf(context, label),
+        tools: tools,
+        actions: actions,
+      );
+    }
+    return Flex(
+      direction: axis,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (_toolBarGrip(context, group) case final grip?) grip,
+        if (widget.showNames) _StripLabel(group.label(context), axis: axis),
+        ...tools,
+        if (actions.isNotEmpty) ...[_MiniDivider(axis: axis), ...actions],
+      ],
+    );
+  }
+
+  /// [kind]'s actions that act on the whole document rather than configure
+  /// a tool, so they need no tool armed: Edit's Flatten, Insert's
+  /// annotation library. Floating, they show in the open group's strip;
+  /// docked, in the group's own toolbar.
+  List<Widget> _groupActions(BuildContext context, PdfEditToolGroup kind) {
+    final l10n = pdfL10n(context);
+    return switch (kind) {
+      PdfEditToolGroup.edit when widget.showFlatten => [
+          _LabeledToolButton(
+            key: const ValueKey('pdf-flatten-all'),
+            iconOnly: _iconOnlyLabels,
+            icon: Icons.layers_outlined,
+            label: l10n.tbFlattenLabel,
+            tooltip: l10n.tbFlattenAnnotationsTooltip,
+            active: false,
+            onTap: () => _flatten(context),
+          ),
         ],
-        rail,
-        if (widget.dock == PdfPanelDock.left && strip != null) ...[
-          const SizedBox(width: 8),
-          Flexible(child: strip),
+      PdfEditToolGroup.insert when widget.showAnnotationLibrary => [
+          IconButton(
+            key: const ValueKey('pdf-annotation-library'),
+            icon: const PdfIcon(Icons.collections_bookmark_outlined),
+            tooltip: l10n.annotationLibraryTitle,
+            onPressed: () => _manageAnnotationLibrary(context),
+          ),
+        ],
+      _ => const [],
+    };
+  }
+
+  /// The docked frame: [bands] around [PdfEditingToolbar.body]. The body's
+  /// keyed slots keep its element as bands come and go on an edge.
+  Widget _dockedFrame(Map<PdfPanelDock, List<Widget>> bands) {
+    final body = KeyedSubtree(
+      key: const ValueKey('pdf-toolbar-frame-body'),
+      child: widget.body!,
+    );
+    final row = Row(
+      // physical edges, not reading order
+      textDirection: TextDirection.ltr,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        ...bands[PdfPanelDock.left]!,
+        Expanded(key: const ValueKey('pdf-toolbar-frame-row'), child: body),
+        ...bands[PdfPanelDock.right]!.reversed,
+      ],
+    );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        ...bands[PdfPanelDock.top]!,
+        Expanded(key: const ValueKey('pdf-toolbar-frame-column'), child: row),
+        ...bands[PdfPanelDock.bottom]!.reversed,
+      ],
+    );
+  }
+
+  /// The docked properties bar: always present, so the layout never shifts.
+  /// It leads with the open group's tools, then shows the selection's strip
+  /// (actions, alignment, style), a selected element's actions, the
+  /// image-crop controls, or the armed tool's options and style - and a hint
+  /// while none of those applies.
+  Widget _propertiesBar(BuildContext context) {
+    final l10n = pdfL10n(context);
+    final content = _bare(() {
+      if (controller.selectedAnnotation != null) {
+        return _selectionStrip(context);
+      }
+      if (controller.selectedElement != null) return _elementStrip(context);
+      final group = _openGroup;
+      if (group == null || group.kind == PdfEditToolGroup.select) return null;
+      return _groupProperties(context, group);
+    });
+    final onStyleBarDock = widget.onStyleBarDock;
+    return _band(
+      context,
+      fixedWidth: _stripAxis == Axis.vertical ? _propertiesRailWidth : null,
+      child: _stripFlex([
+        if (onStyleBarDock != null)
+          _barGrip(
+            key: const ValueKey('pdf-style-bar-move'),
+            icon: Icons.tune,
+            onDock: onStyleBarDock,
+            choices: [
+              (null, l10n.tbDockWithMainToolbar),
+              ..._edgeChoices(context),
+            ],
+            current: widget.styleBarDock,
+          ),
+        content ??
+            (_stripAxis == Axis.horizontal
+                ? _PropertiesEmptyLabel(
+                    title: l10n.propPropertiesTitle,
+                    hint: l10n.tbPropertiesHint,
+                  )
+                : Padding(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 7, vertical: 6),
+                    child: _StripLabel(
+                      l10n.propPropertiesTitle,
+                      hint: l10n.tbPropertiesHint,
+                      axis: _stripAxis,
+                    ),
+                  )),
+      ]),
+    );
+  }
+
+  /// The armed tool's options and style, under its name, for the properties
+  /// bar. Null when the tool has neither.
+  Widget? _groupProperties(BuildContext context, _ToolGroup group) {
+    final settings = _groupSettings(context, group, axis: _stripAxis);
+    if (settings.isEmpty) return null;
+    final tool = controller.tool;
+    final markup = controller.markupTool;
+    final label = markup != null
+        ? _markupName(context, markup)
+        : tool != null && _groupForTool(tool)?.id == group.id
+            ? _toolName(context, tool)
+            : group.label(context);
+    return _centeredCard(
+      context,
+      padding: EdgeInsets.zero,
+      scrollDirection: _stripAxis,
+      child: _intrinsicStrip(
+        _stripFlex([
+          Padding(
+            padding: _stripAxis == Axis.horizontal
+                ? const EdgeInsets.fromLTRB(6, 7, 6, 7)
+                : const EdgeInsets.fromLTRB(7, 6, 7, 6),
+            child: _StripLabel(label, axis: _stripAxis),
+          ),
+          _StripDivider(axis: _stripAxis),
+          Padding(
+            padding: _stripAxis == Axis.horizontal
+                ? const EdgeInsets.fromLTRB(10, 7, 12, 7)
+                : const EdgeInsets.fromLTRB(7, 10, 7, 12),
+            child: _stripFlex(settings),
+          ),
+        ]),
+      ),
+    );
+  }
+
+  Widget _buildDesktopCards(BuildContext context) {
+    final main = widget.dock;
+    // each edge's bars, outermost (hugging the edge) first
+    final bars = {for (final edge in PdfPanelDock.values) edge: <Widget>[]};
+    bars[main]!.add(_onEdge(main, () => _dock(context)));
+    final context_ = _onEdge(main, () => _contextStrip(context));
+    if (context_ != null) bars[main]!.add(context_);
+    final open = _openGroup;
+    for (final group in _visibleGroups) {
+      final edge = _toolStripDockOf(group);
+      if (edge == null) continue;
+      bars[edge]!.add(KeyedSubtree(
+        key: ValueKey('pdf-tool-bar-${group.id}'),
+        child: _onEdge(edge,
+            () => _groupStrip(context, group, open: open?.id == group.id)),
+      ));
+    }
+    final styleDock = widget.styleBarDock;
+    if (styleDock != null) {
+      final edge = widget.overlay ? styleDock : main;
+      final bar = _onEdge(edge, () => _styleBar(context));
+      if (bar != null) {
+        bars[edge]!.add(KeyedSubtree(
+          key: const ValueKey('pdf-style-bar'),
+          child: bar,
+        ));
+      }
+    }
+    if (!widget.overlay) return _edgeGroup(main, bars[main]!);
+    return CustomMultiChildLayout(
+      delegate: _ToolbarEdgesLayout(),
+      children: [
+        for (final MapEntry(key: edge, value: list) in bars.entries)
+          if (list.isNotEmpty)
+            LayoutId(id: edge, child: _edgeGroup(edge, list)),
+      ],
+    );
+  }
+
+  /// The bars sharing one [edge], the first hugging it and the rest opening
+  /// inward - so the main toolbar never moves when a strip opens beside it.
+  Widget _edgeGroup(PdfPanelDock edge, List<Widget> bars) {
+    if (edge.isHorizontal) {
+      final children = <Widget>[
+        for (var i = 0; i < bars.length; i++) ...[
+          if (i > 0) const SizedBox(width: 8),
+          // the outermost bar keeps its size; the inner ones give way
+          if (i == 0) bars[i] else Flexible(child: bars[i]),
         ],
       ];
       return Padding(
         padding: const EdgeInsets.fromLTRB(8, 14, 8, 14),
         child: Row(
+          // physical edges, not reading order
+          textDirection: TextDirection.ltr,
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.center,
-          children: children,
+          children: edge == PdfPanelDock.right
+              ? children.reversed.toList()
+              : children,
         ),
       );
     }
+    final children = <Widget>[
+      for (var i = 0; i < bars.length; i++) ...[
+        if (i > 0) const SizedBox(height: 8),
+        bars[i],
+      ],
+    ];
     return Padding(
-      padding: const EdgeInsets.fromLTRB(14, 8, 14, 10),
+      padding: edge == PdfPanelDock.top
+          ? const EdgeInsets.fromLTRB(14, 10, 14, 8)
+          : const EdgeInsets.fromLTRB(14, 8, 14, 10),
       child: Column(
         mainAxisSize: MainAxisSize.min,
-        children: [
-          if (strip != null)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 8),
-              child: strip,
-            ),
-          _dock(context),
-        ],
+        children:
+            edge == PdfPanelDock.bottom ? children.reversed.toList() : children,
       ),
     );
   }
 
-  /// The contextual strip above the dock: a selected annotation's actions,
-  /// a selected element's actions, or the open group's tools + settings.
-  /// Null when resting (Select active, nothing selected).
-  Widget? _desktopStrip(BuildContext context) {
+  /// The strip beside the dock: a selected annotation's actions, a selected
+  /// element's actions, or the open group's tools + settings when that
+  /// group's bar rides with the main toolbar. Null when resting (Select
+  /// active, nothing selected) or when the open group's bar is docked
+  /// elsewhere.
+  Widget? _contextStrip(BuildContext context) {
     final selectedAnnot = controller.selectedAnnotation;
     if (selectedAnnot != null) return _selectionStrip(context);
     if (controller.selectedElement != null) return _elementStrip(context);
     final group = _openGroup;
     if (group == null || group.kind == PdfEditToolGroup.select) return null;
+    if (_toolStripDockOf(group) != null) return null;
     return _groupStrip(context, group);
+  }
+
+  /// The style bar: one place for the colour, stroke, opacity and style-popup
+  /// controls of whatever is being worked on. Null while nothing restyles.
+  Widget? _styleBar(BuildContext context) {
+    final l10n = pdfL10n(context);
+    final List<Widget> controls;
+    final String? target;
+    final annotation = controller.selectedAnnotation;
+    if (annotation != null) {
+      controls = controller.isCroppingImage
+          ? const []
+          : _selectionStyle(context, axis: _stripAxis);
+      target = l10n.tbSelectionCount(controller.selectedAnnotationSlots.length);
+    } else if (controller.selectedElement != null) {
+      controls = const [];
+      target = null;
+    } else {
+      final group = _openGroup;
+      final tool = controller.tool;
+      final markup = controller.markupTool;
+      controls = group == null || group.kind == PdfEditToolGroup.select
+          ? const []
+          : _groupStyle(context, group, axis: _stripAxis);
+      target = markup != null
+          ? _markupName(context, markup)
+          : tool != null && _groupForTool(tool)?.id == group?.id
+              ? _toolName(context, tool)
+              : group?.label(context);
+    }
+    if (controls.isEmpty) return null;
+    final onStyleBarDock = widget.onStyleBarDock;
+    final strip = _intrinsicStrip(
+      _stripFlex([
+        Padding(
+          padding: _stripAxis == Axis.horizontal
+              ? const EdgeInsets.fromLTRB(6, 7, 6, 7)
+              : const EdgeInsets.fromLTRB(7, 6, 7, 6),
+          child: _stripFlex([
+            if (onStyleBarDock != null)
+              _barGrip(
+                key: const ValueKey('pdf-style-bar-move'),
+                icon: Icons.palette_outlined,
+                onDock: onStyleBarDock,
+                choices: [
+                  (null, l10n.tbStyleInToolBars),
+                  ..._edgeChoices(context),
+                ],
+                current: widget.styleBarDock,
+              ),
+            _StripLabel(l10n.tbStyle, hint: target, axis: _stripAxis),
+          ]),
+        ),
+        _StripDivider(axis: _stripAxis),
+        Padding(
+          padding: _stripAxis == Axis.horizontal
+              ? const EdgeInsets.fromLTRB(10, 7, 12, 7)
+              : const EdgeInsets.fromLTRB(7, 10, 7, 12),
+          child: _stripFlex(controls),
+        ),
+      ]),
+    );
+    return _centeredCard(
+      context,
+      padding: EdgeInsets.zero,
+      scrollDirection: _stripAxis,
+      child: strip,
+    );
+  }
+
+  /// The four edges as placement choices, in reading order of the dialog.
+  List<(PdfPanelDock?, String)> _edgeChoices(BuildContext context) =>
+      pdfToolbarEdgeChoices(context);
+
+  /// A bar's grip: drag it onto an edge drop zone, or click it for a menu of
+  /// [choices] (a null value is the bar's "not docked on its own" choice).
+  /// [extra] rows follow a divider.
+  Widget _barGrip({
+    required Key key,
+    required IconData icon,
+    required ValueChanged<PdfPanelDock?> onDock,
+    required List<(PdfPanelDock?, String)> choices,
+    required PdfPanelDock? current,
+    List<(String label, bool checked, VoidCallback onSelected)> extra =
+        const [],
+    double dimension = 32,
+    bool alwaysVisible = false,
+    Object? id,
+    String? name,
+  }) {
+    if (!widget.showGrips && !alwaysVisible) return const SizedBox.shrink();
+    // read now: the builder runs after [_onEdge] has moved on
+    final axis = _stripAxis;
+    return Builder(
+      builder: (gripContext) => PdfToolbarMoveHandle(
+        handleKey: key,
+        data: PdfToolbarDragData(onDock: onDock, id: id),
+        tooltip: name == null
+            ? pdfL10n(gripContext).tbBarGrip
+            : '$name - ${pdfL10n(gripContext).tbBarGrip}',
+        feedbackIcon: icon,
+        axis: axis,
+        dimension: dimension,
+        onTap: () => _showPlacementMenu(
+          gripContext,
+          onDock: onDock,
+          choices: choices,
+          current: current,
+          extra: extra,
+        ),
+      ),
+    );
+  }
+
+  Future<void> _showPlacementMenu(
+    BuildContext gripContext, {
+    required ValueChanged<PdfPanelDock?> onDock,
+    required List<(PdfPanelDock?, String)> choices,
+    required PdfPanelDock? current,
+    required List<(String label, bool checked, VoidCallback onSelected)> extra,
+  }) async {
+    final box = gripContext.findRenderObject() as RenderBox?;
+    if (box == null || !box.hasSize) return;
+    final anchor = box.localToGlobal(Offset.zero) & box.size;
+    final picked = await PdfEditorPresenter.of(gripContext).menu<int>(
+      gripContext,
+      PdfMenuRequest<int>(anchor: anchor, entries: [
+        for (final (i, (dock, label)) in choices.indexed)
+          PdfMenuItem<int>(
+            key: ValueKey('pdf-bar-place-${dock?.name ?? 'attached'}'),
+            value: i,
+            label: label,
+            checked: dock == current,
+          ),
+        if (extra.isNotEmpty) const PdfMenuDivider<int>(),
+        for (final (i, (label, checked, _)) in extra.indexed)
+          PdfMenuItem<int>(
+            key: ValueKey('pdf-bar-extra-$i'),
+            value: choices.length + i,
+            label: label,
+            checked: checked,
+          ),
+      ]),
+    );
+    if (picked == null) return;
+    if (picked < choices.length) {
+      onDock(choices[picked].$1);
+    } else {
+      extra[picked - choices.length].$3();
+    }
+  }
+
+  /// The edge a separate style bar opens on when switched on from a tool
+  /// bar's menu: across the viewer from a top/bottom main toolbar, otherwise
+  /// the top, where its row of sliders reads best.
+  PdfPanelDock get _defaultStyleBarDock =>
+      widget.dock == PdfPanelDock.top ? PdfPanelDock.bottom : PdfPanelDock.top;
+
+  Widget _withLayoutMenu(BuildContext context, Widget child) {
+    if (widget.layoutPreferences == null || widget.compact == true) {
+      return child;
+    }
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      excludeFromSemantics: true,
+      onSecondaryTapUp: (details) =>
+          _showLayoutMenu(context, details.globalPosition),
+      child: child,
+    );
+  }
+
+  Future<void> _showLayoutMenu(BuildContext context, Offset position) async {
+    final preferences = widget.layoutPreferences;
+    if (preferences == null) return;
+    final l10n = pdfL10n(context);
+    final picked = await PdfEditorPresenter.of(context).menu<String>(
+      context,
+      PdfMenuRequest.at(position, entries: [
+        PdfMenuItem(
+          key: const ValueKey('pdf-toolbar-menu-floating'),
+          value: 'floating',
+          label: l10n.tbFloatingToolbars,
+          checked: preferences.toolbarFloating,
+        ),
+        PdfMenuItem(
+          key: const ValueKey('pdf-toolbar-menu-customize'),
+          value: 'customize',
+          label: l10n.tbCustomizeToolbars,
+          checked: preferences.toolbarCustomizing,
+        ),
+        PdfMenuItem(
+          key: const ValueKey('pdf-toolbar-menu-layout'),
+          value: 'layout',
+          label: l10n.tbToolbarLayout,
+          icon: Icons.view_quilt_outlined,
+        ),
+      ]),
+    );
+    if (!mounted ||
+        !context.mounted ||
+        !identical(preferences, widget.layoutPreferences)) {
+      return;
+    }
+    switch (picked) {
+      case 'floating':
+        preferences.toolbarFloating = !preferences.toolbarFloating;
+      case 'customize':
+        preferences.toolbarCustomizing = !preferences.toolbarCustomizing;
+      case 'layout':
+        await showPdfToolbarLayoutDialog(
+          context,
+          preferences: preferences,
+          groups: widget.groups,
+          toolGroups: widget.toolGroups,
+        );
+    }
   }
 
   /// A dock-aligned floating card. When the controls overflow, they scroll
@@ -1548,29 +2804,40 @@ class _PdfEditingToolbarState extends State<PdfEditingToolbar> {
     EdgeInsetsGeometry padding = const EdgeInsets.all(6),
     Axis scrollDirection = Axis.horizontal,
   }) {
+    // docked, a strip inside the properties bar draws no surface of its own
+    if (_bareCards) {
+      return Padding(padding: padding, child: child);
+    }
+    if (_docked) {
+      return _band(context, child: Padding(padding: padding, child: child));
+    }
+    // read now: the layout callback runs after [_onEdge] has moved on
+    final alignment = _cardAlignment;
     return LayoutBuilder(
       builder: (context, constraints) => Align(
-        alignment: widget.cardAlignment,
-        child: Container(
-          key: const ValueKey('pdf-editing-toolbar-card'),
-          constraints: scrollDirection == Axis.horizontal
-              ? BoxConstraints(maxWidth: constraints.maxWidth)
-              : BoxConstraints(maxHeight: constraints.maxHeight),
-          decoration: _cardDecoration(context),
-          clipBehavior: Clip.antiAlias,
-          // the card's own ink surface: an ancestor Material's splashes
-          // would paint beneath the card's fill
-          child: Material(
-            type: MaterialType.transparency,
-            child: SingleChildScrollView(
-              scrollDirection: scrollDirection,
-              child: Padding(
-                padding: padding,
-                child: child,
+        alignment: alignment,
+        child: _withLayoutMenu(
+            context,
+            Container(
+              key: const ValueKey('pdf-editing-toolbar-card'),
+              constraints: scrollDirection == Axis.horizontal
+                  ? BoxConstraints(maxWidth: constraints.maxWidth)
+                  : BoxConstraints(maxHeight: constraints.maxHeight),
+              decoration: _cardDecoration(context),
+              clipBehavior: Clip.antiAlias,
+              // the card's own ink surface: an ancestor Material's splashes
+              // would paint beneath the card's fill
+              child: Material(
+                type: MaterialType.transparency,
+                child: SingleChildScrollView(
+                  scrollDirection: scrollDirection,
+                  child: Padding(
+                    padding: padding,
+                    child: child,
+                  ),
+                ),
               ),
-            ),
-          ),
-        ),
+            )),
       ),
     );
   }
@@ -1579,8 +2846,8 @@ class _PdfEditingToolbarState extends State<PdfEditingToolbar> {
     final scheme = Theme.of(context).colorScheme;
     final dark = Theme.of(context).brightness == Brightness.dark;
     return BoxDecoration(
-      color: scheme.surface,
-      borderRadius: BorderRadius.circular(15),
+      color: scheme.surfaceContainerLow,
+      borderRadius: BorderRadius.circular(8),
       border: Border.all(color: scheme.outlineVariant),
       // border-first depth: a soft lift in light themes, flat in dark
       boxShadow: dark
@@ -1611,7 +2878,8 @@ class _PdfEditingToolbarState extends State<PdfEditingToolbar> {
   }
 
   Widget _dock(BuildContext context) {
-    final axis = widget.dock.isHorizontal ? Axis.vertical : Axis.horizontal;
+    final axis = _stripAxis;
+    final onDock = widget.onDock;
     final groups = _visibleGroups;
     final navigation =
         groups.where((group) => group.kind == PdfEditToolGroup.select);
@@ -1620,19 +2888,41 @@ class _PdfEditingToolbarState extends State<PdfEditingToolbar> {
         .where((group) => group.kind != PdfEditToolGroup.select)
         .toList(growable: false);
     final children = <Widget>[
+      if (onDock != null)
+        _barGrip(
+          key: const ValueKey('pdf-toolbar-move'),
+          alwaysVisible: widget.overlay,
+          icon: Icons.build_outlined,
+          // the main toolbar always has an edge; there is no null choice
+          onDock: (dock) {
+            if (dock != null) onDock(dock);
+          },
+          choices: _edgeChoices(context),
+          current: widget.dock,
+          extra: [
+            if (widget.onFloatingChanged case final onFloating?)
+              (
+                pdfL10n(context).tbFloatingToolbar,
+                !_docked,
+                () => onFloating(_docked),
+              ),
+          ],
+          dimension: 40,
+        ),
       for (final builder in widget.leading)
         builder(context, controller, viewerController),
-      if (widget.leading.isNotEmpty) _DockDivider(axis: axis),
+      if (widget.leading.isNotEmpty || (widget.overlay && onDock != null))
+        _DockDivider(axis: axis),
       if (widget.showUndoRedo) ...[
         IconButton(
           key: const ValueKey('pdf-undo'),
-          icon: const Icon(Icons.undo),
+          icon: const PdfIcon(Icons.undo),
           tooltip: _historyTooltip(context, redo: false),
           onPressed: controller.canUndo ? controller.undo : null,
         ),
         IconButton(
           key: const ValueKey('pdf-redo'),
-          icon: const Icon(Icons.redo),
+          icon: const PdfIcon(Icons.redo),
           tooltip: _historyTooltip(context, redo: true),
           onPressed: controller.canRedo ? controller.redo : null,
         ),
@@ -1649,9 +2939,10 @@ class _PdfEditingToolbarState extends State<PdfEditingToolbar> {
           onSelect: _activateSelectMode,
         ),
       ],
-      if (showNavigationModes && editingGroups.isNotEmpty)
+      // docked, every group is a toolbar of its own - there is no switcher
+      if (showNavigationModes && editingGroups.isNotEmpty && !_docked)
         _DockDivider(axis: axis),
-      for (final group in editingGroups)
+      for (final group in _docked ? const <_ToolGroup>[] : editingGroups)
         _GroupChip(
           key: ValueKey('pdf-group-${group.id}'),
           group: group,
@@ -1666,7 +2957,7 @@ class _PdfEditingToolbarState extends State<PdfEditingToolbar> {
         _DockDivider(axis: axis),
         IconButton(
           key: const ValueKey('pdf-toolbar-save'),
-          icon: const Icon(Icons.save_alt),
+          icon: const PdfIcon(Icons.save_alt),
           tooltip: PdfKeyboardAvailability.of(context)
               ? pdfL10n(context).tbSaveShortcut
               : pdfL10n(context).save,
@@ -1682,6 +2973,24 @@ class _PdfEditingToolbarState extends State<PdfEditingToolbar> {
         for (final builder in widget.trailing)
           builder(context, controller, viewerController),
       ],
+      if (widget.showGrips && widget.onDoneCustomizing != null) ...[
+        _DockDivider(axis: axis),
+        Padding(
+          padding: const EdgeInsets.all(2),
+          child: Tooltip(
+            message: pdfL10n(context).tbCustomizeToolbarsHint,
+            child: FilledButton(
+              key: const ValueKey('pdf-toolbar-customize-done'),
+              style: FilledButton.styleFrom(
+                visualDensity: VisualDensity.compact,
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+              ),
+              onPressed: widget.onDoneCustomizing,
+              child: Text(pdfL10n(context).done),
+            ),
+          ),
+        ),
+      ],
     ];
     final dock = Flex(
       direction: axis,
@@ -1691,13 +3000,73 @@ class _PdfEditingToolbarState extends State<PdfEditingToolbar> {
     return _centeredCard(
       context,
       child: dock,
+      padding: _docked
+          ? (axis == Axis.horizontal
+              ? const EdgeInsets.symmetric(horizontal: 2)
+              : const EdgeInsets.symmetric(vertical: 2))
+          : const EdgeInsets.all(6),
       scrollDirection: axis,
     );
   }
 
-  /// The tools-left / settings-right card for an open [group].
-  Widget _groupStrip(BuildContext context, _ToolGroup group) {
-    final hasTextSelection = viewerController.hasSelection;
+  /// The grip that docks [group]'s tool bar to an edge (or back with the
+  /// main toolbar), with the style bar toggle in its menu. Null when the
+  /// host wires no [PdfEditingToolbar.onToolStripDock].
+  Widget? _toolBarGrip(BuildContext context, _ToolGroup group) {
+    final kind = group.kind;
+    final onToolStripDock = widget.onToolStripDock;
+    final onStyleBarDock = widget.onStyleBarDock;
+    if (onToolStripDock == null ||
+        kind == null ||
+        kind == PdfEditToolGroup.select ||
+        !widget.showGrips) {
+      return null;
+    }
+    final order = _orderedKinds;
+    final at = order.indexOf(kind);
+    final reorder = widget.onToolStripOrder != null && at >= 0;
+    return _barGrip(
+      key: ValueKey('pdf-tool-bar-move-${group.id}'),
+      icon: group.icon,
+      id: kind,
+      name: group.label(context),
+      onDock: (dock) => onToolStripDock(kind, dock),
+      choices: [
+        (null, pdfL10n(context).tbDockWithMainToolbar),
+        ..._edgeChoices(context),
+      ],
+      current: _toolStripDockOf(group),
+      extra: [
+        // docked, the properties bar always holds the style controls
+        if (onStyleBarDock != null && !_docked)
+          (
+            pdfL10n(context).tbSeparateStyleBar,
+            _separateStyleBar,
+            () =>
+                onStyleBarDock(_separateStyleBar ? null : _defaultStyleBarDock),
+          ),
+        if (reorder && at > 0)
+          (
+            pdfL10n(context).tbMoveEarlier,
+            false,
+            () => _shiftToolStrip(kind, -1),
+          ),
+        if (reorder && at < order.length - 1)
+          (
+            pdfL10n(context).tbMoveLater,
+            false,
+            () => _shiftToolStrip(kind, 1),
+          ),
+      ],
+    );
+  }
+
+  /// The tools-first / settings-last card for [group]. A docked tool bar
+  /// shows while its group is closed too ([open] false): tools only, since
+  /// the settings belong to an armed tool.
+  /// [group]'s tool buttons, in order, as its strip, a docked tool bar and
+  /// the docked main toolbar all show them.
+  List<Widget> _groupToolButtons(BuildContext context, _ToolGroup group) {
     // the Edit group's tools (content/form/redact) read as bare icons -
     // too cryptic for destructive document edits - so they get text labels
     final labelled = group.labelledTools;
@@ -1710,7 +3079,7 @@ class _PdfEditingToolbarState extends State<PdfEditingToolbar> {
       } else if (entry.markup != null) {
         toolButtons.add(IconButton(
           key: ValueKey('pdf-markup-${entry.markup!.name}'),
-          icon: Icon(entry.icon),
+          icon: PdfIcon(entry.icon),
           tooltip: _markupTip(context, entry.markup!),
           isSelected: controller.markupTool == entry.markup,
           onPressed: () => _chooseMarkup(entry.markup!),
@@ -1719,7 +3088,7 @@ class _PdfEditingToolbarState extends State<PdfEditingToolbar> {
         final tool = entry.tool!;
         toolButtons.add(_LabeledToolButton(
           key: ValueKey('pdf-tool-${tool.name}'),
-          iconOnly: _sideStrip,
+          iconOnly: _iconOnlyLabels,
           icon: entry.icon,
           label: _toolName(context, tool),
           tooltip: _entryTip(context, entry),
@@ -1739,7 +3108,7 @@ class _PdfEditingToolbarState extends State<PdfEditingToolbar> {
         } else {
           toolButtons.add(IconButton(
             key: ValueKey('pdf-tool-${tool.name}'),
-            icon: Icon(entry.icon),
+            icon: PdfIcon(entry.icon),
             tooltip: _entryTip(context, entry),
             isSelected: controller.tool == tool,
             onPressed: () => _armGroupTool(context, tool),
@@ -1750,16 +3119,14 @@ class _PdfEditingToolbarState extends State<PdfEditingToolbar> {
     if (group.kind == PdfEditToolGroup.insert) {
       toolButtons.add(IconButton(
           key: const ValueKey('pdf-insert-table'),
-          icon: const Icon(Icons.table_chart_outlined),
+          icon: const PdfIcon(Icons.table_chart_outlined),
           tooltip: pdfL10n(context).table,
-          onPressed: () => showPdfTableEditor(context,
-              controller: controller,
-              pageIndex: viewerController.currentPage)));
+          onPressed: () => _commands.insertTable(context)));
     }
     if (group.kind == PdfEditToolGroup.edit && _showColorProcessingAction) {
       toolButtons.add(_LabeledToolButton(
         key: const ValueKey('pdf-toolbar-color-processing'),
-        iconOnly: _sideStrip,
+        iconOnly: _iconOnlyLabels,
         icon: Icons.palette_outlined,
         label: pdfL10n(context).tbColorLabel,
         tooltip: pdfL10n(context).tbColorProcessingTooltip,
@@ -1771,18 +3138,33 @@ class _PdfEditingToolbarState extends State<PdfEditingToolbar> {
       toolButtons.add(_takeoffButton(context));
     }
 
-    final settings = _groupSettings(context, group, axis: _stripAxis);
+    return toolButtons;
+  }
+
+  Widget _groupStrip(BuildContext context, _ToolGroup group,
+      {bool open = true}) {
+    final hasTextSelection = viewerController.hasSelection;
+    final toolButtons = _groupToolButtons(context, group);
+    // docked, a tool bar holds tools only: the armed tool's options and
+    // style live in the properties bar
+    final settings = open && !_docked
+        ? _groupSettings(context, group,
+            axis: _stripAxis, inlineStyle: !_separateStyleBar)
+        : const <Widget>[];
+    final grip = _toolBarGrip(context, group);
     final strip = _intrinsicStrip(
       _stripFlex([
         Padding(
           padding: _stripAxis == Axis.horizontal
-              ? const EdgeInsets.fromLTRB(12, 7, 10, 7)
-              : const EdgeInsets.fromLTRB(7, 12, 7, 10),
+              ? EdgeInsets.fromLTRB(grip == null ? 12 : 4, 7, 10, 7)
+              : EdgeInsets.fromLTRB(7, grip == null ? 12 : 4, 7, 10),
           child: _stripFlex([
+            if (grip != null) grip,
             _StripLabel(
               group.label(context),
               axis: _stripAxis,
-              hint: group.kind == PdfEditToolGroup.markup &&
+              hint: open &&
+                      group.kind == PdfEditToolGroup.markup &&
                       !hasTextSelection &&
                       controller.markupTool == null
                   ? pdfL10n(context).tbSelectTextForMarkup
@@ -1810,8 +3192,53 @@ class _PdfEditingToolbarState extends State<PdfEditingToolbar> {
     );
   }
 
-  /// The settings cluster for the active tool of [group].
+  /// The settings cluster for the active tool of [group]: the tool's own
+  /// options (ink commit, signature library, measure scale, form field
+  /// type…) and then - unless a style bar has them ([inlineStyle] false) -
+  /// its style controls. Style always comes last, so the colour swatches sit
+  /// at the trailing end of every strip, the selection strip's included.
   List<Widget> _groupSettings(
+    BuildContext context,
+    _ToolGroup group, {
+    Axis axis = Axis.horizontal,
+    bool inlineStyle = true,
+  }) {
+    final options = _groupOptions(context, group, axis: axis);
+    if (!inlineStyle) return options;
+    final style = _groupStyle(context, group, axis: axis);
+    return [
+      ...options,
+      if (options.isNotEmpty && style.isNotEmpty) _MiniDivider(axis: axis),
+      ...style,
+    ];
+  }
+
+  /// The armed tool's own, non-style options in [group].
+  List<Widget> _groupOptions(
+    BuildContext context,
+    _ToolGroup group, {
+    Axis axis = Axis.horizontal,
+  }) {
+    switch (group.kind) {
+      case PdfEditToolGroup.draw:
+        if (controller.tool == null && viewerController.hasSelection) {
+          return const [];
+        }
+        return _drawToolExtras(context);
+      case PdfEditToolGroup.insert:
+        return _insertToolExtras(context);
+      case PdfEditToolGroup.measure:
+        return [_scaleChip(context)];
+      case PdfEditToolGroup.edit:
+        return _editToolExtras(context, axis: axis);
+      default:
+        return const [];
+    }
+  }
+
+  /// The style controls for the active tool of [group]: colour, stroke,
+  /// opacity and the style popup, as that tool supports them.
+  List<Widget> _groupStyle(
     BuildContext context,
     _ToolGroup group, {
     Axis axis = Axis.horizontal,
@@ -1836,10 +3263,7 @@ class _PdfEditingToolbarState extends State<PdfEditingToolbar> {
           ];
         }
         if (tool == PdfEditTool.eraser) {
-          return [
-            ..._drawToolExtras(context),
-            ..._tuneTrailing(context, fields, axis: axis),
-          ];
+          return _tuneTrailing(context, fields, axis: axis);
         }
         return [
           ..._colorCluster(context),
@@ -1847,7 +3271,6 @@ class _PdfEditingToolbarState extends State<PdfEditingToolbar> {
           _strokePresets(context),
           _MiniDivider(axis: axis),
           _opacitySlider(context),
-          ..._drawToolExtras(context),
           ..._tuneTrailing(context, fields, axis: axis),
         ];
       case PdfEditToolGroup.shapes:
@@ -1864,7 +3287,6 @@ class _PdfEditingToolbarState extends State<PdfEditingToolbar> {
           ..._colorCluster(context),
           if (widget.showColor) _MiniDivider(axis: axis),
           _opacitySlider(context),
-          ..._insertToolExtras(context),
           ..._tuneTrailing(context, fields, axis: axis),
         ];
       case PdfEditToolGroup.measure:
@@ -1872,12 +3294,8 @@ class _PdfEditingToolbarState extends State<PdfEditingToolbar> {
           ..._colorCluster(context),
           if (widget.showColor) _MiniDivider(axis: axis),
           _strokePresets(context),
-          _MiniDivider(axis: axis),
-          _scaleChip(context),
           ..._tuneTrailing(context, fields, axis: axis),
         ];
-      case PdfEditToolGroup.edit:
-        return _editToolExtras(context, axis: axis);
       default:
         return const [];
     }
@@ -1893,7 +3311,7 @@ class _PdfEditingToolbarState extends State<PdfEditingToolbar> {
               tool == PdfEditTool.eraser) &&
           controller.hasTouchInput)
         IconButton(
-          icon: const Icon(Icons.touch_app),
+          icon: const PdfIcon(Icons.touch_app),
           tooltip: controller.preferences.fingerDrawsInk
               ? pdfL10n(context).tbFingerDraws
               : pdfL10n(context).tbFingerScrolls,
@@ -1904,13 +3322,13 @@ class _PdfEditingToolbarState extends State<PdfEditingToolbar> {
       if (controller.hasPendingInk && !controller.inkAutoCommits) ...[
         IconButton(
           key: const ValueKey('pdf-ink-confirm'),
-          icon: const Icon(Icons.check),
+          icon: const PdfIcon(Icons.check),
           tooltip: pdfL10n(context).tbAddInkAnnotation,
           onPressed: controller.finishInk,
         ),
         IconButton(
           key: const ValueKey('pdf-ink-discard'),
-          icon: const Icon(Icons.close),
+          icon: const PdfIcon(Icons.close),
           tooltip: pdfL10n(context).tbDiscardDrawing,
           onPressed: controller.discardInk,
         ),
@@ -1924,29 +3342,24 @@ class _PdfEditingToolbarState extends State<PdfEditingToolbar> {
       if (controller.tool == PdfEditTool.signature)
         IconButton(
           key: const ValueKey('pdf-signature-library'),
-          icon: const Icon(Icons.library_books_outlined),
+          icon: const PdfIcon(Icons.library_books_outlined),
           tooltip: pdfL10n(context).signatureLibraryManage,
           onPressed: () => _manageSignatures(context),
         ),
       if (controller.tool == PdfEditTool.signature)
         IconButton(
-          icon: const Icon(Icons.restart_alt),
+          icon: const PdfIcon(Icons.restart_alt),
           tooltip: pdfL10n(context).tbDrawNewSignature,
           onPressed: () => _drawSignature(context),
         ),
-      if (widget.showAnnotationLibrary)
-        IconButton(
-          key: const ValueKey('pdf-annotation-library'),
-          icon: const Icon(Icons.collections_bookmark_outlined),
-          tooltip: pdfL10n(context).annotationLibraryTitle,
-          onPressed: () => _manageAnnotationLibrary(context),
-        ),
+      // docked, the library sits in the Insert toolbar itself
+      if (!_docked) ..._groupActions(context, PdfEditToolGroup.insert),
       if (controller.tool == PdfEditTool.count)
         Tooltip(
           message: pdfL10n(context).tbCheckMarksOnDocument,
           child: Chip(
             key: const ValueKey('pdf-count-tally'),
-            avatar: const Icon(Icons.task_alt, size: 18),
+            avatar: const PdfIcon(Icons.task_alt, size: 18),
             label: Text('${controller.checkMarkCount}'),
             visualDensity: VisualDensity.compact,
           ),
@@ -1963,24 +3376,17 @@ class _PdfEditingToolbarState extends State<PdfEditingToolbar> {
     Axis axis = Axis.horizontal,
   }) {
     final tool = controller.tool;
-    final flatten = widget.showFlatten
-        ? _LabeledToolButton(
-            key: const ValueKey('pdf-flatten-all'),
-            iconOnly: _sideStrip,
-            icon: Icons.layers_outlined,
-            label: pdfL10n(context).tbFlattenLabel,
-            tooltip: pdfL10n(context).tbFlattenAnnotationsTooltip,
-            active: false,
-            onTap: () => _flatten(context),
-          )
-        : null;
+    // docked, Flatten sits in the Edit toolbar itself
+    final flatten = _docked
+        ? null
+        : _groupActions(context, PdfEditToolGroup.edit).firstOrNull;
     if (tool == PdfEditTool.form) {
       return [
         if (flatten != null) ...[flatten, _MiniDivider(axis: axis)],
         PopupMenuButton<PdfFormFieldKind>(
           key: const ValueKey('pdf-form-field-type'),
           tooltip: pdfL10n(context).tbNewFieldType,
-          icon: Icon(switch (controller.newFormFieldKind) {
+          icon: PdfIcon(switch (controller.newFormFieldKind) {
             PdfFormFieldKind.text => Icons.text_fields,
             PdfFormFieldKind.checkBox => Icons.check_box_outlined,
             PdfFormFieldKind.pushButton => Icons.smart_button,
@@ -2041,7 +3447,7 @@ class _PdfEditingToolbarState extends State<PdfEditingToolbar> {
           ],
         ),
         IconButton(
-          icon: const Icon(Icons.layers_clear_outlined),
+          icon: const PdfIcon(Icons.layers_clear_outlined),
           tooltip: pdfL10n(context).tbFlattenFormBakeValues,
           onPressed:
               controller.acroForm == null ? null : () => _flattenForm(context),
@@ -2055,13 +3461,13 @@ class _PdfEditingToolbarState extends State<PdfEditingToolbar> {
         if (findToRedact != null)
           IconButton(
             key: const ValueKey('pdf-find-to-redact'),
-            icon: const Icon(Icons.manage_search),
+            icon: const PdfIcon(Icons.manage_search),
             tooltip: pdfL10n(context).tbFindToRedact,
             onPressed: findToRedact,
           ),
         IconButton(
           key: const ValueKey('pdf-apply-redactions'),
-          icon: const Icon(Icons.check),
+          icon: const PdfIcon(Icons.check),
           tooltip: pdfL10n(context).tbApplyRedactionsTooltip,
           onPressed: controller.hasRedactionMarks
               ? () => _applyRedactions(context)
@@ -2077,19 +3483,12 @@ class _PdfEditingToolbarState extends State<PdfEditingToolbar> {
   /// popup carries stroke/font/etc).
   Widget _selectionStrip(BuildContext context) {
     if (controller.isCroppingImage) return _cropStrip(context);
-    final canRestyle = controller.canRestyleSelected;
     final selectedFieldName = controller.selectedWidgetFieldName;
-    final settings = <Widget>[
-      if (widget.showColor && canRestyle) ..._colorCluster(context),
-      if (widget.showColor && canRestyle && widget.showStyle)
-        _MiniDivider(axis: _stripAxis),
-      if (canRestyle) _opacitySlider(context),
-      ..._tuneTrailing(
-        context,
-        _selectionStyleFields(),
-        axis: _stripAxis,
-      ),
-    ];
+    // with a floating style bar, the selection's styling lives there
+    // instead; docked, this strip *is* the properties bar's content
+    final settings = _separateStyleBar && !_docked
+        ? const <Widget>[]
+        : _selectionStyle(context, axis: _stripAxis);
     final strip = _intrinsicStrip(
       _stripFlex([
         Padding(
@@ -2109,7 +3508,7 @@ class _PdfEditingToolbarState extends State<PdfEditingToolbar> {
             else
               IconButton(
                 key: const ValueKey('pdf-delete-selected'),
-                icon: const Icon(Icons.delete_outline),
+                icon: const PdfIcon(Icons.delete_outline),
                 tooltip: pdfL10n(context).tbDeleteAnnotations(
                     controller.selectedAnnotationSlots.length),
                 onPressed: controller.deleteSelected,
@@ -2117,28 +3516,28 @@ class _PdfEditingToolbarState extends State<PdfEditingToolbar> {
             if (controller.canCropSelected)
               IconButton(
                 key: const ValueKey('pdf-crop-image'),
-                icon: const Icon(Icons.crop),
+                icon: const PdfIcon(Icons.crop),
                 tooltip: pdfL10n(context).tbCropImage,
                 onPressed: controller.beginImageCrop,
               ),
             if (controller.canEditSelectedText)
               IconButton(
                 key: const ValueKey('pdf-edit-selected-text'),
-                icon: const Icon(Icons.edit),
+                icon: const PdfIcon(Icons.edit),
                 tooltip: pdfL10n(context).tbEditAnnotationText,
                 onPressed: () => _editSelectedText(context),
               ),
             if (controller.canRestyleSelectedText)
               IconButton(
                 key: const ValueKey('pdf-autosize-text-box'),
-                icon: const Icon(Icons.fit_screen),
+                icon: const PdfIcon(Icons.fit_screen),
                 tooltip: pdfL10n(context).tbAutosizeTextBox,
                 onPressed: controller.autosizeSelectedTextBox,
               ),
             if (controller.canAutosizeSelectedTextFont)
               IconButton(
                 key: const ValueKey('pdf-autosize-text-font'),
-                icon: const Icon(Icons.format_size),
+                icon: const PdfIcon(Icons.format_size),
                 tooltip: pdfL10n(context).tbAutosizeTextFont,
                 onPressed: controller.autosizeSelectedTextFont,
               ),
@@ -2170,6 +3569,25 @@ class _PdfEditingToolbarState extends State<PdfEditingToolbar> {
     );
   }
 
+  /// The restyle controls for the current annotation selection.
+  List<Widget> _selectionStyle(
+    BuildContext context, {
+    Axis axis = Axis.horizontal,
+  }) {
+    final canRestyle = controller.canRestyleSelected;
+    return [
+      if (widget.showColor && canRestyle) ..._colorCluster(context),
+      if (widget.showColor && canRestyle && widget.showStyle)
+        _MiniDivider(axis: axis),
+      if (canRestyle) _opacitySlider(context),
+      ..._tuneTrailing(
+        context,
+        _selectionStyleFields(),
+        axis: axis,
+      ),
+    ];
+  }
+
   /// The toolbar shown while the interactive image-crop tool is armed: a
   /// label, a reset-crop action, then cancel/apply. The on-page crop overlay
   /// carries its own confirm/cancel chips; these mirror them for keyboard and
@@ -2188,7 +3606,7 @@ class _PdfEditingToolbarState extends State<PdfEditingToolbar> {
             if (hasCrop)
               IconButton(
                 key: const ValueKey('pdf-crop-reset'),
-                icon: const Icon(Icons.restart_alt),
+                icon: const PdfIcon(Icons.restart_alt),
                 tooltip: l10n.tbCropReset,
                 onPressed: () {
                   controller.cancelImageCrop();
@@ -2203,13 +3621,13 @@ class _PdfEditingToolbarState extends State<PdfEditingToolbar> {
           child: _stripFlex([
             IconButton(
               key: const ValueKey('pdf-crop-cancel-toolbar'),
-              icon: const Icon(Icons.close),
+              icon: const PdfIcon(Icons.close),
               tooltip: l10n.tbCropCancel,
               onPressed: controller.cancelImageCrop,
             ),
             IconButton(
               key: const ValueKey('pdf-crop-apply-toolbar'),
-              icon: const Icon(Icons.check),
+              icon: const PdfIcon(Icons.check),
               tooltip: l10n.tbCropApply,
               onPressed: controller.commitImageCrop,
             ),
@@ -2266,7 +3684,7 @@ class _PdfEditingToolbarState extends State<PdfEditingToolbar> {
       {bool enabled = true}) {
     return IconButton(
       key: ValueKey('pdf-align-${alignment.name}'),
-      icon: Icon(icon),
+      icon: PdfIcon(icon),
       tooltip: tooltip,
       visualDensity: VisualDensity.compact,
       onPressed: enabled ? () => controller.alignSelected(alignment) : null,
@@ -2278,32 +3696,32 @@ class _PdfEditingToolbarState extends State<PdfEditingToolbar> {
     final strip = _stripFlex([
       _StripLabel(pdfL10n(context).tbElement, axis: _stripAxis),
       IconButton(
-        icon: const Icon(Icons.delete_outline),
+        icon: const PdfIcon(Icons.delete_outline),
         tooltip: pdfL10n(context).tbDeleteElement,
         onPressed: controller.deleteSelectedElement,
       ),
       if (controller.canEditSelectedElementText) ...[
         IconButton(
           key: const ValueKey('pdf-replace-element-text'),
-          icon: const Icon(Icons.edit),
+          icon: const PdfIcon(Icons.edit),
           tooltip: pdfL10n(context).tbReplaceText,
           onPressed: () => _editElementText(context),
         ),
         IconButton(
           key: const ValueKey('pdf-style-element-text'),
-          icon: const Icon(Icons.format_color_text),
+          icon: const PdfIcon(Icons.format_color_text),
           tooltip: pdfL10n(context).tbEditTextStyle,
           onPressed: () => _editElementTextStyle(context),
         ),
         IconButton(
           key: const ValueKey('pdf-reflow-element-text'),
-          icon: const Icon(Icons.wrap_text),
+          icon: const PdfIcon(Icons.wrap_text),
           tooltip: pdfL10n(context).tbReflowParagraph,
           onPressed: () => _reflowElementText(context),
         ),
         IconButton(
           key: const ValueKey('pdf-convert-element-text-to-free-text'),
-          icon: const Icon(Icons.text_fields),
+          icon: const PdfIcon(Icons.text_fields),
           tooltip: pdfL10n(context).tbConvertToFreeText,
           onPressed: controller.convertSelectedElementTextToFreeText,
         ),
@@ -2317,7 +3735,7 @@ class _PdfEditingToolbarState extends State<PdfEditingToolbar> {
                   dimension: 20,
                   child: CircularProgressIndicator(strokeWidth: 2),
                 )
-              : const Icon(Icons.download_outlined),
+              : const PdfIcon(Icons.download_outlined),
           tooltip: pdfL10n(context).tbSaveImage,
           onPressed: _exportingElementImage
               ? null
@@ -2332,7 +3750,7 @@ class _PdfEditingToolbarState extends State<PdfEditingToolbar> {
                   dimension: 20,
                   child: CircularProgressIndicator(strokeWidth: 2),
                 )
-              : const Icon(Icons.image_outlined),
+              : const PdfIcon(Icons.image_outlined),
           tooltip: pdfL10n(context).tbReplaceImage,
           onPressed: _replacingElementImage
               ? null
@@ -2411,7 +3829,8 @@ class _PdfEditingToolbarState extends State<PdfEditingToolbar> {
                 width: 36,
                 height: 36,
                 child: Center(
-                  child: Icon(Icons.palette_outlined, color: current, size: 20),
+                  child:
+                      PdfIcon(Icons.palette_outlined, color: current, size: 20),
                 ),
               ),
             ),
@@ -2419,7 +3838,7 @@ class _PdfEditingToolbarState extends State<PdfEditingToolbar> {
         ),
       ),
       IconButton(
-        icon: const Icon(Icons.colorize),
+        icon: const PdfIcon(Icons.colorize),
         tooltip: pdfL10n(context).tbPickColorFromPage,
         isSelected: controller.isPickingColor,
         onPressed: () => controller.isPickingColor
@@ -2525,7 +3944,7 @@ class _PdfEditingToolbarState extends State<PdfEditingToolbar> {
             padding: side
                 ? const EdgeInsets.only(bottom: 6)
                 : const EdgeInsetsDirectional.only(end: 2),
-            child: const Icon(Icons.opacity, size: 18),
+            child: const PdfIcon(Icons.opacity, size: 18),
           ),
           if (side) RotatedBox(quarterTurns: 3, child: slider) else slider,
           PdfSliderValueField(
@@ -2554,7 +3973,7 @@ class _PdfEditingToolbarState extends State<PdfEditingToolbar> {
     if (_sideStrip) {
       return IconButton(
         key: const ValueKey('pdf-measure-scale'),
-        icon: const Icon(Icons.square_foot),
+        icon: const PdfIcon(Icons.square_foot),
         tooltip: '${l10n.tbScale} '
             '${controller.preferences.measurementScale?.ratioLabel ?? l10n.tbSetEllipsis}',
         onPressed: () => _setScale(context),
@@ -2572,7 +3991,7 @@ class _PdfEditingToolbarState extends State<PdfEditingToolbar> {
   Widget _takeoffButton(BuildContext context) {
     return _LabeledToolButton(
       key: const ValueKey('pdf-takeoff-totals'),
-      iconOnly: _sideStrip,
+      iconOnly: _iconOnlyLabels,
       icon: Icons.functions,
       label: pdfL10n(context).tbTotals,
       tooltip: pdfL10n(context).tbTakeoffTotals,
@@ -2581,18 +4000,8 @@ class _PdfEditingToolbarState extends State<PdfEditingToolbar> {
     );
   }
 
-  void _showTakeoffPanel(BuildContext context) {
-    PdfEditorPresenter.of(context).sheet<void>(
-      context,
-      PdfSheetRequest<void>(
-        builder: (context) => SafeArea(
-          child: SingleChildScrollView(
-            child: PdfTakeoffPanel(controller: controller),
-          ),
-        ),
-      ),
-    );
-  }
+  void _showTakeoffPanel(BuildContext context) =>
+      _commands.showTakeoffTotals(context);
 
   /// The tune popup trigger (and nothing else), or empty when
   /// [PdfEditingToolbar.showStyle] is off or [fields] carries nothing
@@ -2608,6 +4017,7 @@ class _PdfEditingToolbarState extends State<PdfEditingToolbar> {
   }) {
     if (!widget.showStyle || (fields.isEmpty && !toolColor)) return const [];
     return [
+      ..._inlineStyleControls(context, fields, axis: axis),
       if (fields.font) _MiniDivider(axis: axis),
       _StyleMenu(
         controller: controller,
@@ -2619,7 +4029,214 @@ class _PdfEditingToolbarState extends State<PdfEditingToolbar> {
             fields.font && !compactTrigger && axis == Axis.horizontal,
         fontPicker: widget.fontPicker,
       ),
+      ..._inlineTextControls(context, fields, axis: axis),
     ];
+  }
+
+  /// The tune popup's most-used rows, out on the docked properties bar
+  /// itself: shape fill, line type and the line endings. The bar is a full
+  /// window width and fixed height, so there is room to show them rather
+  /// than make every arrowhead or fill change a trip into the popup (which
+  /// still holds them, with the rest). Floating strips and side rails are
+  /// short of room and keep them in the popup.
+  List<Widget> _inlineStyleControls(
+    BuildContext context,
+    _StyleFields fields, {
+    Axis axis = Axis.horizontal,
+  }) {
+    if (!_docked || !_bareCards || axis != Axis.horizontal) return const [];
+    final l10n = pdfL10n(context);
+    final controls = <Widget>[
+      if (fields.shapeFill && widget.showColor)
+        _InlineFillButton(
+          key: const ValueKey('pdf-inline-fill'),
+          label: l10n.tbFill,
+          value: controller.canFillSelected
+              ? controller.selectedShapeFill
+              : controller.preferences.shapeFillColor,
+          palette: widget.palette,
+          onChanged: (color) {
+            controller.preferences.shapeFillColor = color;
+            if (controller.canFillSelected) {
+              controller.restyleSelected(fill: (color,));
+            }
+          },
+          pickColor: (context, initial) =>
+              pickEditingColor(context, controller, initial: initial),
+        ),
+      if (fields.lineType)
+        Tooltip(
+          message: l10n.tbLineType,
+          child: PdfDropdown<PdfLineStyle>(
+            key: const ValueKey('pdf-inline-line-type'),
+            isDense: true,
+            underline: const SizedBox.shrink(),
+            value: controller.canRestyleSelected
+                ? (controller.selectedLineStyle ??
+                    controller.preferences.lineStyle)
+                : controller.preferences.lineStyle,
+            // the bar's own type size, not a form field's
+            selectedItemBuilder: (context) => [
+              for (final style in PdfLineStyle.values)
+                Text(pdfLineStyleLabel(context, style),
+                    style: Theme.of(context).textTheme.bodyMedium),
+            ],
+            items: [
+              for (final style in PdfLineStyle.values)
+                PdfDropdownItem(
+                  value: style,
+                  key: ValueKey('pdf-inline-line-type-${style.name}'),
+                  label: pdfLineStyleLabel(context, style),
+                ),
+            ],
+            onChanged: (value) {
+              controller.preferences.lineStyle = value;
+              if (controller.canRestyleSelected &&
+                  controller.canSetLineStyleSelected) {
+                controller.restyleSelected(lineStyle: value);
+              }
+            },
+          ),
+        ),
+      if (fields.lineEndings)
+        ...() {
+          final selected = controller.canSetLineEndings;
+          final (start, end) = selected
+              ? controller.selectedLineEndings!
+              : (
+                  controller.preferences.lineStartEnding,
+                  controller.preferences.lineEndEnding,
+                );
+          return [
+            _inlineLineEnding(
+              context,
+              key: 'pdf-inline-line-start',
+              tooltip: l10n.tbLineStart,
+              atEnd: false,
+              value: start,
+              onChanged: (ending) {
+                controller.preferences.lineStartEnding = ending;
+                if (controller.canSetLineEndings) {
+                  controller.setSelectedLineEndings(start: ending);
+                }
+              },
+            ),
+            _inlineLineEnding(
+              context,
+              key: 'pdf-inline-line-end',
+              tooltip: l10n.tbLineEnd,
+              atEnd: true,
+              value: end,
+              onChanged: (ending) {
+                controller.preferences.lineEndEnding = ending;
+                if (controller.canSetLineEndings) {
+                  controller.setSelectedLineEndings(end: ending);
+                }
+              },
+            ),
+          ];
+        }(),
+    ];
+    if (controls.isEmpty) return const [];
+    return [
+      _MiniDivider(axis: axis),
+      for (final control in controls)
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 2),
+          child: control,
+        ),
+    ];
+  }
+
+  /// The tune popup's text style rows that change most often - bold /
+  /// italic and alignment - after the font chip on the docked properties
+  /// bar, for a text tool, a selected text box or a measurement caption.
+  List<Widget> _inlineTextControls(
+    BuildContext context,
+    _StyleFields fields, {
+    Axis axis = Axis.horizontal,
+  }) {
+    if (!_docked || !_bareCards || axis != Axis.horizontal || !fields.font) {
+      return const [];
+    }
+    final caption = controller.selectedMeasurementCaptionStyle;
+    return [
+      FontStyleToggles(
+        key: const ValueKey('pdf-inline-font-style'),
+        font: controller.selectedTextStyle?.font ??
+            caption?.font ??
+            controller.fontFamily,
+        onChanged: (font) {
+          controller.fontFamily = font; // the new default either way
+          if (controller.restyleEditingTextSelection(font: font)) return;
+          if (controller.canRestyleSelectedText) {
+            controller.restyleSelectedText(font: font);
+          } else if (controller.canRestyleMeasurementCaption) {
+            controller.setSelectedMeasurementCaption(font: font);
+          }
+        },
+      ),
+      // a caption follows its measurement line, so it has no alignment
+      if (caption == null) ...[
+        _MiniDivider(axis: axis),
+        TextAlignToggles(
+          key: const ValueKey('pdf-inline-text-align'),
+          align: controller.selectedTextAlign ??
+              controller.preferences.textAlign ??
+              PdfTextAlign.left,
+          onChanged: controller.setSelectedTextAlign,
+        ),
+      ],
+    ];
+  }
+
+  /// One line-ending picker for the properties bar: each choice drawn as the
+  /// ending on a short segment (named in the menu), [atEnd] orienting it.
+  Widget _inlineLineEnding(
+    BuildContext context, {
+    required String key,
+    required String tooltip,
+    required bool atEnd,
+    required PdfLineEnding value,
+    required ValueChanged<PdfLineEnding> onChanged,
+  }) {
+    final color = Theme.of(context).colorScheme.onSurface;
+    Widget preview(PdfLineEnding ending) => SizedBox(
+          width: 36,
+          height: 14,
+          child: CustomPaint(
+            painter: _LineEndingPainter(ending, atEnd: atEnd, color: color),
+          ),
+        );
+    return Tooltip(
+      message: tooltip,
+      child: PdfDropdown<PdfLineEnding>(
+        key: ValueKey(key),
+        isDense: true,
+        underline: const SizedBox.shrink(),
+        value: value,
+        selectedItemBuilder: (context) => [
+          for (final ending in PdfLineEnding.values) preview(ending),
+        ],
+        items: [
+          for (final ending in PdfLineEnding.values)
+            PdfDropdownItem(
+              value: ending,
+              key: ValueKey('$key-${ending.name}'),
+              label: pdfLineEndingLabel(context, ending),
+              child: Row(mainAxisSize: MainAxisSize.min, children: [
+                preview(ending),
+                const SizedBox(width: 8),
+                Flexible(
+                  child: Text(pdfLineEndingLabel(context, ending),
+                      overflow: TextOverflow.ellipsis),
+                ),
+              ]),
+            ),
+        ],
+        onChanged: onChanged,
+      ),
+    );
   }
 
   /// The style controls relevant to [group]'s active tool - see
@@ -2731,14 +4348,14 @@ class _PdfEditingToolbarState extends State<PdfEditingToolbar> {
           if (widget.showUndoRedo) ...[
             IconButton(
               key: const ValueKey('pdf-undo'),
-              icon: const Icon(Icons.undo),
+              icon: const PdfIcon(Icons.undo),
               tooltip: _historyTooltip(context, redo: false),
               visualDensity: VisualDensity.compact,
               onPressed: controller.canUndo ? controller.undo : null,
             ),
             IconButton(
               key: const ValueKey('pdf-redo'),
-              icon: const Icon(Icons.redo),
+              icon: const PdfIcon(Icons.redo),
               tooltip: _historyTooltip(context, redo: true),
               visualDensity: VisualDensity.compact,
               onPressed: controller.canRedo ? controller.redo : null,
@@ -2771,8 +4388,8 @@ class _PdfEditingToolbarState extends State<PdfEditingToolbar> {
                       : '$activeLabel, ${pdfL10n(context).propRecentlyUsed}';
                   return Material(
                     key: const ValueKey('pdf-mobile-current-tool-surface'),
-                    color: scheme.primary.withValues(alpha: 0.10),
-                    borderRadius: BorderRadius.circular(10),
+                    color: scheme.primaryContainer,
+                    borderRadius: BorderRadius.circular(5),
                     clipBehavior: Clip.antiAlias,
                     child: Semantics(
                       button: true,
@@ -2788,7 +4405,7 @@ class _PdfEditingToolbarState extends State<PdfEditingToolbar> {
                               padding: EdgeInsets.symmetric(
                                   horizontal: horizontalPadding),
                               child: Row(children: [
-                                Icon(_activeToolIcon(activeChoice),
+                                PdfIcon(_activeToolIcon(activeChoice),
                                     size: 22, color: scheme.primary),
                                 if (showLabel) ...[
                                   const SizedBox(width: 7),
@@ -2807,7 +4424,7 @@ class _PdfEditingToolbarState extends State<PdfEditingToolbar> {
                                 ] else
                                   const Spacer(),
                                 if (showChevron)
-                                  Icon(Icons.expand_less,
+                                  PdfIcon(Icons.expand_less,
                                       size: 17, color: scheme.primary),
                               ]),
                             ),
@@ -2847,7 +4464,7 @@ class _PdfEditingToolbarState extends State<PdfEditingToolbar> {
       return [
         IconButton(
           key: const ValueKey('pdf-delete-selected'),
-          icon: const Icon(Icons.delete_outline),
+          icon: const PdfIcon(Icons.delete_outline),
           tooltip: pdfL10n(context)
               .tbDeleteAnnotations(controller.selectedAnnotationSlots.length),
           visualDensity: VisualDensity.compact,
@@ -2856,7 +4473,7 @@ class _PdfEditingToolbarState extends State<PdfEditingToolbar> {
         if (controller.canEditSelectedText)
           IconButton(
             key: const ValueKey('pdf-edit-selected-text'),
-            icon: const Icon(Icons.edit),
+            icon: const PdfIcon(Icons.edit),
             tooltip: pdfL10n(context).tbEditAnnotationText,
             visualDensity: VisualDensity.compact,
             onPressed: () => _editSelectedText(context),
@@ -2874,7 +4491,7 @@ class _PdfEditingToolbarState extends State<PdfEditingToolbar> {
       return [
         IconButton(
           key: const ValueKey('pdf-mobile-delete-element'),
-          icon: const Icon(Icons.delete_outline),
+          icon: const PdfIcon(Icons.delete_outline),
           tooltip: pdfL10n(context).tbDeleteElement,
           visualDensity: VisualDensity.compact,
           onPressed: controller.deleteSelectedElement,
@@ -2885,7 +4502,7 @@ class _PdfEditingToolbarState extends State<PdfEditingToolbar> {
           // the text and, optionally, its colour/size/weight).
           IconButton(
             key: const ValueKey('pdf-replace-element-text'),
-            icon: const Icon(Icons.format_color_text),
+            icon: const PdfIcon(Icons.format_color_text),
             tooltip: pdfL10n(context).tbEditTextStyle,
             visualDensity: VisualDensity.compact,
             onPressed: () => _editElementTextStyle(context),
@@ -2895,7 +4512,7 @@ class _PdfEditingToolbarState extends State<PdfEditingToolbar> {
           PopupMenuButton<_ElementTextAction>(
             key: const ValueKey('pdf-mobile-element-text-more'),
             tooltip: pdfL10n(context).overlayMore,
-            icon: const Icon(Icons.more_vert),
+            icon: const PdfIcon(Icons.more_vert),
             onSelected: (action) {
               switch (action) {
                 case _ElementTextAction.reflow:
@@ -2909,7 +4526,7 @@ class _PdfEditingToolbarState extends State<PdfEditingToolbar> {
                 key: const ValueKey('pdf-reflow-element-text'),
                 value: _ElementTextAction.reflow,
                 child: ListTile(
-                  leading: const Icon(Icons.wrap_text),
+                  leading: const PdfIcon(Icons.wrap_text),
                   title: Text(pdfL10n(context).tbReflowParagraph),
                 ),
               ),
@@ -2917,7 +4534,7 @@ class _PdfEditingToolbarState extends State<PdfEditingToolbar> {
                 key: const ValueKey('pdf-convert-element-text-to-free-text'),
                 value: _ElementTextAction.convertToFreeText,
                 child: ListTile(
-                  leading: const Icon(Icons.text_fields),
+                  leading: const PdfIcon(Icons.text_fields),
                   title: Text(pdfL10n(context).tbConvertToFreeText),
                 ),
               ),
@@ -2933,7 +4550,7 @@ class _PdfEditingToolbarState extends State<PdfEditingToolbar> {
                     dimension: 20,
                     child: CircularProgressIndicator(strokeWidth: 2),
                   )
-                : const Icon(Icons.download_outlined),
+                : const PdfIcon(Icons.download_outlined),
             tooltip: pdfL10n(context).tbSaveImage,
             visualDensity: VisualDensity.compact,
             onPressed: _exportingElementImage
@@ -2949,7 +4566,7 @@ class _PdfEditingToolbarState extends State<PdfEditingToolbar> {
                     dimension: 20,
                     child: CircularProgressIndicator(strokeWidth: 2),
                   )
-                : const Icon(Icons.image_outlined),
+                : const PdfIcon(Icons.image_outlined),
             tooltip: pdfL10n(context).tbReplaceImage,
             visualDensity: VisualDensity.compact,
             onPressed: _replacingElementImage
@@ -3079,7 +4696,7 @@ class _PdfEditingToolbarState extends State<PdfEditingToolbar> {
           label: pdfL10n(targetContext).clear,
           icon: Icons.close,
           child: Row(children: [
-            const Icon(Icons.close, size: 20),
+            const PdfIcon(Icons.close, size: 20),
             const SizedBox(width: 12),
             Text(pdfL10n(targetContext).clear),
           ]),
@@ -3107,7 +4724,7 @@ class _PdfEditingToolbarState extends State<PdfEditingToolbar> {
           label: _activeToolLabel(targetContext, choice),
           icon: _activeToolIcon(choice),
           child: Row(children: [
-            Icon(_activeToolIcon(choice), size: 20),
+            PdfIcon(_activeToolIcon(choice), size: 20),
             const SizedBox(width: 12),
             Text(_activeToolLabel(targetContext, choice)),
           ]),
@@ -3135,6 +4752,7 @@ class _PdfEditingToolbarState extends State<PdfEditingToolbar> {
   /// arms it directly and closes the sheet.
   Future<void> _openToolSheet(BuildContext context) async {
     final groups = _visibleGroups;
+    if (groups.isEmpty) return;
     var tabId = _openGroup?.id ?? groups.first.id;
     await PdfEditorPresenter.of(context).sheet<void>(
       context,
@@ -3146,63 +4764,87 @@ class _PdfEditingToolbarState extends State<PdfEditingToolbar> {
             builder: (context, _) {
               final group = groups.firstWhere((g) => g.id == tabId,
                   orElse: () => groups.first);
-              return SafeArea(
-                top: false,
-                // sized to its content, scrolling only once a tall group
-                // (the measure grid plus its settings) outgrows the sheet
-                child: SingleChildScrollView(
-                  padding: const EdgeInsets.fromLTRB(14, 0, 14, 16),
+              // Keep the sheet's top edge (and thus the category targets)
+              // stationary when a different group has more tools/settings.
+              // The route still constrains this height to the available area;
+              // short viewports and large text can scroll inside it.
+              return SizedBox(
+                key: const ValueKey('pdf-tools-sheet'),
+                height: MediaQuery.sizeOf(context).height * 0.68,
+                child: SafeArea(
+                  top: false,
                   child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.max,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      Row(children: [
-                        Expanded(
-                            child: SingleChildScrollView(
-                          scrollDirection: Axis.horizontal,
-                          child: Row(children: [
-                            for (final g in groups)
-                              Padding(
-                                padding:
-                                    const EdgeInsetsDirectional.only(end: 7),
-                                child: _GroupChip(
-                                  key: ValueKey('pdf-group-tab-${g.id}'),
-                                  group: g,
-                                  active: g.id == tabId,
-                                  onTap: () {
-                                    if (g.kind == PdfEditToolGroup.select) {
-                                      Navigator.of(sheetContext).pop();
-                                      _toggleTool(PdfEditTool.select);
-                                      return;
-                                    }
-                                    if (g.id == tabId) return;
-                                    setSheetState(() => tabId = g.id);
-                                    _armSheetGroupDefault(g);
-                                  },
-                                ),
-                              ),
-                          ]),
-                        )),
-                        IconButton(
-                          key: const ValueKey('pdf-tools-close'),
-                          tooltip: MaterialLocalizations.of(context)
-                              .closeButtonTooltip,
-                          icon: const Icon(Icons.close),
-                          onPressed: () => Navigator.of(sheetContext).pop(),
-                        ),
-                      ]),
-                      const SizedBox(height: 14),
-                      _SheetSectionLabel(
-                        group.label(context),
-                        hint: group.kind == PdfEditToolGroup.markup &&
-                                !viewerController.hasSelection &&
-                                controller.markupTool == null
-                            ? pdfL10n(context).tbSelectTextForMarkup
-                            : null,
+                      // Keep the exit in the sheet's header, even if a tall
+                      // group or accessibility text size needs vertical scroll.
+                      Padding(
+                        padding:
+                            const EdgeInsetsDirectional.only(start: 14, end: 8),
+                        child: Row(children: [
+                          Expanded(
+                            child: Text(
+                              pdfL10n(context).tbTools,
+                              style: Theme.of(context).textTheme.titleMedium,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                          IconButton(
+                            key: const ValueKey('pdf-tools-close'),
+                            tooltip: MaterialLocalizations.of(context)
+                                .closeButtonTooltip,
+                            icon: const PdfIcon(Icons.close),
+                            constraints: const BoxConstraints.tightFor(
+                                width: 48, height: 48),
+                            visualDensity: VisualDensity.standard,
+                            onPressed: () => Navigator.of(sheetContext).pop(),
+                          ),
+                        ]),
                       ),
-                      const SizedBox(height: 10),
-                      _sheetToolGrid(sheetContext, group),
-                      ..._sheetSettings(sheetContext, group),
+                      Expanded(
+                        child: SingleChildScrollView(
+                          key: const ValueKey('pdf-tools-sheet-scroll'),
+                          padding: const EdgeInsets.fromLTRB(14, 0, 14, 16),
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              _SheetGroupGrid(
+                                groups: groups,
+                                activeId: tabId,
+                                onSelect: (g) {
+                                  if (g.kind == PdfEditToolGroup.select) {
+                                    Navigator.of(sheetContext).pop();
+                                    _toggleTool(PdfEditTool.select);
+                                    return;
+                                  }
+                                  if (g.id == tabId) return;
+                                  setSheetState(() => tabId = g.id);
+                                  _armSheetGroupDefault(g);
+                                },
+                              ),
+                              const SizedBox(height: 14),
+                              _SheetSectionLabel(
+                                group.label(context),
+                                hint: group.kind == PdfEditToolGroup.markup &&
+                                        !viewerController.hasSelection &&
+                                        controller.markupTool == null
+                                    ? pdfL10n(context).tbSelectTextForMarkup
+                                    : null,
+                              ),
+                              const SizedBox(height: 10),
+                              LayoutBuilder(
+                                builder: (context, constraints) =>
+                                    _sheetToolGrid(sheetContext, group,
+                                        width: constraints.maxWidth),
+                              ),
+                              ..._sheetSettings(sheetContext, group),
+                            ],
+                          ),
+                        ),
+                      ),
                     ],
                   ),
                 ),
@@ -3258,13 +4900,20 @@ class _PdfEditingToolbarState extends State<PdfEditingToolbar> {
         _ => false,
       };
 
-  Widget _sheetToolGrid(BuildContext context, _ToolGroup group) {
+  Widget _sheetToolGrid(BuildContext context, _ToolGroup group,
+      {required double width}) {
+    // Preserve the four-column tool layout, but don't squeeze the icon and
+    // scaled label on a narrow phone or let cells grow excessively tall when
+    // a compact toolbar is hosted in a wide window. The surrounding sheet
+    // scrolls vertically when the content is tall.
+    final naturalHeight = (width - 18) / 4 / 1.15;
+    final minHeight = 48 + MediaQuery.textScalerOf(context).scale(11) * 1.5;
     final entries = group.tools.where(_entryVisible).toList();
     return GridView.count(
       crossAxisCount: 4,
       shrinkWrap: true,
       physics: const NeverScrollableScrollPhysics(),
-      childAspectRatio: 1.15,
+      mainAxisExtent: naturalHeight.clamp(minHeight, minHeight + 32),
       mainAxisSpacing: 6,
       crossAxisSpacing: 6,
       children: [
@@ -3325,9 +4974,7 @@ class _PdfEditingToolbarState extends State<PdfEditingToolbar> {
               onTap: () {
                 Navigator.of(context).pop();
                 if (mounted) {
-                  showPdfTableEditor(this.context,
-                      controller: controller,
-                      pageIndex: viewerController.currentPage);
+                  _commands.insertTable(this.context);
                 }
               }),
         if (group.kind == PdfEditToolGroup.measure)
@@ -3445,7 +5092,9 @@ class _NavigationModeGroup extends StatelessWidget {
     return Material(
       key: const ValueKey('pdf-navigation-modes'),
       color: Colors.transparent,
-      shape: StadiumBorder(side: BorderSide(color: scheme.outline)),
+      shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(5),
+          side: BorderSide(color: scheme.outlineVariant)),
       clipBehavior: Clip.antiAlias,
       child: Flex(direction: axis, mainAxisSize: MainAxisSize.min, children: [
         _button(
@@ -3482,7 +5131,7 @@ class _NavigationModeGroup extends StatelessWidget {
   }) {
     return IconButton(
       key: key,
-      icon: Icon(icon, size: 19),
+      icon: PdfIcon(icon, size: 19),
       tooltip: label,
       isSelected: active,
       style: IconButton.styleFrom(
@@ -3523,6 +5172,97 @@ class _StripDivider extends StatelessWidget {
   }
 }
 
+/// One set of buttons for both the linear strip and the two-row ribbon.
+/// Build both arrangements from the same cached segment so resizing does
+/// not change tool identity, activation logic, or keyboard shortcuts.
+class _RibbonGroup extends StatelessWidget {
+  _RibbonGroup(
+      {required this.label,
+      required this.labelWidth,
+      required this.tools,
+      required this.actions})
+      : buttons = [...tools, ...actions];
+
+  final String? label;
+  final double labelWidth;
+  final List<Widget> tools;
+  final List<Widget> actions;
+  final List<Widget> buttons;
+
+  static const _tile = 38.0;
+  static const _lead = 48.0;
+
+  // Flat groups show the label inline and divide tools from actions.
+  double get flatWidth =>
+      labelWidth + buttons.length * _tile + (actions.isEmpty ? 0 : 13);
+
+  // An odd group gives its first tool a larger target instead of leaving a
+  // hole in the second row. The remaining pairs read top to bottom.
+  double get width =>
+      (buttons.length ~/ 2) * _tile + (buttons.length.isOdd ? _lead : 0);
+
+  late final Widget paired = _PairedTools(group: this);
+
+  @override
+  Widget build(BuildContext context) =>
+      Row(mainAxisSize: MainAxisSize.min, children: [
+        if (label != null) _StripLabel(label!),
+        ...tools,
+        if (actions.isNotEmpty) ...[const _MiniDivider(), ...actions],
+      ]);
+}
+
+class _PairedTools extends StatelessWidget {
+  const _PairedTools({required this.group});
+
+  final _RibbonGroup group;
+
+  @override
+  Widget build(BuildContext context) {
+    final buttons = group.buttons;
+    final first = buttons.length.isOdd ? 1 : 0;
+    final style = IconButtonTheme.of(context).style ?? const ButtonStyle();
+    return SizedBox(
+      width: group.width,
+      child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+        Row(children: [
+          if (first == 1)
+            SizedBox.square(
+              dimension: _RibbonGroup._lead,
+              child: IconButtonTheme(
+                data: IconButtonThemeData(
+                    style: style.copyWith(
+                        iconSize: const WidgetStatePropertyAll(32))),
+                child: buttons.first,
+              ),
+            ),
+          for (var i = first; i < buttons.length; i += 2)
+            Column(mainAxisSize: MainAxisSize.min, children: [
+              SizedBox.square(dimension: _RibbonGroup._tile, child: buttons[i]),
+              SizedBox.square(
+                  dimension: _RibbonGroup._tile, child: buttons[i + 1]),
+            ]),
+        ]),
+        if (group.label case final text?)
+          SizedBox(
+              height: 16,
+              child: Center(
+                  child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(text.toUpperCase(),
+                    maxLines: 1,
+                    style: TextStyle(
+                      fontSize: 10,
+                      fontWeight: FontWeight.w600,
+                      letterSpacing: .4,
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+                    )),
+              ))),
+      ]),
+    );
+  }
+}
+
 /// A short divider between setting clusters within a strip.
 class _MiniDivider extends StatelessWidget {
   const _MiniDivider({this.axis = Axis.horizontal});
@@ -3560,6 +5300,35 @@ class _StripLabel extends StatelessWidget {
   final String? hint;
   final Axis axis;
 
+  static const _padding = EdgeInsetsDirectional.only(end: 8, start: 2);
+
+  static TextStyle _style(BuildContext context) => TextStyle(
+        fontSize: 11,
+        fontWeight: FontWeight.w600,
+        letterSpacing: 0.4,
+        color: Theme.of(context).colorScheme.onSurfaceFaintOr,
+      ).merge(PdfEditorThemeData.of(context).sectionLabel);
+
+  // Include the text metrics in the segment cache so the width is measured
+  // only when a named group changes, never on each frame of a slider drag.
+  static (TextStyle, TextScaler, TextDirection) metrics(BuildContext context) =>
+      (
+        DefaultTextStyle.of(context).style.merge(_style(context)),
+        MediaQuery.textScalerOf(context),
+        Directionality.of(context),
+      );
+
+  static double widthOf(BuildContext context, String text) {
+    final (style, scaler, direction) = metrics(context);
+    return _padding.horizontal +
+        TextPainter.computeWidth(
+          text: TextSpan(text: text.toUpperCase(), style: style),
+          textScaler: scaler,
+          textDirection: direction,
+          locale: Localizations.localeOf(context),
+        );
+  }
+
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
@@ -3571,25 +5340,20 @@ class _StripLabel extends StatelessWidget {
         padding: const EdgeInsets.only(bottom: 4),
         child: Tooltip(
           message: '$text\n$hint',
-          child: Icon(Icons.info_outline,
+          child: PdfIcon(Icons.info_outline,
               size: 18, color: scheme.onSurfaceVariant),
         ),
       );
     }
     return Padding(
-      padding: const EdgeInsetsDirectional.only(end: 8, start: 2),
+      padding: _padding,
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
             text.toUpperCase(),
-            style: TextStyle(
-              fontSize: 11,
-              fontWeight: FontWeight.w600,
-              letterSpacing: 0.4,
-              color: scheme.onSurfaceFaintOr,
-            ).merge(PdfEditorThemeData.of(context).sectionLabel),
+            style: _style(context),
           ),
           if (hint != null)
             Padding(
@@ -3604,6 +5368,166 @@ class _StripLabel extends StatelessWidget {
               ),
             ),
         ],
+      ),
+    );
+  }
+}
+
+/// The docked properties bar's resting state: its name and a hint on one
+/// line, the hint at a readable size - the bar is a fixed 48px whatever it
+/// holds, so there is room for body text rather than the 9px caption a
+/// strip label stacks under its name.
+class _PropertiesEmptyLabel extends StatelessWidget {
+  const _PropertiesEmptyLabel({required this.title, required this.hint});
+
+  final String title;
+  final String hint;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Padding(
+      key: const ValueKey('pdf-properties-empty'),
+      padding: const EdgeInsetsDirectional.only(start: 2, end: 8),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            title.toUpperCase(),
+            style: TextStyle(
+              fontSize: 11,
+              fontWeight: FontWeight.w600,
+              letterSpacing: 0.4,
+              color: scheme.onSurfaceFaintOr,
+            ).merge(PdfEditorThemeData.of(context).sectionLabel),
+          ),
+          const SizedBox(width: 12),
+          Text(
+            hint,
+            style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// All the available sheet groups, without a horizontal scroll. Reserve
+/// enough width for readable labels as the user increases text size, and let
+/// exceptionally long names wrap within a tile rather than widening the row.
+class _SheetGroupGrid extends StatelessWidget {
+  const _SheetGroupGrid({
+    required this.groups,
+    required this.activeId,
+    required this.onSelect,
+  });
+
+  final List<_ToolGroup> groups;
+  final String activeId;
+  final ValueChanged<_ToolGroup> onSelect;
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(builder: (context, constraints) {
+      const spacing = 6.0;
+      final minWidth =
+          (MediaQuery.textScalerOf(context).scale(12) * 7).clamp(84.0, 240.0);
+      final columns = ((constraints.maxWidth + spacing) / (minWidth + spacing))
+          .floor()
+          .clamp(1, groups.length.clamp(1, 4));
+      final width = (constraints.maxWidth - spacing * (columns - 1)) / columns;
+      return Wrap(
+        key: const ValueKey('pdf-tools-group-grid'),
+        spacing: spacing,
+        runSpacing: spacing,
+        children: [
+          for (final group in groups)
+            SizedBox(
+              width: width,
+              child: _SheetGroupTile(
+                key: ValueKey('pdf-group-tab-${group.id}'),
+                icon: group.icon,
+                label: group.label(context),
+                active: group.id == activeId,
+                onTap: () => onSelect(group),
+              ),
+            ),
+        ],
+      );
+    });
+  }
+}
+
+class _SheetGroupTile extends StatelessWidget {
+  const _SheetGroupTile({
+    super.key,
+    required this.icon,
+    required this.label,
+    required this.active,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String label;
+  final bool active;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final fg = active ? scheme.primary : scheme.onSurfaceVariant;
+    final radius = BorderRadius.circular(6);
+    return Semantics(
+      button: true,
+      selected: active,
+      label: label,
+      onTap: onTap,
+      excludeSemantics: true,
+      child: Tooltip(
+        message: label,
+        excludeFromSemantics: true,
+        child: Material(
+          color: active
+              ? scheme.primary.withValues(alpha: 0.15)
+              : Colors.transparent,
+          shape: RoundedRectangleBorder(
+            borderRadius: radius,
+            side: BorderSide(
+              color: active
+                  ? scheme.primary.withValues(alpha: 0.55)
+                  : scheme.outlineVariant,
+            ),
+          ),
+          child: InkWell(
+            borderRadius: radius,
+            onTap: onTap,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 56),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 7, horizontal: 4),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    PdfIcon(icon, size: 20, color: fg),
+                    const SizedBox(height: 4),
+                    Text(
+                      label,
+                      textAlign: TextAlign.center,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: fg,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
       ),
     );
   }
@@ -3649,7 +5573,7 @@ class _SheetSectionLabel extends StatelessWidget {
   }
 }
 
-/// A pill-shaped dock group chip (icon + label), or the mobile "Tools"
+/// A dock group chip (icon + label), or the mobile "Tools"
 /// handle.
 class _GroupChip extends StatelessWidget {
   const _GroupChip({
@@ -3688,13 +5612,16 @@ class _GroupChip extends StatelessWidget {
     final icon = _toolsHandle ? Icons.keyboard_arrow_up : group!.icon;
     final chip = Material(
       color: on ? scheme.primary.withValues(alpha: 0.15) : Colors.transparent,
-      shape: StadiumBorder(
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(5),
         side: BorderSide(
-          color: on ? scheme.primary.withValues(alpha: 0.55) : scheme.outline,
+          color: on
+              ? scheme.primary.withValues(alpha: 0.55)
+              : scheme.outlineVariant,
         ),
       ),
       child: InkWell(
-        customBorder: const StadiumBorder(),
+        borderRadius: BorderRadius.circular(5),
         onTap: onTap,
         child: SizedBox(
           width: vertical ? 36 : null,
@@ -3711,7 +5638,7 @@ class _GroupChip extends StatelessWidget {
                   vertical ? MainAxisAlignment.center : MainAxisAlignment.start,
               children: [
                 if (vertical)
-                  Icon(icon, size: 19, color: fg, semanticLabel: label)
+                  PdfIcon(icon, size: 19, color: fg, semanticLabel: label)
                 else if (_toolsHandle && !_compact) ...[
                   Text(label,
                       style: TextStyle(
@@ -3719,9 +5646,9 @@ class _GroupChip extends StatelessWidget {
                           fontSize: 14,
                           color: fg)),
                   const SizedBox(width: 6),
-                  Icon(icon, size: 18, color: fg),
+                  PdfIcon(icon, size: 18, color: fg),
                 ] else if (!_toolsHandle) ...[
-                  Icon(icon, size: 19, color: fg),
+                  PdfIcon(icon, size: 19, color: fg),
                   const SizedBox(width: 8),
                   Text(label,
                       style: TextStyle(
@@ -3729,7 +5656,7 @@ class _GroupChip extends StatelessWidget {
                           fontSize: 14,
                           color: fg)),
                 ] else
-                  Icon(icon, size: 18, color: fg, semanticLabel: label),
+                  PdfIcon(icon, size: 18, color: fg, semanticLabel: label),
               ],
             ),
           ),
@@ -3773,7 +5700,7 @@ class _LabeledToolButton extends StatelessWidget {
   Widget build(BuildContext context) {
     if (iconOnly) {
       return IconButton(
-        icon: Icon(icon),
+        icon: PdfIcon(icon),
         tooltip: tooltip,
         isSelected: active,
         onPressed: onTap,
@@ -3807,7 +5734,7 @@ class _LabeledToolButton extends StatelessWidget {
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
               child: Row(mainAxisSize: MainAxisSize.min, children: [
-                Icon(icon, size: 18, color: fg),
+                PdfIcon(icon, size: 18, color: fg),
                 const SizedBox(width: 6),
                 Text(label,
                     style: TextStyle(
@@ -3849,7 +5776,7 @@ class _StampToolPopupButton extends StatelessWidget {
       ],
       builder: (context, menuController, child) => IconButton(
         key: const ValueKey('pdf-stamp-tool-popup'),
-        icon: const Icon(Icons.approval),
+        icon: const PdfIcon(Icons.approval),
         tooltip: tooltip,
         isSelected: active,
         onPressed: () {
@@ -3993,7 +5920,7 @@ class _StampMenuPanel extends StatelessWidget {
                         MenuItemButton(
                           key: const ValueKey('pdf-stamp-menu-classic'),
                           leadingIcon: active == null
-                              ? const Icon(Icons.check)
+                              ? const PdfIcon(Icons.check)
                               : const SizedBox(width: 24),
                           onPressed: () => _select(menuController, null),
                           child: Text(pdfL10n(context).tbTypeTextEachTime),
@@ -4030,7 +5957,7 @@ class _StampMenuPanel extends StatelessWidget {
                 const Divider(height: 1),
                 MenuItemButton(
                   key: const ValueKey('pdf-stamp-menu-manage'),
-                  leadingIcon: const Icon(Icons.tune),
+                  leadingIcon: const PdfIcon(Icons.tune),
                   onPressed: () {
                     onArm();
                     menuController.close();
@@ -4069,7 +5996,7 @@ class _StampMenuItem extends StatelessWidget {
     return MenuItemButton(
       onPressed: onPressed,
       leadingIcon:
-          selected ? const Icon(Icons.check) : const SizedBox(width: 24),
+          selected ? const PdfIcon(Icons.check) : const SizedBox(width: 24),
       child: SizedBox(
         width: 230,
         child: Row(children: [
@@ -4162,7 +6089,7 @@ class _SheetToolTile extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                Icon(icon, size: 22, color: fg),
+                PdfIcon(icon, size: 22, color: fg),
                 const SizedBox(height: 6),
                 Text(
                   label,
@@ -4220,7 +6147,8 @@ class _SettingChip extends StatelessWidget {
                   color: scheme.onSurfaceVariant,
                 )),
             const SizedBox(width: 2),
-            Icon(Icons.expand_more, size: 16, color: scheme.onSurfaceVariant),
+            PdfIcon(Icons.expand_more,
+                size: 16, color: scheme.onSurfaceVariant),
           ]),
         ),
       ),
@@ -4918,7 +6846,8 @@ class _StyleMenuState extends State<_StyleMenu> {
                         // the inline editor's style chip)
                         IconButton(
                           key: const ValueKey('pdf-text-underline'),
-                          icon: const Icon(Icons.format_underlined, size: 18),
+                          icon:
+                              const PdfIcon(Icons.format_underlined, size: 18),
                           tooltip: pdfL10n(context).tbUnderline,
                           isSelected:
                               controller.selectedFreeTextStyle?.underline ??
@@ -5066,7 +6995,7 @@ class _StyleMenuState extends State<_StyleMenu> {
           }
           return holdOnPointerDown(
             IconButton(
-              icon: const Icon(Icons.tune),
+              icon: const PdfIcon(Icons.tune),
               tooltip: tip,
               onPressed: toggle,
             ),
@@ -5189,7 +7118,8 @@ class _FontChip extends StatelessWidget {
                     color: scheme.onSurfaceVariant,
                   )),
               const SizedBox(width: 2),
-              Icon(Icons.expand_more, size: 16, color: scheme.onSurfaceVariant),
+              PdfIcon(Icons.expand_more,
+                  size: 16, color: scheme.onSurfaceVariant),
             ]),
           ),
         ),
@@ -5282,4 +7212,180 @@ class _LineEndingPainter extends CustomPainter {
   @override
   bool shouldRepaint(_LineEndingPainter old) =>
       old.ending != ending || old.atEnd != atEnd || old.color != color;
+}
+
+/// The properties bar's shape-fill control: a fill-bucket button underlined
+/// with the current fill (struck through for none) that opens the fill
+/// swatch row - the tune popup's Fill row, one click away.
+class _InlineFillButton extends StatelessWidget {
+  const _InlineFillButton({
+    super.key,
+    required this.label,
+    required this.value,
+    required this.palette,
+    required this.onChanged,
+    required this.pickColor,
+  });
+
+  final String label;
+  final Color? value;
+  final List<Color> palette;
+  final ValueChanged<Color?> onChanged;
+  final Future<Color?> Function(BuildContext context, Color initial) pickColor;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final fill = value;
+    return MenuAnchor(
+      menuChildren: [
+        Builder(
+          builder: (context) => Padding(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+            child: SizedBox(
+              width: 300,
+              child: PdfColorSwatchRow(
+                label: label,
+                keyPrefix: 'pdf-inline-fill',
+                value: fill,
+                palette: palette,
+                onChanged: (color) {
+                  onChanged(color);
+                  MenuController.maybeOf(context)?.close();
+                },
+                pickColor: pickColor,
+              ),
+            ),
+          ),
+        ),
+      ],
+      builder: (context, menu, _) => IconButton(
+        tooltip: label,
+        onPressed: () => menu.isOpen ? menu.close() : menu.open(),
+        icon: SizedBox(
+          width: 24,
+          height: 24,
+          child: Stack(children: [
+            const Positioned(
+              left: 2,
+              top: 0,
+              child: PdfIcon(Icons.format_color_fill, size: 20),
+            ),
+            Positioned(
+              left: 2,
+              right: 2,
+              bottom: 0,
+              height: 5,
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  color: fill ?? Colors.transparent,
+                  border: Border.all(color: scheme.outline, width: 1),
+                  borderRadius: BorderRadius.circular(1),
+                ),
+                child: fill == null
+                    ? CustomPaint(painter: _NoFillStrike(scheme.error))
+                    : null,
+              ),
+            ),
+          ]),
+        ),
+      ),
+    );
+  }
+}
+
+/// The diagonal "none" stroke across an empty fill bar.
+class _NoFillStrike extends CustomPainter {
+  const _NoFillStrike(this.color);
+
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    canvas.drawLine(
+      Offset(0, size.height),
+      Offset(size.width, 0),
+      Paint()
+        ..color = color
+        ..strokeWidth = 1.2,
+    );
+  }
+
+  @override
+  bool shouldRepaint(_NoFillStrike old) => old.color != color;
+}
+
+/// A docked group toolbar as a drop target for another toolbar's grip while
+/// the user customizes: the drop lands before or after it, by which half of
+/// it the pointer is over, and a bar on that side shows where.
+class _ToolStripReorderTarget extends StatefulWidget {
+  const _ToolStripReorderTarget({
+    required this.kind,
+    required this.axis,
+    required this.onDrop,
+    required this.child,
+  });
+
+  final PdfEditToolGroup kind;
+  final Axis axis;
+  final void Function(PdfEditToolGroup dragged, {required bool after}) onDrop;
+  final Widget child;
+
+  @override
+  State<_ToolStripReorderTarget> createState() =>
+      _ToolStripReorderTargetState();
+}
+
+class _ToolStripReorderTargetState extends State<_ToolStripReorderTarget> {
+  /// While a toolbar hovers: whether it would land after this one.
+  bool? _after;
+
+  bool _afterAt(Offset global) {
+    final box = context.findRenderObject() as RenderBox?;
+    if (box == null || !box.hasSize) return true;
+    final local = box.globalToLocal(global);
+    return widget.axis == Axis.horizontal
+        ? local.dx > box.size.width / 2
+        : local.dy > box.size.height / 2;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final color = Theme.of(context).colorScheme.primary;
+    return DragTarget<PdfToolbarDragData>(
+      onWillAcceptWithDetails: (details) {
+        final id = details.data.id;
+        return id is PdfEditToolGroup && id != widget.kind;
+      },
+      onMove: (details) {
+        final after = _afterAt(details.offset);
+        if (after != _after) setState(() => _after = after);
+      },
+      onLeave: (_) => setState(() => _after = null),
+      onAcceptWithDetails: (details) {
+        final after = _afterAt(details.offset);
+        setState(() => _after = null);
+        widget.onDrop(details.data.id! as PdfEditToolGroup, after: after);
+      },
+      builder: (context, candidates, rejected) {
+        final after = _after;
+        if (candidates.isEmpty || after == null) return widget.child;
+        final marker = BorderSide(color: color, width: 3);
+        return DecoratedBox(
+          key: const ValueKey('pdf-tool-bar-drop-marker'),
+          position: DecorationPosition.foreground,
+          decoration: BoxDecoration(
+            border: widget.axis == Axis.horizontal
+                ? Border(
+                    left: after ? BorderSide.none : marker,
+                    right: after ? marker : BorderSide.none)
+                : Border(
+                    top: after ? BorderSide.none : marker,
+                    bottom: after ? marker : BorderSide.none),
+          ),
+          child: widget.child,
+        );
+      },
+    );
+  }
 }

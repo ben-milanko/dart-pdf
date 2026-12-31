@@ -6,6 +6,7 @@ import 'package:pdf_graphics/pdf_graphics.dart';
 
 import '../design/editor_theme.dart';
 import '../design/material_host.dart';
+import '../design/pdf_icon.dart';
 import '../l10n/pdf_l10n.dart';
 import '../pdf_viewer.dart';
 import 'annotation_list.dart';
@@ -348,7 +349,7 @@ class _PdfAnnotationSidebarState extends State<PdfAnnotationSidebar> {
         visualDensity: VisualDensity.compact,
         constraints: const BoxConstraints.tightFor(width: 36, height: 36),
         padding: EdgeInsets.zero,
-        icon: Icon(allCollapsed ? Icons.unfold_more : Icons.unfold_less,
+        icon: PdfIcon(allCollapsed ? Icons.unfold_more : Icons.unfold_less,
             size: 20),
         onPressed: hasPages ? onToggleAll : null,
       ),
@@ -430,7 +431,7 @@ class _PdfAnnotationSidebarState extends State<PdfAnnotationSidebar> {
         const Divider(height: 8),
         MenuItemButton(
           key: const ValueKey('pdf-annotation-filter-clear'),
-          leadingIcon: const Icon(Icons.filter_alt_off_outlined, size: 20),
+          leadingIcon: const PdfIcon(Icons.filter_alt_off_outlined, size: 20),
           onPressed: _filtering
               ? () => setState(() {
                     _typeFilter.clear();
@@ -450,11 +451,11 @@ class _PdfAnnotationSidebarState extends State<PdfAnnotationSidebar> {
         icon: Badge(
           isLabelVisible: _filtering,
           smallSize: 7,
-          child: const Icon(Icons.filter_list, size: 20),
+          child: const PdfIcon(Icons.filter_list, size: 20),
         ),
         selectedIcon: Badge(
           smallSize: 7,
-          child: Icon(Icons.filter_list,
+          child: PdfIcon(Icons.filter_list,
               size: 20, color: Theme.of(context).colorScheme.primary),
         ),
         onPressed: types.isEmpty && authors.isEmpty && !_filtering
@@ -568,7 +569,7 @@ class _PdfAnnotationSidebarState extends State<PdfAnnotationSidebar> {
       if (lockable)
         IconButton(
           key: ValueKey('pdf-annotation-lock-$pageIndex-$index'),
-          icon: Icon(
+          icon: PdfIcon(
               annotation.isLocked ? Icons.lock : Icons.lock_open_outlined,
               size: 20),
           tooltip: annotation.isLocked
@@ -583,7 +584,7 @@ class _PdfAnnotationSidebarState extends State<PdfAnnotationSidebar> {
       if (signature != null)
         IconButton(
           key: ValueKey('pdf-signature-delete-$pageIndex-$index'),
-          icon: const Icon(Icons.delete_outline, size: 20),
+          icon: const PdfIcon(Icons.delete_outline, size: 20),
           tooltip: pdfL10n(context).sidebarDeleteSignature,
           onPressed: () =>
               unawaited(_confirmRemoveSignature(context, signature)),
@@ -591,7 +592,7 @@ class _PdfAnnotationSidebarState extends State<PdfAnnotationSidebar> {
       else if (editable)
         IconButton(
           key: ValueKey('pdf-annotation-delete-$pageIndex-$index'),
-          icon: const Icon(Icons.delete_outline, size: 20),
+          icon: const PdfIcon(Icons.delete_outline, size: 20),
           tooltip: pdfL10n(context).delete,
           onPressed: () => widget.controller.deleteAnnotation(pageIndex, index),
         ),
@@ -786,7 +787,7 @@ class _PdfAnnotationSidebarState extends State<PdfAnnotationSidebar> {
           alignment: Alignment.centerLeft,
           child: TextButton.icon(
             key: const ValueKey('pdf-signature-trust-action'),
-            icon: const Icon(Icons.verified_user_outlined, size: 18),
+            icon: const PdfIcon(Icons.verified_user_outlined, size: 18),
             label: Text(action.label(context)),
             onPressed: () => action.onPressed(),
           ),
@@ -883,7 +884,7 @@ class _PdfAnnotationSidebarState extends State<PdfAnnotationSidebar> {
     final resolved = thread?.isResolved ?? false;
     return PopupMenuButton<_RowAction>(
       key: ValueKey('pdf-annotation-more-$pageIndex-$index'),
-      icon: const Icon(Icons.more_vert, size: 20),
+      icon: const PdfIcon(Icons.more_vert, size: 20),
       tooltip: l10n.sidebarMore,
       onSelected: (action) {
         switch (action) {
@@ -949,7 +950,7 @@ class _PdfAnnotationSidebarState extends State<PdfAnnotationSidebar> {
   }
 
   static Widget _menuRow(IconData icon, String label) => Row(children: [
-        Icon(icon, size: 20),
+        PdfIcon(icon, size: 20),
         const SizedBox(width: 12),
         Flexible(child: Text(label)),
       ]);
@@ -1097,7 +1098,7 @@ class _PdfAnnotationSidebarState extends State<PdfAnnotationSidebar> {
       color: Theme.of(context).colorScheme.surfaceContainerHigh,
       child: Row(children: [
         IconButton(
-          icon: const Icon(Icons.close, size: 20),
+          icon: const PdfIcon(Icons.close, size: 20),
           tooltip: pdfL10n(context).sidebarCancelSelection,
           onPressed: () => setState(() {
             _selecting = false;
@@ -1108,7 +1109,7 @@ class _PdfAnnotationSidebarState extends State<PdfAnnotationSidebar> {
             style: Theme.of(context).textTheme.labelLarge),
         const Spacer(),
         IconButton(
-          icon: const Icon(Icons.delete_outline, size: 20),
+          icon: const PdfIcon(Icons.delete_outline, size: 20),
           tooltip: pdfL10n(context).sidebarDeleteSelected,
           onPressed: _checked.isEmpty
               ? null
@@ -1396,7 +1397,7 @@ class _AnnotationPageHeaderDelegate extends SliverPersistentHeaderDelegate {
             child: Padding(
               padding: const EdgeInsetsDirectional.only(start: 8, end: 12),
               child: Row(children: [
-                Icon(collapsed ? Icons.chevron_right : Icons.expand_more,
+                PdfIcon(collapsed ? Icons.chevron_right : Icons.expand_more,
                     size: 20),
                 const SizedBox(width: 4),
                 Expanded(

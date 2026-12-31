@@ -53,7 +53,7 @@ license) are **profiled locally with the perf sweep**
 (`perf_sweep.dart --one <file> --phases`) and their workload signature is
 reproduced synthetically here: `styled-booklet` mirrors a 62-page RPG
 quickstart (93 embedded fonts, 13 form tokenizations/page),
-`diagram-dense` an ARTC overhead-wiring diagram (279k ops/page),
+`diagram-dense` an overhead-wiring diagram (279k ops/page),
 `plan-set` a 58-sheet rail territory plan (81k ops/page sustained,
 0.5 GB peak RSS), `scan-book` a 187 MB / 198-page scanned relay-room
 book from an app-OOM bug report (trivial ops, decoded-pixel memory is the

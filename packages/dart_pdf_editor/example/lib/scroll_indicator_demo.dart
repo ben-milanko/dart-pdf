@@ -88,19 +88,19 @@ class _ScrollIndicatorDemoScreenState extends State<ScrollIndicatorDemoScreen> {
             tooltip: horizontal
                 ? appL10n(context).scrollDemoSwitchVertical
                 : appL10n(context).scrollDemoSwitchHorizontal,
-            icon: Icon(horizontal ? Icons.view_day : Icons.view_column),
+            icon: PdfIcon(horizontal ? Icons.view_day : Icons.view_column),
             onPressed: _toggleLayout,
           ),
           IconButton(
             tooltip: appL10n(context).scrollDemoPreviousPage,
-            icon: Icon(horizontal
+            icon: PdfIcon(horizontal
                 ? Icons.keyboard_arrow_left
                 : Icons.keyboard_arrow_up),
             onPressed: () => _step(-1),
           ),
           IconButton(
             tooltip: appL10n(context).scrollDemoNextPage,
-            icon: Icon(horizontal
+            icon: PdfIcon(horizontal
                 ? Icons.keyboard_arrow_right
                 : Icons.keyboard_arrow_down),
             onPressed: () => _step(1),

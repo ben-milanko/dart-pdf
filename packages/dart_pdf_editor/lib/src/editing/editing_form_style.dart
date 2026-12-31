@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:pdf_document/pdf_document.dart';
 
+import '../design/pdf_icon.dart';
 import 'editing_color_pick.dart';
 import 'editing_controller.dart';
 import 'editing_font_controls.dart';
@@ -103,15 +104,15 @@ class PdfSelectedFormFieldTypeMenu extends StatelessWidget {
             child: Text(_label(context, kind.fieldType)),
           ),
       ],
-      icon: showLabel ? null : Icon(_icon(type)),
+      icon: showLabel ? null : PdfIcon(_icon(type)),
       child: showLabel
           ? Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Icon(_icon(type), size: 18),
+                PdfIcon(_icon(type), size: 18),
                 const SizedBox(width: 8),
                 Text(label),
-                const Icon(Icons.arrow_drop_down),
+                const PdfIcon(Icons.arrow_drop_down),
               ],
             )
           : null,

@@ -1,3 +1,5 @@
-DartPDF 16.7.0
+DartPDF 16.8.0
 
-Sejajarkan dua versi gambar, lihat apa yang ditambahkan, dihapus, atau diubah, lalu telusuri setiap perubahan. Daftar markup baru memungkinkan Anda mengurutkan, memfilter, dan mengekspor semua markup. Gambar yang detail kini lebih cepat dan urutan baca nilai formulir rata kanan telah diperbaiki.
+Sejajarkan dua versi gambar dan telusuri tiap perubahan. Urutkan, filter, dan ekspor semua markup di daftar baru. Seret bilah alat ke tepi, klik kanan untuk menyesuaikan, dan pilih warna aksen ikon baru. Jika Anda sudah menggunakan DartPDF, saat membuka versi ini pilih antara toolbar baru yang terpasang tetap dan toolbar lama yang mengambang. Anda dapat mengubahnya di Pengaturan. Di ponsel, semua grup alat ada dalam satu kisi. Palet perintah kini memuat fungsi edit umum. Gambar detail tampil lebih cepat, garis tipis tetap proporsional saat dizum. Masalah aplikasi terhenti saat menutup jendela telah diatasi.
+
+Jika aplikasi berhenti tiba-tiba, DartPDF dapat menampilkan laporan singkat secara lengkap dan hanya akan mengirimnya jika Anda setuju.

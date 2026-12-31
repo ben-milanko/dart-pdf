@@ -1,3 +1,7 @@
+## 0.2.0
+
+- Add `DocumentTabIconTheme` to customise icons across the tab strip, compact button and overview.
+
 ## 0.1.2
 
 - Add an example and shorten the package description.

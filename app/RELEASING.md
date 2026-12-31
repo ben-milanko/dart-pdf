@@ -7,6 +7,31 @@ The standalone app ships from the `app/` workspace package. Versioning,
 artifact builds, and packaging are automated; **code signing and store upload
 are manual** because they need credentials only the maintainer holds.
 
+## Enabling crash notes
+
+Bring the server live, publish the [privacy policy](https://dart-pdf.com/privacy),
+then verify these store disclosures before enabling capture.
+
+- **Apple (iOS and Mac)** — Diagnostics > Crash Data. Select App Functionality.
+  Mark the data as neither linked to identity nor used for tracking.
+- **Google Play** — Data safety > App info and performance > Crash logs.
+  Mark collected, not shared, not ephemeral, optional, encrypted in transit.
+  Select App functionality as the purpose.
+- **Microsoft** — Supply the privacy policy URL and answer Yes for personal
+  information.
+
+Only then set the GitHub Actions variable `CRASH_NOTES_URL` to the HTTPS
+endpoint and cut a release. Leave it unset to build without capture. Changing
+the variable affects future builds only.
+
+Storeflight passes literal arguments to its Flutter provider. Keep the
+`tool/storeflight/flutter-bin` PATH step when regenerating the workflow.
+It adds `--dart-define=CRASH_NOTES_URL=…` to `flutter build ipa`, `macos`
+and `appbundle` only when configured. For a local Storeflight release, set
+`FLUTTER_ROOT` to the SDK and prepend that directory of wrappers to PATH.
+The Snap and Flatpak commands read the variable directly. Keep matching
+symbols for [offline frame lookup](../tool/README.md).
+
 ## Preserve the live store listing
 
 The production `storeflight.yaml` uses schema 2 and
@@ -40,14 +65,20 @@ listing, use an explicitly reviewed `release_listing_policy: sync` bootstrap.
 For every Windows application release, update
 `release-notes/<version>-stores.txt` and
 `packaging/msstore/listing/en-US.json` with the same version-matched text.
-Both Windows upload workflows check those files and create a draft only.
-In Partner Center, open the exact DartPDF production draft, check that its
-MSIX is `<version>.0`, paste the approved text into **What's new in this
-version**, save and reopen the same draft to verify the text before submitting
-it for certification. Preserve other listing fields, existing locales and
-publish controls. Do not recreate a draft to update its notes. After release,
-verify the same submission is public and read the notes back. Package-only and
-beta releases must not overwrite the public listing.
+Storeflight stages the symbol-bearing `.msixupload` with `--noCommit`.
+Keep the draft in the submission API throughout. Editing it in Partner Center
+can [block API updates and certification](https://learn.microsoft.com/en-us/windows/uwp/monetize/manage-app-submissions).
+
+Run [Submit Windows Store draft](../.github/workflows/submit-windows-store-draft.yml)
+on protected `main` with the app version and staged submission ID. Run
+`check`, review the packages and other changed fields, then run `save-notes`.
+Review the English description diff. Run `save-description` only if this release
+should replace the live copy. A description mismatch does not block submission.
+Run `check` again and confirm the English notes match before running `submit`.
+Each write requires `DARTPDF:<version>.0:<submission_id>:<action>`.
+See the [per-release steps](packaging/msstore/README.md#per-release-flow).
+After publication, verify the same submission and its notes. Package-only
+and beta releases must not overwrite the public listing.
 
 ## Version source
 
@@ -178,7 +209,7 @@ always served fresh, so it skips the check.
 | iOS | `…-ios-unsigned.zip` (`.app`) | **No**, not installable; needs your Apple signing |
 | macOS | `…-macos.dmg` | Ad-hoc signed with `Runner/AdHoc.entitlements`; needs Developer ID signing + notarization for public distribution |
 | Windows | `…-windows-installer.exe`, `…-windows-portable.exe`, `…-windows-x64.zip` | **No**, needs an Authenticode cert for non-Store distribution |
-| Windows (Store) | `dartpdf-windows-store.msix` (separate workflow, see below) | Intentionally unsigned - Microsoft re-signs Store submissions |
+| Windows (Store) | `dartpdf-windows-store.msixupload` | Unsigned MSIX and native debug symbols. Microsoft re-signs the package |
 | Linux | `…-linux-x64.tar.gz`, `…-linux-x86_64.AppImage` | Flatpak repository is GPG-signed; raw artifacts are unsigned |
 | Web | `…-web.zip` | n/a |
 
@@ -210,9 +241,8 @@ package README for MCP registration commands.
 
 ## The credential boundary
 
-DartPDF ships to the **RES (Railway Engineering Solutions) Google Play
-Console**, the same account Trax uses. No separate Play developer registration
-is needed; DartPDF is just a new app under it.
+The Android app ships through the maintainer's existing Google Play Console
+account. No separate Play developer registration is needed.
 
 **Upload key.** A dedicated DartPDF upload keystore has been generated at
 `app/android/app/upload-keystore.jks` (RSA-2048, alias `upload`), referenced by
@@ -223,7 +253,7 @@ the upload key via Play Console support. (Until the first Play upload registers
 this cert, it is freely swappable.) Generate a replacement with:
 `keytool -genkeypair -v -keystore upload-keystore.jks -keyalg RSA -keysize 2048 -validity 10000 -alias upload`.
 
-**First release (Play Console UI, under RES's account):**
+**First release (Play Console UI):**
 1. Create app → name **DartPDF**, type *App*, *Free*, default language.
 2. Internal testing track → create release → upload `app-release.aab` → opt in
    to **Play App Signing** (Google holds the app signing key; our keystore is
@@ -235,13 +265,10 @@ this cert, it is freely swappable.) Generate a replacement with:
    content-rating questionnaire, target audience,
    ads = *no ads*, app access = *no login required*.
 
-**Automated uploads (later releases).** Trax already drives Play via the
-`androidpublisher` API using the GCP service account
-`codemagic-google-play-api@trax-eb28a.iam.gserviceaccount.com`
-(`~/repos/trax/tools/play-store-upload/`). Grant that service account access to
-the DartPDF app in Play Console (Users & permissions), then the same
-`play-store-upload.py` pattern (or `fastlane supply`) can push subsequent AABs
-to the internal track headlessly. The first release must still be created in the
+**Automated uploads (later releases).** A Google Cloud service account with
+access to the app in Play Console (Users & permissions) can push later AABs to
+the internal track through the `androidpublisher` API, for example with
+`fastlane supply`. The first release must still be created in the
 UI to clear the one-time declarations.
 
 In CI, provide the keystore + `key.properties` via repository secrets and write
@@ -250,32 +277,31 @@ you're ready to ship signed AABs from CI rather than locally).
 
 ### iOS / macOS (App Store / notarized DMG)
 
-DartPDF ships under the **RES Apple Developer account** (no separate
-membership needed). What that means concretely:
+DartPDF ships under an existing organization Apple Developer account. What that
+means concretely:
 
-- **App ID / Team.** In the RES account's Developer portal, register the bundle
-  id `dev.milanko.dartpdf` as an explicit App ID under the RES team. Apple does
-  **not** require the bundle id to match RES's reverse-domain. An App ID is
+- **App ID / Team.** In the Developer portal, register the bundle
+  id `dev.milanko.dartpdf` as an explicit App ID under the team. Apple does
+  **not** require the bundle id to match the organization's reverse-domain. An App ID is
   just a unique string owned by a team, so the existing id can stay. In Xcode,
-  set **Signing → Team** to RES's team (Team ID `N5K9GK8B27`) for the Runner
-  target (iOS and macOS). Automatic signing then provisions against RES.
-- **Seller name.** If RES is an *Organization* account, the App Store listing's
-  developer/seller name shown to users is **RES**, not an individual. That is the
-  accepted trade for reusing the account. (A Personal account would show the
+  set **Signing → Team** to that team for the Runner
+  target (iOS and macOS). Automatic signing then provisions against it.
+- **Seller name.** With an *Organization* account, the App Store listing's
+  developer/seller name shown to users is the organization, not an individual. (A Personal account would show the
   account holder's name.)
-- **App Store Connect.** You need an **App Manager** (or Admin) role on RES's App
+- **App Store Connect.** You need an **App Manager** (or Admin) role on App
   Store Connect to create the DartPDF app record and upload builds.
-- **iOS:** open `app/ios/Runner.xcworkspace`, pick the RES team, archive in Xcode
+- **iOS:** open `app/ios/Runner.xcworkspace`, pick the team, archive in Xcode
   (or add Fastlane), then upload to App Store Connect / TestFlight.
 - **macOS:** the build re-signs the `.app` and embedded native libraries
   consistently, and Release carries a library-validation exception so the
   ad-hoc hardened app can load the bundled ONNX Runtime dylib. This is only a
   local consistency signature, not Developer ID signing. For the
-  **App Store**, archive with the RES team and submit via
+  **App Store**, archive with the team and submit via
   Xcode/Transporter. For a **notarized DMG** distributed outside the store, sign
-  with RES's *Developer ID Application* cert
-  (`codesign --deep --options runtime`), then `xcrun notarytool submit` with a
-  RES App Store Connect API key (or Apple ID + app-specific password) and staple.
+  with the *Developer ID Application* cert
+  (`codesign --deep --options runtime`), then `xcrun notarytool submit` with an
+  App Store Connect API key (or Apple ID + app-specific password) and staple.
   Wire those as CI secrets to automate the release-app.yml macOS/iOS jobs.
 - Add privacy-usage strings to `Info.plist` if you later use the camera/photos.
 
@@ -285,14 +311,12 @@ membership needed). What that means concretely:
   uninstall metadata, and adds DartPDF to the PDF "Open with" list.
 - For distribution **outside** the Store, sign that installer with an
   Authenticode code-signing certificate.
-- **Microsoft Store** shipping is automated and entirely CLI-driven:
-  `.github/workflows/release-windows-store.yml` builds the Store MSIX
-  (`dart run msix:create --store`, configured by `msix_config` in
-  `app/pubspec.yaml` — which also declares the `.pdf` file association) and
-  uploads it with the Microsoft Store Developer CLI. Store submissions are
-  **unsigned**; Microsoft re-signs them, so no Authenticode cert is needed for
-  this channel. An `app-v*` tag uploads a **draft** submission; committing to
-  certification is an explicit manual workflow run.
+- **Microsoft Store** submissions use Storeflight or the manual fallback
+  `.github/workflows/release-windows-store.yml`. Both package the unsigned
+  MSIX and matching `.appxsym` in one `.msixupload`. The Microsoft Store
+  Developer CLI v0.4.5 replaces all draft packages with this single x64
+  upload. Both routes stop at a draft. Use the [draft workflow](#microsoft-store-whats-new)
+  to verify the package, save the notes and request certification.
 
   The one-time account setup is *not* scriptable — the app must be created and
   its name reserved in Partner Center by hand, an Azure AD app has to be

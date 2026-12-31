@@ -704,7 +704,7 @@ class _PrintPreviewDialogState extends State<PrintPreviewDialog> {
           Padding(
             padding: const EdgeInsets.fromLTRB(20, 16, 20, 12),
             child: Row(children: [
-              const Icon(Icons.print_outlined),
+              const PdfIcon(Icons.print_outlined),
               const SizedBox(width: 12),
               Expanded(
                   child: Column(
@@ -999,7 +999,7 @@ class _PrintPreviewDialogState extends State<PrintPreviewDialog> {
             onPressed: _loadingPrinters || _loadingPrinter
                 ? null
                 : () => unawaited(_loadPrinters()),
-            icon: const Icon(Icons.refresh),
+            icon: const PdfIcon(Icons.refresh),
             label: Text(l10n.printOptionsRetry)),
         if (shown != null)
           TextButton(
@@ -1038,12 +1038,12 @@ class _PrintPreviewDialogState extends State<PrintPreviewDialog> {
             key: const ValueKey('print-preset-save'),
             tooltip: l10n.printPresetSave,
             onPressed: _savePreset,
-            icon: const Icon(Icons.save_outlined)),
+            icon: const PdfIcon(Icons.save_outlined)),
         IconButton(
             key: const ValueKey('print-preset-delete'),
             tooltip: l10n.printPresetDelete,
             onPressed: preset == null ? null : _deletePreset,
-            icon: const Icon(Icons.delete_outline)),
+            icon: const PdfIcon(Icons.delete_outline)),
       ]),
       if (modified)
         Text(l10n.printPresetModified,
@@ -1096,7 +1096,7 @@ class _PrintPreviewDialogState extends State<PrintPreviewDialog> {
                 child: TextButton.icon(
                     key: const ValueKey('print-options-add-files'),
                     onPressed: _addingFiles ? null : _addFiles,
-                    icon: const Icon(Icons.note_add_outlined),
+                    icon: const PdfIcon(Icons.note_add_outlined),
                     label: Text(l10n.printOptionsAddFiles))),
           Wrap(spacing: 8, children: [
             OutlinedButton.icon(
@@ -1115,7 +1115,7 @@ class _PrintPreviewDialogState extends State<PrintPreviewDialog> {
                     });
                   }
                 },
-                icon: const Icon(Icons.crop),
+                icon: const PdfIcon(Icons.crop),
                 label: Text(l10n.printOptionsGetWindow)),
             if (_settings.region != null)
               TextButton(
@@ -1360,7 +1360,7 @@ class _PrintPreviewDialogState extends State<PrintPreviewDialog> {
           Row(mainAxisAlignment: MainAxisAlignment.center, children: [
             IconButton(
                 key: const ValueKey('print-preview-previous'),
-                icon: const Icon(Icons.chevron_left),
+                icon: const PdfIcon(Icons.chevron_left),
                 tooltip: l10n.printPreviewPreviousPage,
                 onPressed: !_choosingRegion && _previewSlot > 0
                     ? () => setState(() => _previewSlot--)
@@ -1375,7 +1375,7 @@ class _PrintPreviewDialogState extends State<PrintPreviewDialog> {
                             sourceIndex + 1, _pageCount))),
             IconButton(
                 key: const ValueKey('print-preview-next'),
-                icon: const Icon(Icons.chevron_right),
+                icon: const PdfIcon(Icons.chevron_right),
                 tooltip: l10n.printPreviewNextPage,
                 onPressed: !_choosingRegion && _previewSlot < count - 1
                     ? () => setState(() => _previewSlot++)

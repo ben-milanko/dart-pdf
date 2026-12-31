@@ -1,5 +1,5 @@
 // Baseline + fix probe for the "iPad janky pan" report on a huge single-page
-// CAD drawing (Cathodic Protection MTM Electrolysis CSR): 8504x842 pt, ~2.6M
+// CAD strip drawing: 8504x842 pt, ~2.6M
 // content ops in 8 concatenated content streams.
 //
 // Drives the EXACT retained-scene / region-replay pipeline the viewer uses,
@@ -7,11 +7,11 @@
 // against the real file without a device.
 //
 //   cd packages/dart_pdf_editor
-//   CAD_PDF=../../corpus/cathodic-cad.pdf \
+//   CAD_PDF=../../corpus/wide-strip-cad.pdf \
 //     fvm flutter test test/cad_jank_probe_test.dart
 //
 // Knobs:
-//   CAD_PDF        path to the PDF (default ../../corpus/cathodic-cad.pdf)
+//   CAD_PDF        path to the PDF (default ../../corpus/wide-strip-cad.pdf)
 //   CAD_RATIO      device px per point for the tile raster (default 2.0)
 //   CAD_TILE       tile size in device px (default 256)
 //   CAD_PAN_TILES  number of tiles sampled across the pan (default 16)

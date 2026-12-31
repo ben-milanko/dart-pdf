@@ -4,6 +4,7 @@ import 'package:flutter/gestures.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../design/editor_presenter.dart';
+import '../design/pdf_icon.dart';
 import '../l10n/pdf_l10n.dart';
 import 'handle_layout.dart';
 
@@ -361,7 +362,7 @@ class _CropActionButton extends StatelessWidget {
             label: tooltip,
             child: Padding(
               padding: const EdgeInsets.all(7),
-              child: Icon(icon, size: 20, color: foreground),
+              child: PdfIcon(icon, size: 20, color: foreground),
             ),
           ),
         ),

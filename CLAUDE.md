@@ -2,7 +2,7 @@
 
 Monorepo using **pub workspaces** (root `pubspec.yaml` lists members under
 `packages/`). Flutter is managed with **fvm** (see `.fvmrc`); use
-`fvm flutter` / `fvm dart`, or the binaries in `~/fvm/versions/3.50.3/bin/`.
+`fvm flutter` / `fvm dart`, or the binaries in `~/fvm/versions/3.50.4/bin/`.
 
 ## Commands
 
@@ -12,6 +12,23 @@ Monorepo using **pub workspaces** (root `pubspec.yaml` lists members under
 - `fvm dart analyze` (at root)
 - `cd packages/<pkg> && fvm dart test` (pure-Dart packages)
 - `cd packages/dart_pdf_editor && fvm flutter test`
+
+## This repository is public
+
+Write pull requests, issues, commits, comments, code and docs for a stranger.
+Leave out anything a stranger has no use for or that is not ours to publish:
+
+- business matters: growth and download numbers, store review status, billing,
+  launch and marketing plans;
+- other people's documents: the names, contents or pictures of customer or
+  third-party files, and the companies they came from. Describe the shape
+  instead ("a 291-page mixed-size report") and use made-up text in tests;
+- private set-up: machine names, accounts, local paths, session links, and
+  other products of the maintainer;
+- what the maintainer said, was asked or has to decide. State the decision and
+  its reason, not the conversation.
+
+Put those in your report to the maintainer instead.
 
 ## Performance tooling
 
@@ -482,6 +499,24 @@ UI control seams (non-breaking, ahead of the 7.0 material_ui switch): tokens
 runs under `CupertinoApp`/`WidgetsApp`; new widgets-only code goes in
 `lib/src/design/`, and `tool/check_design_imports.dart` ratchets Material use
 down. See doc/dev-log/2026-10-02-editor-ui-control-seams.md.
+Toolbar layout: docked by default - solid bands along the window edges
+that take layout space (`PdfEditingToolbar(body:)`, wired through
+`PdfShellPanelLayout.toolbarFrame`, whose content carries a GlobalKey so the
+viewer keeps its state as the frame comes and goes), Bluebeam-style: no group
+switcher - the main toolbar (undo/redo, Hand/Select; top by default, or a side
+rail) and every group's own toolbar wrap into rows per edge
+(`_toolbarArea`), each draggable to any edge (`toolStripDocks`), plus an
+always-present fixed-height properties bar (the selection's or armed tool's
+options + style). `prefs.toolbarFloating` (View options, app Settings, or the
+toolbar layout dialog) brings back the floating cards with the group switcher
+(`overlay:`). Each mode remembers its own main edge, tool strips and style
+bar. The floating edge uses the original `toolbarDock` key (bottom by
+default), the fixed edge `fixedToolbarDock` (top). The floating main bar
+keeps its leading drag grip. Customization shows the other grips. Bars are built
+inside `_onEdge`, so read `_stripAxis` eagerly, never inside a
+`LayoutBuilder`/`Builder` callback. See
+doc/dev-log/2026-10-02-dockable-tool-bars-style-bar.md.
+
 Foldables (iPhone Duo, Android): `design/fold.dart`'s `pdfSeparatingFoldOf`
 reads a half-open fold/hinge from `MediaQuery.displayFeatures`;
 `PdfShellPanelLayout` keeps the viewer in one pane via `PdfFoldAvoid` (an
@@ -490,7 +525,7 @@ on the trailing pane. Flutter does not yet report the Duo's fold on iOS.
 `screenshots.sh duo` captures the two Duo App Store slots. See
 doc/dev-log/2026-10-16-iphone-duo-and-foldables.md.
 The app's browser-style tabs (strip, overview grid, `DocumentTabs` model,
-`MiddleEllipsisText`) live in `packages/dart_pdf_tabs` so other hosts (Trax)
+`MiddleEllipsisText`) live in `packages/dart_pdf_tabs` so other hosts
 can reuse them; the app keeps only its extras (cross-window drag, hover
 previews, menus) and wires them through `DocumentTabStrip.tabBuilder` - see
 doc/dev-log/2026-11-26-dart-pdf-tabs-package.md.

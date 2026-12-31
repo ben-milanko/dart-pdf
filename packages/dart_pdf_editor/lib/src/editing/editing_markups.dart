@@ -7,6 +7,7 @@ import 'package:intl/intl.dart' show Bidi;
 import 'package:material_ui/material_ui.dart';
 import 'package:pdf_document/pdf_document.dart';
 
+import '../design/pdf_icon.dart';
 import '../l10n/pdf_l10n.dart';
 import '../pdf_viewer.dart';
 import '../viewer_intents.dart';
@@ -611,7 +612,7 @@ class _PdfMarkupsPanelState extends State<PdfMarkupsPanel> {
         TextButton.icon(
           key: const ValueKey('pdf-markups-filter-clear'),
           onPressed: _clearFilter,
-          icon: const Icon(Icons.filter_alt_off_outlined, size: 18),
+          icon: const PdfIcon(Icons.filter_alt_off_outlined, size: 18),
           label: Text(l10n.sidebarFilterClear),
         ),
       count,
@@ -621,7 +622,7 @@ class _PdfMarkupsPanelState extends State<PdfMarkupsPanel> {
           tooltip: l10n.sidebarFilterClear,
           visualDensity: VisualDensity.compact,
           onPressed: _clearFilter,
-          icon: const Icon(Icons.filter_alt_off_outlined, size: 20),
+          icon: const PdfIcon(Icons.filter_alt_off_outlined, size: 20),
         ),
       if (table) _columnsButton(context),
       if (widget.onExport != null) _exportButton(context, rows),
@@ -702,7 +703,7 @@ class _PdfMarkupsPanelState extends State<PdfMarkupsPanel> {
           _filter.types,
           (type) => pdfMarkupTypeLabel(context, type),
           (types) => _setFilter(_filter.copyWith(types: types)),
-          leading: (type) => Icon(pdfMarkupTypeIcon(type), size: 18),
+          leading: (type) => PdfIcon(pdfMarkupTypeIcon(type), size: 18),
         ),
         chosen: [
           for (final type in _filter.types) pdfMarkupTypeLabel(context, type),
@@ -806,7 +807,8 @@ class _PdfMarkupsPanelState extends State<PdfMarkupsPanel> {
       builder: (context, key, open) => TextButton.icon(
         key: key,
         onPressed: open,
-        icon: Icon(sort.ascending ? Icons.arrow_upward : Icons.arrow_downward,
+        icon: PdfIcon(
+            sort.ascending ? Icons.arrow_upward : Icons.arrow_downward,
             size: 18),
         label: Text('${l10n.markupsSort}: '
             '${_columnLabel(context, sort.column)}'),
@@ -814,7 +816,7 @@ class _PdfMarkupsPanelState extends State<PdfMarkupsPanel> {
     );
   }
 
-  Widget _sortArrow(PdfMarkupSort sort) => Icon(
+  Widget _sortArrow(PdfMarkupSort sort) => PdfIcon(
         sort.ascending ? Icons.arrow_upward : Icons.arrow_downward,
         size: 16,
         color: Theme.of(context).colorScheme.primary,
@@ -839,7 +841,7 @@ class _PdfMarkupsPanelState extends State<PdfMarkupsPanel> {
           key: key,
           tooltip: pdfL10n(context).tableColumns,
           visualDensity: VisualDensity.compact,
-          icon: const Icon(Icons.view_column_outlined, size: 20),
+          icon: const PdfIcon(Icons.view_column_outlined, size: 20),
           onPressed: open,
         ),
       );
@@ -851,7 +853,7 @@ class _PdfMarkupsPanelState extends State<PdfMarkupsPanel> {
           key: key,
           tooltip: l10n.markupsExport,
           visualDensity: VisualDensity.compact,
-          icon: const Icon(Icons.file_download_outlined, size: 20),
+          icon: const PdfIcon(Icons.file_download_outlined, size: 20),
           onPressed: ready ? onPressed : null,
         );
     const key = ValueKey('pdf-markups-export');
@@ -1068,7 +1070,7 @@ class _PdfMarkupsPanelState extends State<PdfMarkupsPanel> {
         );
     return switch (column) {
       PdfMarkupColumn.type => Row(children: [
-          Icon(pdfMarkupTypeIcon(markup.type),
+          PdfIcon(pdfMarkupTypeIcon(markup.type),
               size: 16, color: Theme.of(context).colorScheme.onSurfaceVariant),
           const SizedBox(width: 6),
           Expanded(child: text(pdfMarkupTypeLabel(context, markup.type))),
@@ -1096,7 +1098,7 @@ class _PdfMarkupsPanelState extends State<PdfMarkupsPanel> {
       PdfMarkupColumn.replies =>
         text(markup.replyCount == 0 ? '' : '${markup.replyCount}'),
       PdfMarkupColumn.locked => markup.isLocked
-          ? Icon(Icons.lock_outline,
+          ? PdfIcon(Icons.lock_outline,
               size: 16, semanticLabel: pdfL10n(context).markupsLocked)
           : null,
       PdfMarkupColumn.created => code(pdfPanelTimestamp(markup.created)),
@@ -1134,7 +1136,7 @@ class _PdfMarkupsPanelState extends State<PdfMarkupsPanel> {
             leadingIcon: SizedBox(
               width: 20,
               child: status == markup.status
-                  ? const Icon(Icons.check, size: 18)
+                  ? const PdfIcon(Icons.check, size: 18)
                   : null,
             ),
             onPressed: () => _setStatus(markup, status),
@@ -1153,7 +1155,7 @@ class _PdfMarkupsPanelState extends State<PdfMarkupsPanel> {
             height: math.min(_rowExtent, 48),
             child: Row(mainAxisSize: MainAxisSize.min, children: [
               pill,
-              Icon(Icons.arrow_drop_down,
+              PdfIcon(Icons.arrow_drop_down,
                   size: 18,
                   color: Theme.of(context).colorScheme.onSurfaceVariant),
             ]),
@@ -1200,7 +1202,7 @@ class _PdfMarkupsPanelState extends State<PdfMarkupsPanel> {
         padding: const EdgeInsetsDirectional.fromSTEB(12, 8, 0, 8),
         child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
           if (annotation == null)
-            SizedBox(width: 48, child: Icon(icon))
+            SizedBox(width: 48, child: PdfIcon(icon))
           else
             PdfAnnotationAppearancePreview(
               page: _controller.pageAt(markup.pageIndex),
@@ -1224,13 +1226,13 @@ class _PdfMarkupsPanelState extends State<PdfMarkupsPanel> {
                   ),
                   const SizedBox(width: 8),
                   if (markup.isLocked)
-                    Icon(Icons.lock_outline,
+                    PdfIcon(Icons.lock_outline,
                         size: 14,
                         color: theme.colorScheme.onSurfaceVariant,
                         semanticLabel: pdfL10n(context).markupsLocked),
                   if (markup.replyCount > 0) ...[
                     const SizedBox(width: 4),
-                    Icon(Icons.reply,
+                    PdfIcon(Icons.reply,
                         size: 14,
                         color: theme.colorScheme.onSurfaceVariant,
                         semanticLabel: pdfL10n(context).markupsReplies),
@@ -1638,7 +1640,7 @@ class _FilterButton extends StatelessWidget {
                 overflow: TextOverflow.ellipsis,
               ),
             ),
-            const Icon(Icons.arrow_drop_down, size: 18),
+            const PdfIcon(Icons.arrow_drop_down, size: 18),
           ]),
         ),
       ),

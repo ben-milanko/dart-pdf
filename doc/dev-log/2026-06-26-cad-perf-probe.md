@@ -1,7 +1,7 @@
 # 2026-06-26 - CAD heavy-raster perf probe (testing loop)
 
-Ben reported the image-resolution cap "doesn't seem to be working" on the
-real 58 MB CAD file (LY9 FAR ... IFC.pdf). Built a reproducible testing loop
+A report said the image-resolution cap "doesn't seem to be working" on the
+real 58 MB CAD file. Built a reproducible testing loop
 and it pinned the behaviour immediately.
 
 ## The loop
@@ -40,7 +40,7 @@ Key facts:
 - **The cap only fires when zoomed far out (ratio ≲ 0.6).** At a normal retina
   fit-to-window view (`_effectiveRatio` ≈ 2–2.5 for this sheet) it is a 100 %
   no-op: 159 MP decoded, a **610 MB** RGBA command buffer, ~0.9 s+ raster. That
-  is exactly what Ben sees - the fix as built does nothing at the zoom he uses.
+  is exactly what was reported - the fix as built does nothing at that zoom.
 - **Why the no-op is "correct" per the current contract:** the page's on-screen
   image footprint at ratio 2.0 is **146.6 MP** - already ≈ native (159 MP). The
   cap targets 2× the footprint, so there is nothing to trim. The images are not
@@ -56,11 +56,11 @@ Key facts:
 - **Progressive vector-first paint is 43–75 ms** in this harness - linework
   lands instantly. The progressive path itself works.
 
-## Conclusion / levers (not yet implemented - needs Ben's call)
+## Conclusion / levers (not yet implemented - undecided)
 
 The stale-worker-bundle hypothesis is effectively ruled out: the cap is
 genuinely ineffective at retina zoom for this overlap-heavy page, by design.
-Ordered by impact at the zoom Ben actually uses:
+Ordered by impact at the reported zoom:
 
 1. **Page-pixel-budget cap** (new): bound *total* decoded image pixels per page
    to a small multiple of the page raster cap (≈16.78 MP), not each image to

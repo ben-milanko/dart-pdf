@@ -55,7 +55,7 @@ const _maxDimension = 8192.0;
 const _defaultFiles = [
   'WAT_L0001_S.pdf', // the WAT CAD sheet from #210's numbers
   'ly9-far-cad.pdf#4', // heaviest ly9 sheet (~99k retained commands)
-  'INVOICE-1000664832.pdf', // office control: under the ceiling, no strips
+  'office-invoice.pdf', // office control: under the ceiling, no strips
 ];
 
 double _effectiveRatio(Size size, double desired) {

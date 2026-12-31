@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'document_tab_icon.dart';
 import 'document_tabs_labels.dart';
 
 /// The compact layout's stand-in for a [DocumentTabStrip]: a tab icon badged
@@ -26,7 +27,7 @@ class DocumentTabsButton extends StatelessWidget {
         tooltip: labels.openTabs,
         icon: Badge(
           label: Text('$count', key: const ValueKey('mobile-tabs-count')),
-          child: const Icon(Icons.tab_outlined),
+          child: const DocumentTabIcon(Icons.tab_outlined),
         ),
         onPressed: onPressed,
       ),

@@ -19,7 +19,7 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  FLUTTER_VERSION: '3.50.3'
+  FLUTTER_VERSION: '3.50.4'
   NIGHTLY_TAG: app-nightly
 
 jobs:
@@ -104,10 +104,14 @@ jobs:
       - name: Build Windows release
         working-directory: app
         shell: pwsh
+        env:
+          CRASH_NOTES_URL: ${{ vars.CRASH_NOTES_URL }}
         run: |
           $versionLine = (Select-String -Path pubspec.yaml -Pattern '^version:\s*(.+)$').Matches[0].Groups[1].Value
           $buildName = $versionLine.Split('+')[0]
-          flutter build windows --release `
+          $crashArgs = @()
+          if ($env:CRASH_NOTES_URL) { $crashArgs += "--dart-define=CRASH_NOTES_URL=$env:CRASH_NOTES_URL" }
+          flutter build windows --release @crashArgs `
             --build-name="$buildName" `
             --build-number="${{ github.run_number }}" `
             --dart-define="PDF_BUILD_COMMIT=${{ needs.changes.outputs.head_sha }}" `
@@ -240,11 +244,12 @@ jobs:
       - name: Build macOS release
         working-directory: app
         env:
+          CRASH_NOTES_URL: ${{ vars.CRASH_NOTES_URL }}
           HEAD_SHA: ${{ needs.changes.outputs.head_sha }}
         run: |
           set -euo pipefail
           build_name="$(sed -nE 's/^version:[[:space:]]*([^+[:space:]]+).*/\1/p' pubspec.yaml)"
-          flutter build macos --release \
+          flutter build macos --release ${CRASH_NOTES_URL:+"--dart-define=CRASH_NOTES_URL=$CRASH_NOTES_URL"} \
             --build-name="$build_name" \
             --build-number="${{ github.run_number }}" \
             --dart-define="PDF_BUILD_COMMIT=$HEAD_SHA" \

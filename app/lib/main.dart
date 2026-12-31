@@ -7,6 +7,7 @@ import 'dart:async';
 import 'package:dart_pdf_editor/perf_log.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'app_theme.dart';
 import 'l10n/app_delegates.dart';
 import 'l10n/app_localizations.dart';
 
@@ -86,7 +87,7 @@ class _DeferredApp extends StatefulWidget {
 
 class _DeferredAppState extends State<_DeferredApp> {
   Object? _error;
-  bool _loaded = false;
+  Widget? _app;
 
   @override
   void initState() {
@@ -97,7 +98,8 @@ class _DeferredAppState extends State<_DeferredApp> {
   Future<void> _load() async {
     try {
       await app.loadLibrary();
-      if (mounted) setState(() => _loaded = true);
+      final prepared = await app.prepareDartPdfApp(widget.launchArgs);
+      if (mounted) setState(() => _app = prepared);
     } catch (e) {
       if (mounted) setState(() => _error = e);
     }
@@ -105,19 +107,13 @@ class _DeferredAppState extends State<_DeferredApp> {
 
   @override
   Widget build(BuildContext context) {
-    if (_loaded) {
-      return app.DartPdfEditorApp(launchArgs: widget.launchArgs);
-    }
+    if (_app case final prepared?) return prepared;
     return MaterialApp(
       title: 'DartPDF',
       localizationsDelegates: appLocalizationsDelegates,
       supportedLocales: AppLocalizations.supportedLocales,
-      theme: ThemeData(colorSchemeSeed: Colors.indigo, useMaterial3: true),
-      darkTheme: ThemeData(
-        colorSchemeSeed: Colors.indigo,
-        brightness: Brightness.dark,
-        useMaterial3: true,
-      ),
+      theme: appTheme(Brightness.light),
+      darkTheme: appTheme(Brightness.dark),
       home: Scaffold(
         body: Center(
           child: _error == null
@@ -138,7 +134,8 @@ class _StartupIndicator extends StatelessWidget {
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Icon(Icons.picture_as_pdf_outlined, size: 56, color: colors.primary),
+        CustomPaint(
+            size: const Size.square(56), painter: _StartupMark(colors.primary)),
         const SizedBox(height: 24),
         const SizedBox(
           width: 32,
@@ -168,7 +165,9 @@ class _StartupError extends StatelessWidget {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(Icons.error_outline, size: 48, color: colors.error),
+          CustomPaint(
+              size: const Size.square(48),
+              painter: _StartupMark(colors.error, error: true)),
           const SizedBox(height: 16),
           Text(
             'DartPDF failed to load',
@@ -185,4 +184,58 @@ class _StartupError extends StatelessWidget {
       ),
     );
   }
+}
+
+// Keep the splash independent of the deferred editor and its icon library.
+class _StartupMark extends CustomPainter {
+  const _StartupMark(this.color, {this.error = false});
+  final Color color;
+  final bool error;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    canvas.save();
+    canvas.scale(size.width / 32);
+    final pen = Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeJoin = StrokeJoin.round
+      ..strokeCap = StrokeCap.round
+      ..strokeWidth = 2;
+    if (error) {
+      canvas.drawCircle(const Offset(16, 16), 13, pen);
+      canvas.drawLine(const Offset(16, 9), const Offset(16, 18), pen);
+      canvas.drawCircle(
+          const Offset(16, 23), 1.5, pen..style = PaintingStyle.fill);
+    } else {
+      canvas.drawPath(
+          Path()
+            ..moveTo(6, 3)
+            ..lineTo(19, 3)
+            ..lineTo(26, 10)
+            ..lineTo(26, 29)
+            ..lineTo(6, 29)
+            ..close()
+            ..moveTo(19, 3)
+            ..lineTo(19, 10)
+            ..lineTo(26, 10),
+          pen);
+      canvas.drawLine(
+          const Offset(10, 15),
+          const Offset(20, 15),
+          Paint()
+            ..color = const Color(0xffffb043)
+            ..strokeWidth = 3);
+      canvas.drawPath(
+          Path()
+            ..moveTo(10, 24)
+            ..quadraticBezierTo(16, 19, 22, 20),
+          pen);
+    }
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(_StartupMark old) =>
+      old.color != color || old.error != error;
 }

@@ -1,5 +1,13 @@
 {
   "@@locale": "en_GB",
+  "layoutChoiceTitle": "Choose a toolbar layout",
+  "layoutChoiceNew": "New layout",
+  "layoutChoiceNewDescription": "Every tool in view, in bars fixed above the page.",
+  "layoutChoiceUseNew": "Use new layout",
+  "layoutChoiceOld": "Old layout",
+  "layoutChoiceOldDescription": "One set of tools at a time, in bars that float over the page.",
+  "layoutChoiceUseOld": "Use old layout",
+  "layoutChoiceFooter": "You can change this in Settings: {setting}",
   "updateSkipVersion": "Skip this version",
   "settingsUpdateSkipped": "This version is skipped. You won’t be notified about it again, but you can still install it here.",
   "add": "Add",
@@ -375,5 +383,13 @@
   "tiledPdfLayout": "Sheets: {count} ({columns} across × {rows} down) at {scale}%",
   "tiledPdfFlattened": "Visible markups are flattened into the copy. The original stays editable.",
   "tiledPdfInvalid": "Check the scale, margins and overlap. A plot can use at most 999 sheets.",
-  "tiledPdfSourceUnsupported": "Tiling requires a fully loaded, unencrypted PDF."
+  "tiledPdfSourceUnsupported": "Tiling requires a fully loaded, unencrypted PDF.",
+  "crashTitle": "DartPDF crashed last time",
+  "crashQuestion": "Send this note to help fix it? This is everything that gets sent.",
+  "crashSend": "Send",
+  "crashDecline": "Don't send",
+  "crashSent": "Crash note sent",
+  "crashFailure": "The note couldn't be sent. Check your connection and try again.",
+  "privacyPolicy": "Privacy policy",
+  "crashWebTitle": "DartPDF ran into an error last time"
 }

@@ -26,7 +26,7 @@ and grows whatever document classes testing needs next.
 
 ## Profiled classes (sim-not-ship pattern)
 
-Three real documents Ben supplied could not be committed (commercial /
+Three real documents could not be committed (commercial /
 third-party copyright - public availability on a website is not a
 redistribution license), so each was profiled with
 `perf_sweep.dart --one <file> --phases` and its workload signature
@@ -39,7 +39,7 @@ synthesized:
   forms/page (8 shared + 4 unique), alpha ExtGState over a shared
   background image, two-column text. Measured: 12.25 tokenizations/page,
   3.8k ops/page.
-- `diagram-dense-3p.pdf` ← ARTC overhead-wiring diagram (3pp, 838k ops =
+- `diagram-dense-3p.pdf` ← overhead-wiring diagram (3pp, 838k ops =
   279k ops/page, ~5 MB content/page). Sim: gen_cad_pdf at param 80000 →
   270k ops/page. Note the generator's actual-ops-per-param yield is
   nonlinear - calibrate against a sweep, don't extrapolate.

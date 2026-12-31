@@ -2,7 +2,7 @@ DartPDF là trình chỉnh sửa PDF chạy hoàn toàn trên thiết bị của
 
 Mở bất kỳ tệp PDF nào để đánh dấu, điền biểu mẫu, ký, che thông tin, sắp xếp lại trang, hoặc chỉnh sửa văn bản và hình ảnh trên trang. Các thay đổi được lưu lại vào tệp gốc.
 
-Không có gì được tải lên. Không tài khoản, không đồng bộ và không quảng cáo.
+DartPDF không bao giờ tải tài liệu của bạn lên. Không tài khoản, không đồng bộ và không quảng cáo.
 
 Tính năng:
 

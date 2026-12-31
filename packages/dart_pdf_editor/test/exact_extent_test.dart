@@ -1,7 +1,7 @@
 // The viewer's scroll metrics must be exact, not estimated: stock
 // ListView reports a maxScrollExtent extrapolated from the average extent
 // of the built children, which oscillates by tens of thousands of pixels
-// on long mixed-size documents (AMT-SP-101: 93k↔162k between frames) and
+// on long mixed-size documents (291 pages: 93k↔162k between frames) and
 // makes the scrollbar thumb leap around while scrolling.
 import 'dart:async';
 import 'dart:convert' as convert;

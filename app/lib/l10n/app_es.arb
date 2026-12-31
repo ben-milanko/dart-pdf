@@ -1,5 +1,13 @@
 {
   "@@locale": "es",
+  "layoutChoiceTitle": "Elige la disposición de las barras de herramientas",
+  "layoutChoiceNew": "Nueva disposición",
+  "layoutChoiceNewDescription": "Todas las herramientas a la vista en barras fijas encima de la página.",
+  "layoutChoiceUseNew": "Usar la nueva disposición",
+  "layoutChoiceOld": "Disposición anterior",
+  "layoutChoiceOldDescription": "Un grupo de herramientas a la vez en barras que flotan sobre la página.",
+  "layoutChoiceUseOld": "Usar la disposición anterior",
+  "layoutChoiceFooter": "Puedes cambiarlo en Configuración: {setting}",
   "updateSkipVersion": "Omitir esta versión",
   "settingsUpdateSkipped": "Esta versión se ha omitido. No volverás a recibir avisos sobre ella, pero puedes instalarla aquí.",
   "add": "Añadir",
@@ -375,5 +383,13 @@
   "tiledPdfLayout": "Hojas: {count} ({columns} a lo ancho × {rows} a lo alto) al {scale} %",
   "tiledPdfFlattened": "Las anotaciones visibles se integran en la copia. El original sigue siendo editable.",
   "tiledPdfInvalid": "Comprueba la escala, los márgenes y el solapamiento. El plano puede ocupar hasta 999 hojas.",
-  "tiledPdfSourceUnsupported": "Para dividir el plano, el PDF debe estar totalmente cargado y sin cifrar."
+  "tiledPdfSourceUnsupported": "Para dividir el plano, el PDF debe estar totalmente cargado y sin cifrar.",
+  "crashTitle": "DartPDF falló la última vez",
+  "crashQuestion": "¿Quieres enviar este informe para ayudar a solucionar el problema? Esto es todo lo que se enviará.",
+  "crashSend": "Enviar",
+  "crashDecline": "No enviar",
+  "crashSent": "Informe de fallo enviado",
+  "crashFailure": "No se pudo enviar el informe. Comprueba tu conexión y vuelve a intentarlo.",
+  "privacyPolicy": "Política de privacidad",
+  "crashWebTitle": "Se produjo un error en DartPDF la última vez"
 }

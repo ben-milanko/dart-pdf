@@ -2,7 +2,7 @@ DartPDF is een PDF-editor die volledig op uw apparaat draait.
 
 Open een willekeurige PDF om erin te markeren, formulieren in te vullen, te ondertekenen, inhoud te redigeren, pagina's te herordenen of de tekst en afbeeldingen op de pagina te bewerken. Wijzigingen worden opgeslagen in het oorspronkelijke bestand.
 
-Er wordt niets geüpload. Geen account, geen synchronisatie en geen advertenties.
+DartPDF uploadt je documenten nooit. Geen account, geen synchronisatie en geen advertenties.
 
 Functies:
 

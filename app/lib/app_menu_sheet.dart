@@ -11,6 +11,7 @@
 // The editor screen decides which action lands where (`_MenuAction.sheet`);
 // this file only lays them out. Every action row keeps the popup's
 // `menu-<id>` key.
+import 'package:dart_pdf_editor/dart_pdf_editor.dart' show PdfIcon;
 import 'package:dart_pdf_tabs/dart_pdf_tabs.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -213,7 +214,7 @@ class _AppMenuSheetState extends State<AppMenuSheet> {
         if (widget.readOnly case final readOnly?)
           SwitchListTile(
             key: const ValueKey('menu-read-only'),
-            secondary: const Icon(Icons.visibility_outlined),
+            secondary: const PdfIcon(Icons.visibility_outlined),
             title: Text(l.editorMenuReadOnly),
             value: readOnly,
             onChanged: (_) =>
@@ -234,7 +235,7 @@ class _AppMenuSheetState extends State<AppMenuSheet> {
     return [
       ListTile(
         key: ValueKey('menu-group-$id'),
-        leading: Icon(icon),
+        leading: PdfIcon(icon),
         title: Text(title),
         // Naming what is inside answers "where did Print go?" without a tap.
         subtitle: Text(
@@ -242,7 +243,7 @@ class _AppMenuSheetState extends State<AppMenuSheet> {
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
         ),
-        trailing: const Icon(Icons.chevron_right),
+        trailing: const PdfIcon(Icons.chevron_right),
         onTap: () =>
             setState(() => _page = (id: id, title: title, items: items)),
       ),
@@ -275,7 +276,7 @@ class _AppMenuSheetState extends State<AppMenuSheet> {
   Widget _row(AppMenuSheetEntry entry, {bool recent = false}) => ListTile(
         key: entry.key,
         enabled: entry.enabled,
-        leading: Icon(entry.icon),
+        leading: PdfIcon(entry.icon),
         title: recent
             ? MiddleEllipsisText(entry.title, hidePdfExtension: true)
             : Text(entry.title),
@@ -318,7 +319,7 @@ class _SearchField extends StatelessWidget {
                 padding: const EdgeInsets.symmetric(horizontal: 16),
                 child: Row(
                   children: [
-                    Icon(entry.icon, color: scheme.onSurfaceVariant),
+                    PdfIcon(entry.icon, color: scheme.onSurfaceVariant),
                     const SizedBox(width: 12),
                     Expanded(
                       child: Text(
@@ -380,7 +381,7 @@ class _PrimaryButton extends StatelessWidget {
                       : scheme.onSurface.withValues(alpha: 0.08),
                   borderRadius: BorderRadius.circular(16),
                 ),
-                child: Icon(entry.icon, color: foreground),
+                child: PdfIcon(entry.icon, color: foreground),
               ),
               const SizedBox(height: 6),
               Text(

@@ -56,7 +56,7 @@ class DartPdfEditorLocalizationsUk extends DartPdfEditorLocalizations {
   String get annotPolyline => 'Ламана лінія';
 
   @override
-  String get annotRedact => 'Редагування';
+  String get annotRedact => 'Приховування';
 
   @override
   String get annotSquare => 'Квадрат';
@@ -1720,10 +1720,11 @@ class DartPdfEditorLocalizationsUk extends DartPdfEditorLocalizations {
       'Позначений вміст буде остаточно вилучено з документа. Це не можна скасувати.';
 
   @override
-  String get tbApplyRedactionsTitle => 'Застосувати редагування?';
+  String get tbApplyRedactionsTitle => 'Застосувати приховування?';
 
   @override
-  String get tbApplyRedactionsTooltip => 'Застосувати редагування (незворотно)';
+  String get tbApplyRedactionsTooltip =>
+      'Застосувати приховування (незворотно)';
 
   @override
   String get tbFindToRedact => 'Знайти текст для приховування';
@@ -2055,7 +2056,7 @@ class DartPdfEditorLocalizationsUk extends DartPdfEditorLocalizations {
   String get tbNoFormFieldsToFlatten => 'Немає полів форми для зведення';
 
   @override
-  String get tbNoRedactionsToApply => 'Немає редагувань для застосування';
+  String get tbNoRedactionsToApply => 'Немає позначок для приховування';
 
   @override
   String get tbNoteTitle => 'Нотатка';
@@ -2073,14 +2074,15 @@ class DartPdfEditorLocalizationsUk extends DartPdfEditorLocalizations {
   String get tbPickColorFromPage => 'Вибрати колір зі сторінки';
 
   @override
-  String get tbRedactAsImages => 'Замінити відредаговані сторінки зображеннями';
+  String get tbRedactAsImages =>
+      'Замінити сторінки з прихованим вмістом зображеннями';
 
   @override
   String get tbRedactAsImagesDetail =>
-      'Найнадійніше: від кожної відредагованої сторінки залишається лише зображення. Текст на цих сторінках більше не можна буде виділити чи знайти, а файл стане більшим.';
+      'Найнадійніше: від цих сторінок залишаться лише зображення. Текст на них не можна буде виділити чи знайти. Файл збільшиться.';
 
   @override
-  String get tbRedactionsApplied => 'Редагування застосовано';
+  String get tbRedactionsApplied => 'Приховування застосовано';
 
   @override
   String get tbRedoShortcut => 'Повторити (⇧⌘Z)';
@@ -2218,7 +2220,7 @@ class DartPdfEditorLocalizationsUk extends DartPdfEditorLocalizations {
 
   @override
   String get tbTipRedact =>
-      'Редагувати — перетягніть область, потім застосуйте';
+      'Приховати — виділіть ділянку перетягуванням і застосуйте приховування';
 
   @override
   String get tbTipSignature =>
@@ -2235,7 +2237,7 @@ class DartPdfEditorLocalizationsUk extends DartPdfEditorLocalizations {
   String get tbToolForm => 'Форма';
 
   @override
-  String get tbToolRedact => 'Редагувати';
+  String get tbToolRedact => 'Приховати';
 
   @override
   String get tbToolSnapshot => 'Знімок';
@@ -3006,4 +3008,113 @@ class DartPdfEditorLocalizationsUk extends DartPdfEditorLocalizations {
 
   @override
   String get pageArrangeConfirm => 'Змінити порядок';
+
+  @override
+  String get tbBarGrip =>
+      'Перетягніть, щоб закріпити, або натисніть, щоб вибрати місце';
+
+  @override
+  String get tbDockTop => 'Згори';
+
+  @override
+  String get tbDockBottom => 'Знизу';
+
+  @override
+  String get tbDockLeft => 'Ліворуч';
+
+  @override
+  String get tbDockRight => 'Праворуч';
+
+  @override
+  String get tbDockWithMainToolbar => 'З основною панеллю';
+
+  @override
+  String get tbStyleInToolBars => 'Усередині панелей інструментів';
+
+  @override
+  String get tbSeparateStyleBar => 'Окрема панель стилю';
+
+  @override
+  String get tbToolbarLayout => 'Розташування панелей';
+
+  @override
+  String get tbToolbarLayoutMain => 'Основна панель';
+
+  @override
+  String get tbToolbarLayoutStyle => 'Налаштування стилю';
+
+  @override
+  String get tbToolbarLayoutStyleHint =>
+      'Панель стилю тримає колір, обведення, прозорість і шрифт в одному місці для кожного інструмента й виділення.';
+
+  @override
+  String get tbToolbarLayoutToolBars => 'Панелі інструментів';
+
+  @override
+  String get tbToolbarLayoutToolBarsHint =>
+      'Панель, закріплена біля краю, лишається там відкритою. З основною панеллю вона відкривається, коли ви вибираєте її групу.';
+
+  @override
+  String get tbToolbarLayoutReset => 'Скинути розташування';
+
+  @override
+  String get tbToolbarMode => 'Панелі інструментів';
+
+  @override
+  String get tbToolbarDocked => 'Закріплені біля країв';
+
+  @override
+  String get tbToolbarFloating => 'Плавають над сторінкою';
+
+  @override
+  String get tbFloatingToolbar => 'Плавати над сторінкою';
+
+  @override
+  String get tbPropertiesHint =>
+      'Виберіть інструмент або виділіть позначку, щоб побачити її властивості';
+
+  @override
+  String get tbToolbarLayoutPropertiesHint =>
+      'Панель властивостей показує в одному місці дії виділення, параметри й стиль інструмента.';
+
+  @override
+  String get tbFloatingToolbars => 'Плаваючі панелі';
+
+  @override
+  String get tbFloatingToolbarsHint =>
+      'Показувати панелі інструментів над сторінкою, а не закріплювати біля країв вікна';
+
+  @override
+  String get tbPackToolbars => 'Щільно розміщувати панелі інструментів';
+
+  @override
+  String get tbPackToolbarsHint =>
+      'Заповнює порожнечі в попередніх рядах, щоб закріплені панелі займали менше місця. Порядок панелей може змінюватися.';
+
+  @override
+  String get tbMainInHeader => 'Головна панель у заголовку';
+
+  @override
+  String get tbMainInHeaderHint =>
+      'Показувати скасування, повтор, «Руку» та «Виділення» поруч із пошуком, коли панелі закріплені вгорі.';
+
+  @override
+  String get tbShowToolbarNames => 'Показувати назви панелей';
+
+  @override
+  String get tbShowToolbarNamesHint =>
+      'Підписувати кожну закріплену панель («Позначки», «Малювання»…) поруч з її інструментами. Без підписів економиться місце; назви лишаються в підказках.';
+
+  @override
+  String get tbCustomizeToolbars => 'Налаштувати панелі інструментів';
+
+  @override
+  String get tbCustomizeToolbarsHint =>
+      'Показати маркери, щоб перетягувати панелі до іншого краю або змінювати їх порядок. Після завершення натисніть «Готово».';
+
+  @override
+  String get tbMoveEarlier => 'Перемістити раніше';
+
+  @override
+  String get tbMoveLater => 'Перемістити пізніше';
 }

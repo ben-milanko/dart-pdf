@@ -30,7 +30,7 @@ their language's extra plural categories (`few`/`many`, `two`) where grammar
 needs them while keeping the template's existing branches. Per-locale terminology
 was kept consistent across the three bundles (e.g. de Löschen/Speichern/
 Lesezeichen/Stempel; ar حذف/حفظ/إشارة مرجعية/ختم). These are **seed** translations
-— the plan (see `I18N_HANDOVER.md`) is machine/LLM seed now, community review
+— the plan is machine/LLM seed now, community review
 later; every agent flagged its low-confidence strings (mostly domain terms like
 "Takeoff", "Redaction", "Reflow", and single-letter style-button labels) for that
 pass.

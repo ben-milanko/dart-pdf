@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart'
     show TargetPlatform, defaultTargetPlatform;
 import 'package:material_ui/material_ui.dart';
 
+import '../design/pdf_icon.dart';
 import '../l10n/pdf_l10n.dart';
 import '../scrollbar.dart';
 import 'editor_panel.dart';
@@ -80,7 +81,7 @@ class PdfSidebarCloseButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => IconButton(
-        icon: const Icon(Icons.close, size: 18),
+        icon: const PdfIcon(Icons.close, size: 18),
         tooltip: pdfL10n(context).close,
         visualDensity: VisualDensity.compact,
         onPressed: onPressed,
@@ -108,7 +109,7 @@ class PdfSidebarMoveHandle extends StatelessWidget {
       cursor: SystemMouseCursors.move,
       child: Tooltip(
         message: pdfL10n(context).panelDragToMovePanel,
-        child: Icon(Icons.drag_indicator,
+        child: PdfIcon(Icons.drag_indicator,
             size: 18, color: scheme.onSurfaceVariant),
       ),
     );
@@ -165,7 +166,7 @@ class _PdfHostPanelMoveHandle extends StatelessWidget {
       cursor: SystemMouseCursors.move,
       child: Tooltip(
         message: pdfL10n(context).panelDragToMovePanel,
-        child: Icon(Icons.drag_indicator,
+        child: PdfIcon(Icons.drag_indicator,
             size: 18, color: scheme.onSurfaceVariant),
       ),
     );
@@ -200,7 +201,7 @@ Widget _panelDragChip(BuildContext context, IconData icon, String label) {
         ],
       ),
       child: Row(mainAxisSize: MainAxisSize.min, children: [
-        Icon(icon, size: 18, color: scheme.onPrimaryContainer),
+        PdfIcon(icon, size: 18, color: scheme.onPrimaryContainer),
         const SizedBox(width: 8),
         Text(label,
             style: TextStyle(

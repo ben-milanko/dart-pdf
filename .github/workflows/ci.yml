@@ -14,8 +14,8 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  # Which of the GPU and print jobs this change can affect (tool/ci_scope.py).
-  # Both need a macOS runner, which can take an hour or more to get, so a PR
+  # Which jobs this change can affect (tool/ci_scope.py).
+  # GPU and print need a macOS runner, which can take an hour or more to get, so a PR
   # that only edits docs or the website must not wait for them. Pushes to
   # main/deploy leave the outputs empty, and the jobs below run unless an
   # output is exactly 'false', so they also run if this job fails.
@@ -26,7 +26,9 @@ jobs:
       contents: read
     outputs:
       gpu: ${{ steps.scope.outputs.gpu }}
+      gpu_perf: ${{ steps.scope.outputs.gpu_perf }}
       print: ${{ steps.scope.outputs.print }}
+      windows_app: ${{ steps.scope.outputs.windows_app }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -56,7 +58,7 @@ jobs:
       - uses: actions/checkout@v7
       - uses: subosito/flutter-action@v2
         with:
-          flutter-version: 3.50.3
+          flutter-version: 3.50.4
           channel: stable
           cache: true
       # Run before pub get on purpose: the formatter wrapper must preserve the
@@ -305,6 +307,27 @@ jobs:
           token: ${{ secrets.CODECOV_TOKEN }}
           fail_ci_if_error: false
 
+  windows-close-check:
+    name: Windows close check
+    needs: scope
+    if: ${{ !cancelled() && needs.scope.outputs.windows_app != 'false' }}
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: subosito/flutter-action@v2
+        env:
+          BASH_ENV: .github/scripts/flutter-unzip.sh
+        with:
+          flutter-version: 3.50.4
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      - run: flutter build windows --release
+        working-directory: app
+      - name: Close native windows under full page heap
+        shell: pwsh
+        run: ./app/tool/windows_close_check.ps1 -App app/build/windows/x64/runner/Release
+
   windows-clipboard:
     name: Windows clipboard
     runs-on: windows-latest
@@ -345,7 +368,7 @@ jobs:
       - uses: actions/checkout@v7
       - uses: subosito/flutter-action@v2
         with:
-          flutter-version: 3.50.3
+          flutter-version: 3.50.4
           channel: stable
           cache: true
       - name: Legacy bridge DCE check
@@ -368,7 +391,7 @@ jobs:
       - uses: actions/checkout@v7
       - uses: subosito/flutter-action@v2
         with:
-          flutter-version: 3.50.3
+          flutter-version: 3.50.4
           channel: stable
           cache: true
       - run: flutter pub get
@@ -397,39 +420,21 @@ jobs:
 
       # The warm-up/first-tile A/B below is ~25 minutes of a macOS runner
       # (17 scenarios x 6 repetitions x 2 cohorts, plus priming). Only spend it
-      # when the PR can move the render path; editor UI, localisation, app and
-      # docs changes skip it. Pushes to main/deploy always measure.
+      # when the PR can move the render path (gpu_perf in tool/ci_scope.py).
+      # Pushes to main/deploy always measure.
       - name: Decide whether the Flutter GPU performance A/B is in scope
         id: gpu-scope
         shell: bash
         env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          GPU_PERF: ${{ needs.scope.outputs.gpu_perf }}
         run: |
           set -euo pipefail
-          if [[ "${{ github.event_name }}" != 'pull_request' ]]; then
+          if [[ "$GPU_PERF" != 'false' ]]; then
             echo "perf=true" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-          git fetch --no-tags --depth=1 origin "$BASE_SHA"
-          changed="$(git diff --name-only "$BASE_SHA" HEAD)"
-          relevant="$(printf '%s\n' "$changed" | grep -E \
-            -e '^packages/(pdf_cos|pdf_document|pdf_graphics)/lib/' \
-            -e '^packages/dart_pdf_editor_flutter_gpu/' \
-            -e '^packages/dart_pdf_editor/lib/' \
-            -e '^test_corpora/' \
-            -e '^pubspec\.(yaml|lock)$' \
-            -e '^tool/patrol_perf_summary\.dart$' \
-            -e '^\.github/workflows/ci\.yml$' \
-            | grep -vE '^packages/dart_pdf_editor/lib/(l10n|src/(editing|l10n|design|legacy))/' \
-            || true)"
-          if [[ -n "$relevant" ]]; then
-            echo "perf=true" >> "$GITHUB_OUTPUT"
-            echo "Render-path changes found:"
-            printf '%s\n' "$relevant"
           else
             echo "perf=false" >> "$GITHUB_OUTPUT"
             mkdir -p packages/dart_pdf_editor_flutter_gpu/test-results/gpu
-            note='Skipped the warm-up/first-tile A/B: this PR changes no render-path code (see the "Decide whether the Flutter GPU performance A/B is in scope" step).'
+            note='Skipped the warm-up/first-tile A/B: this PR changes no render-path code (see `gpu_perf` in `tool/ci_scope.py`).'
             printf '%s\n' "$note" \
               > packages/dart_pdf_editor_flutter_gpu/test-results/gpu/patrol-perf-headline.md
             printf '%s\n' "$note" \
@@ -868,7 +873,7 @@ jobs:
       - uses: actions/checkout@v7
       - uses: subosito/flutter-action@v2
         with:
-          flutter-version: 3.50.3
+          flutter-version: 3.50.4
           channel: stable
           cache: true
       # Guard: the checked-in worker asset must stay the small placeholder, not
@@ -954,7 +959,7 @@ jobs:
           "$RUNNER_TEMP/text_run_batch_test"
       - uses: subosito/flutter-action@v2
         with:
-          flutter-version: 3.50.3
+          flutter-version: 3.50.4
           channel: stable
           cache: true
       - run: flutter pub get
@@ -1039,6 +1044,9 @@ jobs:
             }
           }
           if ($failed) { exit 1 }
+      - name: Verify Store symbol archives with dummy binaries
+        shell: pwsh
+        run: ./app/packaging/msstore/test-package-symbols.ps1
       - name: Check the Store MSIX config stays complete
         shell: pwsh
         run: |
@@ -1094,7 +1102,7 @@ jobs:
         env:
           BASH_ENV: .github/scripts/flutter-unzip.sh
         with:
-          flutter-version: 3.50.3
+          flutter-version: 3.50.4
           channel: stable
           cache: true
       - name: Install desktop dependencies and virtual display

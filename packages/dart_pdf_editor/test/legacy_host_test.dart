@@ -152,13 +152,18 @@ void main() {
       await _pump(tester, PdfEditorView(controller: editing),
           brightness: brightness);
       await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const ValueKey('pdf-group-shapes')));
+      final group = find.byKey(const ValueKey('pdf-group-shapes'));
+      final rectangle = find.byKey(const ValueKey('pdf-tool-rectangle'));
+      await tester
+          .ensureVisible(group.evaluate().isNotEmpty ? group : rectangle);
+      await tester.tap(group.evaluate().isNotEmpty ? group : rectangle);
       await tester.pumpAndSettle();
       expect(editing.tool, PdfEditTool.rectangle);
 
       Color? iconColor(String key) => IconTheme.of(tester.element(find
               .descendant(
-                  of: find.byKey(ValueKey(key)), matching: find.byType(Icon))
+                  of: find.byKey(ValueKey(key)),
+                  matching: find.bySubtype<Icon>())
               .first))
           .color;
       final host = _hostTheme(brightness).colorScheme;

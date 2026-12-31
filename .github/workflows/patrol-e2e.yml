@@ -11,16 +11,42 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  FLUTTER_VERSION: 3.50.3
+  FLUTTER_VERSION: 3.50.4
   # The CLI release paired with the example's patrol 4.10.0.
   PATROL_CLI_VERSION: 4.8.0
   PATROL_ANALYTICS_ENABLED: "false"
   PATROL_PERF_REPETITIONS: 3
-  PATROL_NATIVE_PERF_REPETITIONS: 6
   EXAMPLE_DIR: packages/dart_pdf_editor/example
   PDF_PATROL_BUILD_COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
 
 jobs:
+  # What this change can affect (tool/ci_scope.py). A PR outside the example
+  # app and its packages skips the native journeys, and one that cannot change
+  # rendering speed runs them without the repeated timings. Pushes leave the
+  # outputs empty and a job or timing is skipped only when its output is exactly
+  # 'false', so main/deploy, and a PR whose scope job fails, run everything.
+  scope:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      e2e: ${{ steps.scope.outputs.e2e }}
+      native_perf: ${{ steps.scope.outputs.native_perf }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          # The first parent of a PR's merge commit is its base.
+          fetch-depth: 2
+      - name: Decide what is in scope
+        id: scope
+        if: github.event_name == 'pull_request'
+        shell: bash
+        run: |
+          set -euo pipefail
+          git diff --name-only --no-renames HEAD^1 HEAD \
+            | python3 tool/ci_scope.py | tee -a "$GITHUB_OUTPUT"
+
   web:
     name: Web (Chromium)
     # Pull requests reuse the already-initialized Preview Demo Web build job.
@@ -138,6 +164,11 @@ jobs:
 
   android:
     name: Android (API 35)
+    needs: [scope]
+    if: ${{ !cancelled() && needs.scope.outputs.e2e != 'false' }}
+    env:
+      # 0 runs the functional journey only.
+      PATROL_NATIVE_PERF_REPETITIONS: ${{ needs.scope.outputs.native_perf == 'false' && '0' || '6' }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
     permissions:
@@ -180,7 +211,9 @@ jobs:
           script: bash ../../../tool/run_android_patrol_ci.sh
       - name: Download latest main Patrol Android baseline
         id: patrol-baseline
-        if: always() && github.event_name == 'pull_request'
+        if: >-
+          always() && github.event_name == 'pull_request' &&
+          needs.scope.outputs.native_perf != 'false'
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
@@ -225,7 +258,7 @@ jobs:
             echo "::notice::No usable main Patrol Android artifact is available yet"
           fi
       - name: Collect Patrol Android performance trace
-        if: always()
+        if: always() && needs.scope.outputs.native_perf != 'false'
         working-directory: ${{ env.EXAMPLE_DIR }}
         shell: bash
         run: |
@@ -272,6 +305,11 @@ jobs:
 
   ios:
     name: iOS Simulator
+    needs: [scope]
+    if: ${{ !cancelled() && needs.scope.outputs.e2e != 'false' }}
+    env:
+      # 0 runs the functional journey only.
+      PATROL_NATIVE_PERF_REPETITIONS: ${{ needs.scope.outputs.native_perf == 'false' && '0' || '6' }}
     runs-on: macos-15
     # The demo journey plus up to eight native-perf attempts, each with its
     # own build-for-testing. On a slow runner the demo and five attempts
@@ -308,7 +346,9 @@ jobs:
         run: bash ../../../tool/run_ios_patrol_ci.sh
       - name: Download latest main Patrol iOS baseline
         id: patrol-baseline
-        if: always() && github.event_name == 'pull_request'
+        if: >-
+          always() && github.event_name == 'pull_request' &&
+          needs.scope.outputs.native_perf != 'false'
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
@@ -353,7 +393,7 @@ jobs:
             echo "::notice::No usable main Patrol iOS artifact is available yet"
           fi
       - name: Collect Patrol iOS performance trace
-        if: always()
+        if: always() && needs.scope.outputs.native_perf != 'false'
         working-directory: ${{ env.EXAMPLE_DIR }}
         shell: bash
         run: |
@@ -399,6 +439,8 @@ jobs:
 
   macos:
     name: macOS
+    needs: [scope]
+    if: ${{ !cancelled() && needs.scope.outputs.e2e != 'false' }}
     runs-on: macos-15
     timeout-minutes: 45
     steps:
@@ -432,9 +474,11 @@ jobs:
     if: >-
       always() &&
       github.event_name == 'pull_request' &&
+      needs.scope.outputs.e2e != 'false' &&
+      needs.scope.outputs.native_perf != 'false' &&
       github.event.pull_request.head.repo.full_name == github.repository &&
       github.event.pull_request.user.login != 'dependabot[bot]'
-    needs: [android, ios]
+    needs: [scope, android, ios]
     runs-on: ubuntu-latest
     permissions:
       actions: read

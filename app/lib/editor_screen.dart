@@ -25,6 +25,8 @@ import 'autosave.dart';
 import 'combine_incoming.dart';
 import 'command_palette.dart';
 import 'compare_documents.dart';
+import 'crash_note.dart';
+import 'crash_note_dialog.dart';
 import 'devtools.dart';
 import 'devtools_panel.dart';
 import 'digital_signature.dart';
@@ -39,6 +41,7 @@ import 'incoming_file.dart';
 import 'keyless_identity_cache.dart';
 import 'keyless_signing.dart';
 import 'l10n/app_l10n.dart';
+import 'layout_choice.dart';
 import 'new_document.dart';
 import 'ocr.dart';
 import 'ocr_auto.dart';
@@ -127,6 +130,7 @@ class EditorScreen extends StatefulWidget {
   const EditorScreen({
     super.key,
     required this.prefs,
+    this.layoutChoice,
     this.launchArgs = const [],
     this.initialDocument,
     this.updateService,
@@ -165,6 +169,7 @@ class EditorScreen extends StatefulWidget {
     this.ratingPrompt,
   });
 
+  final LayoutChoice? layoutChoice;
   final PdfEditingPreferences prefs;
 
   /// Desktop launch arguments - a `.pdf` path here opens at startup.
@@ -559,6 +564,7 @@ class _EditorScreenState extends State<EditorScreen>
   void initState() {
     super.initState();
     _library = _createLibrary();
+    widget.layoutChoice?.attach(context, _layoutQuiet);
     PdfAnnotationSnapshotClipboard.instance.addListener(_onLocalAnnotationCopy);
     WidgetsBinding.instance.addObserver(this);
     if (kDevToolsEnabled) {
@@ -587,9 +593,15 @@ class _EditorScreenState extends State<EditorScreen>
     // Re-open the documents that were open when the app last closed, unless the
     // app was launched to open a specific file (that explicit target wins).
     if (widget.ownsApplicationSession) {
-      unawaited(_restoreSession().then((_) {
-        if (mounted) _recoverOcr();
-      }));
+      final restored = _restoreSession().then((_) {
+        if (mounted) return _recoverOcr();
+      });
+      final prompts = restored.then((_) async {
+        if (mounted) await widget.layoutChoice?.afterRestore(widget.prefs);
+      });
+      if (kCrashNotesUrl.isNotEmpty) {
+        unawaited(checkCrashNote(context, prompts, _toast));
+      }
     } else if (widget.sessionSlot case final slot?
         when slot.documents.isNotEmpty) {
       // One window of the last session, opened by the primary's restore.
@@ -776,7 +788,7 @@ class _EditorScreenState extends State<EditorScreen>
       key: const ValueKey('update-available-banner'),
       content:
           Text(appL10n(context).editorUpdateAvailable(release.displayVersion)),
-      leading: const Icon(Icons.system_update_alt),
+      leading: const PdfIcon(Icons.system_update_alt),
       actions: [
         TextButton(
           onPressed: () {
@@ -835,8 +847,29 @@ class _EditorScreenState extends State<EditorScreen>
     ]);
   }
 
+  bool _layoutQuiet() {
+    if (!_library.sessionLoaded || widget.prefs.toolbarCustomizing) {
+      return false;
+    }
+    for (final tab in _tabs) {
+      final edit = tab.session;
+      if (edit == null) continue;
+      if ((edit.mode.armsEditingGestures && !edit.mode.armsSelect) ||
+          edit.markupTool != null ||
+          edit.isEditingText ||
+          edit.isPickingColor ||
+          edit.isCroppingImage ||
+          edit.hasPendingInk ||
+          edit.hasPlacementDraft) {
+        return false;
+      }
+    }
+    return true;
+  }
+
   @override
   void dispose() {
+    widget.layoutChoice?.detach(context);
     _ratingPrompt.cancelPending();
     _lineArtSurveyTimer?.cancel();
     _lineArtSurveyTask?.cancel();
@@ -881,7 +914,10 @@ class _EditorScreenState extends State<EditorScreen>
   @override
   Future<ui.AppExitResponse> didRequestAppExit() async {
     if (_nativeWindowCloseApproved) return ui.AppExitResponse.exit;
-    if (!widget.ownsApplicationSession) return ui.AppExitResponse.exit;
+    await _library.finishSavedCopies();
+    if (!mounted || !widget.ownsApplicationSession) {
+      return ui.AppExitResponse.exit;
+    }
     final dirty = _tabs.where((t) => t.isDirty).length;
     if (dirty == 0) return ui.AppExitResponse.exit;
     final proceed = await _confirmDiscard(
@@ -904,6 +940,8 @@ class _EditorScreenState extends State<EditorScreen>
       if (!proceed || !mounted) return false;
       await _autosave.discardAll();
     }
+    await _library.finishSavedCopies();
+    if (!mounted) return false;
     _nativeWindowCloseApproved = true;
     // Closing one window of several forgets it; the last one stays in the
     // session so the next launch resumes it.
@@ -3468,7 +3506,18 @@ class _EditorScreenState extends State<EditorScreen>
           // revision (not the one first opened) when the file can't be read.
           unawaited(_library.snapshot(tab, bytes));
         }
-        final thumbnailEntry = _tabThumbnailEntry(tab);
+        // A download or share has already succeeded. Let the library queue
+        // the copy without delaying confirmation or the signature Undo offer.
+        final replacingSnapshot = _library.needsSavedSnapshot(tab);
+        if (replacingSnapshot) {
+          unawaited(_library.snapshot(tab, bytes, saved: true).then((_) {
+            if (mounted) _autosave.noteMetadataChanged(tab);
+          }));
+        }
+        // Content-keyed thumbnails follow the new key automatically. Pruning
+        // retains the old thumbnail if another tab still uses that copy.
+        final thumbnailEntry =
+            replacingSnapshot ? null : _tabThumbnailEntry(tab);
         if (thumbnailEntry != null) {
           // The stored thumbnail follows the file: a restored tab and the
           // Recent files list re-render the saved revision next time.
@@ -4315,7 +4364,7 @@ class _EditorScreenState extends State<EditorScreen>
   }) =>
       Builder(
           builder: (context) => ListTile(
-                leading: Icon(icon),
+                leading: PdfIcon(icon),
                 title: middleEllipsis
                     ? MiddleEllipsisText(
                         title,
@@ -4360,7 +4409,7 @@ class _EditorScreenState extends State<EditorScreen>
                   ),
                   const SizedBox(width: 12),
                 ],
-                const Icon(Icons.arrow_right),
+                const PdfIcon(Icons.arrow_right),
               ],
             ));
     final buttonKey = GlobalKey<PopupMenuButtonState<VoidCallback>>();
@@ -4483,7 +4532,7 @@ class _EditorScreenState extends State<EditorScreen>
           child: _appMenuTile(
             icon: icon,
             title: title,
-            trailing: const Icon(Icons.arrow_right),
+            trailing: const PdfIcon(Icons.arrow_right),
           ),
         ),
       ),
@@ -4933,7 +4982,10 @@ class _EditorScreenState extends State<EditorScreen>
         final blocked = tool && _readOnly;
         commands.add(AppCommand(
           id: command.id,
-          searchTerms: searchTerms(command.id),
+          searchTerms: [
+            ...searchTerms(command.id),
+            if (command.tooltip != null) command.tooltipOf(context),
+          ],
           label: command.label(context),
           icon: command.icon,
           source: switch (command.category) {
@@ -4964,6 +5016,22 @@ class _EditorScreenState extends State<EditorScreen>
           icon: entry.icon,
           source: l.paletteSourceTool(group.label(context)),
           shortcut: tool == null ? null : pdfEditToolShortcutLabel(tool),
+          enabled: false,
+          disabledReason: l.paletteNeedsDocument,
+          run: () {},
+        ));
+      }
+      for (final action in PdfStockToolAction.values) {
+        final group = pdfToolGroups
+            .where((group) => group.kind == action.group)
+            .firstOrNull;
+        commands.add(AppCommand(
+          id: action.id,
+          label: action.label(context),
+          searchTerms: [action.tooltip(context), ...searchTerms(action.id)],
+          icon: action.icon,
+          source:
+              l.paletteSourceTool(group?.label(context) ?? l.paletteSourceMenu),
           enabled: false,
           disabledReason: l.paletteNeedsDocument,
           run: () {},
@@ -5089,11 +5157,12 @@ class _EditorScreenState extends State<EditorScreen>
                 ],
               )
             : parts.bar(
-                color: Colors.transparent,
+                color: Theme.of(context).colorScheme.surfaceContainerLow,
                 leading: [
                   if (parts.pageNumber case final pageNumber?) pageNumber,
                   if (parts.zoom case final zoom?) zoom,
                   if (parts.search case final search?) search,
+                  if (parts.tools case final tools?) tools,
                 ],
                 trailing: [
                   if (parts.viewOptions case final viewOptions?) viewOptions,
@@ -5109,6 +5178,7 @@ class _EditorScreenState extends State<EditorScreen>
         : null;
     return AppBar(
       key: const ValueKey('editor-app-bar'),
+      toolbarHeight: parts != null && !parts.compact ? 44 : null,
       leading: app.leading,
       leadingWidth: _appMenuLeadingWidth,
       centerTitle: false,
@@ -5488,7 +5558,7 @@ class _EditorScreenState extends State<EditorScreen>
               ? const SizedBox.shrink()
               : IconButton(
                   key: const ValueKey('selection-copy-action'),
-                  icon: const Icon(Icons.copy),
+                  icon: const PdfIcon(Icons.copy),
                   tooltip: appL10n(context).editorCopySelectedTextTooltip,
                   onPressed: () async {
                     await tab.viewer!.copySelection();
@@ -6039,7 +6109,7 @@ class _EditorScreenState extends State<EditorScreen>
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(
+              PdfIcon(
                 overStrip
                     ? (movingToAnotherWindow
                         ? Icons.move_to_inbox_outlined
@@ -6109,7 +6179,7 @@ class _OpenErrorDocument extends StatelessWidget {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(Icons.file_open_outlined, size: 48, color: scheme.error),
+              PdfIcon(Icons.file_open_outlined, size: 48, color: scheme.error),
               const SizedBox(height: 16),
               Text(
                 message,
@@ -6119,7 +6189,7 @@ class _OpenErrorDocument extends StatelessWidget {
               const SizedBox(height: 20),
               FilledButton.icon(
                 onPressed: onOpen,
-                icon: const Icon(Icons.folder_open),
+                icon: const PdfIcon(Icons.folder_open),
                 label: Text(appL10n(context).editorOpenPdfNewTab),
               ),
             ],
@@ -6443,7 +6513,8 @@ class _DesktopTabPreviewCard extends StatelessWidget {
                   Padding(
                     // Centre the dot on the first line of the title.
                     padding: const EdgeInsetsDirectional.only(end: 6, top: 6),
-                    child: Icon(Icons.circle, size: 8, color: scheme.primary),
+                    child:
+                        PdfIcon(Icons.circle, size: 8, color: scheme.primary),
                   ),
                 Expanded(
                   // The strip truncates names, so the card spells the whole
@@ -6520,7 +6591,7 @@ class _DropOverlay extends StatelessWidget {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(Icons.file_download_outlined,
+              PdfIcon(Icons.file_download_outlined,
                   size: 40, color: scheme.primary),
               const SizedBox(height: 8),
               Text(canInsert
@@ -6687,7 +6758,7 @@ class _TabPreview extends StatelessWidget {
                 child: CircularProgressIndicator(strokeWidth: 2.5),
               )
             else
-              Icon(icon, size: 36, color: scheme.onSurfaceVariant),
+              PdfIcon(icon, size: 36, color: scheme.onSurfaceVariant),
             const SizedBox(height: 8),
             Text(
               label,

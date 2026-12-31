@@ -1,7 +1,7 @@
 # Selection band for CAD text overlays
 
 CAD exports draw their lettering as vector paths and lay an invisible text
-run over it for search. A MicroStation drawing (`MTM-CAM-GSR-0182`, Creator
+run over it for search. A MicroStation drawing (Creator
 "MicroStation 8.11.9.292") showed the search/selection highlight sitting about
 a quarter em below "STAGE 3": it cut through the tops of the capitals and hung
 below them.

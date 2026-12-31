@@ -2,7 +2,7 @@ DartPDF é um editor de PDF que roda totalmente no seu dispositivo.
 
 Abra qualquer PDF para fazer marcações, preencher formulários, assinar, tarjar conteúdo, reorganizar páginas ou editar o texto e as imagens da página. As alterações são salvas de volta no arquivo original.
 
-Nada é enviado para a nuvem. Não há conta, sincronização nem anúncios.
+O DartPDF nunca envia seus documentos para a nuvem. Não há conta, sincronização nem anúncios.
 
 Recursos:
 

@@ -1,9 +1,9 @@
 # The idle ~1 Hz jank was the devtools observer loop (#452)
 
 The mobile-web trace showed the app producing janky frames (`build` 25–110 ms)
-roughly twice a second, indefinitely, with the document idle. Ben had already
-root-caused it to a self-sustaining loop in the app's devtools panel and landed
-two of the three fixes; this closes the last edge.
+roughly twice a second, indefinitely, with the document idle. It was already
+traced to a self-sustaining loop in the app's devtools panel, with two of the
+three fixes landed; this closes the last edge.
 
 ## The loop
 

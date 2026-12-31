@@ -8,6 +8,7 @@ import 'package:flutter/scheduler.dart';
 import 'package:pdf_document/pdf_document.dart';
 
 import '../design/material_host.dart';
+import '../design/pdf_icon.dart';
 import '../dialog.dart';
 import '../l10n/pdf_l10n.dart';
 import 'editing_controller.dart';
@@ -153,19 +154,19 @@ class PdfStampPickerDialog extends StatelessWidget {
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         IconButton(
-                          icon: const Icon(Icons.copy_all_outlined),
+                          icon: const PdfIcon(Icons.copy_all_outlined),
                           tooltip: pdfL10n(context).duplicate,
                           onPressed: () =>
                               controller.duplicateCustomStamp(stamp),
                         ),
                         if (controller.isSavedCustomStamp(stamp)) ...[
                           IconButton(
-                            icon: const Icon(Icons.edit_outlined),
+                            icon: const PdfIcon(Icons.edit_outlined),
                             tooltip: pdfL10n(context).stampEditStamp,
                             onPressed: () => _edit(context, stamp),
                           ),
                           IconButton(
-                            icon: const Icon(Icons.delete_outline),
+                            icon: const PdfIcon(Icons.delete_outline),
                             tooltip: pdfL10n(context).stampDeleteStamp,
                             onPressed: () =>
                                 controller.removeCustomStamp(stamp),
@@ -186,7 +187,7 @@ class PdfStampPickerDialog extends StatelessWidget {
           TextButton.icon(
             key: const ValueKey('pdf-stamp-import'),
             onPressed: () => _import(context),
-            icon: const Icon(Icons.file_upload_outlined),
+            icon: const PdfIcon(Icons.file_upload_outlined),
             label: Text(pdfL10n(context).stampImport),
           ),
         if (onExportStamps != null)
@@ -197,7 +198,7 @@ class PdfStampPickerDialog extends StatelessWidget {
               onPressed: controller.savedCustomStamps.isEmpty
                   ? null
                   : () => _export(context),
-              icon: const Icon(Icons.file_download_outlined),
+              icon: const PdfIcon(Icons.file_download_outlined),
               label: Text(pdfL10n(context).stampExport),
             ),
           ),
@@ -860,7 +861,7 @@ class _PdfStampEditorDialogState extends State<PdfStampEditorDialog> {
                       key: const ValueKey('pdf-stamp-field-menu'),
                       tooltip: pdfL10n(context).stampInsertField,
                       enabled: selectedIsText && _fields.isNotEmpty,
-                      icon: const Icon(Icons.data_object),
+                      icon: const PdfIcon(Icons.data_object),
                       onSelected: _insertField,
                       itemBuilder: (context) => [
                         for (final field in _fields)
@@ -876,7 +877,7 @@ class _PdfStampEditorDialogState extends State<PdfStampEditorDialog> {
                       key: const ValueKey('pdf-stamp-font-menu'),
                       tooltip: pdfL10n(context).stampFont,
                       enabled: selectedIsText,
-                      icon: const Icon(Icons.font_download_outlined),
+                      icon: const PdfIcon(Icons.font_download_outlined),
                       initialValue: selectedIsText ? selected!.font : null,
                       onSelected: _setSelectedFont,
                       itemBuilder: (context) => [
@@ -930,7 +931,7 @@ class _PdfStampEditorDialogState extends State<PdfStampEditorDialog> {
                 IconButton(
                   key: const ValueKey('pdf-stamp-color-custom'),
                   tooltip: pdfL10n(context).stampMoreColors,
-                  icon: const Icon(Icons.color_lens_outlined),
+                  icon: const PdfIcon(Icons.color_lens_outlined),
                   style: IconButton.styleFrom(
                     visualDensity: VisualDensity.compact,
                     minimumSize: const Size(32, 32),
@@ -947,37 +948,37 @@ class _PdfStampEditorDialogState extends State<PdfStampEditorDialog> {
                   OutlinedButton.icon(
                     key: const ValueKey('pdf-stamp-add-text'),
                     onPressed: _addText,
-                    icon: const Icon(Icons.title),
+                    icon: const PdfIcon(Icons.title),
                     label: Text(pdfL10n(context).stampText),
                   ),
                   OutlinedButton.icon(
                     key: const ValueKey('pdf-stamp-add-box'),
                     onPressed: _addBox,
-                    icon: const Icon(Icons.crop_square),
+                    icon: const PdfIcon(Icons.crop_square),
                     label: Text(pdfL10n(context).stampBox),
                   ),
                   OutlinedButton.icon(
                     key: const ValueKey('pdf-stamp-add-circle'),
                     onPressed: _addCircle,
-                    icon: const Icon(Icons.radio_button_unchecked),
+                    icon: const PdfIcon(Icons.radio_button_unchecked),
                     label: Text(pdfL10n(context).stampCircle),
                   ),
                   OutlinedButton.icon(
                     key: const ValueKey('pdf-stamp-add-image'),
                     onPressed: widget.imagePicker == null ? null : _addImage,
-                    icon: const Icon(Icons.image_outlined),
+                    icon: const PdfIcon(Icons.image_outlined),
                     label: Text(pdfL10n(context).stampImage),
                   ),
                   OutlinedButton.icon(
                     key: const ValueKey('pdf-stamp-add-signature'),
                     onPressed: _addSignature,
-                    icon: const Icon(Icons.draw),
+                    icon: const PdfIcon(Icons.draw),
                     label: Text(pdfL10n(context).stampSignature),
                   ),
                   IconButton(
                     key: const ValueKey('pdf-stamp-delete-component'),
                     onPressed: _components.length > 1 ? _deleteSelected : null,
-                    icon: const Icon(Icons.delete_outline),
+                    icon: const PdfIcon(Icons.delete_outline),
                     tooltip: pdfL10n(context).stampDeleteComponent,
                   ),
                 ],

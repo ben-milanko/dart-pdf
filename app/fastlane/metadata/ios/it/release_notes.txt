@@ -1,3 +1,5 @@
-DartPDF 16.7.0
+DartPDF 16.8.0
 
-Allinea due versioni di un disegno, vedi cosa è stato aggiunto, rimosso o modificato e scorri ogni modifica. Il nuovo elenco dei markup permette di ordinarli, filtrarli ed esportarli. I disegni dettagliati sono più veloci e abbiamo corretto l’ordine di lettura dei valori allineati a destra nei moduli.
+Allinea due versioni di un disegno e scorri le modifiche. Ordina, filtra ed esporta i markup dal nuovo elenco. Trascina le barre ai bordi, personalizzale con un clic destro e scegli il colore di risalto delle nuove icone. Se usi già DartPDF, quando apri questa versione scegli tra le nuove barre fisse e le vecchie barre mobili. Puoi cambiare questa scelta in Impostazioni. Sul telefono tutti i gruppi sono in una griglia. La tavolozza include i comandi di modifica comuni. I disegni dettagliati appaiono prima e le linee sottili mantengono lo spessore con lo zoom. Risolto un arresto anomalo alla chiusura di una finestra.
+
+Dopo un arresto anomalo, DartPDF può mostrarti per intero un breve resoconto e lo invia solo se lo decidi tu.

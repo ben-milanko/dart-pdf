@@ -1,0 +1,5 @@
+DartPDF 16.8.0
+
+Line up two versions of a drawing and step through what was added, removed or changed. A new list lets you sort, filter and export every markup. Drag toolbars to any edge, right-click to customize them, and choose an accent color for the new icons. If you already use DartPDF, choose between the new fixed toolbars and the old floating ones when you open this version. You can switch in Settings. On phones, all tool groups appear in one grid. The command palette now covers standard editing actions. This update speeds up detailed drawings, thin lines keep their weight as you zoom, and a crash when closing a window is fixed.
+
+After a crash, DartPDF may show you a short report in full and will send it only if you choose to share it.

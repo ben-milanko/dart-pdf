@@ -11,6 +11,34 @@ class AppLocalizationsId extends AppLocalizations {
   AppLocalizationsId([String locale = 'id']) : super(locale);
 
   @override
+  String get layoutChoiceTitle => 'Pilih tata letak toolbar';
+
+  @override
+  String get layoutChoiceNew => 'Tata letak baru';
+
+  @override
+  String get layoutChoiceNewDescription =>
+      'Semua alat terlihat di toolbar yang terpasang tetap di atas halaman.';
+
+  @override
+  String get layoutChoiceUseNew => 'Gunakan tata letak baru';
+
+  @override
+  String get layoutChoiceOld => 'Tata letak lama';
+
+  @override
+  String get layoutChoiceOldDescription =>
+      'Satu grup alat ditampilkan bergantian di toolbar yang mengambang di atas halaman.';
+
+  @override
+  String get layoutChoiceUseOld => 'Gunakan tata letak lama';
+
+  @override
+  String layoutChoiceFooter(String setting) {
+    return 'Anda dapat mengubahnya di Pengaturan: $setting';
+  }
+
+  @override
   String get updateSkipVersion => 'Lewati versi ini';
 
   @override
@@ -1470,4 +1498,31 @@ class AppLocalizationsId extends AppLocalizations {
   @override
   String get tiledPdfSourceUnsupported =>
       'Untuk membagi halaman, PDF harus sudah dimuat sepenuhnya dan tidak dienkripsi.';
+
+  @override
+  String get crashTitle => 'DartPDF berhenti tiba-tiba terakhir kali digunakan';
+
+  @override
+  String get crashQuestion =>
+      'Kirim laporan ini untuk membantu memperbaiki masalah? Hanya informasi berikut yang akan dikirim.';
+
+  @override
+  String get crashSend => 'Kirim';
+
+  @override
+  String get crashDecline => 'Jangan kirim';
+
+  @override
+  String get crashSent => 'Laporan terkirim';
+
+  @override
+  String get crashFailure =>
+      'Laporan tidak dapat dikirim. Periksa koneksi Anda dan coba lagi.';
+
+  @override
+  String get privacyPolicy => 'Kebijakan privasi';
+
+  @override
+  String get crashWebTitle =>
+      'Terjadi kesalahan saat terakhir kali Anda menggunakan DartPDF';
 }

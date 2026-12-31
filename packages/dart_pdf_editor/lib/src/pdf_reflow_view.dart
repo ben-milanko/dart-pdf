@@ -6,9 +6,12 @@ import 'package:pdf_document/pdf_document.dart';
 import 'package:pdf_graphics/pdf_graphics.dart';
 
 import 'design/material_host.dart';
+import 'design/pdf_icon.dart';
 import 'image_decoder.dart';
 import 'image_readback.dart';
 import 'l10n/pdf_l10n.dart';
+import 'design/auto_hide_chrome.dart'
+    show PdfHeaderShiftBackend, pdfScrollThroughHeader;
 import 'pdf_viewer.dart';
 
 /// Receives a figure the reader tapped in [PdfReflowView], rendered as a PNG,
@@ -73,7 +76,7 @@ class PdfReflowView extends StatefulWidget {
 }
 
 class _PdfReflowViewState extends State<PdfReflowView>
-    implements PdfReflowBackend {
+    implements PdfReflowBackend, PdfHeaderShiftBackend {
   final ScrollController _scroll = ScrollController();
 
   /// The list's viewport, keyed so we can read its render box for scroll math.
@@ -123,6 +126,25 @@ class _PdfReflowViewState extends State<PdfReflowView>
     }
   }
 
+  /// Whether the element is in the tree. Between [deactivate] and [dispose]
+  /// (the rest of the frame in which the view leaves) the controller still
+  /// holds this backend, and a panel rebuilt in that frame may ask it for
+  /// geometry - which must answer "nothing laid out" rather than read the
+  /// render objects of an inactive element.
+  bool _active = true;
+
+  @override
+  void activate() {
+    super.activate();
+    _active = true;
+  }
+
+  @override
+  void deactivate() {
+    _active = false;
+    super.deactivate();
+  }
+
   @override
   void dispose() {
     widget.controller?.detachReflowBackend(this);
@@ -162,15 +184,17 @@ class _PdfReflowViewState extends State<PdfReflowView>
 
   // --- scroll math -----------------------------------------------------------
 
-  RenderBox? get _viewportBox =>
-      _listKey.currentContext?.findRenderObject() as RenderBox?;
+  RenderBox? get _viewportBox => _active
+      ? _listKey.currentContext?.findRenderObject() as RenderBox?
+      : null;
 
   /// Item [index]'s top edge, in pixels below the viewport's top edge; null
   /// when the item is not currently built.
   double? _itemTop(int index) {
     final viewport = _viewportBox;
+    if (viewport == null) return null;
     final box = _keyFor(index).currentContext?.findRenderObject() as RenderBox?;
-    if (viewport == null || box == null || !box.attached) return null;
+    if (box == null || !box.attached) return null;
     return box.localToGlobal(Offset.zero).dy -
         viewport.localToGlobal(Offset.zero).dy;
   }
@@ -212,6 +236,24 @@ class _PdfReflowViewState extends State<PdfReflowView>
     // thumbnail indicator and the shell's saved-position memory follow the
     // scroll.
     widget.controller?.reflowReportPage(page);
+  }
+
+  @override
+  void holdPageThroughHeader(double dy) {
+    if (!_scroll.hasClients) return;
+    final position = _scroll.position;
+    if (!position.hasContentDimensions || !position.hasPixels) return;
+    final pixels = pdfScrollThroughHeader(
+      position.pixels,
+      dy,
+      atTop: position.pixels < 0.5,
+      // the header's own share of the new height; nothing is docked below
+      // the reading view
+      maxExtent: position.maxScrollExtent + dy,
+    );
+    if (pixels != position.pixels) {
+      position.correctBy(pixels - position.pixels);
+    }
   }
 
   // --- PdfReflowBackend ------------------------------------------------------
@@ -261,7 +303,8 @@ class _PdfReflowViewState extends State<PdfReflowView>
   double _averageExtent() {
     var sum = 0.0;
     var n = 0;
-    for (final index in _itemKeys.keys) {
+    // inactive (leaving this frame), nothing is laid out to measure
+    for (final index in _active ? _itemKeys.keys : const <int>[]) {
       final box =
           _keyFor(index).currentContext?.findRenderObject() as RenderBox?;
       if (box == null || !box.attached) continue;
@@ -326,8 +369,9 @@ class _PdfReflowViewState extends State<PdfReflowView>
   Rect? reflowVisibleFraction(int index) {
     final viewport = _viewportBox;
     final top = _itemTop(index);
+    if (viewport == null || top == null) return null;
     final box = _keyFor(index).currentContext?.findRenderObject() as RenderBox?;
-    if (viewport == null || top == null || box == null) return null;
+    if (box == null) return null;
     final height = box.size.height;
     if (height <= 0) return null;
     final bottom = top + height;
@@ -641,7 +685,7 @@ class _ImagePlaceholder extends StatelessWidget {
           borderRadius: BorderRadius.circular(4),
         ),
         child: Center(
-          child: Icon(
+          child: PdfIcon(
             Icons.image_outlined,
             color: theme.colorScheme.onSurfaceVariant,
           ),
@@ -717,7 +761,7 @@ class _FullscreenReflowImageState extends State<_FullscreenReflowImage> {
                 children: [
                   IconButton(
                     key: const ValueKey('pdf-reflow-image-close'),
-                    icon: const Icon(Icons.close),
+                    icon: const PdfIcon(Icons.close),
                     color: Colors.white,
                     tooltip: pdfL10n(context).close,
                     onPressed: () => Navigator.of(context).maybePop(),
@@ -733,7 +777,7 @@ class _FullscreenReflowImageState extends State<_FullscreenReflowImage> {
                               child: CircularProgressIndicator(
                                   strokeWidth: 2, color: Colors.white),
                             )
-                          : const Icon(Icons.ios_share),
+                          : const PdfIcon(Icons.ios_share),
                       color: Colors.white,
                       tooltip: pdfL10n(context).reflowSaveOrShare,
                       onPressed: _sharing ? null : _share,

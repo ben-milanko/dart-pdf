@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:pdf_document/pdf_document.dart';
 
 import '../design/material_host.dart';
+import '../design/pdf_icon.dart';
 import '../dialog.dart';
 import '../l10n/pdf_l10n.dart';
 import 'editing_controller.dart';
@@ -177,7 +178,7 @@ class _PdfFormOptionsEditorState extends State<PdfFormOptionsEditor> {
                       IconButton(
                         key: ValueKey('pdf-form-options-remove-$i'),
                         tooltip: l10n.remove,
-                        icon: const Icon(Icons.remove_circle_outline),
+                        icon: const PdfIcon(Icons.remove_circle_outline),
                         onPressed: () => _remove(i),
                       ),
                     ],
@@ -190,7 +191,7 @@ class _PdfFormOptionsEditorState extends State<PdfFormOptionsEditor> {
               child: TextButton.icon(
                 key: const ValueKey('pdf-form-options-add'),
                 onPressed: _add,
-                icon: const Icon(Icons.add),
+                icon: const PdfIcon(Icons.add),
                 label: Text(l10n.add),
               ),
             ),

@@ -34,7 +34,7 @@ jobs:
 
       - uses: subosito/flutter-action@v2
         with:
-          flutter-version: 3.50.3
+          flutter-version: 3.50.4
           channel: stable
           cache: true
 
@@ -52,7 +52,11 @@ jobs:
       # CanvasKit renderer (matches the app preview + release web builds).
       # PDF_BUILD_COMMIT stamps the build into the `?perf=1` trace, so a device
       # trace says which build produced it instead of being dated by hand (#451).
-      - run: flutter build web --release --dart-define=PDF_BUILD_COMMIT=${GITHUB_SHA::7}
+      - run: >-
+          flutter build web --release --dart-define=PDF_BUILD_COMMIT=${GITHUB_SHA::7}
+          ${CRASH_NOTES_URL:+"--dart-define=CRASH_NOTES_URL=$CRASH_NOTES_URL"}
+        env:
+          CRASH_NOTES_URL: ${{ vars.CRASH_NOTES_URL }}
         working-directory: app
 
       - name: Cache-bust web build

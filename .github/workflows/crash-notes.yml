@@ -1,0 +1,23 @@
+name: Crash note tests
+on:
+  pull_request:
+    paths: ['crash-notes/**']
+  push:
+    branches: [main]
+    paths: ['crash-notes/**']
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+          package-manager-cache: false
+      - run: node --test
+        working-directory: crash-notes

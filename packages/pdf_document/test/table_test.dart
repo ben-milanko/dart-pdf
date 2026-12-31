@@ -110,7 +110,7 @@ void main() {
   });
 
   test('resizing a table rewraps cells without stretching the font', () {
-    const text = 'What do ARTC do when there is a train order working';
+    const text = 'What do crew do when there is a night shift working';
     final editor = PdfEditor(PdfDocument.open(buildMultiPagePdf(1)));
     editor.addTable(
         0,

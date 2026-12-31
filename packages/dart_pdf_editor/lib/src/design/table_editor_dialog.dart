@@ -7,6 +7,7 @@ import '../editing/editing_color_picker.dart';
 import '../editing/editing_font_controls.dart';
 import '../font_substitution.dart';
 import 'material_host.dart';
+import 'pdf_icon.dart';
 
 class PdfTableEditorDialog extends StatefulWidget {
   const PdfTableEditorDialog({super.key, this.initial, this.onCopyCells});
@@ -592,13 +593,13 @@ class _PdfTableEditorDialogState extends State<PdfTableEditorDialog> {
                         key: const ValueKey('pdf-table-style'),
                         tooltip: l10n.tableStyle,
                         isSelected: _styling,
-                        icon: const Icon(Icons.tune),
+                        icon: const PdfIcon(Icons.tune),
                         onPressed: () => setState(() => _styling = !_styling)),
                     Text('${l10n.tableRows}: ${_cells.length}'),
                     IconButton(
                         key: const ValueKey('pdf-table-add-row'),
                         tooltip: '${l10n.tableRows} +',
-                        icon: const Icon(Icons.add),
+                        icon: const PdfIcon(Icons.add),
                         onPressed: _cells.length < PdfTableData.maxRows &&
                                 (_cells.length + 1) * _widths.length <=
                                     PdfTableData.maxCells
@@ -606,14 +607,14 @@ class _PdfTableEditorDialogState extends State<PdfTableEditorDialog> {
                             : null),
                     IconButton(
                         tooltip: '${l10n.tableRows} −',
-                        icon: const Icon(Icons.remove),
+                        icon: const PdfIcon(Icons.remove),
                         onPressed:
                             _cells.length > 1 ? () => _resize(rows: -1) : null),
                     Text('${l10n.tableColumns}: ${_widths.length}'),
                     IconButton(
                         key: const ValueKey('pdf-table-add-column'),
                         tooltip: '${l10n.tableColumns} +',
-                        icon: const Icon(Icons.add),
+                        icon: const PdfIcon(Icons.add),
                         onPressed: _widths.length < PdfTableData.maxColumns &&
                                 _cells.length * (_widths.length + 1) <=
                                     PdfTableData.maxCells
@@ -621,7 +622,7 @@ class _PdfTableEditorDialogState extends State<PdfTableEditorDialog> {
                             : null),
                     IconButton(
                         tooltip: '${l10n.tableColumns} −',
-                        icon: const Icon(Icons.remove),
+                        icon: const PdfIcon(Icons.remove),
                         onPressed: _widths.length > 1
                             ? () => _resize(columns: -1)
                             : null),
@@ -633,17 +634,17 @@ class _PdfTableEditorDialogState extends State<PdfTableEditorDialog> {
                               _row = _cells.length - 1;
                               _column = _widths.length - 1;
                             }),
-                        icon: const Icon(Icons.select_all),
+                        icon: const PdfIcon(Icons.select_all),
                         label: Text(l10n.viewerSelectAll)),
                     TextButton.icon(
                         key: const ValueKey('pdf-table-copy'),
                         onPressed: _copy,
-                        icon: const Icon(Icons.copy),
+                        icon: const PdfIcon(Icons.copy),
                         label: Text(l10n.copy)),
                     TextButton.icon(
                         key: const ValueKey('pdf-table-paste'),
                         onPressed: _paste,
-                        icon: const Icon(Icons.paste),
+                        icon: const PdfIcon(Icons.content_paste),
                         label: Text(l10n.paste)),
                   ]),
               Text(l10n.tableSelectionHint,

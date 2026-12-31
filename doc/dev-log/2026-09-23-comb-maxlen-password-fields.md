@@ -55,7 +55,7 @@ anything else that reads page or appearance content never sees the value.
 ## Password values kept out of the file (follow-up)
 
 §12.7.4.3 says interactive readers "shall never store the value" of a
-password field. The first cut still wrote /V. Ben's decision: don't write
+password field. The first cut still wrote /V. The decision: don't write
 it, and remember the value on the device instead.
 
 - **pdf_document:** `PdfFormFilling.setPasswordValue(field, value,

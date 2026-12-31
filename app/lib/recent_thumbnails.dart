@@ -160,11 +160,15 @@ class RecentThumbnailCache {
     }
   }
 
-  /// Drops persistent thumbnails for documents no longer in Recent files (or
-  /// open in a tab - pass those too, so a restored tab keeps its thumbnail).
-  Future<void> retain(Iterable<RecentFile> entries) => pruneStored({
-        for (final entry in entries) _persistentKey(entry.id),
-      });
+  /// Drops cached and persistent thumbnails for documents no longer in
+  /// Recent files or open in a tab. Pass both sets to keep restored tabs.
+  Future<void> retain(Iterable<RecentFile> entries) async {
+    final keep = entries.map((entry) => entry.id).toSet();
+    // Let already queued renders finish before pruning their writes.
+    await _renderTail;
+    _cache.removeWhere((id, _) => !keep.contains(id));
+    await pruneStored(keep.map(_persistentKey).toSet());
+  }
 
   Future<RecentThumbnail?> _enqueue(
       Future<RecentThumbnail?> Function() operation) {

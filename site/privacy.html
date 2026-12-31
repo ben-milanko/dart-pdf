@@ -105,12 +105,12 @@
 <main>
   <p class="eyebrow" data-i18n="pp_eyebrow">Privacy</p>
   <h1 data-i18n="pp_h1">Privacy Policy</h1>
-  <p class="updated" data-i18n="pp_updated">Last updated: 22 December 2026</p>
+  <p class="updated" data-i18n="pp_updated">Last updated: 31 December 2026</p>
 
   <p class="lede" data-i18n-html="pp_lede">DartPDF is a PDF viewer and editor published by Railway Engineering Solutions Pty Ltd ("we", "us"). This policy explains how the app handles your information. The short version: <strong>DartPDF does its work on your device. It never uploads your documents, and we do not collect any personal data. Some features connect to the internet, and this policy lists them.</strong></p>
 
   <h2 data-i18n="pp_h2_collect">What we collect</h2>
-  <p data-i18n-html="pp_p_collect"><strong>Nothing.</strong> DartPDF has no analytics, no advertising, and no accounts, and we run no servers that receive your data. We do not collect or log any personal information, usage data, or device identifiers.</p>
+  <p data-i18n-html="pp_p_collect"><strong>We receive nothing from the app unless you choose to send it.</strong> DartPDF has no analytics of its own, no advertising, and no accounts. The only thing the app can send us is a crash note, and only when you choose Send. Two optional features send data to other organisations: signing with your email sends your email address to Sigstore, and scanning on Android sends Google technical data about your device and the scanner. All three are described below.</p>
 
   <h2 data-i18n="pp_h2_docs">Your documents and OCR</h2>
   <p data-i18n-html="pp_p_docs1">PDFs you open, edit, annotate, sign, or save are processed <strong>locally on your device only</strong>. Their contents are never uploaded to us or to any third party. When you choose to share or export a document, it goes only to the destination you pick (for example, another app via the system share sheet, or a file location you select).</p>
@@ -122,8 +122,14 @@
   <p data-i18n-html="pp_net_signed"><strong>Opening a signed PDF.</strong> The installed apps download the European Union's lists of trusted signing authorities from the European Commission and national authorities, and refresh them weekly. When you view the signatures, DartPDF asks each certificate's issuer whether the certificate is still valid. The issuer receives the certificate's serial number, not the document. If you turn on Adobe's list, it is downloaded from Adobe.</p>
   <p data-i18n-html="pp_net_sign"><strong>Signing with your email.</strong> This is optional. You sign in through Sigstore, and your email address goes into a certificate that is stored in the signed PDF and in Sigstore's permanent public log. DigiCert adds the time and receives a fingerprint of the signature, not the document.</p>
   <p data-i18n-html="pp_net_ocr"><strong>Text recognition (OCR).</strong> On first use, the installed apps ask before downloading the recognition model from GitHub. The web version loads the model from its own site and the software that runs it from jsDelivr.</p>
-  <p data-i18n-html="pp_net_scan"><strong>Scanning on Android.</strong> The scanner is Google ML Kit. Google says it processes images on your device and <a href="https://developers.google.com/ml-kit/terms" target="_blank" rel="noopener">sends Google metrics</a> about its performance and use.</p>
+  <p data-i18n-html="pp_net_crash"><strong>Crash notes.</strong> Sent to our server only when you choose Send. See the section below.</p>
+  <p data-i18n-html="pp_net_scan"><strong>Scanning on Android.</strong> The scanner is Google ML Kit. Your scans are processed on your device. Google <a href="https://developers.google.com/ml-kit/terms" target="_blank" rel="noopener">receives</a> your device model and Android version, a device identifier and an identifier for this installation, and data about how the scanner performs and is used.</p>
   <p data-i18n-html="pp_net_web"><strong>On the web.</strong> The web version is hosted on Google's Firebase Hosting and may load fonts and components from Google. This website loads its fonts from Google. PDFs you open stay in your browser.</p>
+
+  <h2 data-i18n="pp_h2_crash">Crash notes</h2>
+  <p data-i18n="pp_p_crash1">The next time you open DartPDF after a crash, it puts together a short note on your device, shows you all of it, and asks whether to send it. If you choose Don't send, the note is deleted. The web version does the same after an unexpected error.</p>
+  <p data-i18n="pp_p_crash2">The note says which version of DartPDF you have and where you got it, the version of your operating system or browser, your graphics chip and its driver version if DartPDF can tell, and where in the code it stopped, including the names of the program files involved. It has no document names or text, no account or device identifier, and no copy of the app's memory.</p>
+  <p data-i18n="pp_p_crash3">A note you send goes to a server we run on Google Cloud in the United States. We don't record your IP address. We add the note to a running total for that crash instead of keeping it on its own, and delete the total 90 days after the last note about the same crash.</p>
 
   <h2 data-i18n="pp_h2_perms">Device permissions</h2>
   <p data-i18n="pp_p_perms">DartPDF asks for file access only so it can open the PDFs you choose and save your changes back. On phones and tablets, it uses the camera only when you scan a document or take a picture to place in one.</p>
@@ -136,7 +142,7 @@
   <p data-i18n="pp_p_third">DartPDF does not embed third-party analytics, advertising, or tracking SDKs. The Android scanner is a Google component, described above. The app may open external links (such as its source-code repository) in your browser when you explicitly tap them. The services named in this policy have their own privacy policies.</p>
 
   <h2 data-i18n="pp_h2_children">Children</h2>
-  <p data-i18n="pp_p_children">DartPDF is a general-purpose productivity tool and does not knowingly collect any information from anyone, including children.</p>
+  <p data-i18n="pp_p_children">DartPDF is a general-purpose productivity tool and does not knowingly collect personal information from anyone, including children.</p>
 
   <h2 data-i18n="pp_h2_changes">Changes to this policy</h2>
   <p data-i18n="pp_p_changes">If this policy changes, we will update the "Last updated" date above and post the revised policy at the same URL.</p>
@@ -151,7 +157,7 @@
 <footer>
   <div class="foot">
     <span>© Ben Milanko</span>
-    <span><a href="https://github.com/ben-milanko/dart-pdf" target="_blank" rel="noopener">GitHub</a> · <a href="/">DartPDF</a></span>
+    <span><a href="https://github.com/ben-milanko/dart-pdf" target="_blank" rel="noopener">GitHub</a> · <a href="/">DartPDF</a> · <a href="https://dart-cad.com/" target="_blank" rel="noopener">DartCAD</a></span>
   </div>
 </footer>
 

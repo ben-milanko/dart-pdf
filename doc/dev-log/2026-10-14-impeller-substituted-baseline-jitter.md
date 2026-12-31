@@ -2,7 +2,7 @@
 
 ## Symptom
 
-`SNA-ARTC-IM-0000-MP-0001` (a PDF-XChange-printed Word report), page 4: the
+A PDF-XChange-printed Word report, page 4: the
 heading "1.1 Signalling Work" rendered with its letters at different heights
 at 1 px/pt in the macOS app. Stemmed letters (`l`, `i`, `W`, `k`) ended a
 device pixel below `n`, `a`, `o`, `r` beside them, and "1.1" sat higher

@@ -1,3 +1,4 @@
+import 'package:dart_pdf_editor/dart_pdf_editor.dart' show PdfIcon;
 import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -39,12 +40,13 @@ class WebChannelSwitchTile extends StatelessWidget {
     return ListTile(
       key: const ValueKey('settings-web-channel'),
       contentPadding: EdgeInsets.zero,
-      leading: Icon(nightly ? Icons.verified_outlined : Icons.science_outlined),
+      leading:
+          PdfIcon(nightly ? Icons.verified_outlined : Icons.science_outlined),
       title: Text(nightly ? l10n.settingsWebStable : l10n.settingsWebNightly),
       subtitle: Text(nightly
           ? l10n.settingsWebStableSubtitle
           : l10n.settingsWebNightlySubtitle),
-      trailing: const Icon(Icons.open_in_new, size: 18),
+      trailing: const PdfIcon(Icons.open_in_new, size: 18),
       onTap: () {
         final uri = otherWebChannelUri(nightly: nightly);
         (launcher ?? launchUrl)(uri);

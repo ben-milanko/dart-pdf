@@ -5,8 +5,8 @@ description: Run, review, and accept the PDF test-corpus suites — the local co
 
 # Test corpus suites
 
-`corpus/` (git-ignored) holds ~50 real-world PDFs copied from Ben's local
-folders and OneDrive - CAD drawings, scanned docs, reports, forms. Use them
+`corpus/` (git-ignored) holds real-world PDFs that are never
+committed - CAD drawings, scanned docs, reports, forms. Use them
 to validate changes:
 
 - Parse check: `cd packages/pdf_document && fvm dart tool/inspect.dart ../../corpus/*.pdf`

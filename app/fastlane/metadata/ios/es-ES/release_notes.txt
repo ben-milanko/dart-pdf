@@ -1,3 +1,5 @@
-DartPDF 16.7.0
+DartPDF 16.8.0
 
-Alinea dos versiones de un dibujo, mira qué se ha añadido, eliminado o modificado y recorre cada cambio. La nueva tabla de marcas permite ordenar, filtrar y exportar todas las marcas. Además, los dibujos detallados van más rápido y corregimos el orden de lectura de los valores alineados a la derecha en formularios.
+Alinea dos versiones de un dibujo y recorre los cambios. Ordena, filtra y exporta las marcas en la nueva tabla. Arrastra las barras al borde, personalízalas con un clic derecho y elige el color de acento de los nuevos iconos. Si ya usas DartPDF, al abrir esta versión elige entre las nuevas barras fijas y las antiguas barras flotantes. Puedes cambiarlo en Configuración. En el móvil, una cuadrícula reúne todos los grupos de herramientas. La paleta incluye los comandos de edición habituales. Los dibujos complejos se ven antes y las líneas finas mantienen su grosor al ampliar. Corregimos un fallo al cerrar una ventana.
+
+Tras un cierre inesperado, DartPDF puede mostrarte un informe breve completo y solo lo enviará si tú lo decides.

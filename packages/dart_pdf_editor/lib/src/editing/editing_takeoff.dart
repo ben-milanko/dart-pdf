@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:pdf_document/pdf_document.dart';
 
+import '../design/pdf_icon.dart';
 import '../l10n/pdf_l10n.dart';
 import 'annotation_presentation.dart';
 import 'editing_controller.dart';
@@ -69,7 +70,7 @@ class PdfTakeoffPanel extends StatelessWidget {
                   final g = groups[i];
                   return ListTile(
                     dense: true,
-                    leading: Icon(pdfMeasurementKindIcon(g.kind), size: 20),
+                    leading: PdfIcon(pdfMeasurementKindIcon(g.kind), size: 20),
                     title: Text(g.label),
                     subtitle: Text(pdfMeasurementKindLabel(context, g.kind)),
                     trailing: Column(

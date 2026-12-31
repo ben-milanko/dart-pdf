@@ -1,0 +1,3 @@
+DartPDF 16.8.0
+
+Căn khớp hai phiên bản của một bản vẽ và duyệt từng thay đổi. Sắp xếp, lọc và xuất mọi đánh dấu từ danh sách mới. Kéo thanh công cụ ra mép, nhấp chuột phải để tùy chỉnh và chọn màu nhấn cho biểu tượng mới. Người dùng hiện tại có thể chọn thanh công cụ cố định hoặc nổi. Trên điện thoại, mọi nhóm công cụ ở cùng một lưới. Bảng lệnh có các lệnh sửa thông dụng. Bản vẽ chi tiết hiện nhanh hơn, nét mảnh giữ đúng tỷ lệ khi thu phóng. Đã sửa lỗi ứng dụng thoát khi đóng cửa sổ.

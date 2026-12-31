@@ -1,5 +1,13 @@
 # Changelog
 
+## 16.8.0
+
+- Align with the DartPDF 16.8.0 SDK release.
+
+## 16.7.1
+
+- Align with the DartPDF 16.7.1 SDK release.
+
 ## 16.7.0
 
 - Add `PdfEditor.repairDamagedImages`, which rewrites damaged CCITT images so Acrobat can print the file.

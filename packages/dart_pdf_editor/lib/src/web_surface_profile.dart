@@ -194,12 +194,12 @@ bool _canvas2dTrimWhitespace(int codeUnit) =>
 
 /// Canvas2D equivalent of Skia's zero-width hairline policy.
 ///
-/// [hairlineWidth] is one device pixel expressed in PDF page units. This
-/// mirrors [CanvasPdfDevice]: any PDF stroke below one page unit is recorded as
-/// Skia's transform-invariant zero-width hairline. Leaving those widths literal
-/// makes Canvas2D attenuate them at fit scale and thicken them at deep zoom.
+/// [hairlineWidth] is one device pixel expressed in PDF page units. A stroke
+/// narrower than that is widened to it - left literal, Canvas2D attenuates it
+/// to a pale sub-pixel line - and anything wider keeps its width, so a
+/// 0.72 pt line grows with the zoom like it does in [CanvasPdfDevice].
 double pdfCanvas2dStrokeWidth(double width, double hairlineWidth) =>
-    width < 1 ? hairlineWidth : width;
+    width < hairlineWidth ? hairlineWidth : width;
 
 /// Highest full-page backing ratio used by the worker-owned DOM surface.
 ///
@@ -390,13 +390,18 @@ bool _hasSoftClip(List<PdfRenderCommand> commands) => commands.any((command) =>
 
 /// [mergeTiledCell] under this painter's rules, null when the cell has to be
 /// painted repeat by repeat.
-PdfMergedCell? pdfCanvas2dMergedCell(PdfDrawTiledCellCommand command) =>
+PdfMergedCell? pdfCanvas2dMergedCell(
+  PdfDrawTiledCellCommand command, {
+  double hairlineWidth = 1,
+}) =>
     mergeTiledCell(
       command,
-      paintedWidth: (width) => width < 1 ? 0 : width,
+      paintedWidth: (width) => width < hairlineWidth ? 0 : width,
       needsFloor: (fill) =>
           fill.alpha >= 1 &&
-          pdfThinRectFill(fill.path, pdfThinRectFillMaxThickness) != null,
+          pdfThinRectFill(
+                  fill.path, pdfThinRectFillMaxThickness * hairlineWidth) !=
+              null,
     );
 
 /// The clip [path] as `left, bottom, right, top` rectangles in page space, or

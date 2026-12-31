@@ -4,6 +4,7 @@
 // presenter that overrides those methods takes all of them over.
 
 import 'dart:async';
+import 'dart:ui' show SemanticsRole;
 
 import 'package:material_ui/material_ui.dart';
 
@@ -13,6 +14,7 @@ import '../legacy/legacy_host_bridge.dart';
 import '../toast.dart';
 import 'editor_presenter.dart';
 import 'material_host.dart';
+import 'pdf_icon.dart';
 
 /// [PdfEditorPresenter.sheet]'s default: a Material modal bottom sheet on
 /// the library's own [_PdfSheetRoute] - `showModalBottomSheet`'s route,
@@ -93,7 +95,7 @@ PopupMenuEntry<T> _popupEntry<T>(PdfMenuEntry<T> entry) {
   final height = entry.height ?? kMinInteractiveDimension;
   final checked = entry.checked;
   if (checked != null) {
-    return CheckedPopupMenuItem<T>(
+    return PdfCheckedPopupMenuItem<T>(
       key: entry.key,
       value: entry.value,
       enabled: entry.enabled,
@@ -113,11 +115,67 @@ PopupMenuEntry<T> _popupEntry<T>(PdfMenuEntry<T> entry) {
   );
 }
 
+/// Material's checked menu item hard-codes a font glyph. Preserve its
+/// selection semantics and fade while using the same tick as the toolbars.
+class PdfCheckedPopupMenuItem<T> extends CheckedPopupMenuItem<T> {
+  const PdfCheckedPopupMenuItem({
+    super.key,
+    super.value,
+    super.enabled,
+    super.height,
+    super.padding,
+    required super.checked,
+    required super.child,
+  });
+
+  @override
+  PopupMenuItemState<T, CheckedPopupMenuItem<T>> createState() =>
+      _PdfCheckedMenuState<T>();
+}
+
+class _PdfCheckedMenuState<T>
+    extends PopupMenuItemState<T, CheckedPopupMenuItem<T>> {
+  bool _tapped = false;
+
+  @override
+  void handleTap() {
+    setState(() => _tapped = true);
+    super.handleTap();
+  }
+
+  @override
+  Widget buildSemantics({required Widget child}) => Semantics(
+        role: SemanticsRole.menuItemCheckbox,
+        checked: widget.checked,
+        enabled: widget.enabled,
+        button: true,
+        child: child,
+      );
+
+  @override
+  Widget buildChild() => IgnorePointer(
+        child: ListTile(
+          contentPadding: EdgeInsets.zero,
+          enabled: widget.enabled,
+          titleTextStyle: DefaultTextStyle.of(context).style,
+          leading: SizedBox.square(
+            dimension: 24,
+            child: AnimatedSwitcher(
+              duration: const Duration(milliseconds: 150),
+              child:
+                  widget.checked != _tapped ? const PdfIcon(Icons.check) : null,
+            ),
+          ),
+          title: widget.child,
+        ),
+      );
+}
+
 Widget _defaultRow(PdfMenuItem<Object?> item) => Builder(
       builder: (context) => Row(children: [
         if (item.icon != null) ...[
           // PopupMenuItem dims only its text when disabled; match it
-          Icon(item.icon,
+          PdfIcon(item.icon,
               size: 18,
               color: item.enabled ? null : Theme.of(context).disabledColor),
           const SizedBox(width: 10),
@@ -322,7 +380,7 @@ class _PdfOverlayToastState extends State<_PdfOverlayToast> {
                   if (notice.showClose)
                     IconButton(
                       color: scheme.onInverseSurface,
-                      icon: const Icon(Icons.close),
+                      icon: const PdfIcon(Icons.close),
                       onPressed: _close,
                     ),
                 ]),

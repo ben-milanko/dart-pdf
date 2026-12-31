@@ -198,8 +198,8 @@ void main() {
           ),
         ],
       );
-      final resolved = template.resolveText({'project': 'AMT-SP'});
-      expect(resolved.components.single.text, 'AMT-SP');
+      final resolved = template.resolveText({'project': 'DEMO-1'});
+      expect(resolved.components.single.text, 'DEMO-1');
       expect(template.components.single.text, '{{project}}');
     });
 
@@ -444,7 +444,7 @@ void main() {
         ..stampTemplateClock = (() => DateTime(2026, 7, 4, 9, 5))
         ..stampTemplateValues = {
           'username': 'Ben',
-          'project': 'AMT-SP',
+          'project': 'DEMO-1',
         }
         ..activeStamp = PdfCustomStamp(
           text: 'Issued {{date}} for {{project}}',
@@ -455,9 +455,9 @@ void main() {
       expect(editing.placeStamp(0, 300, 400), isTrue);
 
       final stamp = editing.document.page(0).annotations.single;
-      expect(stamp.contents, 'Issued 2026-07-04 for AMT-SP');
+      expect(stamp.contents, 'Issued 2026-07-04 for DEMO-1');
       expect(appearanceText(editing),
-          contains('(2026-07-04 09:05 Ben AMT-SP) Tj'));
+          contains('(2026-07-04 09:05 Ben DEMO-1) Tj'));
     });
 
     test('placeStamp uses the selected date and time formats', () {

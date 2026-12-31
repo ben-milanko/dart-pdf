@@ -56,7 +56,7 @@ class DartPdfEditorLocalizationsKo extends DartPdfEditorLocalizations {
   String get annotPolyline => '폴리라인';
 
   @override
-  String get annotRedact => '교정';
+  String get annotRedact => '가림';
 
   @override
   String get annotSquare => '사각형';
@@ -1080,7 +1080,7 @@ class DartPdfEditorLocalizationsKo extends DartPdfEditorLocalizations {
   }
 
   @override
-  String get searchRedact => '교정용으로 표시';
+  String get searchRedact => '가림 대상으로 표시';
 
   @override
   String get searchRedactMark => '표시';
@@ -1089,15 +1089,15 @@ class DartPdfEditorLocalizationsKo extends DartPdfEditorLocalizations {
   String get searchRedactMarkAll => '모두 표시';
 
   @override
-  String get searchRedactHint => '교정을 적용하기 전까지 표시는 검토할 수 있습니다';
+  String get searchRedactHint => '가림을 적용하기 전까지 표시한 항목을 검토할 수 있습니다';
 
   @override
   String searchRedactMarked(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: '일치 $count개를 교정용으로 표시함',
-      one: '일치 1개를 교정용으로 표시함',
+      other: '일치 항목 $count개를 가림 대상으로 표시함',
+      one: '일치 항목 1개를 가림 대상으로 표시함',
       zero: '이미 표시됨',
     );
     return '$_temp0';
@@ -1689,13 +1689,13 @@ class DartPdfEditorLocalizationsKo extends DartPdfEditorLocalizations {
       '표시된 콘텐츠가 문서에서 영구적으로 제거됩니다. 이 작업은 취소할 수 없습니다.';
 
   @override
-  String get tbApplyRedactionsTitle => '교정을 적용하시겠습니까?';
+  String get tbApplyRedactionsTitle => '가림을 적용하시겠습니까?';
 
   @override
-  String get tbApplyRedactionsTooltip => '교정 적용(되돌릴 수 없음)';
+  String get tbApplyRedactionsTooltip => '가림 적용(되돌릴 수 없음)';
 
   @override
-  String get tbFindToRedact => '교정할 텍스트 찾기';
+  String get tbFindToRedact => '가릴 텍스트 찾기';
 
   @override
   String get tbAutosizeTextBox => '텍스트 상자 자동 크기 조정 (Alt+Z)';
@@ -2014,7 +2014,7 @@ class DartPdfEditorLocalizationsKo extends DartPdfEditorLocalizations {
   String get tbNoFormFieldsToFlatten => '병합할 양식 필드 없음';
 
   @override
-  String get tbNoRedactionsToApply => '적용할 교정 없음';
+  String get tbNoRedactionsToApply => '적용할 가림 없음';
 
   @override
   String get tbNoteTitle => '메모';
@@ -2039,7 +2039,7 @@ class DartPdfEditorLocalizationsKo extends DartPdfEditorLocalizations {
       '가장 안전함: 가린 각 페이지의 이미지만 남습니다. 해당 페이지의 텍스트는 더 이상 선택하거나 검색할 수 없으며 파일 크기가 커집니다.';
 
   @override
-  String get tbRedactionsApplied => '교정이 적용되었습니다';
+  String get tbRedactionsApplied => '가림이 적용되었습니다';
 
   @override
   String get tbRedoShortcut => '다시 실행 (⇧⌘Z)';
@@ -2167,7 +2167,7 @@ class DartPdfEditorLocalizationsKo extends DartPdfEditorLocalizations {
   String get tbTipMeasureArc => '호 길이 측정 - 세 점을 클릭하세요';
 
   @override
-  String get tbTipRedact => '교정 - 영역을 드래그한 후 적용하세요';
+  String get tbTipRedact => '가리기 - 영역을 드래그한 후 적용하세요';
 
   @override
   String get tbTipSignature => '서명 - 페이지를 탭하여 배치하세요';
@@ -2182,7 +2182,7 @@ class DartPdfEditorLocalizationsKo extends DartPdfEditorLocalizations {
   String get tbToolForm => '양식';
 
   @override
-  String get tbToolRedact => '교정';
+  String get tbToolRedact => '가리기';
 
   @override
   String get tbToolSnapshot => '스냅샷';
@@ -2898,4 +2898,110 @@ class DartPdfEditorLocalizationsKo extends DartPdfEditorLocalizations {
 
   @override
   String get pageArrangeConfirm => '순서 변경';
+
+  @override
+  String get tbBarGrip => '드래그하여 도킹하거나 클릭하여 위치 선택';
+
+  @override
+  String get tbDockTop => '위';
+
+  @override
+  String get tbDockBottom => '아래';
+
+  @override
+  String get tbDockLeft => '왼쪽';
+
+  @override
+  String get tbDockRight => '오른쪽';
+
+  @override
+  String get tbDockWithMainToolbar => '기본 도구 모음과 함께';
+
+  @override
+  String get tbStyleInToolBars => '도구 막대 안에';
+
+  @override
+  String get tbSeparateStyleBar => '별도 스타일 막대';
+
+  @override
+  String get tbToolbarLayout => '도구 모음 레이아웃';
+
+  @override
+  String get tbToolbarLayoutMain => '기본 도구 모음';
+
+  @override
+  String get tbToolbarLayoutStyle => '스타일 컨트롤';
+
+  @override
+  String get tbToolbarLayoutStyleHint =>
+      '스타일 막대는 모든 도구와 선택에 대해 색상, 선, 불투명도, 글꼴을 한곳에 모아 둡니다.';
+
+  @override
+  String get tbToolbarLayoutToolBars => '도구 막대';
+
+  @override
+  String get tbToolbarLayoutToolBarsHint =>
+      '가장자리에 도킹한 도구 막대는 그곳에 열린 채로 있습니다. 기본 도구 모음과 함께이면 그룹을 선택할 때 열립니다.';
+
+  @override
+  String get tbToolbarLayoutReset => '레이아웃 재설정';
+
+  @override
+  String get tbToolbarMode => '도구 모음';
+
+  @override
+  String get tbToolbarDocked => '가장자리에 도킹';
+
+  @override
+  String get tbToolbarFloating => '페이지 위에 떠 있음';
+
+  @override
+  String get tbFloatingToolbar => '페이지 위에 띄우기';
+
+  @override
+  String get tbPropertiesHint => '도구를 고르거나 마크업을 선택하면 속성이 표시됩니다';
+
+  @override
+  String get tbToolbarLayoutPropertiesHint =>
+      '속성 막대는 선택 항목의 작업과 도구의 옵션 및 스타일을 한곳에 보여 줍니다.';
+
+  @override
+  String get tbFloatingToolbars => '떠 있는 도구 모음';
+
+  @override
+  String get tbFloatingToolbarsHint => '도구 모음을 창 가장자리에 도킹하지 않고 페이지 위에 띄웁니다';
+
+  @override
+  String get tbPackToolbars => '도구 모음 촘촘하게 배치';
+
+  @override
+  String get tbPackToolbarsHint =>
+      '앞 줄의 빈 공간을 채워 고정된 도구 모음이 차지하는 공간을 줄입니다. 도구 모음 순서가 바뀔 수 있습니다.';
+
+  @override
+  String get tbMainInHeader => '헤더에 기본 도구 모음 표시';
+
+  @override
+  String get tbMainInHeaderHint =>
+      '도구 모음이 위쪽에 고정되어 있을 때 실행 취소, 다시 실행, 손, 선택을 검색 옆에 표시합니다.';
+
+  @override
+  String get tbShowToolbarNames => '도구 모음 이름 표시';
+
+  @override
+  String get tbShowToolbarNamesHint =>
+      '고정된 각 도구 모음(마크업, 그리기…)의 도구 옆에 이름을 표시합니다. 끄면 공간이 절약되며 이름은 도구 설명에 남습니다.';
+
+  @override
+  String get tbCustomizeToolbars => '도구 모음 사용자 지정';
+
+  @override
+  String get tbCustomizeToolbarsHint =>
+      '도구 모음을 다른 가장자리로 끌거나 순서를 바꿀 수 있는 핸들을 표시합니다. 마치면 완료를 클릭하세요.';
+
+  @override
+  String get tbMoveEarlier => '앞으로 이동';
+
+  @override
+  String get tbMoveLater => '뒤로 이동';
 }

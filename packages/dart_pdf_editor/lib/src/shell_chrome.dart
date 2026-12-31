@@ -8,11 +8,15 @@ import 'package:flutter/services.dart';
 import 'design/editor_theme.dart';
 import 'design/fold.dart';
 import 'design/material_host.dart';
+import 'design/material_presenter.dart' show PdfCheckedPopupMenuItem;
+import 'design/pdf_icon.dart';
 import 'editing/editing_controller.dart';
 import 'editing/editing_panel.dart';
 import 'editing/editor_panel.dart';
 import 'editing/editing_preferences.dart';
-import 'editing/editing_toolbar.dart' show showPdfEditingGuidesDialog;
+import 'editing/editing_tool_catalog.dart' show PdfToolGroup, pdfToolGroups;
+import 'editing/editing_toolbar.dart'
+    show showPdfEditingGuidesDialog, showPdfToolbarLayoutDialog;
 import 'editing/tool_shortcuts.dart';
 import 'l10n/pdf_l10n.dart';
 import 'keyboard_availability.dart';
@@ -97,7 +101,9 @@ class PdfShellPanelLayout extends StatefulWidget {
     this.overlays = const [],
     this.floatingToolbar,
     this.floatingToolbarDock = PdfPanelDock.bottom,
+    this.floatingToolbarFillsViewer = false,
     this.dockedToolbar,
+    this.toolbarFrame,
     this.onPanelDock,
     this.onToolbarDock,
     this.onHostPanelDock,
@@ -137,8 +143,21 @@ class PdfShellPanelLayout extends StatefulWidget {
   /// The toolbar therefore stays inward of any docked panels.
   final PdfPanelDock floatingToolbarDock;
 
+  /// Whether [floatingToolbar] is given the whole viewer rectangle (less the
+  /// vertical scrollbar's gutter) instead of a strip along
+  /// [floatingToolbarDock]. The stock toolbar uses this to lay its bars out
+  /// on several edges at once ([PdfEditingToolbar.overlay]); the gaps between
+  /// its bars pass pointer events through to the page.
+  final bool floatingToolbarFillsViewer;
+
   /// A toolbar that consumes layout space below the content area.
   final Widget? dockedToolbar;
+
+  /// Wraps the content area (the docked panels and the viewer) in a toolbar
+  /// that docks its bars as solid bands around it - the stock toolbar's
+  /// docked layout ([PdfEditingToolbar.body]). The content keeps its state
+  /// (the viewer its scroll position) as the frame comes and goes.
+  final Widget Function(Widget content)? toolbarFrame;
 
   /// Redocks the given panel to the dropped-on edge. Null disables the
   /// drag-to-redock affordance (panels then show no move handle).
@@ -159,6 +178,11 @@ class PdfShellPanelLayout extends StatefulWidget {
 }
 
 class _PdfShellPanelLayoutState extends State<PdfShellPanelLayout> {
+  // The content moves in and out of the toolbar frame (docked bars come and
+  // go with the page grid, the bottom sheets, a compact width, the floating
+  // mode); the key carries the viewer's state - its scroll position above
+  // all - across the move.
+  final _contentKey = GlobalKey(debugLabel: 'pdf-shell-content');
   bool _draggingPanel = false;
   bool _draggingToolbar = false;
   double _sheetFraction = _pdfShellSheetHeightFactor;
@@ -183,6 +207,15 @@ class _PdfShellPanelLayoutState extends State<PdfShellPanelLayout> {
 
   Widget _floatingToolbarOverlay() {
     final toolbar = widget.floatingToolbar!;
+    if (widget.floatingToolbarFillsViewer) {
+      return Positioned(
+        left: 0,
+        right: PdfScrollbar.hitExtent,
+        top: 0,
+        bottom: 0,
+        child: toolbar,
+      );
+    }
     return switch (widget.floatingToolbarDock) {
       PdfPanelDock.top => Positioned(left: 0, right: 0, top: 0, child: toolbar),
       PdfPanelDock.bottom =>
@@ -232,11 +265,15 @@ class _PdfShellPanelLayoutState extends State<PdfShellPanelLayout> {
       ),
       ...widget.trailingPanels,
     ]);
-    final stacked = Column(children: [
-      ...widget.topPanels,
-      Expanded(child: row),
-      ...widget.bottomPanels,
-    ]);
+    final Widget docked = KeyedSubtree(
+      key: _contentKey,
+      child: Column(children: [
+        ...widget.topPanels,
+        Expanded(child: row),
+        ...widget.bottomPanels,
+      ]),
+    );
+    final stacked = widget.toolbarFrame?.call(docked) ?? docked;
     final content = Stack(children: [
       Positioned.fill(
         child: CustomSingleChildLayout(
@@ -398,7 +435,8 @@ class _DropTarget extends StatelessWidget {
       onWillAcceptWithDetails: (details) => switch (details.data) {
         PdfDockablePanel() => onPanelDock != null,
         PdfEditorPanel() => onHostPanelDock != null,
-        PdfToolbarDragData() => onToolbarDock != null,
+        final PdfToolbarDragData bar =>
+          bar.onDock != null || onToolbarDock != null,
         _ => false,
       },
       onAcceptWithDetails: (details) {
@@ -407,8 +445,8 @@ class _DropTarget extends StatelessWidget {
             onPanelDock?.call(panel, dock);
           case final PdfEditorPanel panel:
             onHostPanelDock?.call(panel, dock);
-          case PdfToolbarDragData():
-            onToolbarDock?.call(dock);
+          case final PdfToolbarDragData bar:
+            (bar.onDock ?? onToolbarDock)?.call(dock);
         }
       },
       builder: (context, candidate, rejected) {
@@ -431,7 +469,7 @@ class _DropTarget extends StatelessWidget {
             ),
           ),
           child: Center(
-            child: Icon(_icon,
+            child: PdfIcon(_icon,
                 color: active ? scheme.primary : scheme.onPrimaryContainer,
                 size: active ? 32 : 26),
           ),
@@ -441,9 +479,22 @@ class _DropTarget extends StatelessWidget {
   }
 }
 
-/// Drag payload for the floating editing toolbar's move handle.
+/// Drag payload for a floating editing toolbar bar's move handle.
+///
+/// The main toolbar's payload carries no [onDock]: the shell's
+/// `onToolbarDock` redocks it. A tool bar or the style bar carries its own
+/// [onDock], so the same edge drop zones place it without the shell knowing
+/// which bar it is.
 class PdfToolbarDragData {
-  const PdfToolbarDragData();
+  const PdfToolbarDragData({this.onDock, this.id});
+
+  /// Docks the dragged bar to the dropped-on edge. Null defers to the shell.
+  final ValueChanged<PdfPanelDock>? onDock;
+
+  /// Which bar is being dragged - a group toolbar's `PdfEditToolGroup` - so a
+  /// drop on another toolbar can reorder it. Null for bars that don't
+  /// reorder (the main toolbar, the style bar).
+  final Object? id;
 }
 
 /// Ambient wiring used by [PdfToolbarMoveHandle] to reveal the shell's edge
@@ -477,32 +528,85 @@ class PdfToolbarDragScope extends InheritedWidget {
       oldWidget.enabled != enabled;
 }
 
-/// Compact grab handle injected into the stock floating editing toolbar.
+/// Compact grab handle on a bar of the stock floating editing toolbar.
+///
+/// Dragging it onto one of the shell's edge drop zones docks the bar there
+/// (see [PdfToolbarDragData]); tapping it runs [onTap] - the toolbar opens a
+/// placement menu, the keyboard- and touch-friendly way to the same choice.
+/// Without a [PdfToolbarDragScope] in scope the handle cannot be dragged, so
+/// it renders only when [onTap] gives it something to do.
 class PdfToolbarMoveHandle extends StatelessWidget {
-  const PdfToolbarMoveHandle({super.key});
+  const PdfToolbarMoveHandle({
+    super.key,
+    this.handleKey = const ValueKey('pdf-toolbar-move'),
+    this.data = const PdfToolbarDragData(),
+    this.onTap,
+    this.tooltip,
+    this.feedbackIcon = Icons.build_outlined,
+    this.axis = Axis.horizontal,
+    this.dimension = 40,
+  });
+
+  /// Key on the draggable grip (tests and drivers find the handle by it).
+  final Key handleKey;
+
+  /// The payload the shell's drop zones receive.
+  final PdfToolbarDragData data;
+
+  /// Runs on a tap - typically opens the bar's placement menu.
+  final VoidCallback? onTap;
+
+  /// Hover text. Defaults to the generic "drag to move" hint.
+  final String? tooltip;
+
+  /// The glyph on the floating chip while dragging.
+  final IconData feedbackIcon;
+
+  /// The axis of the bar the handle sits on. A vertical rail gets a
+  /// horizontal grip glyph so the dots run across the rail.
+  final Axis axis;
+
+  /// The grip's extent along the bar's cross axis.
+  final double dimension;
 
   @override
   Widget build(BuildContext context) {
     final scope = PdfToolbarDragScope.maybeOf(context);
-    if (scope == null) return const SizedBox.shrink();
+    if (scope == null && onTap == null) return const SizedBox.shrink();
     final scheme = Theme.of(context).colorScheme;
-    final handle = MouseRegion(
-      cursor: SystemMouseCursors.move,
+    // a bar's grip is slimmer along the bar than across it
+    final along = dimension == 40 ? 40.0 : 24.0;
+    Widget handle = MouseRegion(
+      cursor:
+          scope == null ? SystemMouseCursors.click : SystemMouseCursors.move,
       child: Tooltip(
-        message: pdfL10n(context).panelDragToMovePanel,
-        child: SizedBox.square(
-          dimension: 40,
-          child: Icon(
-            Icons.drag_indicator,
+        message: tooltip ?? pdfL10n(context).panelDragToMovePanel,
+        child: SizedBox(
+          width: axis == Axis.horizontal ? along : dimension,
+          height: axis == Axis.horizontal ? dimension : along,
+          child: PdfIcon(
+            axis == Axis.horizontal ? Icons.drag_indicator : Icons.drag_handle,
             size: 18,
             color: scheme.onSurfaceVariant,
           ),
         ),
       ),
     );
+    if (onTap != null) {
+      // a tap that never moves loses nothing to the drag recogniser, which
+      // only accepts once the pointer travels past the slop
+      handle = GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        child: handle,
+      );
+    }
+    if (scope == null) {
+      return KeyedSubtree(key: handleKey, child: handle);
+    }
     return Draggable<Object>(
-      key: const ValueKey('pdf-toolbar-move'),
-      data: const PdfToolbarDragData(),
+      key: handleKey,
+      data: data,
       dragAnchorStrategy: pointerDragAnchorStrategy,
       onDragStarted: scope.onDragStarted,
       onDragEnd: (_) => scope.onDragEnded(),
@@ -522,8 +626,8 @@ class PdfToolbarMoveHandle extends StatelessWidget {
               ),
             ],
           ),
-          child: Icon(Icons.build_outlined,
-              size: 18, color: scheme.onPrimaryContainer),
+          child:
+              PdfIcon(feedbackIcon, size: 18, color: scheme.onPrimaryContainer),
         ),
       ),
       childWhenDragging: Opacity(opacity: 0.3, child: handle),
@@ -688,7 +792,7 @@ class _PanelTab extends StatelessWidget {
           ),
         ),
         child: Row(mainAxisSize: MainAxisSize.min, children: [
-          Icon(panel.icon,
+          PdfIcon(panel.icon,
               size: 16,
               color: selected ? scheme.primary : scheme.onSurfaceVariant),
           const SizedBox(width: 6),
@@ -706,8 +810,8 @@ class _PanelTab extends StatelessWidget {
               customBorder: const CircleBorder(),
               child: Padding(
                 padding: const EdgeInsets.all(2),
-                child:
-                    Icon(Icons.close, size: 14, color: scheme.onSurfaceVariant),
+                child: PdfIcon(Icons.close,
+                    size: 14, color: scheme.onSurfaceVariant),
               ),
             ),
           ],
@@ -778,7 +882,7 @@ class PdfPanelTabDropRegion extends StatelessWidget {
                         borderRadius: BorderRadius.circular(8),
                       ),
                       child: Row(mainAxisSize: MainAxisSize.min, children: [
-                        Icon(Icons.tab,
+                        PdfIcon(Icons.tab,
                             size: 18, color: scheme.onPrimaryContainer),
                         const SizedBox(width: 6),
                         Text(pdfL10n(context).shellTabHere,
@@ -950,7 +1054,7 @@ class PdfPanelBottomSheet extends StatelessWidget {
                       ),
                       IconButton(
                         key: closeKey,
-                        icon: const Icon(Icons.close),
+                        icon: const PdfIcon(Icons.close),
                         tooltip: pdfL10n(context).close,
                         visualDensity: VisualDensity.compact,
                         onPressed: onClose,
@@ -1192,7 +1296,7 @@ class PdfShellControlsButton extends StatelessWidget {
   Widget build(BuildContext context) => IconButton(
         key: const ValueKey('pdf-shell-controls'),
         visualDensity: VisualDensity.compact,
-        icon: const Icon(Icons.more_horiz),
+        icon: const PdfIcon(Icons.more_horiz),
         tooltip: pdfL10n(context).shellControls,
         onPressed: () => unawaited(pdfShowShellControls(context,
             controls: controls, sheetChildren: sheetChildren)),
@@ -1279,7 +1383,7 @@ class PdfShellBar extends StatelessWidget {
                       IconButton(
                         key: const ValueKey('pdf-shell-controls'),
                         visualDensity: VisualDensity.compact,
-                        icon: const Icon(Icons.more_horiz),
+                        icon: const PdfIcon(Icons.more_horiz),
                         tooltip: pdfL10n(context).shellControls,
                         onPressed: () => unawaited(_showControls(context)),
                       ),
@@ -1393,7 +1497,7 @@ class _PdfShellZoomControlState extends State<PdfShellZoomControl> {
                   key: const ValueKey('pdf-shell-zoom-label'),
                   style: Theme.of(context).textTheme.labelLarge,
                 ),
-                const Icon(Icons.arrow_drop_down),
+                const PdfIcon(Icons.arrow_drop_down),
               ],
             ),
           ),
@@ -1401,7 +1505,7 @@ class _PdfShellZoomControlState extends State<PdfShellZoomControl> {
         IconButton(
           key: const ValueKey('pdf-shell-zoom-reset'),
           visualDensity: VisualDensity.compact,
-          icon: const Icon(Icons.fit_screen),
+          icon: const PdfIcon(Icons.fit_screen),
           tooltip: pdfL10n(context).shellResetZoom,
           onPressed:
               (zoom - 1).abs() < 0.005 ? null : widget.controller.resetZoom,
@@ -1529,7 +1633,7 @@ class _ShellControlTile extends StatelessWidget {
                 ? ListTile(
                     enabled: enabled,
                     selected: active,
-                    leading: Icon(icon, size: 22, color: fg),
+                    leading: PdfIcon(icon, size: 22, color: fg),
                     title:
                         Text(label, style: TextStyle(fontSize: 11, color: fg)),
                   )
@@ -1540,7 +1644,7 @@ class _ShellControlTile extends StatelessWidget {
                       mainAxisSize: MainAxisSize.min,
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        Icon(icon, size: 22, color: fg),
+                        PdfIcon(icon, size: 22, color: fg),
                         const SizedBox(height: 6),
                         Text(
                           label,
@@ -1586,6 +1690,9 @@ enum _ViewOption {
   pageColor,
   bakePageColor,
   editingGuides,
+  floatingToolbars,
+  customizeToolbars,
+  toolbarLayout,
   author,
   shortcuts
 }
@@ -1599,6 +1706,8 @@ Future<void> _selectViewOption(
   Map<PdfEditTool, PdfToolShortcut>? toolShortcuts,
   ValueChanged<Map<PdfEditTool, PdfToolShortcut>>? onToolShortcutsChanged,
   Set<PdfEditTool>? tools,
+  Set<PdfEditToolGroup>? toolbarGroups,
+  List<PdfToolGroup> toolGroups = pdfToolGroups,
 }) async {
   switch (option) {
     case _ViewOption.annotations:
@@ -1633,6 +1742,17 @@ Future<void> _selectViewOption(
       await showPdfEditingGuidesDialog(
         context,
         preferences: preferences,
+      );
+    case _ViewOption.floatingToolbars:
+      preferences.toolbarFloating = !preferences.toolbarFloating;
+    case _ViewOption.customizeToolbars:
+      preferences.toolbarCustomizing = !preferences.toolbarCustomizing;
+    case _ViewOption.toolbarLayout:
+      await showPdfToolbarLayoutDialog(
+        context,
+        preferences: preferences,
+        groups: toolbarGroups,
+        toolGroups: toolGroups,
       );
     case _ViewOption.author:
       onAuthorPressed?.call();
@@ -1735,7 +1855,7 @@ Future<Map<PdfEditTool, PdfToolShortcut>?> showPdfShellShortcutsSheet(
                         child: Text(pdfL10n(context).reset),
                       ),
                       IconButton(
-                        icon: const Icon(Icons.close),
+                        icon: const PdfIcon(Icons.close),
                         tooltip: pdfL10n(context).close,
                         onPressed: () => Navigator.of(context).maybePop(),
                       ),
@@ -1749,7 +1869,7 @@ Future<Map<PdfEditTool, PdfToolShortcut>?> showPdfShellShortcutsSheet(
                     key: const ValueKey('pdf-shell-shortcuts-search'),
                     decoration: InputDecoration(
                       isDense: true,
-                      prefixIcon: const Icon(Icons.search),
+                      prefixIcon: const PdfIcon(Icons.search),
                       hintText: pdfL10n(context).shellShortcutsSearchHint,
                       border: const OutlineInputBorder(
                           borderRadius: pdfSearchFieldBorderRadius),
@@ -1796,7 +1916,7 @@ Future<Map<PdfEditTool, PdfToolShortcut>?> showPdfShellShortcutsSheet(
 
                     Widget tile(PdfEditTool tool) => ListTile(
                           key: ValueKey('pdf-shell-shortcut-${tool.name}'),
-                          leading: const Icon(Icons.keyboard_outlined),
+                          leading: const PdfIcon(Icons.keyboard_outlined),
                           title: Text(_toolName(tool)),
                           trailing: Text(pdfEditToolShortcutLabel(tool,
                                   shortcuts: draft) ??
@@ -1940,7 +2060,7 @@ Future<void> showPdfShellViewOptionsSheet(
                           style: Theme.of(context).textTheme.titleMedium),
                     ),
                     IconButton(
-                      icon: const Icon(Icons.close),
+                      icon: const PdfIcon(Icons.close),
                       tooltip: pdfL10n(context).close,
                       onPressed: () => Navigator.of(context).maybePop(),
                     ),
@@ -1948,7 +2068,7 @@ Future<void> showPdfShellViewOptionsSheet(
                 ),
                 SwitchListTile(
                   key: const ValueKey('pdf-shell-show-annotations'),
-                  secondary: const Icon(Icons.comment_outlined),
+                  secondary: const PdfIcon(Icons.comment_outlined),
                   title: Text(pdfL10n(context).shellShowAnnotations),
                   value: preferences.showAnnotations,
                   onChanged: (_) async {
@@ -1967,7 +2087,7 @@ Future<void> showPdfShellViewOptionsSheet(
                 ),
                 SwitchListTile(
                   key: const ValueKey('pdf-shell-show-scrollbar-chapters'),
-                  secondary: const Icon(Icons.bookmarks_outlined),
+                  secondary: const PdfIcon(Icons.bookmarks_outlined),
                   title: Text(pdfL10n(context).shellShowScrollbarChapters),
                   value: preferences.showScrollbarChapters,
                   onChanged: (_) async {
@@ -1983,7 +2103,7 @@ Future<void> showPdfShellViewOptionsSheet(
                 ),
                 SwitchListTile(
                   key: const ValueKey('pdf-shell-two-page-view'),
-                  secondary: const Icon(Icons.menu_book_outlined),
+                  secondary: const PdfIcon(Icons.menu_book_outlined),
                   title: Text(pdfL10n(context).shellTwoPageView),
                   value: preferences.twoPageView,
                   onChanged: (_) async {
@@ -2000,7 +2120,7 @@ Future<void> showPdfShellViewOptionsSheet(
                 if (preferences.twoPageView)
                   SwitchListTile(
                     key: const ValueKey('pdf-shell-two-page-cover'),
-                    secondary: const Icon(Icons.book_outlined),
+                    secondary: const PdfIcon(Icons.book_outlined),
                     title: Text(pdfL10n(context).shellTwoPageCover),
                     value: preferences.twoPageCoverPage,
                     onChanged: (_) async {
@@ -2016,7 +2136,7 @@ Future<void> showPdfShellViewOptionsSheet(
                   ),
                 SwitchListTile(
                   key: const ValueKey('pdf-shell-highlight-forms'),
-                  secondary: const Icon(Icons.dynamic_form_outlined),
+                  secondary: const PdfIcon(Icons.dynamic_form_outlined),
                   title: Text(pdfL10n(context).shellHighlightFormFields),
                   value: preferences.highlightFormFields,
                   onChanged: (_) async {
@@ -2062,7 +2182,7 @@ Future<void> showPdfShellViewOptionsSheet(
                 if (pageColor)
                   SwitchListTile(
                     key: const ValueKey('pdf-shell-bake-page-color'),
-                    secondary: const Icon(Icons.format_color_fill),
+                    secondary: const PdfIcon(Icons.format_color_fill),
                     title: Text(pdfL10n(context).shellBakePageColor),
                     value: preferences.bakePageColor,
                     onChanged: (_) async {
@@ -2079,9 +2199,9 @@ Future<void> showPdfShellViewOptionsSheet(
                 if (editingGuides)
                   ListTile(
                     key: const ValueKey('pdf-shell-editing-guides'),
-                    leading: const Icon(Icons.grid_4x4),
+                    leading: const PdfIcon(Icons.grid_4x4),
                     title: Text(pdfL10n(context).shellCursorGuidesAndGrid),
-                    trailing: const Icon(Icons.chevron_right),
+                    trailing: const PdfIcon(Icons.chevron_right),
                     onTap: () async {
                       await _selectViewOption(
                         context,
@@ -2096,7 +2216,7 @@ Future<void> showPdfShellViewOptionsSheet(
                 if (author)
                   ListTile(
                     key: const ValueKey('pdf-shell-author'),
-                    leading: const Icon(Icons.person_outline),
+                    leading: const PdfIcon(Icons.person_outline),
                     title: Text(pdfL10n(context).shellDefaultAuthor),
                     subtitle: Text(
                       authorName == null || authorName.trim().isEmpty
@@ -2110,7 +2230,7 @@ Future<void> showPdfShellViewOptionsSheet(
                     onToolShortcutsChanged != null)
                   ListTile(
                     key: const ValueKey('pdf-shell-shortcuts'),
-                    leading: const Icon(Icons.keyboard_outlined),
+                    leading: const PdfIcon(Icons.keyboard_outlined),
                     title: Text(pdfL10n(context).shellKeyboardShortcutsMenu),
                     onTap: () => _selectViewOption(
                       context,
@@ -2288,6 +2408,9 @@ class PdfShellViewOptionsButton extends StatelessWidget {
     this.pageGrid = false,
     this.pageColor = true,
     this.editingGuides = false,
+    this.toolbarLayout = false,
+    this.toolbarGroups,
+    this.toolGroups = pdfToolGroups,
     this.author = false,
     this.authorName,
     this.onAuthorPressed,
@@ -2316,6 +2439,17 @@ class PdfShellViewOptionsButton extends StatelessWidget {
 
   /// Whether the menu offers the cursor-guide and snap-grid settings.
   final bool editingGuides;
+
+  /// Whether the menu offers the toolbar layout settings
+  /// ([showPdfToolbarLayoutDialog]) - where the main toolbar, each tool bar
+  /// and the style controls dock.
+  final bool toolbarLayout;
+
+  /// The tool groups the toolbar layout settings list, null meaning all.
+  final Set<PdfEditToolGroup>? toolbarGroups;
+
+  /// The tool group table, for the toolbar layout settings' names and icons.
+  final List<PdfToolGroup> toolGroups;
 
   /// Whether the display menu includes the default annotation author.
   /// The shell owns the prompt because the author affects new annotations,
@@ -2349,7 +2483,7 @@ class PdfShellViewOptionsButton extends StatelessWidget {
       constraints: reflow || pageGrid
           ? const BoxConstraints(minWidth: 112, maxWidth: _viewModeMenuMaxWidth)
           : null,
-      icon: const Icon(Icons.display_settings_outlined),
+      icon: const PdfIcon(Icons.display_settings_outlined),
       // match the bar's IconButtons; a PopupMenuButton icon otherwise
       // defaults to black87 instead of onSurfaceVariant
       iconColor: Theme.of(context).colorScheme.onSurfaceVariant,
@@ -2364,6 +2498,8 @@ class PdfShellViewOptionsButton extends StatelessWidget {
           toolShortcuts: toolShortcuts,
           onToolShortcutsChanged: onToolShortcutsChanged,
           tools: tools,
+          toolbarGroups: toolbarGroups,
+          toolGroups: toolGroups,
         );
       },
       itemBuilder: (context) => [
@@ -2375,19 +2511,19 @@ class PdfShellViewOptionsButton extends StatelessWidget {
           ),
           const PopupMenuDivider(),
         ],
-        CheckedPopupMenuItem(
+        PdfCheckedPopupMenuItem(
           key: const ValueKey('pdf-shell-show-annotations'),
           value: _ViewOption.annotations,
           checked: preferences.showAnnotations,
           child: Text(pdfL10n(context).shellShowAnnotations),
         ),
-        CheckedPopupMenuItem(
+        PdfCheckedPopupMenuItem(
           key: const ValueKey('pdf-shell-show-scrollbar-chapters'),
           value: _ViewOption.scrollbarChapters,
           checked: preferences.showScrollbarChapters,
           child: Text(pdfL10n(context).shellShowScrollbarChapters),
         ),
-        CheckedPopupMenuItem(
+        PdfCheckedPopupMenuItem(
           key: const ValueKey('pdf-shell-two-page-view'),
           value: _ViewOption.twoPageView,
           checked: preferences.twoPageView,
@@ -2395,13 +2531,13 @@ class PdfShellViewOptionsButton extends StatelessWidget {
         ),
         // only meaningful while the spreads are on
         if (preferences.twoPageView)
-          CheckedPopupMenuItem(
+          PdfCheckedPopupMenuItem(
             key: const ValueKey('pdf-shell-two-page-cover'),
             value: _ViewOption.twoPageCover,
             checked: preferences.twoPageCoverPage,
             child: Text(pdfL10n(context).shellTwoPageCover),
           ),
-        CheckedPopupMenuItem(
+        PdfCheckedPopupMenuItem(
           key: const ValueKey('pdf-shell-highlight-forms'),
           value: _ViewOption.formHighlight,
           checked: preferences.highlightFormFields,
@@ -2428,7 +2564,7 @@ class PdfShellViewOptionsButton extends StatelessWidget {
             ),
           ),
         if (pageColor)
-          CheckedPopupMenuItem(
+          PdfCheckedPopupMenuItem(
             key: const ValueKey('pdf-shell-bake-page-color'),
             value: _ViewOption.bakePageColor,
             checked: preferences.bakePageColor,
@@ -2439,9 +2575,34 @@ class PdfShellViewOptionsButton extends StatelessWidget {
             key: const ValueKey('pdf-shell-editing-guides'),
             value: _ViewOption.editingGuides,
             child: ListTile(
-              leading: const Icon(Icons.grid_4x4),
+              leading: const PdfIcon(Icons.grid_4x4),
               title: Text(pdfL10n(context).guidesDialogTitle),
-              trailing: const Icon(Icons.chevron_right),
+              trailing: const PdfIcon(Icons.chevron_right),
+              contentPadding: EdgeInsets.zero,
+            ),
+          ),
+        if (toolbarLayout)
+          PdfCheckedPopupMenuItem(
+            key: const ValueKey('pdf-shell-floating-toolbars'),
+            value: _ViewOption.floatingToolbars,
+            checked: preferences.toolbarFloating,
+            child: Text(pdfL10n(context).tbFloatingToolbars),
+          ),
+        if (toolbarLayout)
+          PdfCheckedPopupMenuItem(
+            key: const ValueKey('pdf-shell-customize-toolbars'),
+            value: _ViewOption.customizeToolbars,
+            checked: preferences.toolbarCustomizing,
+            child: Text(pdfL10n(context).tbCustomizeToolbars),
+          ),
+        if (toolbarLayout)
+          PopupMenuItem(
+            key: const ValueKey('pdf-shell-toolbar-layout'),
+            value: _ViewOption.toolbarLayout,
+            child: ListTile(
+              leading: const PdfIcon(Icons.view_quilt_outlined),
+              title: Text(pdfL10n(context).tbToolbarLayout),
+              trailing: const PdfIcon(Icons.chevron_right),
               contentPadding: EdgeInsets.zero,
             ),
           ),
@@ -2450,7 +2611,7 @@ class PdfShellViewOptionsButton extends StatelessWidget {
             key: const ValueKey('pdf-shell-author'),
             value: _ViewOption.author,
             child: ListTile(
-              leading: const Icon(Icons.person_outline),
+              leading: const PdfIcon(Icons.person_outline),
               title: Text(pdfL10n(context).shellDefaultAuthor),
               subtitle: Text(
                 authorName == null || authorName!.trim().isEmpty
@@ -2490,7 +2651,7 @@ class _KeyboardShortcutMenuItemState extends State<_KeyboardShortcutMenuItem> {
           key: const ValueKey('pdf-shell-shortcuts'),
           value: _ViewOption.shortcuts,
           child: ListTile(
-            leading: const Icon(Icons.keyboard_outlined),
+            leading: const PdfIcon(Icons.keyboard_outlined),
             title: Text(pdfL10n(context).shellKeyboardShortcutsMenu),
             contentPadding: EdgeInsets.zero,
           ),
@@ -2604,7 +2765,7 @@ class _PanelButtonState extends State<_PanelButton> {
             item.selected ? scheme.primary : scheme.onSurfaceVariant,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(9)),
       ),
-      icon: Icon(item.icon),
+      icon: PdfIcon(item.icon),
       tooltip: item.tooltip,
       isSelected: item.selected,
       onPressed: () {

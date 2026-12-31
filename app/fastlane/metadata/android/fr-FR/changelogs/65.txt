@@ -1,0 +1,3 @@
+DartPDF 16.7.1
+
+Alignez deux versions d’un dessin, voyez ce qui a été ajouté, supprimé ou modifié et parcourez chaque changement. La nouvelle liste des marques permet de les trier, de les filtrer et de les exporter. Les dessins détaillés s’affichent plus vite et l’ordre de lecture des valeurs de formulaire alignées à droite est corrigé. Les marques ne sont plus coupées au bord de la page ni floues après un zoom.

@@ -3,12 +3,16 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
+import 'design/auto_hide_chrome.dart'
+    show PdfHeaderShiftBackend, PdfTopPullNotification, pdfScrollThroughHeader;
+import 'design/pdf_icon.dart';
 import 'design/viewer_tokens.dart';
 
 import 'package:flutter/foundation.dart'
     show
         ValueListenable,
         immutable,
+        internal,
         kIsWeb,
         listEquals,
         setEquals,
@@ -36,6 +40,8 @@ import 'editing/editing_menu.dart';
 import 'editing/editing_overlay.dart';
 import 'editing/editing_mode.dart' show PdfHandMode, PdfReaderMode;
 import 'editing/editing_table.dart';
+import 'editing/editing_tool_catalog.dart' show pdfToolGroups;
+import 'editing/tool_cursor_badge.dart';
 import 'editing/browser_paste.dart';
 import 'editing/paste_routing.dart';
 import 'editing/editing_reach.dart';
@@ -411,6 +417,24 @@ class PdfViewerController extends ChangeNotifier {
     final state = _state;
     if (!_disposed && state != null && state.mounted) {
       state._focusNode.requestFocus();
+    }
+  }
+
+  /// Screen pixels per scroll pixel: the zoom window rides over the list.
+  @internal
+  double get scrollScale => _state?._transform.value.getMaxScaleOnAxis() ?? 1;
+
+  /// A header above the viewer has just grown by [dy] pixels (negative:
+  /// shrunk) as it slides, moving the viewer's top edge with it. Called
+  /// during layout, before the viewer's own: the document is scrolled by the
+  /// same amount as it lays out, so the page holds still on screen.
+  @internal
+  void holdPageThroughHeader(double dy) {
+    final state = _state;
+    if (state != null) {
+      state._pendingHeaderShift += dy;
+    } else if (_reflow case final PdfHeaderShiftBackend reflow) {
+      reflow.holdPageThroughHeader(dy);
     }
   }
 
@@ -2523,6 +2547,8 @@ class _PdfViewerState extends State<PdfViewer>
   /// Ctrl/Cmd held: wheel events bypass the list's scrolling and zoom the
   /// InteractiveViewer instead (the standard ctrl+wheel zoom).
   bool _zoomModifierDown = false;
+  bool _shiftModifierDown = false;
+  final _cursorBadgePosition = ValueNotifier<Offset?>(null);
 
   // double-click-and-drag selects by whole words. The double-tap
   // recognizer rejects as soon as the pointer moves, so the drag arrives
@@ -2679,7 +2705,10 @@ class _PdfViewerState extends State<PdfViewer>
     // stopped rendering - and resumes without waiting for a scroll settle that
     // may never come (the last queued page simply finished).
     _renderScheduler.activity.addListener(_onRenderSchedulerActivity);
-    HardwareKeyboard.instance.addHandler(_onKeyEvent);
+    final keyboard = HardwareKeyboard.instance;
+    _zoomModifierDown = keyboard.isControlPressed || keyboard.isMetaPressed;
+    _shiftModifierDown = keyboard.isShiftPressed;
+    keyboard.addHandler(_onKeyEvent);
     // on the web the browser's native context menu pops on right-click and
     // pre-empts the viewer's own annotation/text menus - suppress it while
     // a viewer is mounted (ref-counted so multiple viewers cooperate)
@@ -2688,9 +2717,8 @@ class _PdfViewerState extends State<PdfViewer>
     // the tracked state would stick. Losing focus clears it.
     _lifecycle = AppLifecycleListener(onInactive: () {
       _stopTemporaryPan();
-      if (_zoomModifierDown && mounted) {
-        setState(() => _zoomModifierDown = false);
-      }
+      _clearCursorBadge();
+      _clearBadgeModifiers();
     });
     WidgetsBinding.instance.addObserver(this); // for didHaveMemoryPressure
     // Background preview prerender starts once the first frame (and the
@@ -2810,6 +2838,8 @@ class _PdfViewerState extends State<PdfViewer>
     if (event.viewId == View.of(context).viewId &&
         event.state == ui.ViewFocusState.unfocused) {
       _stopTemporaryPan();
+      _clearCursorBadge();
+      _clearBadgeModifiers();
     }
   }
 
@@ -2883,10 +2913,72 @@ class _PdfViewerState extends State<PdfViewer>
     }
     final down = HardwareKeyboard.instance.isControlPressed ||
         HardwareKeyboard.instance.isMetaPressed;
-    if (down != _zoomModifierDown && mounted) {
-      setState(() => _zoomModifierDown = down);
+    final shift = HardwareKeyboard.instance.isShiftPressed;
+    if ((down != _zoomModifierDown || shift != _shiftModifierDown) && mounted) {
+      setState(() {
+        _zoomModifierDown = down;
+        _shiftModifierDown = shift;
+      });
     }
     return false; // observe only, never consume
+  }
+
+  void _clearCursorBadge() {
+    if (mounted) _cursorBadgePosition.value = null;
+  }
+
+  void _enterCursorBadge(PointerEnterEvent event) {
+    if (!widget.active || event.kind != PointerDeviceKind.mouse) return;
+    final box = _zoomViewportKey.currentContext?.findRenderObject();
+    if (box is RenderBox && box.hasSize && box.attached) {
+      final at = box.globalToLocal(event.position);
+      if ((Offset.zero & box.size).contains(at)) {
+        _cursorBadgePosition.value = at;
+      }
+    }
+  }
+
+  void _clearBadgeModifiers() {
+    if (mounted && (_zoomModifierDown || _shiftModifierDown)) {
+      setState(() {
+        _zoomModifierDown = false;
+        _shiftModifierDown = false;
+      });
+    }
+  }
+
+  /// A screen-space hint for the existing interaction, not a new tool or
+  /// shortcut. Ctrl/Cmd always enables wheel zoom; Shift enables a marquee
+  /// or additive selection only where the editing mode permits it. Shift
+  /// during drawing still constrains the active tool, so keep that badge.
+  IconData? _toolCursorIcon(PdfEditingController? editing) {
+    if (!widget.active || editing?.isEditingText == true) return null;
+    if (_spacePan || (_temporaryPanPointer != null && !_temporaryPanStopped)) {
+      return Icons.pan_tool_alt;
+    }
+    if (_zoomModifierDown) return Icons.zoom_in;
+    if (editing == null) return null;
+    if (editing.isPickingColor) return Icons.colorize;
+    if (editing.isCroppingImage) return Icons.crop;
+    if (editing.activeSavedAnnotation != null) {
+      return Icons.collections_bookmark_outlined;
+    }
+    if (editing.isHandMode) return Icons.pan_tool_alt;
+    if (_shiftModifierDown &&
+        editing.markupTool == null &&
+        (editing.tool == null || editing.selectsAnnotations)) {
+      return Icons.near_me;
+    }
+    for (final group in pdfToolGroups) {
+      for (final entry in group.tools) {
+        if ((entry.tool != null && entry.tool == editing.tool) ||
+            (entry.markup != null && entry.markup == editing.markupTool)) {
+          return entry.icon;
+        }
+      }
+    }
+    if (editing.selectsAnnotations) return Icons.near_me;
+    return null;
   }
 
   /// Wheel events: the viewer owns zooming, not InteractiveViewer (whose
@@ -3939,7 +4031,10 @@ class _PdfViewerState extends State<PdfViewer>
     }
     // the viewer was paused (e.g. the full-area page grid overlaid it) and is
     // foreground again - release the render hold and resume the prerender
-    if (oldWidget.active != widget.active) _work.activeChanged();
+    if (oldWidget.active != widget.active) {
+      if (!widget.active) _clearCursorBadge();
+      _work.activeChanged();
+    }
     if (!identical(oldWidget.tileRasterBackend, widget.tileRasterBackend) &&
         oldWidget.active == widget.active) {
       _work.tileBackendChanged();
@@ -4368,6 +4463,7 @@ class _PdfViewerState extends State<PdfViewer>
     _noteShowTimer?.cancel();
     _noteHideTimer?.cancel();
     _noteHoverTick.dispose();
+    _cursorBadgePosition.dispose();
     _scrollSettleTimer?.cancel();
     _work.dispose();
     // when the host recreates the viewer element (e.g. a panel appearing
@@ -4930,6 +5026,47 @@ class _PdfViewerState extends State<PdfViewer>
       if ((target - _scroll.offset).abs() > 0.5) _scroll.jumpTo(target);
     });
   }
+
+  /// Pixels the header above has grown by since the last layout.
+  double _pendingHeaderShift = 0;
+
+  /// Scrolls by what the header's slide has moved the viewer's top edge, so
+  /// the page stays put under the finger. Runs inside layout, where the new
+  /// height is known and the list has yet to use its offset: a drag or a
+  /// fling in flight carries on from the corrected offset, with no frame in
+  /// between where the page is in the wrong place.
+  void _holdPageThroughHeader(double newHeight) {
+    final dy = _pendingHeaderShift;
+    _pendingHeaderShift = 0;
+    // Sideways pages fit themselves to the height; there is no offset to
+    // hold them by.
+    if (dy == 0 || _horizontal || !_scroll.hasClients || _viewHeight <= 0) {
+      return;
+    }
+    final position = _scroll.position;
+    if (!position.hasContentDimensions || !position.hasPixels) return;
+    final matrix = _transform.value;
+    final scale = matrix.getMaxScaleOnAxis();
+    final pixels = pdfScrollThroughHeader(
+      position.pixels,
+      dy,
+      scale: scale,
+      atTop: position.pixels < 0.5 && matrix.storage[_mainTranslate] > -0.5,
+      maxExtent: position.maxScrollExtent + _viewHeight - newHeight,
+    );
+    if (pixels == position.pixels) return;
+    position.correctBy(pixels - position.pixels);
+    // Corrections notify nobody. The page on show hasn't changed; the
+    // offset that everything watching the viewport reads has.
+    if (_headerShiftReported) return;
+    _headerShiftReported = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _headerShiftReported = false;
+      if (mounted) _onScroll();
+    });
+  }
+
+  bool _headerShiftReported = false;
 
   PdfViewSync _captureViewSync() => PdfViewSync(
         scrollPixels: _scroll.hasClients ? _scroll.position.pixels : 0,
@@ -6647,7 +6784,7 @@ class _PdfViewerState extends State<PdfViewer>
       child: Row(children: [
         Expanded(child: row.child!),
         const SizedBox(width: 10),
-        const Icon(Icons.chevron_right, size: 18),
+        const PdfIcon(Icons.chevron_right, size: 18),
       ]),
     );
   }
@@ -8311,8 +8448,18 @@ class _PdfViewerState extends State<PdfViewer>
     _touchPanning = true;
     _work.beginMotion();
     _hBounceController.stop();
-    _scrollbarScrollBy(-_mainOf(delta));
+    final main = _mainOf(delta);
+    final top = !_horizontal &&
+        main > 0 &&
+        _scroll.hasClients &&
+        _scroll.position.pixels <= 0 &&
+        _transform.value.storage[_mainTranslate] > -0.5;
+    _scrollbarScrollBy(-main);
     _scrollbarPanBy(-_crossOf(delta));
+    if (top) {
+      PdfTopPullNotification(main * _transform.value.getMaxScaleOnAxis())
+          .dispatch(context);
+    }
   }
 
   /// How thick the viewport's auto-scroll edge band is (logical px) and how
@@ -9149,6 +9296,13 @@ class _PdfViewerState extends State<PdfViewer>
       : Positioned(
           left: 0, right: PdfScrollbar.hitExtent, bottom: 0, child: bar);
 
+  Widget _badgeRegion(Widget child) => PdfToolCursorBadgeRegion(
+        icon: _toolCursorIcon(widget.editing),
+        active: widget.active,
+        position: _cursorBadgePosition,
+        child: child,
+      );
+
   /// A context below the [PdfEditorScope] this viewer installs - what its
   /// own menus, prompts and notices open from, so they (and the prompts
   /// their dialogs open) ask [PdfViewer.presenter].
@@ -9215,6 +9369,7 @@ class _PdfViewerState extends State<PdfViewer>
           _pages.isNotEmpty) {
         _preserveReadingAnchor();
       }
+      _holdPageThroughHeader(constraints.maxHeight);
       _viewWidth = constraints.maxWidth;
       _viewHeight = constraints.maxHeight;
       if (_viewWidth > 0 && _viewHeight > 0) {
@@ -9442,7 +9597,7 @@ class _PdfViewerState extends State<PdfViewer>
         // additionally makes maxScrollExtent the exact total: the stock
         // sliver still ESTIMATES it from the built children's average, which
         // oscillates on mixed-size documents and made the scrollbar thumb
-        // jump (AMT-SP-101: 93k↔162k px between frames).
+        // jump (291 pages: 93k↔162k px between frames).
         itemExtentBuilder: (index, dimensions) =>
             index >= _slotCount ? null : _scrollExtentOf(index),
         itemCount: _slotCount,
@@ -9506,7 +9661,7 @@ class _PdfViewerState extends State<PdfViewer>
               // zoomed out past fit-width
               color: canvasColor,
               child: Stack(key: _noteLayerKey, children: [
-                PdfTemporaryPanRegion(
+                _badgeRegion(PdfTemporaryPanRegion(
                   wantsPan: _wantsTemporaryPan,
                   cursor: _temporaryPanPointer != null && !_temporaryPanStopped
                       ? grabbingCursor
@@ -9609,8 +9764,10 @@ class _PdfViewerState extends State<PdfViewer>
                         // mouse drags fall through to this detector
                         child: MouseRegion(
                           cursor: _hoverCursor,
+                          onEnter: _enterCursorBadge,
                           onHover: _onHover,
                           onExit: (_) {
+                            _clearCursorBadge();
                             _noteShowTimer?.cancel();
                             _pendingNote = null;
                             _scheduleNoteHide();
@@ -9753,7 +9910,7 @@ class _PdfViewerState extends State<PdfViewer>
                       ),
                     ),
                   ),
-                ),
+                )),
                 // outside the zoom transform, so they keep their place and
                 // size at any zoom. The main bar rides the scroll axis (the
                 // layout axis); the cross bar appears only while zoomed in
@@ -10088,6 +10245,11 @@ class _AnnotationAppearanceLayerState extends State<_AnnotationAppearanceLayer>
   // page itself is. Anything that changes the pictures drops the image at once
   // and the layer paints them directly until it is still again. During a zoom
   // the image stretches with the page raster and is redone on settle.
+  //
+  // The image covers the markups, not the page: they may hang over its edge.
+  // Its pixels sit on the screen's pixels, so it is also redone when the page
+  // comes to rest at another fraction of a pixel. Resampled across that
+  // fraction, text pales and thin lines soften.
 
   /// Fewer pictures than this replay cheaply enough not to spend an image.
   static const _minFlattenedPictures = 64;
@@ -10096,13 +10258,24 @@ class _AnnotationAppearanceLayerState extends State<_AnnotationAppearanceLayer>
   /// screen and the pictures are drawn directly.
   static const _maxFlattenedPixels = 8 << 20;
 
+  /// How far past the page, as a share of its longer side, a markup may reach
+  /// and still be in the image. One further out is drawn directly, so a stray
+  /// markup cannot stretch the image over empty space.
+  static const _maxFlattenedOverhang = 0.1;
+
+  /// How far, in physical pixels, the image may sit from the screen's pixels
+  /// at rest before it is redone.
+  static const _maxFlattenedDrift = 0.05;
+
   static const _flattenDelay = Duration(milliseconds: 300);
 
   final Object _flattenToken = Object();
   Timer? _flattenTimer;
   int _flattenGeneration = 0;
   ui.Image? _flat;
-  double _flatScale = 0;
+
+  /// Where [_flat] is drawn, in page units.
+  Rect _flatRect = Rect.zero;
 
   /// The pictures [_flat] leaves out, in paint order; drawn over it.
   List<ui.Picture> _unflattened = const [];
@@ -10134,7 +10307,7 @@ class _AnnotationAppearanceLayerState extends State<_AnnotationAppearanceLayer>
     final image = _flat;
     if (image == null) return;
     _flat = null;
-    _flatScale = 0;
+    _flatRect = Rect.zero;
     _unflattened = const [];
     PdfViewer.debugAnnotationFlattenObserver?.call(null, null);
     // The current painter may still be asked to paint before the rebuild.
@@ -10156,35 +10329,51 @@ class _AnnotationAppearanceLayerState extends State<_AnnotationAppearanceLayer>
     final permitted = await widget.renderScheduler.paceUiWork(
       _flattenToken,
       widget.pageIndex,
-      motion: PdfRenderMotionClass.quiet,
+      // Not during a scroll: where the page rests decides the pixels.
+      motion: PdfRenderMotionClass.held,
       focusDistance: widget.focusDistance,
     );
     if (!permitted || !mounted || !widget.active || !widget.onScreen) return;
     final pageSize = _picturePageSize;
-    final size = context.size;
     if (pageSize == null ||
-        size == null ||
         pageSize.isEmpty ||
         _pictures.length < _minFlattenedPictures) {
       return;
     }
-    final scale = size.width /
-        pageSize.width *
-        widget.transformScale.value *
-        MediaQuery.devicePixelRatioOf(context);
-    if (!scale.isFinite || scale <= 0) return;
-    if (_flat != null && (scale / _flatScale - 1).abs() < 0.005) return;
-    final width = (pageSize.width * scale).ceil();
-    final height = (pageSize.height * scale).ceil();
+    final grid = _screenGrid(pageSize);
+    if (grid == null) return;
+    final (:flat, :direct, :bounds) = _splitForFlatten(pageSize);
+    if (flat.length < _minFlattenedPictures) return;
+    // Whole screen pixels around the markups, with one to spare for
+    // antialiasing.
+    final left = (bounds.left * grid.scaleX + grid.phase.dx).floor() - 1;
+    final top = (bounds.top * grid.scaleY + grid.phase.dy).floor() - 1;
+    final width =
+        (bounds.right * grid.scaleX + grid.phase.dx).ceil() + 1 - left;
+    final height =
+        (bounds.bottom * grid.scaleY + grid.phase.dy).ceil() + 1 - top;
     if (width * height > _maxFlattenedPixels) {
       if (_flat != null) setState(_dropFlat);
       return;
     }
-    final (:flat, :direct) = _splitByBackdrop();
-    if (flat.length < _minFlattenedPictures) return;
+    final origin = Offset(left - grid.phase.dx, top - grid.phase.dy);
+    final rect = Rect.fromLTWH(
+      origin.dx / grid.scaleX,
+      origin.dy / grid.scaleY,
+      width / grid.scaleX,
+      height / grid.scaleY,
+    );
+    if (_flat case final current?
+        when current.width == width &&
+            current.height == height &&
+            _drift(_flatRect, rect, grid) <= _maxFlattenedDrift) {
+      return;
+    }
     final generation = ++_flattenGeneration;
     final recorder = ui.PictureRecorder();
-    final canvas = Canvas(recorder)..scale(scale);
+    final canvas = Canvas(recorder)
+      ..translate(-origin.dx, -origin.dy)
+      ..scale(grid.scaleX, grid.scaleY);
     for (final picture in flat) {
       canvas.drawPicture(picture);
     }
@@ -10204,7 +10393,7 @@ class _AnnotationAppearanceLayerState extends State<_AnnotationAppearanceLayer>
     final old = _flat;
     setState(() {
       _flat = image;
-      _flatScale = scale;
+      _flatRect = rect;
       _unflattened = direct;
     });
     if (old != null) {
@@ -10214,18 +10403,83 @@ class _AnnotationAppearanceLayerState extends State<_AnnotationAppearanceLayer>
     PdfLiveRasterBudget.instance.rebalance();
   }
 
+  /// How page units land on the screen's physical pixels right now: the scale
+  /// each way, and the fraction of a pixel the page's corner sits past a whole
+  /// one. Null before layout or for a degenerate transform.
+  ({double scaleX, double scaleY, Offset phase})? _screenGrid(Size pageSize) {
+    final box = context.findRenderObject();
+    if (box is! RenderBox || !box.hasSize || !box.attached) return null;
+    final ratio = MediaQuery.devicePixelRatioOf(context);
+    final fitX = box.size.width / pageSize.width;
+    final fitY = box.size.height / pageSize.height;
+    final m = box.getTransformTo(null).storage;
+    // Turned or skewed by the host: no pixel grid to line up with.
+    final upright = m[1].abs() < 1e-9 &&
+        m[4].abs() < 1e-9 &&
+        m[3] == 0 &&
+        m[7] == 0 &&
+        m[15] == 1 &&
+        m[0] > 0 &&
+        m[5] > 0;
+    final zoom = widget.transformScale.value;
+    final scaleX = fitX * ratio * (upright ? m[0] : zoom);
+    final scaleY = fitY * ratio * (upright ? m[5] : zoom);
+    if (!scaleX.isFinite || !scaleY.isFinite || scaleX <= 0 || scaleY <= 0) {
+      return null;
+    }
+    double fraction(double value) =>
+        value.isFinite ? value - value.floorToDouble() : 0;
+    return (
+      scaleX: scaleX,
+      scaleY: scaleY,
+      phase: upright
+          ? Offset(fraction(m[12] * ratio), fraction(m[13] * ratio))
+          : Offset.zero,
+    );
+  }
+
+  /// The furthest any corner of [a] is from the same corner of [b], in
+  /// physical pixels.
+  static double _drift(
+    Rect a,
+    Rect b,
+    ({double scaleX, double scaleY, Offset phase}) grid,
+  ) =>
+      math.max(
+        math.max((a.left - b.left).abs(), (a.right - b.right).abs()) *
+            grid.scaleX,
+        math.max((a.top - b.top).abs(), (a.bottom - b.bottom).abs()) *
+            grid.scaleY,
+      );
+
   /// Splits [_pictures] into those one image can stand for and those that must
-  /// still be drawn over it: every picture that blends with its backdrop, and
-  /// every later picture whose rectangle meets one that was left out, so
-  /// nothing changes places with something it overlaps.
-  ({List<ui.Picture> flat, List<ui.Picture> direct}) _splitByBackdrop() {
+  /// still be drawn over it: every picture that blends with its backdrop or
+  /// reaches far off the page, and every later picture whose rectangle meets
+  /// one that was left out, so nothing changes places with something it
+  /// overlaps. The bounds cover the flat ones, in page units.
+  ({List<ui.Picture> flat, List<ui.Picture> direct, Rect bounds})
+      _splitForFlatten(Size pageSize) {
+    final geometry = PdfPageGeometry(
+      cropBox: widget.page.cropBox,
+      rotation: widget.rotation,
+      viewSize: pageSize,
+    );
+    final reach = (Offset.zero & pageSize)
+        .inflate(pageSize.longestSide * _maxFlattenedOverhang);
+    Rect? bounds;
     final flat = <ui.Picture>[];
     final direct = <ui.Picture>[];
     final directRects = <PdfRect>[];
     for (var i = 0; i < _pictures.length; i++) {
       final key = _pictureKeys[i];
       final rect = key.$2;
+      final view = geometry.toViewRect(rect);
+      final inReach = view.left >= reach.left &&
+          view.top >= reach.top &&
+          view.right <= reach.right &&
+          view.bottom <= reach.bottom;
       if (_readsBackdrop.contains(key) ||
+          !inReach ||
           directRects.any((other) =>
               rect.left <= other.right + 1 &&
               rect.right >= other.left - 1 &&
@@ -10235,9 +10489,10 @@ class _AnnotationAppearanceLayerState extends State<_AnnotationAppearanceLayer>
         directRects.add(rect);
       } else {
         flat.add(_pictures[i]);
+        bounds = bounds?.expandToInclude(view) ?? view;
       }
     }
-    return (flat: flat, direct: direct);
+    return (flat: flat, direct: direct, bounds: bounds ?? Rect.zero);
   }
 
   @override
@@ -10662,7 +10917,7 @@ class _AnnotationAppearanceLayerState extends State<_AnnotationAppearanceLayer>
       child: CustomPaint(
         painter: _AnnotationAppearancePainter(
           flat: _flat,
-          flatScale: _flatScale,
+          flatRect: _flatRect,
           pictures: _flat == null ? _pictures : _unflattened,
           pageSize: _picturePageSize ??
               PdfPageRenderer.pageSize(widget.page, rotation: widget.rotation),
@@ -10675,14 +10930,15 @@ class _AnnotationAppearanceLayerState extends State<_AnnotationAppearanceLayer>
 class _AnnotationAppearancePainter extends CustomPainter {
   const _AnnotationAppearancePainter({
     required this.flat,
-    required this.flatScale,
+    required this.flatRect,
     required this.pictures,
     required this.pageSize,
   });
 
-  /// The flattened markups, [flatScale] pixels per page unit; under [pictures].
+  /// The flattened markups, drawn over [flatRect] in page units; under
+  /// [pictures].
   final ui.Image? flat;
-  final double flatScale;
+  final Rect flatRect;
 
   final List<ui.Picture> pictures;
   final Size pageSize;
@@ -10696,7 +10952,7 @@ class _AnnotationAppearancePainter extends CustomPainter {
       canvas.drawImageRect(
         image,
         Offset.zero & Size(image.width.toDouble(), image.height.toDouble()),
-        Offset.zero & Size(image.width / flatScale, image.height / flatScale),
+        flatRect,
         Paint()..filterQuality = FilterQuality.medium,
       );
     }
@@ -11825,7 +12081,7 @@ class _TextSelectionChrome extends StatelessWidget {
                   IconButton(
                     key: const ValueKey('pdf-text-selection-chip-edit'),
                     tooltip: pdfL10n(context).viewerEditTextStyle,
-                    icon: const Icon(Icons.edit, size: 20),
+                    icon: const PdfIcon(Icons.edit, size: 20),
                     onPressed: selection.onEdit,
                   ),
                   const SizedBox(height: 24, child: VerticalDivider(width: 1)),
@@ -11840,7 +12096,7 @@ class _TextSelectionChrome extends StatelessWidget {
                   PopupMenuButton<PdfMarkupKind>(
                     key: const ValueKey('pdf-text-selection-chip-markup'),
                     tooltip: pdfL10n(context).viewerMarkup,
-                    icon: const Icon(Icons.edit_note, size: 20),
+                    icon: const PdfIcon(Icons.edit_note, size: 20),
                     onSelected: selection.onMarkup,
                     itemBuilder: (context) => [
                       PopupMenuItem(
@@ -11848,7 +12104,7 @@ class _TextSelectionChrome extends StatelessWidget {
                         value: PdfMarkupKind.highlight,
                         child: ListTile(
                           dense: true,
-                          leading: const Icon(Icons.border_color),
+                          leading: const PdfIcon(Icons.border_color),
                           title: Text(pdfL10n(context).viewerMarkupHighlight),
                         ),
                       ),
@@ -11857,7 +12113,7 @@ class _TextSelectionChrome extends StatelessWidget {
                         value: PdfMarkupKind.underline,
                         child: ListTile(
                           dense: true,
-                          leading: const Icon(Icons.format_underlined),
+                          leading: const PdfIcon(Icons.format_underlined),
                           title: Text(pdfL10n(context).viewerMarkupUnderline),
                         ),
                       ),
@@ -11866,7 +12122,7 @@ class _TextSelectionChrome extends StatelessWidget {
                         value: PdfMarkupKind.strikeOut,
                         child: ListTile(
                           dense: true,
-                          leading: const Icon(Icons.format_strikethrough),
+                          leading: const PdfIcon(Icons.format_strikethrough),
                           title: Text(pdfL10n(context).viewerMarkupStrikeOut),
                         ),
                       ),
@@ -11875,7 +12131,7 @@ class _TextSelectionChrome extends StatelessWidget {
                         value: PdfMarkupKind.squiggly,
                         child: ListTile(
                           dense: true,
-                          leading: const Icon(Icons.gesture),
+                          leading: const PdfIcon(Icons.gesture),
                           title: Text(pdfL10n(context).viewerMarkupSquiggly),
                         ),
                       ),
@@ -11887,7 +12143,7 @@ class _TextSelectionChrome extends StatelessWidget {
                   IconButton(
                     key: const ValueKey('pdf-text-selection-chip-link'),
                     tooltip: pdfL10n(context).linkDialogTitle,
-                    icon: const Icon(Icons.link, size: 20),
+                    icon: const PdfIcon(Icons.link, size: 20),
                     onPressed: selection.onAddLink,
                   ),
                 ],
@@ -11896,7 +12152,7 @@ class _TextSelectionChrome extends StatelessWidget {
                   IconButton(
                     key: const ValueKey('pdf-text-selection-chip-redact'),
                     tooltip: pdfL10n(context).tbToolRedact,
-                    icon: const Icon(Icons.gradient, size: 20),
+                    icon: const PdfIcon(Icons.gradient, size: 20),
                     onPressed: selection.onRedact,
                   ),
                 ],
@@ -12238,7 +12494,7 @@ class _NoteCardButton extends StatelessWidget {
       key: ValueKey(open ? 'pdf-note-popup-close' : 'pdf-note-popup-pin'),
       tooltip: open ? l10n.close : l10n.notePopupKeepOpen,
       onPressed: onPressed,
-      icon: Icon(open ? Icons.close : Icons.push_pin_outlined),
+      icon: PdfIcon(open ? Icons.close : Icons.push_pin_outlined),
       iconSize: 16,
       color: PdfViewerTheme.of(context).chipForeground,
       padding: EdgeInsets.zero,

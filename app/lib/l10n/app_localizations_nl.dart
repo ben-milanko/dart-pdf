@@ -11,6 +11,34 @@ class AppLocalizationsNl extends AppLocalizations {
   AppLocalizationsNl([String locale = 'nl']) : super(locale);
 
   @override
+  String get layoutChoiceTitle => 'Kies een indeling voor de werkbalken';
+
+  @override
+  String get layoutChoiceNew => 'Nieuwe indeling';
+
+  @override
+  String get layoutChoiceNewDescription =>
+      'Alle gereedschappen in beeld in vaste balken boven de pagina.';
+
+  @override
+  String get layoutChoiceUseNew => 'Nieuwe indeling gebruiken';
+
+  @override
+  String get layoutChoiceOld => 'Oude indeling';
+
+  @override
+  String get layoutChoiceOldDescription =>
+      'Eén groep gereedschappen tegelijk in zwevende balken op de pagina.';
+
+  @override
+  String get layoutChoiceUseOld => 'Oude indeling gebruiken';
+
+  @override
+  String layoutChoiceFooter(String setting) {
+    return 'Je kunt dit wijzigen in Instellingen: $setting';
+  }
+
+  @override
   String get updateSkipVersion => 'Deze versie overslaan';
 
   @override
@@ -1481,4 +1509,31 @@ class AppLocalizationsNl extends AppLocalizations {
   @override
   String get tiledPdfSourceUnsupported =>
       'Voor tegelen moet de PDF volledig geladen en niet-versleuteld zijn.';
+
+  @override
+  String get crashTitle => 'DartPDF is de vorige keer gecrasht';
+
+  @override
+  String get crashQuestion =>
+      'Wil je deze melding verzenden om het probleem te helpen oplossen? Dit is alles wat er wordt verzonden.';
+
+  @override
+  String get crashSend => 'Verzenden';
+
+  @override
+  String get crashDecline => 'Niet verzenden';
+
+  @override
+  String get crashSent => 'Crashmelding verzonden';
+
+  @override
+  String get crashFailure =>
+      'De melding kon niet worden verzonden. Controleer je verbinding en probeer het opnieuw.';
+
+  @override
+  String get privacyPolicy => 'Privacybeleid';
+
+  @override
+  String get crashWebTitle =>
+      'De vorige keer is er een fout opgetreden in DartPDF';
 }

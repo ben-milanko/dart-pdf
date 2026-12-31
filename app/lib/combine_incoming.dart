@@ -1,5 +1,5 @@
 import 'package:dart_pdf_editor/dart_pdf_editor.dart'
-    show PdfDialogSubmit, showPdfDialog;
+    show PdfDialogSubmit, PdfIcon, showPdfDialog;
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:pdf_document/pdf_document.dart';
@@ -57,7 +57,7 @@ Future<({IncomingFilesAction action, List<IncomingFile> files})?>
                     itemBuilder: (context, index) => ListTile(
                       key: ObjectKey(order[index]),
                       dense: true,
-                      leading: const Icon(Icons.picture_as_pdf_outlined),
+                      leading: const PdfIcon(Icons.picture_as_pdf_outlined),
                       title: Text(
                         order[index].name,
                         maxLines: 1,
@@ -65,7 +65,7 @@ Future<({IncomingFilesAction action, List<IncomingFile> files})?>
                       ),
                       trailing: ReorderableDragStartListener(
                         index: index,
-                        child: const Icon(Icons.drag_handle),
+                        child: const PdfIcon(Icons.drag_handle),
                       ),
                     ),
                   ),

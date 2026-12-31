@@ -28,7 +28,7 @@ truth for re-submissions.
 **Subtitle** (≤30): `Sign, Annotate, Fill & Redact` _(29)_
 
 **Promotional text** (≤170, editable without review):
-`Free, with no subscription and no ads. A PDF editor that runs entirely on your device: mark up, fill in forms, sign, redact, and rearrange pages. No account, no uploads.` _(169)_
+`Free, with no subscription and no ads. A PDF editor that runs on your device: mark up, fill in forms, sign, redact, and rearrange pages. No account, no document uploads.` _(169)_
 
 **Keywords** (≤100, comma-separated, no spaces):
 `ocr,editor,signature,sign,redact,markup,highlight,note,stamp,form,merge,reader,viewer,password,scan` _(99)_
@@ -40,7 +40,7 @@ DartPDF is a PDF editor that runs entirely on your device.
 
 Open any PDF to mark it up, fill in forms, sign it, redact content, rearrange pages, or edit the text and images on the page. Changes save back to the original file.
 
-Nothing is uploaded. There's no account, no sync, and no ads.
+DartPDF never uploads your documents. There's no account, no sync, and no ads.
 
 Features:
 
@@ -81,7 +81,7 @@ DartPDF is a PDF editor that runs entirely on your device.
 
 Open any PDF to mark it up, fill in forms, sign it, redact content, rearrange pages, or edit the text and images on the page. Changes save back to the original file.
 
-Nothing is uploaded. There's no account, no sync, and no ads.
+DartPDF never uploads your documents. There's no account, no sync, and no ads.
 
 Features:
 
@@ -171,4 +171,4 @@ verified on the public listing.
   limit: an image only *partially* inside a redaction rect is painted over,
   not stripped — don't claim pixel-level removal *inside* partially-redacted
   images. See `pdf_document/lib/src/redaction.dart`.
-- Keep the privacy claims exact. They match `app/PRIVACY.md` (collects nothing, on-device).
+- Keep the privacy claims exact. They match `app/PRIVACY.md` (documents stay on device).

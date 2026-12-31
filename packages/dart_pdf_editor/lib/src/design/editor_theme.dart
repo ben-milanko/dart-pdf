@@ -40,6 +40,7 @@ class PdfEditorThemeData {
   /// Tokens; nulls keep the stock values.
   const PdfEditorThemeData({
     this.primary,
+    this.iconSecondaryAccent,
     this.brightness,
     this.viewer,
     this.success,
@@ -52,7 +53,8 @@ class PdfEditorThemeData {
   });
 
   /// The stock tokens: the values the editor used before tokens existed.
-  /// [primary], [brightness], [sectionLabel] and [viewer] stay null - their
+  /// [primary], [iconSecondaryAccent], [brightness], [sectionLabel] and
+  /// [viewer] stay null - their
   /// stock looks derive from the host's theme, the ambient colour scheme and
   /// [PdfViewerThemeData]'s own fallbacks.
   static const PdfEditorThemeData fallback = PdfEditorThemeData(
@@ -70,6 +72,12 @@ class PdfEditorThemeData {
   /// that has no material_ui `Theme` (a legacy `MaterialApp`'s component
   /// themes do not reach it). Null follows the host's theme.
   final Color? primary;
+
+  /// The secondary accent on the editor's two-tone vector artwork (picked
+  /// points and details), independent of [primary]. Null keeps the original
+  /// gold, adapted to the effective light or dark theme. This is chrome only:
+  /// it does not recolour document content, annotations, or explicit swatches.
+  final Color? iconSecondaryAccent;
 
   /// Light or dark chrome, independent of the host's theme (see [primary]).
   /// Null follows the host's theme.
@@ -116,6 +124,7 @@ class PdfEditorThemeData {
     if (other == null) return this;
     return PdfEditorThemeData(
       primary: other.primary ?? primary,
+      iconSecondaryAccent: other.iconSecondaryAccent ?? iconSecondaryAccent,
       brightness: other.brightness ?? brightness,
       viewer: viewer == null ? other.viewer : viewer!.merge(other.viewer),
       success: other.success ?? success,
@@ -133,6 +142,7 @@ class PdfEditorThemeData {
   /// A copy with the given fields replaced.
   PdfEditorThemeData copyWith({
     Color? primary,
+    Color? iconSecondaryAccent,
     Brightness? brightness,
     PdfViewerThemeData? viewer,
     Color? success,
@@ -145,6 +155,7 @@ class PdfEditorThemeData {
   }) =>
       PdfEditorThemeData(
         primary: primary ?? this.primary,
+        iconSecondaryAccent: iconSecondaryAccent ?? this.iconSecondaryAccent,
         brightness: brightness ?? this.brightness,
         viewer: viewer ?? this.viewer,
         success: success ?? this.success,
@@ -162,6 +173,8 @@ class PdfEditorThemeData {
     if (identical(a, b) && a != null) return a;
     return PdfEditorThemeData(
       primary: Color.lerp(a?.primary, b?.primary, t),
+      iconSecondaryAccent:
+          Color.lerp(a?.iconSecondaryAccent, b?.iconSecondaryAccent, t),
       brightness: t < 0.5 ? a?.brightness : b?.brightness,
       viewer: PdfViewerThemeData.lerp(a?.viewer, b?.viewer, t),
       success: Color.lerp(a?.success, b?.success, t),
@@ -178,6 +191,7 @@ class PdfEditorThemeData {
   bool operator ==(Object other) =>
       other is PdfEditorThemeData &&
       other.primary == primary &&
+      other.iconSecondaryAccent == iconSecondaryAccent &&
       other.brightness == brightness &&
       other.viewer == viewer &&
       other.success == success &&
@@ -189,8 +203,18 @@ class PdfEditorThemeData {
       other.toastLift == toastLift;
 
   @override
-  int get hashCode => Object.hash(primary, brightness, viewer, success, warning,
-      danger, info, sectionLabel, compactWidth, toastLift);
+  int get hashCode => Object.hash(
+      primary,
+      iconSecondaryAccent,
+      brightness,
+      viewer,
+      success,
+      warning,
+      danger,
+      info,
+      sectionLabel,
+      compactWidth,
+      toastLift);
 }
 
 /// The compact-layout width in effect at [context]
