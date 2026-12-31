@@ -1,0 +1,78 @@
+# Windows crash notes
+
+Run `node --test` here with Node 22. Tests need no packages or cloud access.
+The npm override keeps Firebase Admin’s database dependency on the last
+2.1.x release that supports Node 22.
+
+The public endpoint accepts one format 1 note per POST (`text/plain`, UTF-8,
+LF, no final newline, at most 4096 bytes). The example below shows the fields
+in order. Graphics can also be `unknown`. Where has 1–32 module offsets
+(`.dll`, `.exe`, `.drv`, or `other`). See [the parser](functions/note.js)
+for the exact grammar.
+
+The named database keeps totals only. A crash groups app version, build,
+source, architecture, stop code and the first five frames. We keep the first
+stack, counts by Windows version and graphics device/driver (40 values each
+plus overflow), and first and last UTC days. A separate counter limits intake
+to 1,000 notes per UTC day. Both records expire at midnight UTC 90 days
+after their last day. [Firestore TTL](https://firebase.google.com/docs/firestore/ttl)
+deletes asynchronously, typically within another day.
+
+Treat everything in the database as untrusted input from strangers.
+
+## Turning it on
+
+1. The project must be on the Blaze plan. Run these commands from
+   `crash-notes/` with authenticated Google Cloud and Firebase CLIs.
+
+2. Create the isolated database.
+
+   ```sh
+   gcloud firestore databases create --database=crash-notes --location=us-central1 --type=firestore-native --project=dart-pdf-demo
+   ```
+
+3. **Before the first deploy**, exclude Cloud Run request logs, which
+   contain caller IP addresses. Confirm the filter is present and enabled
+   and check that no other sink retains these requests.
+
+   ```sh
+   gcloud logging sinks update _Default --project=dart-pdf-demo \
+     --add-exclusion='name=exclude-crashnotes-requests,disabled=false,filter=resource.type="cloud_run_revision" AND resource.labels.service_name="crashnotes" AND log_id("run.googleapis.com/requests")'
+   gcloud logging sinks describe _Default --project=dart-pdf-demo --format='yaml(exclusions)'
+   gcloud logging sinks list --project=dart-pdf-demo
+   ```
+
+4. Prepare dependencies on the deployment machine and deploy. The
+   [functions codebase](https://firebase.google.com/docs/functions/organize-functions)
+   and the sole Firestore entry in this directory both select `crash-notes`.
+
+   ```sh
+   (cd functions && npm ci)
+   firebase deploy --only functions:crash-notes,firestore
+   ```
+
+5. Expect `204` and an empty body. Before accepting real traffic, remove
+   the example aggregate if it contains only this test. The daily counter
+   includes the test and expires automatically.
+
+   ```sh
+   note=$(printf '%s\n' \
+     'DartPDF crash note 1' \
+     'App: 16.7.1 (65), Microsoft Store' \
+     'Windows: 10.0.26100.2894, x64' \
+     'Graphics: NVIDIA 10de:2504, driver 31.0.15.3623' \
+     'Stopped: c0000005' \
+     'Where:' \
+     'flutter_windows.dll+0x12ab34' \
+     'dart_pdf_editor_app.exe+0x1f20')
+   printf '%s' "$note" | curl -sS -w '%{http_code}\n' \
+     -H 'Content-Type: text/plain' --data-binary @- \
+     https://us-central1-dart-pdf-demo.cloudfunctions.net/crashNotes
+   firebase firestore:delete crashes/1f8402d31ceab2432d9dff89930207a4 --database=crash-notes --project=dart-pdf-demo
+   ```
+
+6. To stop intake, delete the function. Leave the exclusion and TTL in place.
+
+   ```sh
+   firebase functions:delete crashNotes --region us-central1 --project=dart-pdf-demo
+   ```
