@@ -8,9 +8,8 @@
   Partner Center certificate credential in the environment, and pushes the
   package into the app's submission.
 
-  Defaults to leaving the submission as a **draft** (`--noCommit`), matching how
-  release-app.yml creates a *draft* GitHub Release: nothing reaches the public
-  Store until the exact package and What's New are verified in Partner Center.
+  Leaves a draft (`--noCommit`). Use Submit Windows Store draft to verify
+  the package, save What's New and request certification through the API.
 
 .PARAMETER MsixPath
   The .msixupload to stage - the output of build-msix.ps1.
@@ -40,7 +39,7 @@ Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 
 if ($Commit -or $RolloutPercentage -ge 0) {
-  throw "Certification requires verifying version-matched What's New in Partner Center."
+  throw "Use Submit Windows Store draft to request certification."
 }
 $upload = Get-Item -LiteralPath $MsixPath
 if ($upload.PSIsContainer -or $upload.Extension -cne '.msixupload') {
@@ -128,7 +127,7 @@ try {
   $publishArgs = @(
     'publish', $upload.FullName, '--inputDirectory', $upload.DirectoryName, '--appId', $productId
   )
-  Write-Host "Uploading as a DRAFT. Verify the version and What's New in Partner Center before certification."
+  Write-Host "Uploading as a draft only."
   $publishArgs += '--replacePackages'
   $publishArgs += '--noCommit'
 
@@ -138,7 +137,7 @@ try {
   Write-Host "`nSubmission status:"
   & $msstore submission status $productId
 
-  Write-Host "`nReview the submission at https://partner.microsoft.com/dashboard"
+  Write-Host "`nRun check in Submit Windows Store draft. Do not edit the draft in Partner Center."
 } finally {
   Remove-Item -LiteralPath $certificatePath -Force -ErrorAction SilentlyContinue
 }

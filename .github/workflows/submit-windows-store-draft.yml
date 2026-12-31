@@ -1,0 +1,50 @@
+name: Submit Windows Store draft
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'App version (e.g. 16.8.0)'
+        required: true
+        type: string
+      submission_id:
+        description: 'Pending submission ID from staging'
+        required: true
+        type: string
+      action:
+        description: 'Action on the existing draft'
+        type: choice
+        default: check
+        options: [check, save-notes, save-description, submit]
+      confirm:
+        description: 'For writes enter DARTPDF:<version>.0:<submission_id>:<action>'
+        type: string
+permissions:
+  contents: read
+concurrency:
+  group: storeflight-${{ github.repository }}-production
+  cancel-in-progress: false
+jobs:
+  draft:
+    if: github.repository_id == '1264447327' && github.ref == 'refs/heads/main' && github.ref_protected
+    runs-on: ubuntu-24.04
+    environment: storeflight-production
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+      - run: python -m pip install cryptography==46.0.3
+      - name: Process the staged submission
+        env:
+          VERSION: ${{ inputs.version }}
+          SUBMISSION_ID: ${{ inputs.submission_id }}
+          ACTION: ${{ inputs.action }}
+          CONFIRM: ${{ inputs.confirm }}
+          MSSTORE_TENANT_ID: ${{ secrets.MSSTORE_TENANT_ID }}
+          MSSTORE_CLIENT_ID: ${{ secrets.MSSTORE_CLIENT_ID }}
+          MSSTORE_CERTIFICATE_BASE64: ${{ secrets.MSSTORE_CERTIFICATE_BASE64 }}
+          MSSTORE_CERTIFICATE_PASSWORD: ${{ secrets.MSSTORE_CERTIFICATE_PASSWORD }}
+        run: python app/packaging/msstore/submit_draft.py

@@ -1,7 +1,6 @@
 name: Release Windows Store
 
-# Fallback Windows Store draft upload. Certification takes place in Partner
-# Center once the exact package and current What's New have been verified.
+# Fallback draft upload. Use Submit Windows Store draft for notes and certification.
 
 on:
   # The app-v* tag trigger is retired: Storeflight's microsoft_store lane
