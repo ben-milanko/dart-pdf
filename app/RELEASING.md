@@ -7,6 +7,8 @@ The standalone app ships from the `app/` workspace package. Versioning,
 artifact builds, and packaging are automated; **code signing and store upload
 are manual** because they need credentials only the maintainer holds.
 
+For Windows and web crash notes, bring the server live, publish the privacy policy, set the GitHub Actions variable `CRASH_NOTES_URL` to the HTTPS endpoint, then release. Leave it unset to disable capture.
+
 ## Preserve the live store listing
 
 The production `storeflight.yaml` uses schema 2 and

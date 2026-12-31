@@ -162,11 +162,13 @@ jobs:
           cache: true
       - run: flutter pub get
       - name: Build web
+        env:
+          CRASH_NOTES_URL: ${{ vars.CRASH_NOTES_URL }}
         working-directory: app
         run: |
           dart run dart_pdf_editor:build_web_worker \
             --out ../packages/dart_pdf_editor_assets/assets/web/pdf_render_worker.dart.js
-          flutter build web --release
+          flutter build web --release ${CRASH_NOTES_URL:+"--dart-define=CRASH_NOTES_URL=$CRASH_NOTES_URL"}
       - name: Cache-bust web build
         working-directory: app
         run: bash ../tool/web_cache_bust.sh build/web
@@ -272,8 +274,12 @@ jobs:
       - name: Build Windows
         working-directory: app
         shell: pwsh
+        env:
+          CRASH_NOTES_URL: ${{ vars.CRASH_NOTES_URL }}
         run: |
-          flutter build windows --release --build-name=${{ needs.setup.outputs.version }} --build-number=${{ needs.setup.outputs.build_number }} --dart-define=PDF_BUILD_COMMIT=${{ github.sha }}
+          $crashArgs = @()
+          if ($env:CRASH_NOTES_URL) { $crashArgs += "--dart-define=CRASH_NOTES_URL=$env:CRASH_NOTES_URL" }
+          flutter build windows --release @crashArgs --build-name=${{ needs.setup.outputs.version }} --build-number=${{ needs.setup.outputs.build_number }} --dart-define=PDF_BUILD_COMMIT=${{ github.sha }}
           if ($LASTEXITCODE -ne 0) { throw "flutter build windows failed ($LASTEXITCODE)" }
           & build/windows/x64/runner/Release/dartpdf.exe --version
           if ($LASTEXITCODE -ne 0) { throw "dartpdf.exe smoke check failed ($LASTEXITCODE)" }

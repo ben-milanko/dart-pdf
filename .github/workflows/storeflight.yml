@@ -645,6 +645,7 @@ jobs:
     timeout-minutes: 300
     environment: storeflight-production
     env:
+      CRASH_NOTES_URL: ${{ vars.CRASH_NOTES_URL }}
       SHOREBIRD_TOKEN: ${{ secrets.SHOREBIRD_TOKEN }}
       MSSTORE_CERTIFICATE_BASE64: ${{ secrets.MSSTORE_CERTIFICATE_BASE64 }}
       MSSTORE_CERTIFICATE_PASSWORD: ${{ secrets.MSSTORE_CERTIFICATE_PASSWORD }}
@@ -1597,6 +1598,7 @@ jobs:
     timeout-minutes: 180
     environment: storeflight-production
     env:
+      CRASH_NOTES_URL: ${{ vars.CRASH_NOTES_URL }}
       SHOREBIRD_TOKEN: ${{ secrets.SHOREBIRD_TOKEN }}
       GH_TOKEN: ${{ github.token }}
       MSSTORE_IDENTITY_NAME: ${{ vars.MSSTORE_IDENTITY_NAME }}
@@ -2013,6 +2015,7 @@ jobs:
     timeout-minutes: 180
     environment: storeflight-production
     env:
+      CRASH_NOTES_URL: ${{ vars.CRASH_NOTES_URL }}
       SHOREBIRD_TOKEN: ${{ secrets.SHOREBIRD_TOKEN }}
       GH_TOKEN: ${{ github.token }}
       FIREBASE_TOKEN: ${{ secrets.FIREBASE_TOKEN }}
@@ -2278,6 +2281,7 @@ jobs:
     timeout-minutes: 180
     environment: storeflight-production
     env:
+      CRASH_NOTES_URL: ${{ vars.CRASH_NOTES_URL }}
       SHOREBIRD_TOKEN: ${{ secrets.SHOREBIRD_TOKEN }}
       GH_TOKEN: ${{ github.token }}
       FIREBASE_TOKEN: ${{ secrets.FIREBASE_TOKEN }}
