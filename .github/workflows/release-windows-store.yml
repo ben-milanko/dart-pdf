@@ -19,7 +19,6 @@ permissions:
 
 env:
   FLUTTER_VERSION: '3.50.3'
-  DOTNET_VERSION: '9.0.x'
 
 jobs:
   store:
@@ -98,13 +97,6 @@ jobs:
             echo "version=$V" >> "$GITHUB_OUTPUT"
           fi
 
-      # msstore.exe is framework-dependent (net9.0), so the runtime must be
-      # present before publish-msix.ps1 runs it.
-      - uses: actions/setup-dotnet@v6
-        if: steps.gate.outputs.enabled == 'true'
-        with:
-          dotnet-version: ${{ env.DOTNET_VERSION }}
-
       - uses: subosito/flutter-action@v2
         env:
           BASH_ENV: .github/scripts/flutter-unzip.sh
@@ -141,14 +133,15 @@ jobs:
         if: steps.gate.outputs.enabled == 'true'
         with:
           name: windows-store-msix
-          path: app/build/windows/msstore/*.msix
+          if-no-files-found: error
+          path: |
+            app/build/windows/msstore/dartpdf-windows-store.msix
+            app/build/windows/msstore/dartpdf-windows-store.appxsym
+            app/build/windows/msstore/upload/dartpdf-windows-store.msixupload
 
       - name: Stage the Microsoft Store draft only
         if: steps.gate.outputs.enabled == 'true'
         shell: pwsh
         run: |
-          $msix = (Get-ChildItem app/build/windows/msstore -Filter *.msix |
-            Select-Object -First 1).FullName
-          if (-not $msix) { throw 'No .msix to publish' }
-
-          ./app/packaging/msstore/publish-msix.ps1 -MsixPath $msix
+          ./app/packaging/msstore/publish-msix.ps1 `
+            -MsixPath app/build/windows/msstore/upload/dartpdf-windows-store.msixupload

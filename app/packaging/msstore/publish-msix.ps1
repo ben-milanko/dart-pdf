@@ -13,7 +13,7 @@
   Store until the exact package and What's New are verified in Partner Center.
 
 .PARAMETER MsixPath
-  The .msix to upload - the output of build-msix.ps1.
+  The .msixupload to stage - the output of build-msix.ps1.
 
 .PARAMETER CliVersion
   msstore CLI release tag to install. Pinned so a CLI release cannot silently
@@ -25,15 +25,15 @@
   $env:MSSTORE_CERTIFICATE_BASE64 = '...'
   $env:MSSTORE_CERTIFICATE_PASSWORD = '...'
   $env:MSSTORE_PRODUCT_ID = '9NABCDEFGHIJ'
-  ./publish-msix.ps1 -MsixPath ../../build/windows/msstore/dartpdf-windows-store.msix
+  ./publish-msix.ps1 -MsixPath ../../build/windows/msstore/upload/dartpdf-windows-store.msixupload
 #>
 [CmdletBinding()]
 param(
   [Parameter(Mandatory = $true)][string]$MsixPath,
   [switch]$Commit,
   [ValidateRange(0, 100)][int]$RolloutPercentage = -1,
-  [string]$CliVersion = 'v0.3.9',
-  [string]$CliSha256 = 'bf2f9aa47135eb0820c69a3936e2592a3847248fc650a6cda51cf3b5a8c605fb'
+  [string]$CliVersion = 'v0.4.5',
+  [string]$CliSha256 = 'a47aac4fc8e48ea7a46d9ac6e99988a881000eb9750ecdc9632b90cd05389060'
 )
 
 Set-StrictMode -Version Latest
@@ -42,8 +42,10 @@ $ErrorActionPreference = 'Stop'
 if ($Commit -or $RolloutPercentage -ge 0) {
   throw "Certification requires verifying version-matched What's New in Partner Center."
 }
-if (-not (Test-Path $MsixPath)) { throw "MSIX not found: $MsixPath" }
-$MsixPath = (Resolve-Path $MsixPath).Path
+$upload = Get-Item -LiteralPath $MsixPath
+if ($upload.PSIsContainer -or $upload.Extension -cne '.msixupload') {
+  throw "Expected a .msixupload file: $MsixPath"
+}
 
 function Get-RequiredEnv {
   param([string]$Name, [string]$Where)
@@ -84,12 +86,10 @@ if (-not (Test-Path $msstore)) {
   if (-not (Test-Path $msstore)) { throw "msstore.exe not found after extracting $zip" }
 }
 
-# The archive is framework-dependent (msstore.runtimeconfig.json targets
-# net9.0/Microsoft.NETCore.App 9.0.0), so a .NET 9 runtime must already be on
-# the machine - the workflow installs it with actions/setup-dotnet.
+# The pinned native executable is self-contained.
 & $msstore --version | Out-Host
 if ($LASTEXITCODE -ne 0) {
-  throw "msstore CLI failed to start ($LASTEXITCODE); is the .NET 9 runtime installed?"
+  throw "msstore CLI failed to start ($LASTEXITCODE)"
 }
 
 # --- Configure ------------------------------------------------------------
@@ -124,13 +124,12 @@ try {
   # --- Publish ------------------------------------------------------------
   # --appId is needed because we never ran `msstore init` - the package is built
   # by build-msix.ps1, not by the CLI, so there is no CLI-side project state.
-  # v0.3.9 accepts a package directory, not a package-file argument; this
-  # directory contains only the single deterministic Store MSIX.
-  $inputDirectory = Split-Path -Parent $MsixPath
+  # Pass the upload as pathOrUrl to publish exactly that file.
   $publishArgs = @(
-    'publish', '--inputDirectory', $inputDirectory, '--appId', $productId
+    'publish', $upload.FullName, '--inputDirectory', $upload.DirectoryName, '--appId', $productId
   )
   Write-Host "Uploading as a DRAFT. Verify the version and What's New in Partner Center before certification."
+  $publishArgs += '--replacePackages'
   $publishArgs += '--noCommit'
 
   & $msstore @publishArgs

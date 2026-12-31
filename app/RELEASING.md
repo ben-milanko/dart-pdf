@@ -178,7 +178,7 @@ always served fresh, so it skips the check.
 | iOS | `…-ios-unsigned.zip` (`.app`) | **No**, not installable; needs your Apple signing |
 | macOS | `…-macos.dmg` | Ad-hoc signed with `Runner/AdHoc.entitlements`; needs Developer ID signing + notarization for public distribution |
 | Windows | `…-windows-installer.exe`, `…-windows-portable.exe`, `…-windows-x64.zip` | **No**, needs an Authenticode cert for non-Store distribution |
-| Windows (Store) | `dartpdf-windows-store.msix` (separate workflow, see below) | Intentionally unsigned - Microsoft re-signs Store submissions |
+| Windows (Store) | `dartpdf-windows-store.msixupload` | Unsigned MSIX and native debug symbols. Microsoft re-signs the package |
 | Linux | `…-linux-x64.tar.gz`, `…-linux-x86_64.AppImage` | Flatpak repository is GPG-signed; raw artifacts are unsigned |
 | Web | `…-web.zip` | n/a |
 
@@ -280,14 +280,12 @@ means concretely:
   uninstall metadata, and adds DartPDF to the PDF "Open with" list.
 - For distribution **outside** the Store, sign that installer with an
   Authenticode code-signing certificate.
-- **Microsoft Store** shipping is automated and entirely CLI-driven:
-  `.github/workflows/release-windows-store.yml` builds the Store MSIX
-  (`dart run msix:create --store`, configured by `msix_config` in
-  `app/pubspec.yaml` — which also declares the `.pdf` file association) and
-  uploads it with the Microsoft Store Developer CLI. Store submissions are
-  **unsigned**; Microsoft re-signs them, so no Authenticode cert is needed for
-  this channel. An `app-v*` tag uploads a **draft** submission; committing to
-  certification is an explicit manual workflow run.
+- **Microsoft Store** submissions use Storeflight or the manual fallback
+  `.github/workflows/release-windows-store.yml`. Both package the unsigned
+  MSIX and matching `.appxsym` in one `.msixupload`. The Microsoft Store
+  Developer CLI v0.4.5 replaces all draft packages with this single x64
+  upload. Both routes stop at a draft. Verify the package and release notes
+  in Partner Center before requesting certification.
 
   The one-time account setup is *not* scriptable — the app must be created and
   its name reserved in Partner Center by hand, an Azure AD app has to be

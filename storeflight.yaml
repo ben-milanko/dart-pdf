@@ -65,6 +65,7 @@ build:
         - -NoProfile
         - -File
         - packaging/msstore/build-msix.ps1
+      artifact: build/windows/msstore/upload/dartpdf-windows-store.msixupload
       timeout_minutes: 90
     snap:
       command: >-
@@ -156,6 +157,8 @@ profiles:
         credentials:
           service_account: ["file:app/.secrets/google-play-service-account.json", "env:PLAY_STORE_SERVICE_ACCOUNT_JSON"]
       microsoft_store:
+        # Replace the old .msix with the single x64 .msixupload.
+        replace_packages: true
         product_id: 9N071VSV6RGK
         # CLI upload does not carry the version-matched listing notes.
         # Verify the existing draft and What's New in Partner Center first.

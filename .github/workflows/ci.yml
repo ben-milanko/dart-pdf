@@ -1022,6 +1022,9 @@ jobs:
             }
           }
           if ($failed) { exit 1 }
+      - name: Verify Store symbol archives with dummy binaries
+        shell: pwsh
+        run: ./app/packaging/msstore/test-package-symbols.ps1
       - name: Check the Store MSIX config stays complete
         shell: pwsh
         run: |
