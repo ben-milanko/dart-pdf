@@ -4,11 +4,16 @@ Run `node --test` here with Node 22. Tests need no packages or cloud access.
 The npm override keeps Firebase Admin’s database dependency on the last
 2.1.x release that supports Node 22.
 
-The public endpoint accepts one format 1 note per POST (`text/plain`, UTF-8,
-LF, no final newline, at most 4096 bytes). The example below shows the fields
-in order. System gives the native OS version and architecture or a browser
-and major version. Graphics accepts a PCI device with an optional driver,
-an Apple chip or an unknown value. Where has 1–32 frames.
+DartPDF and DartCAD share one public endpoint. It accepts one format 1 note
+per POST (`text/plain`, UTF-8, LF, no final newline, at most 4096 bytes). The
+first line must be `DartPDF crash note 1` or `DartCAD crash note 1`. On Linux
+the main executable must be `dart_pdf_editor_app` for DartPDF or `dartcad` for
+DartCAD. All other validation rules are shared.
+
+The example below shows the fields in order. System gives the native OS
+version and architecture or a browser and major version. Graphics accepts a
+PCI device with an optional driver, an Apple chip or an unknown value. Where
+has 1–32 frames.
 
 - Windows reports a hex stop code and module offsets.
 - macOS, iOS, iPadOS, Linux and native Android report signals and module offsets.
@@ -16,16 +21,17 @@ an Apple chip or an unknown value. Where has 1–32 frames.
 - Web reports error and JavaScript file, line and column locations.
 
 See [the parser](functions/note.js) for the exact grammar. Firebase handles
-CORS preflights for the [three web origins](functions/handler.js). CORS
+CORS preflights for the [five web origins](functions/handler.js). CORS
 controls browser access to responses. Anyone can still submit a note.
 
-The named database keeps totals only. A crash groups app version, build,
-source, system family, architecture, stop code and the first five frames. We keep the first
-stack, counts by system or browser version and graphics device/driver (40 values each
-plus overflow), and first and last UTC days. A separate counter limits intake
-to 1,000 notes per UTC day. Both records expire at midnight UTC 90 days
-after their last day. [Firestore TTL](https://firebase.google.com/docs/firestore/ttl)
-deletes asynchronously, typically within another day.
+The named database keeps totals only. A crash record groups notes by app,
+version, build, source, system family, architecture, stop code and the first
+five frames. We keep the first stack, counts by system or browser version and
+graphics device/driver (40 values each plus overflow), and first and last UTC
+days. One counter limits both apps together to 1,000 notes per UTC day. Both
+records expire at midnight UTC 90 days after their last day. [Firestore
+TTL](https://firebase.google.com/docs/firestore/ttl) deletes asynchronously,
+typically within another day.
 
 Treat everything in the database as untrusted input from strangers.
 
@@ -77,11 +83,21 @@ Treat everything in the database as untrusted input from strangers.
    printf '%s' "$note" | curl -sS -w '%{http_code}\n' \
      -H 'Content-Type: text/plain' --data-binary @- \
      https://us-central1-dart-pdf-demo.cloudfunctions.net/crashNotes
-   firebase firestore:delete crashes/7c9b79df5b1a68fa35169b039f09a682 --database=crash-notes --project=dart-pdf-demo
+   firebase firestore:delete crashes/b9e0178e3285341ac5fbb588af423ca1 --database=crash-notes --project=dart-pdf-demo
    ```
+
+   To test DartCAD, replace `DartPDF` with `DartCAD` and `dart_pdf_editor_app.exe`
+   with `dartcad.exe` in the sample. Use `crashes/7635559dd27a9451a9815b78d7779c66`
+   for cleanup.
 
 6. To stop intake, delete the function. Leave the exclusion and TTL in place.
 
    ```sh
    firebase functions:delete crashNotes --region us-central1 --project=dart-pdf-demo
    ```
+
+## Updating a running server
+
+From `crash-notes/`, run `firebase deploy --only functions:crash-notes`.
+Keep the existing database, TTL policy and log exclusion. Adding the app to
+the crash ID starts new totals for DartPDF. Earlier records expire as usual.
