@@ -445,7 +445,10 @@ void main() {
 
         final row = find.byKey(const ValueKey('palette-result-menu-print'));
         expect(row, findsOneWidget);
-        expect(find.text('Needs an open document'), findsWidgets);
+        expect(
+            find.descendant(
+                of: row, matching: find.text('Needs an open document')),
+            findsOneWidget);
         // Dimmed means unrunnable, not hidden.
         expect(tester.getSemantics(row), isSemantics(hasTapAction: false));
       } finally {
