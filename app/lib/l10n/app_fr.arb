@@ -375,5 +375,13 @@
   "tiledPdfLayout": "Feuilles : {count} ({columns} en largeur × {rows} en hauteur) à {scale} %",
   "tiledPdfFlattened": "Les annotations visibles sont incorporées à la copie. L’original reste modifiable.",
   "tiledPdfInvalid": "Vérifiez l’échelle, les marges et le chevauchement. Un plan peut occuper jusqu’à 999 feuilles.",
-  "tiledPdfSourceUnsupported": "Le PDF doit être entièrement chargé et non chiffré pour être découpé en feuilles."
+  "tiledPdfSourceUnsupported": "Le PDF doit être entièrement chargé et non chiffré pour être découpé en feuilles.",
+  "crashTitle": "DartPDF a planté la dernière fois",
+  "crashQuestion": "Envoyer ce rapport pour aider à corriger le problème ? Voici tout ce qui sera envoyé.",
+  "crashSend": "Envoyer",
+  "crashDecline": "Ne pas envoyer",
+  "crashSent": "Rapport de plantage envoyé",
+  "crashFailure": "Impossible d’envoyer le rapport. Vérifiez votre connexion et réessayez.",
+  "privacyPolicy": "Politique de confidentialité",
+  "crashWebTitle": "Une erreur s’est produite dans DartPDF lors de la dernière utilisation"
 }

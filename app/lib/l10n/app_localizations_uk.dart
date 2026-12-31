@@ -1494,4 +1494,30 @@ class AppLocalizationsUk extends AppLocalizations {
   @override
   String get tiledPdfSourceUnsupported =>
       'Для поділу потрібен повністю завантажений і незашифрований PDF.';
+
+  @override
+  String get crashTitle => 'Минулого разу в DartPDF стався збій';
+
+  @override
+  String get crashQuestion =>
+      'Надіслати цей звіт, щоб допомогти усунути проблему? Буде надіслано лише ці дані.';
+
+  @override
+  String get crashSend => 'Надіслати';
+
+  @override
+  String get crashDecline => 'Не надсилати';
+
+  @override
+  String get crashSent => 'Звіт про збій надіслано';
+
+  @override
+  String get crashFailure =>
+      'Не вдалося надіслати звіт. Перевірте з’єднання та спробуйте ще раз.';
+
+  @override
+  String get privacyPolicy => 'Політика конфіденційності';
+
+  @override
+  String get crashWebTitle => 'Минулого разу в DartPDF сталася помилка';
 }

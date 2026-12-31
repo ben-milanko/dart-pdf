@@ -42,9 +42,9 @@ jobs:
             ln -s "$ANDROID_HOME/platforms/android-37.0" "$ANDROID_HOME/platforms/android-37"
           fi
           printf 'sdk.dir=%s\nflutter.sdk=%s\n' "$ANDROID_HOME" "$FLUTTER_ROOT" > app/android/local.properties
-      - name: Test incoming PDF resolver and provider reads
+      - name: Test incoming PDFs and crash notes
         working-directory: app/android
-        run: gradle :app:testDebugUnitTest --tests '*IncomingPdfHandlerTest' --max-workers=2
+        run: gradle :app:testDebugUnitTest --tests '*IncomingPdfHandlerTest' --tests '*CrashHandlerTest' --max-workers=2
       - uses: actions/upload-artifact@v7
         if: always()
         with:

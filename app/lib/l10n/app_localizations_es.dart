@@ -1481,4 +1481,30 @@ class AppLocalizationsEs extends AppLocalizations {
   @override
   String get tiledPdfSourceUnsupported =>
       'Para dividir el plano, el PDF debe estar totalmente cargado y sin cifrar.';
+
+  @override
+  String get crashTitle => 'DartPDF falló la última vez';
+
+  @override
+  String get crashQuestion =>
+      '¿Quieres enviar este informe para ayudar a solucionar el problema? Esto es todo lo que se enviará.';
+
+  @override
+  String get crashSend => 'Enviar';
+
+  @override
+  String get crashDecline => 'No enviar';
+
+  @override
+  String get crashSent => 'Informe de fallo enviado';
+
+  @override
+  String get crashFailure =>
+      'No se pudo enviar el informe. Comprueba tu conexión y vuelve a intentarlo.';
+
+  @override
+  String get privacyPolicy => 'Política de privacidad';
+
+  @override
+  String get crashWebTitle => 'Se produjo un error en DartPDF la última vez';
 }

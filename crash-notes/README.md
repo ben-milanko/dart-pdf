@@ -41,12 +41,13 @@ Treat everything in the database as untrusted input from strangers.
    ```
 
 3. **Before the first deploy**, exclude Cloud Run request logs, which
-   contain caller IP addresses. Confirm the filter is present and enabled
-   and check that no other sink retains these requests.
+   contain caller IP addresses. Leave `disabled` out: gcloud turns the
+   exclusion off for any value, even `false`. Confirm the filter is present
+   and enabled and check that no other sink retains these requests.
 
    ```sh
    gcloud logging sinks update _Default --project=dart-pdf-demo \
-     --add-exclusion='name=exclude-crashnotes-requests,disabled=false,filter=resource.type="cloud_run_revision" AND resource.labels.service_name="crashnotes" AND log_id("run.googleapis.com/requests")'
+     --add-exclusion='name=exclude-crashnotes-requests,filter=resource.type="cloud_run_revision" AND resource.labels.service_name="crashnotes" AND log_id("run.googleapis.com/requests")'
    gcloud logging sinks describe _Default --project=dart-pdf-demo --format='yaml(exclusions)'
    gcloud logging sinks list --project=dart-pdf-demo
    ```

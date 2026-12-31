@@ -1,4 +1,5 @@
 #include "my_application.h"
+#include "crash_note.h"
 
 #include <flutter_linux/flutter_linux.h>
 #ifdef GDK_WINDOWING_X11
@@ -37,6 +38,7 @@ struct _MyApplication {
   FlMethodChannel* incoming_channel;
   // Physical/available memory snapshots for the adaptive PDF cache policy.
   FlMethodChannel* memory_channel;
+  FlMethodChannel* crash_channel;
   FlMethodChannel* image_clipboard_channel;
   // Resolves a tab-drag pointer back to a Dart-owned GtkWindow/FlView.
   FlMethodChannel* window_geometry_channel;
@@ -394,6 +396,24 @@ static void image_clipboard_method_call_cb(FlMethodChannel*, FlMethodCall* call,
   }
 }
 
+static void crash_method_call_cb(FlMethodChannel*, FlMethodCall* call, gpointer) {
+  FlValue* args = fl_method_call_get_args(call);
+  if (strcmp(fl_method_call_get_name(call), "install") == 0 &&
+      args && fl_value_get_type(args) == FL_VALUE_TYPE_MAP) {
+    auto* path = fl_value_lookup_string(args, "path");
+    auto* header = fl_value_lookup_string(args, "header");
+    if (path && header && fl_value_get_type(path) == FL_VALUE_TYPE_STRING &&
+        fl_value_get_type(header) == FL_VALUE_TYPE_STRING &&
+        crash_note::Install(fl_value_get_string(path), fl_value_get_string(header))) {
+      g_timeout_add_seconds(5, [](gpointer) -> gboolean {
+        crash_note::RefreshModules();
+        return G_SOURCE_REMOVE;
+      }, nullptr);
+    }
+  }
+  fl_method_call_respond_success(call, nullptr, nullptr);
+}
+
 static void register_platform_channels(MyApplication* self,
                                        FlBinaryMessenger* messenger) {
   g_autoptr(FlStandardMethodCodec) codec = fl_standard_method_codec_new();
@@ -414,6 +434,10 @@ static void register_platform_channels(MyApplication* self,
   fl_method_channel_set_method_call_handler(
       self->incoming_channel, incoming_method_call_cb, self, nullptr);
 
+  self->crash_channel = fl_method_channel_new(
+      messenger, "dev.milanko.dartpdf/crash_note", FL_METHOD_CODEC(codec));
+  fl_method_channel_set_method_call_handler(
+      self->crash_channel, crash_method_call_cb, self, nullptr);
   self->memory_channel = fl_method_channel_new(
       messenger, "dev.milanko.dartpdf/memory", FL_METHOD_CODEC(codec));
   fl_method_channel_set_method_call_handler(
@@ -678,6 +702,7 @@ static void my_application_dispose(GObject* object) {
   }
   g_clear_object(&self->image_clipboard_channel);
   g_clear_object(&self->incoming_channel);
+  g_clear_object(&self->crash_channel);
   g_clear_object(&self->memory_channel);
   g_clear_object(&self->window_geometry_channel);
   g_clear_object(&self->windowing_engine);

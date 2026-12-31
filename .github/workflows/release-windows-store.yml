@@ -119,6 +119,8 @@ jobs:
       - name: Build Store MSIX
         if: steps.gate.outputs.enabled == 'true'
         shell: pwsh
+        env:
+          CRASH_NOTES_URL: ${{ vars.CRASH_NOTES_URL }}
         run: |
           # Not $args - that is a PowerShell automatic variable.
           $buildArgs = @{ BuildNumber = '${{ github.run_number }}' }

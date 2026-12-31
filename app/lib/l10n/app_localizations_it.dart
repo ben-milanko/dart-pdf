@@ -1480,4 +1480,31 @@ class AppLocalizationsIt extends AppLocalizations {
   @override
   String get tiledPdfSourceUnsupported =>
       'Per suddividere il disegno, il PDF deve essere caricato completamente e non cifrato.';
+
+  @override
+  String get crashTitle => 'L’ultima volta DartPDF si è chiuso in modo anomalo';
+
+  @override
+  String get crashQuestion =>
+      'Vuoi inviare questa segnalazione per aiutarci a risolvere il problema? Verranno inviati solo questi dati.';
+
+  @override
+  String get crashSend => 'Invia';
+
+  @override
+  String get crashDecline => 'Non inviare';
+
+  @override
+  String get crashSent => 'Segnalazione inviata';
+
+  @override
+  String get crashFailure =>
+      'Impossibile inviare la segnalazione. Controlla la connessione e riprova.';
+
+  @override
+  String get privacyPolicy => 'Informativa sulla privacy';
+
+  @override
+  String get crashWebTitle =>
+      'L’ultima volta si è verificato un errore in DartPDF';
 }

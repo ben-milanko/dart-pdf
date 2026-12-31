@@ -375,5 +375,13 @@
   "tiledPdfLayout": "張數：{count}（橫 {columns} × 縱 {rows}），比例 {scale}%",
   "tiledPdfFlattened": "可見註解會合併到副本中，原始檔仍可編輯。",
   "tiledPdfInvalid": "請檢查縮放比例、邊界和重疊值。每張圖面最多可分為 999 張。",
-  "tiledPdfSourceUnsupported": "僅支援對已完整載入且未加密的 PDF 進行分幅。"
+  "tiledPdfSourceUnsupported": "僅支援對已完整載入且未加密的 PDF 進行分幅。",
+  "crashTitle": "DartPDF 上次當機了",
+  "crashQuestion": "要傳送這份報告來協助解決問題嗎？只會傳送以下內容。",
+  "crashSend": "傳送",
+  "crashDecline": "不傳送",
+  "crashSent": "已傳送當機報告",
+  "crashFailure": "無法傳送報告。請檢查網路連線後再試一次。",
+  "privacyPolicy": "隱私權政策",
+  "crashWebTitle": "上次使用 DartPDF 時發生錯誤"
 }

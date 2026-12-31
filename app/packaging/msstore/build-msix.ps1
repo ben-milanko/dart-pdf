@@ -108,7 +108,8 @@ $enginePdb = Join-Path $flutterBin 'cache/artifacts/engine/windows-x64-release/f
 
 Push-Location $appDir
 try {
-  & flutter build windows --release `
+  $crashArgs = @(if ($env:CRASH_NOTES_URL) { "--dart-define=CRASH_NOTES_URL=$env:CRASH_NOTES_URL" })
+  & flutter build windows --release @crashArgs `
     --build-name=$Version --build-number=$BuildNumber
   if ($LASTEXITCODE -ne 0) { throw "flutter build windows failed ($LASTEXITCODE)" }
   & build/windows/x64/runner/Release/dartpdf.exe --version

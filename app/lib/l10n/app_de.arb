@@ -375,5 +375,13 @@
   "tiledPdfLayout": "Blätter: {count} ({columns} nebeneinander × {rows} untereinander) bei {scale} %",
   "tiledPdfFlattened": "Sichtbare Markierungen werden in die Kopie eingebettet. Das Original bleibt bearbeitbar.",
   "tiledPdfInvalid": "Prüfen Sie Maßstab, Ränder und Überlappung. Eine Zeichnung darf höchstens 999 Blätter belegen.",
-  "tiledPdfSourceUnsupported": "Zum Kacheln muss die PDF vollständig geladen und unverschlüsselt sein."
+  "tiledPdfSourceUnsupported": "Zum Kacheln muss die PDF vollständig geladen und unverschlüsselt sein.",
+  "crashTitle": "DartPDF ist beim letzten Mal abgestürzt",
+  "crashQuestion": "Möchten Sie diesen Bericht senden, um bei der Fehlerbehebung zu helfen? Nur die hier gezeigten Daten werden gesendet.",
+  "crashSend": "Senden",
+  "crashDecline": "Nicht senden",
+  "crashSent": "Absturzbericht gesendet",
+  "crashFailure": "Der Bericht konnte nicht gesendet werden. Prüfen Sie Ihre Verbindung und versuchen Sie es erneut.",
+  "privacyPolicy": "Datenschutzerklärung",
+  "crashWebTitle": "Bei der letzten Verwendung von DartPDF ist ein Fehler aufgetreten"
 }

@@ -375,5 +375,13 @@
   "tiledPdfLayout": "Sayfa: {count} (yatayda {columns} × dikeyde {rows}), %{scale} ölçek",
   "tiledPdfFlattened": "Görünür işaretlemeler kopyaya gömülür. Asıl belge düzenlenebilir kalır.",
   "tiledPdfInvalid": "Ölçeği, kenar boşluklarını ve bindirmeyi kontrol edin. Bir çizim en fazla 999 sayfa olabilir.",
-  "tiledPdfSourceUnsupported": "Döşeme için PDF tamamen yüklenmiş ve şifrelenmemiş olmalıdır."
+  "tiledPdfSourceUnsupported": "Döşeme için PDF tamamen yüklenmiş ve şifrelenmemiş olmalıdır.",
+  "crashTitle": "DartPDF son kullanımda çöktü",
+  "crashQuestion": "Sorunu çözmemize yardımcı olmak için bu raporu göndermek ister misiniz? Yalnızca aşağıdaki bilgiler gönderilecek.",
+  "crashSend": "Gönder",
+  "crashDecline": "Gönderme",
+  "crashSent": "Çökme raporu gönderildi",
+  "crashFailure": "Rapor gönderilemedi. Bağlantınızı kontrol edip tekrar deneyin.",
+  "privacyPolicy": "Gizlilik politikası",
+  "crashWebTitle": "DartPDF son kullanımda bir hatayla karşılaştı"
 }

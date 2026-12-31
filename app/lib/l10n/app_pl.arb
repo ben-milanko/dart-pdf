@@ -375,5 +375,13 @@
   "tiledPdfLayout": "Arkusze: {count} ({columns} w poziomie × {rows} w pionie), skala {scale}%",
   "tiledPdfFlattened": "Widoczne adnotacje zostaną wtopione w kopię. Oryginał pozostanie edytowalny.",
   "tiledPdfInvalid": "Sprawdź skalę, marginesy i zakładkę. Rysunek może zajmować najwyżej 999 arkuszy.",
-  "tiledPdfSourceUnsupported": "Do podziału potrzebny jest w pełni wczytany, niezaszyfrowany PDF."
+  "tiledPdfSourceUnsupported": "Do podziału potrzebny jest w pełni wczytany, niezaszyfrowany PDF.",
+  "crashTitle": "Podczas ostatniego użycia wystąpiła awaria DartPDF",
+  "crashQuestion": "Wysłać ten raport, aby pomóc rozwiązać problem? Zostaną wysłane tylko poniższe dane.",
+  "crashSend": "Wyślij",
+  "crashDecline": "Nie wysyłaj",
+  "crashSent": "Wysłano raport o awarii",
+  "crashFailure": "Nie udało się wysłać raportu. Sprawdź połączenie i spróbuj ponownie.",
+  "privacyPolicy": "Polityka prywatności",
+  "crashWebTitle": "Podczas ostatniego użycia DartPDF wystąpił błąd"
 }

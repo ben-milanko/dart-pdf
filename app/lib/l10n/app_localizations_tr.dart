@@ -1464,4 +1464,30 @@ class AppLocalizationsTr extends AppLocalizations {
   @override
   String get tiledPdfSourceUnsupported =>
       'Döşeme için PDF tamamen yüklenmiş ve şifrelenmemiş olmalıdır.';
+
+  @override
+  String get crashTitle => 'DartPDF son kullanımda çöktü';
+
+  @override
+  String get crashQuestion =>
+      'Sorunu çözmemize yardımcı olmak için bu raporu göndermek ister misiniz? Yalnızca aşağıdaki bilgiler gönderilecek.';
+
+  @override
+  String get crashSend => 'Gönder';
+
+  @override
+  String get crashDecline => 'Gönderme';
+
+  @override
+  String get crashSent => 'Çökme raporu gönderildi';
+
+  @override
+  String get crashFailure =>
+      'Rapor gönderilemedi. Bağlantınızı kontrol edip tekrar deneyin.';
+
+  @override
+  String get privacyPolicy => 'Gizlilik politikası';
+
+  @override
+  String get crashWebTitle => 'DartPDF son kullanımda bir hatayla karşılaştı';
 }

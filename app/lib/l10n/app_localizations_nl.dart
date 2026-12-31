@@ -1481,4 +1481,31 @@ class AppLocalizationsNl extends AppLocalizations {
   @override
   String get tiledPdfSourceUnsupported =>
       'Voor tegelen moet de PDF volledig geladen en niet-versleuteld zijn.';
+
+  @override
+  String get crashTitle => 'DartPDF is de vorige keer gecrasht';
+
+  @override
+  String get crashQuestion =>
+      'Wil je deze melding verzenden om het probleem te helpen oplossen? Dit is alles wat er wordt verzonden.';
+
+  @override
+  String get crashSend => 'Verzenden';
+
+  @override
+  String get crashDecline => 'Niet verzenden';
+
+  @override
+  String get crashSent => 'Crashmelding verzonden';
+
+  @override
+  String get crashFailure =>
+      'De melding kon niet worden verzonden. Controleer je verbinding en probeer het opnieuw.';
+
+  @override
+  String get privacyPolicy => 'Privacybeleid';
+
+  @override
+  String get crashWebTitle =>
+      'De vorige keer is er een fout opgetreden in DartPDF';
 }

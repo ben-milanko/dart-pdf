@@ -1418,6 +1418,30 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get tiledPdfSourceUnsupported => '仅支持对已完全加载且未加密的 PDF 进行分幅。';
+
+  @override
+  String get crashTitle => 'DartPDF 上次崩溃了';
+
+  @override
+  String get crashQuestion => '是否发送这份报告，帮助解决问题？只会发送以下内容。';
+
+  @override
+  String get crashSend => '发送';
+
+  @override
+  String get crashDecline => '不发送';
+
+  @override
+  String get crashSent => '已发送崩溃报告';
+
+  @override
+  String get crashFailure => '无法发送报告。请检查网络连接后重试。';
+
+  @override
+  String get privacyPolicy => '隐私政策';
+
+  @override
+  String get crashWebTitle => '上次使用 DartPDF 时发生了错误';
 }
 
 /// The translations for Chinese, using the Han script (`zh_Hant`).
@@ -2833,4 +2857,28 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get tiledPdfSourceUnsupported => '僅支援對已完整載入且未加密的 PDF 進行分幅。';
+
+  @override
+  String get crashTitle => 'DartPDF 上次當機了';
+
+  @override
+  String get crashQuestion => '要傳送這份報告來協助解決問題嗎？只會傳送以下內容。';
+
+  @override
+  String get crashSend => '傳送';
+
+  @override
+  String get crashDecline => '不傳送';
+
+  @override
+  String get crashSent => '已傳送當機報告';
+
+  @override
+  String get crashFailure => '無法傳送報告。請檢查網路連線後再試一次。';
+
+  @override
+  String get privacyPolicy => '隱私權政策';
+
+  @override
+  String get crashWebTitle => '上次使用 DartPDF 時發生錯誤';
 }
