@@ -3381,6 +3381,7 @@ class _EditorScreenState extends State<EditorScreen>
   Future<bool> _save(DocumentTab tab,
       {bool saveAs = false, bool mayAskForRating = true}) async {
     if (!_savingTabs.add(tab)) return false;
+    var ownsSaveGuard = true;
     WindowsActivityJournal.record(WindowsActivity.saveDocument);
     try {
       FocusManager.instance.primaryFocus?.unfocus();
@@ -3467,6 +3468,14 @@ class _EditorScreenState extends State<EditorScreen>
           // too, so Recent files and session restore fall back to the saved
           // revision (not the one first opened) when the file can't be read.
           unawaited(_library.snapshot(tab, bytes));
+        } else if (_library.needsSavedSnapshot(tab)) {
+          // The handoff finished. Allow another save while the library
+          // serializes the private copies in completion order.
+          _savingTabs.remove(tab);
+          ownsSaveGuard = false;
+          await _library.snapshot(tab, bytes, saved: true);
+          if (!mounted) return true;
+          _autosave.noteMetadataChanged(tab);
         }
         final thumbnailEntry = _tabThumbnailEntry(tab);
         if (thumbnailEntry != null) {
@@ -3490,7 +3499,7 @@ class _EditorScreenState extends State<EditorScreen>
       if (mounted) _toast(SaveResult.failed(error).message!);
       return false;
     } finally {
-      _savingTabs.remove(tab);
+      if (ownsSaveGuard) _savingTabs.remove(tab);
     }
   }
 

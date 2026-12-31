@@ -98,8 +98,10 @@ class RecentFile {
 abstract interface class RecentsLog {
   List<RecentFile> get items;
 
+  /// Retires [replaces] in the same write when a snapshot changes identity.
   Future<bool> add(
       {required String title,
+      String? replaces,
       String? path,
       String? cachePath,
       String? bookmark,
@@ -194,6 +196,7 @@ class RecentsStore extends ChangeNotifier implements RecentsLog {
   @override
   Future<bool> add(
       {required String title,
+      String? replaces,
       String? path,
       String? cachePath,
       String? bookmark,
@@ -206,7 +209,7 @@ class RecentsStore extends ChangeNotifier implements RecentsLog {
       uri: uri,
       openedAt: DateTime.now().millisecondsSinceEpoch,
     );
-    _items.removeWhere((e) => e.id == entry.id);
+    _items.removeWhere((e) => e.id == entry.id || e.id == replaces);
     _items.insert(0, entry);
     if (_items.length > _cap) _items.removeRange(_cap, _items.length);
     notifyListeners();

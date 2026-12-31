@@ -39,10 +39,13 @@ class _Recents implements RecentsLog {
   @override
   Future<bool> add(
       {required String title,
+      String? replaces,
       String? path,
       String? cachePath,
       String? bookmark,
       String? uri}) async {
+    items.removeWhere(
+        (e) => e.id == replaces || e.id == (path ?? uri ?? cachePath ?? title));
     items.insert(
         0,
         RecentFile(
@@ -251,6 +254,40 @@ void main() {
       expect(session.lastKeys, ['snap-1']);
       expect(snapshots.prunes.last, {'snap-1'},
           reason: 'the prune after the write keeps it');
+    });
+
+    test('queued saves retire each previous snapshot and restore the newest',
+        () async {
+      final tab = document('pick', cachePath: 'old');
+      tabs.add(tab);
+      await library.recordOpened(tab, pdf);
+      final first = library.snapshot(tab, pdf);
+      final second = library.snapshot(tab, pdf);
+      await pumpEventQueue();
+      snapshots.writes.single.complete('first');
+      await first;
+      await pumpEventQueue();
+      snapshots.writes.last.complete('second');
+      await second;
+      expect(recents.items.map((e) => e.id), ['second']);
+      expect(session.lastKeys, ['second']);
+      expect(snapshots.prunes.last, {'second'});
+    });
+
+    test('failed replacement requires a fresh pick but keeps shared bytes',
+        () async {
+      final tab = document('pick', cachePath: 'old');
+      tabs.add(tab);
+      tabs.add(document('other', cachePath: 'old'));
+      await library.recordOpened(tab, pdf);
+      final saved = library.snapshot(tab, pdf);
+      await pumpEventQueue();
+      snapshots.writes.single.complete(null);
+      await saved;
+      expect(tab.cachePath, isNull);
+      expect(recents.items.single.isReopenable, isFalse);
+      expect(session.saves.last.single.title, 'other');
+      expect(snapshots.prunes.last, {'old'});
     });
 
     test('a failed snapshot still records a non-reopenable recent', () async {

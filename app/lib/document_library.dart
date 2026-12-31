@@ -166,13 +166,21 @@ class DocumentLibrary {
         canSnapshot: snapshots.available,
       );
 
+  /// Downloads and shares provide no reusable destination. A snapshot
+  /// may still be queued from opening the document.
+  bool needsSavedSnapshot(DocumentTab tab) =>
+      tab.originPath == null &&
+      tab.originUri == null &&
+      (snapshots.available || tab.cachePath != null);
+
   /// Copies [bytes] into the private store as [tab]'s reopenable source, then
   /// records the recent and re-persists the session. A failed write still
-  /// records a (non-reopenable) recent. Nothing happens once [tab] has left
-  /// the strip.
-  Future<void> snapshot(DocumentTab tab, Uint8List bytes) {
+  /// records a (non-reopenable) recent. A completed save still belongs
+  /// in Recent files if the user closes the tab during the write.
+  Future<void> snapshot(DocumentTab tab, Uint8List bytes,
+      {bool saved = false}) {
     return _cacheWork = _cacheWork.then((_) async {
-      await _snapshotNow(tab, bytes);
+      await _snapshotNow(tab, bytes, saved);
       await _pruneNow();
     });
   }
@@ -196,26 +204,31 @@ class DocumentLibrary {
     return work;
   }
 
-  Future<void> _snapshotNow(DocumentTab tab, Uint8List bytes) async {
-    if (_disposed || !tabs.contains(tab)) return;
-    final key = await snapshots.store(bytes);
-    if (_disposed || !tabs.contains(tab)) return;
-    if (key == null) {
-      await recents.add(
-        title: tab.title,
-        bookmark: tab.originBookmark,
-        uri: tab.originUri,
-      );
-      return;
+  Future<void> _snapshotNow(
+      DocumentTab tab, Uint8List bytes, bool saved) async {
+    if (_disposed || (!saved && !tabs.contains(tab))) return;
+    // Resolve inside the queue: an earlier open or save may just have
+    // installed a different content key. URI-backed entries keep their id.
+    final replaces = tab.originUri == null
+        ? tab.cachePath ?? (saved ? tab.title : null)
+        : null;
+    String? key;
+    try {
+      key = await snapshots.store(bytes);
+    } catch (_) {
+      // Treat an unavailable store like a rejected write. In particular,
+      // never fall back to a pre-redaction copy after a successful save.
     }
-    tab.cachePath = key;
+    if (_disposed || (!saved && !tabs.contains(tab))) return;
+    if (key != null || tab.originUri == null) tab.cachePath = key;
     await recents.add(
       title: tab.title,
+      replaces: replaces,
       cachePath: key,
       bookmark: tab.originBookmark,
       uri: tab.originUri,
     );
-    unawaited(persist());
+    await persist();
   }
 
   /// Called after every prune (thumbnail retention hangs off it).
