@@ -93,7 +93,7 @@ jobs:
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
-          flutter-version: 3.50.3
+          flutter-version: 3.50.4
           cache: true
           pub-cache: true
       - name: Check out Storeflight
@@ -265,7 +265,7 @@ jobs:
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
-          flutter-version: 3.50.3
+          flutter-version: 3.50.4
           cache: true
           pub-cache: true
       - name: Check out Storeflight
@@ -433,7 +433,7 @@ jobs:
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
-          flutter-version: 3.50.3
+          flutter-version: 3.50.4
           cache: true
           pub-cache: true
       - name: Check out Storeflight
@@ -686,7 +686,7 @@ jobs:
           BASH_ENV: .github/scripts/flutter-unzip.sh
         with:
           channel: stable
-          flutter-version: 3.50.3
+          flutter-version: 3.50.4
           cache: true
           pub-cache: true
       - name: Check out Storeflight
@@ -811,7 +811,7 @@ jobs:
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
-          flutter-version: 3.50.3
+          flutter-version: 3.50.4
           cache: true
           pub-cache: true
       - name: Check out Storeflight
@@ -963,7 +963,7 @@ jobs:
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
-          flutter-version: 3.50.3
+          flutter-version: 3.50.4
           cache: true
           pub-cache: true
       - name: Check out Storeflight
@@ -1105,7 +1105,7 @@ jobs:
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
-          flutter-version: 3.50.3
+          flutter-version: 3.50.4
           cache: true
           pub-cache: true
       - name: Check out Storeflight
@@ -1328,7 +1328,7 @@ jobs:
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
-          flutter-version: 3.50.3
+          flutter-version: 3.50.4
           cache: true
           pub-cache: true
       - name: Check out Storeflight
@@ -1484,7 +1484,7 @@ jobs:
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
-          flutter-version: 3.50.3
+          flutter-version: 3.50.4
           cache: true
           pub-cache: true
       - name: Check out Storeflight
@@ -1643,7 +1643,7 @@ jobs:
           BASH_ENV: .github/scripts/flutter-unzip.sh
         with:
           channel: stable
-          flutter-version: 3.50.3
+          flutter-version: 3.50.4
           cache: true
           pub-cache: true
       - name: Check out Storeflight
@@ -1778,7 +1778,7 @@ jobs:
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
-          flutter-version: 3.50.3
+          flutter-version: 3.50.4
           cache: true
           pub-cache: true
       - name: Check out Storeflight
@@ -1917,7 +1917,7 @@ jobs:
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
-          flutter-version: 3.50.3
+          flutter-version: 3.50.4
           cache: true
           pub-cache: true
       - name: Check out Storeflight
@@ -2056,7 +2056,7 @@ jobs:
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
-          flutter-version: 3.50.3
+          flutter-version: 3.50.4
           cache: true
           pub-cache: true
       - name: Check out Storeflight
@@ -2188,7 +2188,7 @@ jobs:
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
-          flutter-version: 3.50.3
+          flutter-version: 3.50.4
           cache: true
           pub-cache: true
       - name: Check out Storeflight
@@ -2322,7 +2322,7 @@ jobs:
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
-          flutter-version: 3.50.3
+          flutter-version: 3.50.4
           cache: true
           pub-cache: true
       - name: Check out Storeflight

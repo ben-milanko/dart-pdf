@@ -41,7 +41,7 @@ jobs:
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
-          flutter-version: 3.50.3
+          flutter-version: 3.50.4
           cache: true
           pub-cache: true
       - name: Test that a failed file read is an error, not a crash

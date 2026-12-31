@@ -58,7 +58,7 @@ jobs:
       - uses: actions/checkout@v7
       - uses: subosito/flutter-action@v2
         with:
-          flutter-version: 3.50.3
+          flutter-version: 3.50.4
           channel: stable
           cache: true
       # Run before pub get on purpose: the formatter wrapper must preserve the
@@ -318,7 +318,7 @@ jobs:
         env:
           BASH_ENV: .github/scripts/flutter-unzip.sh
         with:
-          flutter-version: 3.50.3
+          flutter-version: 3.50.4
           channel: stable
           cache: true
       - run: flutter pub get
@@ -368,7 +368,7 @@ jobs:
       - uses: actions/checkout@v7
       - uses: subosito/flutter-action@v2
         with:
-          flutter-version: 3.50.3
+          flutter-version: 3.50.4
           channel: stable
           cache: true
       - name: Legacy bridge DCE check
@@ -391,7 +391,7 @@ jobs:
       - uses: actions/checkout@v7
       - uses: subosito/flutter-action@v2
         with:
-          flutter-version: 3.50.3
+          flutter-version: 3.50.4
           channel: stable
           cache: true
       - run: flutter pub get
@@ -873,7 +873,7 @@ jobs:
       - uses: actions/checkout@v7
       - uses: subosito/flutter-action@v2
         with:
-          flutter-version: 3.50.3
+          flutter-version: 3.50.4
           channel: stable
           cache: true
       # Guard: the checked-in worker asset must stay the small placeholder, not
@@ -959,7 +959,7 @@ jobs:
           "$RUNNER_TEMP/text_run_batch_test"
       - uses: subosito/flutter-action@v2
         with:
-          flutter-version: 3.50.3
+          flutter-version: 3.50.4
           channel: stable
           cache: true
       - run: flutter pub get
@@ -1102,7 +1102,7 @@ jobs:
         env:
           BASH_ENV: .github/scripts/flutter-unzip.sh
         with:
-          flutter-version: 3.50.3
+          flutter-version: 3.50.4
           channel: stable
           cache: true
       - name: Install desktop dependencies and virtual display
