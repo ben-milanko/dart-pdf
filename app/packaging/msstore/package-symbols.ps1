@@ -4,8 +4,7 @@
 param(
   [Parameter(Mandatory)][string]$MsixPath,
   [Parameter(Mandatory)][string]$SymbolDir,
-  [Parameter(Mandatory)][string]$EnginePdb,
-  [switch]$PlainMsix
+  [Parameter(Mandatory)][string]$EnginePdb
 )
 
 Set-StrictMode -Version Latest
@@ -57,9 +56,6 @@ try {
 $symPath = Join-Path $msix.DirectoryName "$($msix.BaseName).appxsym"
 $uploadDir = Join-Path $msix.DirectoryName 'upload'
 $uploadPath = Join-Path $uploadDir "$($msix.BaseName).msixupload"
-if ($PlainMsix -and (Test-Path -LiteralPath $uploadPath)) {
-  throw "Stale Store upload at $uploadPath. Clean the output directory before building for Storeflight."
-}
 
 foreach ($name in 'dart_pdf_editor_app.pdb', 'dart_pdf_printing_plugin.pdb', 'dartpdf_combine_menu.pdb') {
   $path = Join-Path $SymbolDir $name
@@ -78,10 +74,6 @@ foreach ($pdb in $pdbs) {
 }
 Write-FlatZip -Path $symPath -Files $pdbs
 Write-Host "Packaged $($pdbs.Count) PDBs in $symPath"
-if ($PlainMsix) {
-  Write-Output $msix.FullName
-  return
-}
 
 New-Item -ItemType Directory -Force -Path $uploadDir | Out-Null
 Write-FlatZip -Path $uploadPath -Files @($msix, (Get-Item -LiteralPath $symPath))

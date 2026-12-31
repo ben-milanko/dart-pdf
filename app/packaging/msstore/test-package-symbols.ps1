@@ -57,10 +57,6 @@ try {
     Move-Item "$missing.bak" $missing
   }
 
-  & $pack @inputs -PlainMsix
-  Assert-ZipContents $sym $sources
-  if (Test-Path $upload) { throw 'Storeflight received a second package candidate' }
-
   & $pack @inputs
   Assert-ZipContents $upload @($msix, $sym)
   Assert-ZipContents $sym $sources

@@ -680,7 +680,7 @@ jobs:
         uses: actions/checkout@v7
         with:
           repository: ben-milanko/storeflight
-          ref: f0737999fc6a6634c2aab999e666a3546e057291 # experiment-preserving releases
+          ref: d8c52c6dfaaa8285eed492294e2901e18122d0a2 # MSIX uploads and package replacement
           ssh-key: ${{ secrets.STOREFLIGHT_DEPLOY_KEY }}
           path: .storeflight-cli
       - name: Install Storeflight
@@ -689,6 +689,8 @@ jobs:
           echo '.storeflight-cli/' >> .git/info/exclude
           dart pub global activate --source path .storeflight-cli
       - uses: microsoft/microsoft-store-apppublisher@v1.4
+        with:
+          version: v0.4.5
       - name: Build or stage the Microsoft Store draft only
         shell: bash
         env:

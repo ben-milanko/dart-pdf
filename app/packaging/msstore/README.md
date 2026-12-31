@@ -58,16 +58,12 @@ symbols and includes other plugins' linker PDBs from the same build directory.
 It rejects any PDB inside the MSIX. Use a clean build when changing plugins.
 These symbols cover native stacks only. Keep them with the matching build.
 
-In msstore CLI v0.3.9 the [Flutter publisher](https://github.com/microsoft/msstore-cli/blob/v0.3.9/MSStore.CLI/ProjectConfigurators/FlutterProjectConfigurator.cs)
-searches for all `.msix` files recursively. Passing the upload path explicitly
-selects the [single-file publisher](https://github.com/microsoft/msstore-cli/blob/v0.3.9/MSStore.CLI/ProjectConfigurators/MSIXProjectPublisher.cs).
-Its input directory contains only the `.msixupload`.
-
-**Storeflight still stages the plain MSIX.** Its publisher is external to
-this repository. The workflow's artifact globs do not establish which file
-it would submit. The Windows command passes `-PlainMsix` to build the
-`.appxsym` beside the package without generating a second candidate.
-The Storeflight artifact globs do not retain the standalone `.appxsym`.
+Storeflight and the manual workflow both pass the `.msixupload` directly to
+`msstore publish` v0.4.5 with `--noCommit` and `--replacePackages`. By default
+the CLI replaces only packages with the same extension, which would leave
+an earlier `.msix` in the draft. DartPDF ships one x64 package, so both
+routes replace the entire package list. Storeflight enables this through
+`microsoft_store.replace_packages`.
 
 ## What is *not* scriptable
 
@@ -96,14 +92,13 @@ needs a package already uploaded by step 6. Partner Center is at
       Actions → Variables*). Values and dashboard paths: table below.
 - [ ] **5. Set the 5 repository secrets** (same page, *Secrets* tab).
 - [ ] **6. Dry-run the pipeline.** Actions → *Release Windows Store* → Run
-      workflow (draft only). This builds the MSIX and uploads it as a
+      workflow (draft only). This builds the symbol-bearing upload and stages a
       draft — the first end-to-end proof, since `makeappx`/`makepri` and Store
       authentication cannot be tested off Windows. Check the
       `windows-store-msix` artifact exists and the run didn't skip (a skip means
       a value from 4-5 is missing; the log's `::notice::` names which). On a
-      brand-new product, Microsoft Store Developer CLI v0.3.9 can report a
-      successful `--noCommit` upload without attaching that first package in
-      the Partner Center UI. If *Packages* is still incomplete, download the
+      brand-new product, verify that the draft actually contains the package.
+      If *Packages* is still incomplete, download the
       artifact and upload the `.msixupload` there once. After that bootstrap, the CLI
       updates the registered submission on later releases.
 - [ ] **7. Complete the first submission in the UI.** Listing description,
@@ -160,7 +155,7 @@ path in its error.
 ## Per-release flow
 
 The active Storeflight Windows lane and the legacy manual fallback validate
-the version-specific notes and stage the MSIX as a draft only. In Partner
+the version-specific notes and stage the `.msixupload` as a draft only. In Partner
 Center, verify the exact package version and save and reopen the matching
 **What's new in this version** before requesting certification. Recheck the
 notes on the published submission. Never rerun the package upload just to
@@ -190,10 +185,8 @@ change notes: Microsoft's CLI can replace an existing draft.
   `build/windows/x64/combine_menu/dartpdf_combine_menu.dll`, and `msix:create`
   fails if it is missing. Its clsid in `pubspec.yaml` must match
   `combine_menu.cpp`.
-- **The msstore CLI is framework-dependent** (`net9.0`), so a .NET 9 runtime must
-  be present; the workflow installs it with `actions/setup-dotnet`. The CLI
-  archive is pinned by version *and* SHA-256 in `publish-msix.ps1`, the way
-  `release-app.yml` pins `appimagetool`.
+- **The msstore CLI v0.4.5 executable is self-contained.** The manual workflow
+  pins the archive by version and SHA-256 in `publish-msix.ps1`.
 - **Telemetry** is turned off (`msstore settings --enableTelemetry false`) before
   any authenticated call.
 

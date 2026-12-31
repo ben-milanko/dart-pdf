@@ -24,9 +24,6 @@
 .PARAMETER OutputDir
   Where the package and symbols are written. Defaults to app/build/windows/msstore.
 
-.PARAMETER PlainMsix
-  For Storeflight, emit the .msix and .appxsym without a second upload candidate.
-
 .EXAMPLE
   $env:MSSTORE_IDENTITY_NAME       = '12345ABCDE.DartPDF'
   $env:MSSTORE_PUBLISHER           = 'CN=ABCD1234-...'
@@ -37,8 +34,7 @@
 param(
   [string]$Version,
   [string]$BuildNumber,
-  [string]$OutputDir,
-  [switch]$PlainMsix
+  [string]$OutputDir
 )
 
 Set-StrictMode -Version Latest
@@ -144,5 +140,4 @@ if ($signature.Status -eq 'Valid') {
 
 Write-Host "MSIX ready: $($msix.FullName) ($([math]::Round($msix.Length / 1MB, 1)) MB)"
 & "$PSScriptRoot/package-symbols.ps1" -MsixPath $msix.FullName `
-  -SymbolDir (Join-Path $buildDir 'symbols/Release') -EnginePdb $enginePdb `
-  -PlainMsix:$PlainMsix
+  -SymbolDir (Join-Path $buildDir 'symbols/Release') -EnginePdb $enginePdb
