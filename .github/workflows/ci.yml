@@ -306,6 +306,20 @@ jobs:
           token: ${{ secrets.CODECOV_TOKEN }}
           fail_ci_if_error: false
 
+  windows-crash-note:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ilammy/msvc-dev-cmd@v1
+      - uses: dart-lang/setup-dart@v1
+      - name: Test Windows crash capture and reporting
+        shell: cmd
+        working-directory: app/windows/test
+        run: |
+          rc /nologo crash_note_test.rc || exit /b 1
+          cl /nologo /std:c++17 /EHsc /W4 /Od crash_note_test.cc ..\runner\crash_note.cpp crash_note_test.res /Fe:%RUNNER_TEMP%\dart_pdf_editor_app.exe /link user32.lib || exit /b 1
+          python crash_note_test.py "%RUNNER_TEMP%\dart_pdf_editor_app.exe"
+
   windows-clipboard:
     name: Windows clipboard
     runs-on: windows-latest
