@@ -84,8 +84,13 @@ class AppleCrashSource implements CrashSource {
         _next.complete(note);
       }
     }
-    // MetricKit may deliver after session restore. No timer or polling.
-    return _next.future;
+    // MetricKit usually delivers right after launch, but it can take hours.
+    // A late note is already saved, so it waits for the next launch instead
+    // of opening a dialog over someone's work.
+    return _next.future.timeout(const Duration(seconds: 10), onTimeout: () {
+      if (!_next.isCompleted) _next.complete(null);
+      return null;
+    });
   }
 
   @override
