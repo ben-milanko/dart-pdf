@@ -13,7 +13,6 @@ import 'perf_log.dart';
 import 'region_replay_index.dart';
 import 'render_trace.dart';
 import 'render_worker_ranges.dart';
-import 'render_worker_transcript_cache.dart' show retainedCommandGraphWeight;
 import 'render_worker_stub.dart'
     if (dart.library.io) 'render_worker_isolate.dart'
     if (dart.library.js_interop) 'render_worker_web.dart';
@@ -1528,9 +1527,13 @@ class PdfCachingRenderWorker extends PdfRenderWorker
   // reusable buffer - all handled once in PdfBudgetedCache. Registered with
   // PdfCacheRegistry so a memory-pressure signal reaches the record cache too
   // (it used to be deaf to pressure).
+  int _retainedCommandCount = 0;
+  bool _disposed = false;
+
   late final PdfBudgetedCache<_RecordCacheKey, _CachedRecord> _cache =
       PdfBudgetedCache<_RecordCacheKey, _CachedRecord>(
     weigher: (record) => record.weight,
+    disposer: (record) => _retainedCommandCount -= record.commandWeight,
     maxWeight: _budgetBytes,
     maxEntries: _maxEntries,
     rejectOversize: true,
@@ -1650,10 +1653,7 @@ class PdfCachingRenderWorker extends PdfRenderWorker
   int get cacheMaxEntries => _maxEntries;
 
   /// Command slots currently retained by completed cached records.
-  int get cachedRetainedCommandCount => _cache.values.fold(
-        0,
-        (total, record) => total + record.commandWeight,
-      );
+  int get cachedRetainedCommandCount => _retainedCommandCount;
 
   /// Maximum command slots this cache retains, except that one oversize
   /// most-recent record is protected.
@@ -1889,11 +1889,9 @@ class PdfCachingRenderWorker extends PdfRenderWorker
     if (commands != null &&
         isCurrent() &&
         _invalidationEpochFor(pageIndex) <= dispatchEpoch) {
-      final weight = _weigh(commands);
-      final commandWeight = retainedCommandGraphWeight(commands);
-      final storeKey =
-          key.$6 != null && weight == 0 ? _withoutRegion(key) : key;
-      _store(storeKey, commands, weight, commandWeight);
+      final (:bytes, :commandWeight) = _measureRecord(commands);
+      final storeKey = key.$6 != null && bytes == 0 ? _withoutRegion(key) : key;
+      _store(storeKey, commands, bytes, commandWeight);
     }
     return commands;
   }
@@ -2004,6 +2002,7 @@ class PdfCachingRenderWorker extends PdfRenderWorker
 
   @override
   void dispose() {
+    _disposed = true;
     PdfCacheRegistry.instance.removePressureListener(this);
     _cache.dispose();
     _inflight.clear();
@@ -2025,26 +2024,27 @@ class PdfCachingRenderWorker extends PdfRenderWorker
     int weight,
     int commandWeight,
   ) {
+    if (_disposed || weight > _budgetBytes) return;
     // PdfBudgetedCache applies every bound: it rejects a single record bigger
     // than the whole budget outright (rejectOversize - one page must not starve
     // every reusable buffer), evicts the least-recently-used weight-bearing
     // buffers under the byte budget (skipping the costless weight-0 vector-first
     // buffers), and caps total record count so those weight-0 buffers still stay
     // bounded on a long scroll (#283) - never evicting the record just inserted.
+    _retainedCommandCount += commandWeight;
     _cache.put(key, _CachedRecord(commands, weight, commandWeight));
     // The decoded-byte and entry-count trims above cannot see a dense
     // image-free command graph. Apply a third LRU bound over recursive command
     // slots, protecting the record just inserted even when it alone is larger
     // than the budget. This mirrors PdfWorkerTranscriptCache and prevents a
     // CAD navigation run from pinning several 300k-700k-command pages here.
-    while (_cache.length > 1 &&
-        cachedRetainedCommandCount > _maxRetainedCommands) {
+    while (_cache.length > 1 && _retainedCommandCount > _maxRetainedCommands) {
       _cache.evict(_cache.keys.first);
     }
     if (PdfPerfLog.enabled) {
       PdfPerfLog.log(
         'record-cache store page=${key.$1} bytes=${_cache.weight}/$_budgetBytes '
-        'commands=$cachedRetainedCommandCount/$_maxRetainedCommands '
+        'commands=$_retainedCommandCount/$_maxRetainedCommands '
         'entries=${_cache.length}/$_maxEntries',
       );
     }
@@ -2062,12 +2062,15 @@ class PdfCachingRenderWorker extends PdfRenderWorker
   static _RecordCacheKey _withoutRegion(_RecordCacheKey key) =>
       (key.$1, key.$2, key.$3, key.$4, key.$5, null);
 
-  /// A buffer's weight ≈ its decoded image bytes (premultiplied RGBA), which
-  /// dominate; command objects themselves are negligible. Recurses soft-mask
-  /// groups, matching what the worker actually decoded.
-  static int _weigh(List<PdfRenderCommand> commands) {
+  /// Measures a buffer's decoded image bytes and recursive command-slot weight
+  /// in a single traversal. Recurses soft-mask groups and tiled cells, matching
+  /// what the worker actually decoded and retained.
+  static ({int bytes, int commandWeight}) _measureRecord(
+      List<PdfRenderCommand> commands) {
     var bytes = 0;
+    var commandWeight = 0;
     void walk(List<PdfRenderCommand> cmds) {
+      commandWeight += cmds.length;
       for (final c in cmds) {
         if (c is PdfDrawImageCommand) {
           final d = c.request.decoded;
@@ -2075,14 +2078,14 @@ class PdfCachingRenderWorker extends PdfRenderWorker
         } else if (c is PdfEndSoftMaskedCommand) {
           walk(c.maskCommands);
         } else if (c is PdfDrawTiledCellCommand) {
-          // The cell's decoded images are retained once, not per tile.
+          // The cell's decoded images and commands are retained once, not per tile.
           walk(c.cellCommands);
         }
       }
     }
 
     walk(commands);
-    return bytes;
+    return (bytes: bytes, commandWeight: commandWeight);
   }
 }
 

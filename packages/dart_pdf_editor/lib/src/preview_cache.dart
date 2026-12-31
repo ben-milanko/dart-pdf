@@ -1863,25 +1863,13 @@ class PdfPagePreviewCache extends ChangeNotifier {
               );
             }
             route = backend.debugLabel;
-            // The exact raster is the important result. Keep a page-space
-            // picture only to seed the tiny navigation preview without a
-            // second interpretation during idle warming; accelerated-only
-            // live motion must not replay the retained scene through Canvas.
-            // Failure here must not discard paid-for accelerated pixels.
-            if (!acceleratedOnly) {
-              try {
-                picture =
-                    scene.replay(pixelRatio: 1, devicePixelRatio: pixelRatio);
-              } catch (_) {
-                picture = null;
-              }
-            }
+            // The GPU raster already has the complete page pixels, so do not
+            // replay the retained scene through Canvas on the UI thread just
+            // to build the small navigation preview; downscale [image] below.
           }
         } catch (error) {
           image?.dispose();
           image = null;
-          picture?.dispose();
-          picture = null;
           // The accelerated route can reject a perfectly valid retained
           // scene. Replaying that already-recorded scene gives Canvas its
           // exact idle fallback without interpreting and decoding the page
@@ -1973,12 +1961,18 @@ class PdfPagePreviewCache extends ChangeNotifier {
           _warmCompletions++;
           _warmedBytes += signature.bytes;
         }
-        // The interpretation is already in hand, so the low-resolution
+        // The interpretation/raster is already in hand, so the low-resolution
         // navigation preview comes free - no second walk when the background
-        // prerender reaches this page.
-        if (picture != null && !isFresh(index, page, requireImages: true)) {
-          await putFromPicture(index, page, picture,
-              rotation: signature.rotation);
+        // prerender reaches this page. When the accelerated backend produced
+        // [image] directly, downscale it rather than replaying through Canvas.
+        if (!isFresh(index, page, requireImages: true)) {
+          if (picture != null) {
+            await putFromPicture(index, page, picture,
+                rotation: signature.rotation);
+          } else if (!acceleratedOnly) {
+            await _putPreviewFromImage(index, page, image,
+                rotation: signature.rotation);
+          }
         }
       } finally {
         image.dispose();
@@ -2013,6 +2007,51 @@ class PdfPagePreviewCache extends ChangeNotifier {
         retainedBytes: _fullEntries.weight,
         entries: _fullEntries.length,
       );
+
+  /// Downscales an already-rendered full-page [source] into the base preview
+  /// cache without replaying the page through Canvas. The caller keeps
+  /// ownership of [source].
+  Future<void> _putPreviewFromImage(
+    int index,
+    PdfPage page,
+    ui.Image source, {
+    int? rotation,
+  }) async {
+    if (_disposed ||
+        !_acceptsPage(index, page) ||
+        isFresh(index, page, requireImages: true)) {
+      return;
+    }
+    try {
+      final size = PdfPageRenderer.pageSize(page, rotation: rotation);
+      final ratio = _ratioFor(size);
+      final width = math.max(1, (size.width * ratio).ceil());
+      final height = math.max(1, (size.height * ratio).ceil());
+      final recorder = ui.PictureRecorder();
+      final canvas = ui.Canvas(recorder);
+      canvas.drawImageRect(
+        source,
+        ui.Rect.fromLTWH(
+          0,
+          0,
+          source.width.toDouble(),
+          source.height.toDouble(),
+        ),
+        ui.Rect.fromLTWH(0, 0, width.toDouble(), height.toDouble()),
+        ui.Paint()..filterQuality = ui.FilterQuality.medium,
+      );
+      final picture = recorder.endRecording();
+      late final ui.Image image;
+      try {
+        image = await picture.toImage(width, height);
+      } finally {
+        picture.dispose();
+      }
+      _store(index, page, image, includesImages: true);
+    } catch (_) {
+      // Fall back silently; background prerender can populate the preview.
+    }
+  }
 
   /// Downscales an already-interpreted [picture] into the cache - free
   /// population as pages render on screen (raster-thread work only, no
