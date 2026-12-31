@@ -175,6 +175,9 @@ compose() {
   local raw="$OUT_ROOT/$target/$platform"
   [[ -d "$raw" ]] || { warn "no raw shots at $raw; skipping compose"; return 0; }
   read -r orient w h <<<"$(platform_geom "$platform")"
+  # The app's Mac captures are 2x (capture_macos_screenshots.dart), so frame
+  # them on the Mac App Store's largest canvas. The example's stay at 1x.
+  [[ "$target" == app && "$platform" == macos ]] && { w=2880; h=1800; }
   local locale
   for locale in ${LOCALES:-en}; do
     local out="$MKT_ROOT/$target/$platform"

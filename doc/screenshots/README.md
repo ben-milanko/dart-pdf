@@ -105,7 +105,7 @@ Pop-Location
 
 | Platform | Orientation | Canvas      | Why |
 |----------|-------------|-------------|-----|
-| macOS    | landscape   | 1440 × 900  | Mac App Store; framed from the 2880 × 2080 app surface (1280×800 / 2560×1600 / 2880×1800 also valid) |
+| macOS    | landscape   | 2880 × 1800 | Mac App Store; framed from the 2880 × 2080 app surface. The example app is captured at 1× and stays at 1440 × 900 |
 | iOS      | portrait    | 1320 × 2868 | App Store 6.9" display (iPhone 16/17 Pro Max) |
 | iPad (`ipad`, opt-in) | portrait | 2064 × 2752 | App Store 13" iPad display |
 | Android  | portrait    | 1320 × 2640 | Play phone screenshot (2:1, within Play's ≤2:1 limit) |
