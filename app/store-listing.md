@@ -112,8 +112,9 @@ Windows-specific short description:
 - **Product name:** `DartPDF: Edit PDF Documents` (the App Store name).
   Reserve this name in Partner Center before selecting it for the listing.
 - **Short description:** `Fill and sign PDF forms. Edit, annotate and redact on your Windows PC, without uploading your files.`
-- **Description:** the shared introduction, privacy wording, and eleven
-  features above, followed by: `Runs on Windows 10 and Windows 11. Opens PDFs
+- **Description:** the shared introduction and eleven features above. Use
+  `DartPDF never uploads your documents. There's no account, no sync, and no ads.`
+  for the privacy paragraph. Finish with `Runs on Windows 10 and Windows 11. Opens PDFs
   from File Explorer, or drag-and-drop. Light and dark themes.`
 - **Product features:** all eleven features from the shared description.
 - **Keywords:** `PDF editor`, `PDF annotation`, `fill PDF forms`,
@@ -171,4 +172,4 @@ verified on the public listing.
   limit: an image only *partially* inside a redaction rect is painted over,
   not stripped — don't claim pixel-level removal *inside* partially-redacted
   images. See `pdf_document/lib/src/redaction.dart`.
-- Keep the privacy claims exact. They match `app/PRIVACY.md` (collects nothing, on-device).
+- Keep the privacy claims exact. They match `app/PRIVACY.md` (documents stay on device).
