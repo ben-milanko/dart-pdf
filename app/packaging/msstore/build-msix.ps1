@@ -105,7 +105,9 @@ Write-Host "  publisher_display_name : $publisherDisplayName"
 
 $OutputDir = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($OutputDir)
 $buildDir = Join-Path $appDir 'build/windows/x64'
-$flutterBin = Split-Path -Parent (Get-Command flutter -CommandType Application).Source
+# Windows can return both flutter and flutter.bat. Resolve one SDK path.
+$flutterCommand = Get-Command flutter -CommandType Application | Select-Object -First 1
+$flutterBin = Split-Path -Parent $flutterCommand.Source
 $enginePdb = Join-Path $flutterBin 'cache/artifacts/engine/windows-x64-release/flutter_windows.dll.pdb'
 
 Push-Location $appDir
