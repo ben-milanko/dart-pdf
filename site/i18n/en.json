@@ -7,13 +7,13 @@
   "nav_menuAria": "Open menu",
 
   "index_metaTitle": "DartPDF: private, local PDF editor for every device",
-  "index_metaDesc": "Edit PDFs locally on desktop, mobile, or web. Annotate, run OCR, fill forms, add drawn or digital signatures, redact, compare, and edit text. No document uploads.",
+  "index_metaDesc": "Edit PDFs locally on desktop, mobile, or web. Annotate, run OCR, fill forms, add drawn or digital signatures, redact, compare, and edit text. No uploads.",
 
   "hero_h1": "Free, local PDF editor<br /><span class=\"hl\">for every device.</span>",
   "hero_sub": "Open a PDF, mark it up, run OCR on scanned pages, fill forms, sign, redact, compare, and make small text or image edits. DartPDF runs on desktop, mobile, and web, and your documents stay on your device unless you choose to share them.",
   "hero_ctaDownload": "Download",
   "hero_ctaTry": "Try it in your browser",
-  "hero_note": "Free and open source. No account. No document uploads.",
+  "hero_note": "Free and open source. No account. No uploads.",
   "hero_shotAlt": "DartPDF on a desktop and a phone, showing a signed agreement with filled form fields, highlighted clauses, a comment, and a handwritten signature.",
   "hero_deviceTag": "Stays on your device",
   "promo_videoAria": "Short video of DartPDF: highlighting, signing, filling a form, stamping, reordering pages, and digitally signing a PDF.",
@@ -244,7 +244,7 @@
   "nf_linkSdk": "Flutter PDF editor",
   "nf_linkSdkDesc": "Embed the viewer and editor in your own Dart or Flutter app.",
   "nf_linkPrivacy": "Privacy",
-  "nf_linkPrivacyDesc": "No accounts, no analytics, no document uploads - here's the policy.",
+  "nf_linkPrivacyDesc": "No accounts, no analytics, no uploads - here's the policy.",
   "nf_linkSource": "Source code",
   "nf_linkSourceDesc": "The whole engine and app, open source under Apache-2.0.",
 

@@ -7,13 +7,13 @@
   "nav_menuAria": "Ouvrir le menu",
 
   "index_metaTitle": "DartPDF : éditeur PDF privé et local pour tous vos appareils",
-  "index_metaDesc": "Modifiez vos PDF localement sur ordinateur, mobile ou sur le web. Annotez, lancez l'OCR, remplissez des formulaires, ajoutez une signature manuscrite ou numérique, caviardez, comparez et modifiez du texte. Aucun envoi de documents.",
+  "index_metaDesc": "Modifiez vos PDF localement sur ordinateur, mobile ou sur le web. Annotez, lancez l'OCR, remplissez des formulaires, ajoutez une signature manuscrite ou numérique, caviardez, comparez et modifiez du texte. Aucun envoi.",
 
   "hero_h1": "Éditeur PDF gratuit et local<br /><span class=\"hl\">pour tous vos appareils.</span>",
   "hero_sub": "Ouvrez un PDF, annotez-le, lancez l'OCR sur des pages numérisées, remplissez des formulaires, signez, caviardez, comparez et effectuez de petites retouches de texte ou d'image. DartPDF fonctionne sur ordinateur, mobile et sur le web, et vos documents restent sur votre appareil à moins que vous ne choisissiez de les partager.",
   "hero_ctaDownload": "Télécharger",
   "hero_ctaTry": "Essayer dans votre navigateur",
-  "hero_note": "Gratuit et open source. Sans compte. Sans envoi de documents.",
+  "hero_note": "Gratuit et open source. Sans compte. Sans envoi.",
   "hero_shotAlt": "DartPDF sur un ordinateur et un téléphone, affichant un contrat signé avec des champs de formulaire remplis, des clauses surlignées, un commentaire et une signature manuscrite.",
   "hero_deviceTag": "Reste sur votre appareil",
   "promo_videoAria": "Courte vidéo de DartPDF : surligner, signer, remplir un formulaire, tamponner, réorganiser les pages et signer numériquement un PDF.",
@@ -244,7 +244,7 @@
   "nf_linkSdk": "SDK PDF Flutter",
   "nf_linkSdkDesc": "Intégrez la visionneuse et l'éditeur dans votre propre application Dart ou Flutter.",
   "nf_linkPrivacy": "Confidentialité",
-  "nf_linkPrivacyDesc": "Aucun compte, aucune analyse, aucun téléversement de documents : voici la politique.",
+  "nf_linkPrivacyDesc": "Aucun compte, aucune analyse, aucun téléversement : voici la politique.",
   "nf_linkSource": "Code source",
   "nf_linkSourceDesc": "Le moteur et l'application au complet, open source sous licence Apache-2.0.",
 

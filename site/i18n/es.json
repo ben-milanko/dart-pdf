@@ -7,13 +7,13 @@
   "nav_menuAria": "Abrir menú",
 
   "index_metaTitle": "DartPDF: editor de PDF privado y local para todos los dispositivos",
-  "index_metaDesc": "Edita PDF localmente en escritorio, móvil o web. Anota, ejecuta OCR, rellena formularios, añade firmas dibujadas o digitales, censura, compara y edita texto. Sin subidas de documentos.",
+  "index_metaDesc": "Edita PDF localmente en escritorio, móvil o web. Anota, ejecuta OCR, rellena formularios, añade firmas dibujadas o digitales, censura, compara y edita texto. Sin subidas.",
 
   "hero_h1": "Editor de PDF gratuito y local<br /><span class=\"hl\">para todos los dispositivos.</span>",
   "hero_sub": "Abre un PDF, márcalo, ejecuta OCR en páginas escaneadas, rellena formularios, firma, censura, compara y realiza pequeñas ediciones de texto o imágenes. DartPDF funciona en escritorio, móvil y web, y tus documentos permanecen en tu dispositivo a menos que decidas compartirlos.",
   "hero_ctaDownload": "Descargar",
   "hero_ctaTry": "Pruébalo en tu navegador",
-  "hero_note": "Gratuito y de código abierto. Sin cuenta. Sin subidas de documentos.",
+  "hero_note": "Gratuito y de código abierto. Sin cuenta. Sin subidas.",
   "hero_shotAlt": "DartPDF en un ordenador y un teléfono, con un acuerdo firmado: campos de formulario rellenados, cláusulas resaltadas, un comentario y una firma manuscrita.",
   "hero_deviceTag": "Se queda en tu dispositivo",
   "promo_videoAria": "Vídeo breve de DartPDF: resaltar, firmar, rellenar un formulario, sellar, reordenar páginas y firmar digitalmente un PDF.",
@@ -244,7 +244,7 @@
   "nf_linkSdk": "SDK de PDF para Flutter",
   "nf_linkSdkDesc": "Integra el visor y el editor en tu propia app de Dart o Flutter.",
   "nf_linkPrivacy": "Privacidad",
-  "nf_linkPrivacyDesc": "Sin cuentas, sin analíticas, sin subidas de documentos: esta es la política.",
+  "nf_linkPrivacyDesc": "Sin cuentas, sin analíticas, sin subidas: esta es la política.",
   "nf_linkSource": "Código fuente",
   "nf_linkSourceDesc": "Todo el motor y la app, código abierto con licencia Apache-2.0.",
 

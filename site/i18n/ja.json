@@ -244,7 +244,7 @@
   "nf_linkSdk": "Flutter PDF SDK",
   "nf_linkSdkDesc": "ビューアーとエディターを自作のDart／Flutterアプリに組み込めます。",
   "nf_linkPrivacy": "プライバシー",
-  "nf_linkPrivacyDesc": "アカウントなし、解析なし、文書のアップロードなし - ポリシーはこちら。",
+  "nf_linkPrivacyDesc": "アカウントなし、解析なし、アップロードなし - ポリシーはこちら。",
   "nf_linkSource": "ソースコード",
   "nf_linkSourceDesc": "エンジンとアプリの全体をApache-2.0でオープンソース公開。",
 

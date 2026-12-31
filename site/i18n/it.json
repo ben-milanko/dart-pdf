@@ -7,13 +7,13 @@
   "nav_menuAria": "Apri il menu",
 
   "index_metaTitle": "DartPDF: editor PDF privato e locale per ogni dispositivo",
-  "index_metaDesc": "Modifica i PDF localmente su desktop, mobile o web. Annota, esegui l'OCR, compila moduli, aggiungi firme grafiche o digitali, oscura, confronta e modifica il testo. Nessun caricamento di documenti.",
+  "index_metaDesc": "Modifica i PDF localmente su desktop, mobile o web. Annota, esegui l'OCR, compila moduli, aggiungi firme grafiche o digitali, oscura, confronta e modifica il testo. Nessun caricamento.",
 
   "hero_h1": "Editor PDF gratuito e locale<br /><span class=\"hl\">per ogni dispositivo.</span>",
   "hero_sub": "Apri un PDF, annotalo, esegui l'OCR sulle pagine scansionate, compila moduli, firma, oscura, confronta e apporta piccole modifiche al testo o alle immagini. DartPDF funziona su desktop, mobile e web, e i tuoi documenti restano sul tuo dispositivo a meno che tu non scelga di condividerli.",
   "hero_ctaDownload": "Scarica",
   "hero_ctaTry": "Provalo nel tuo browser",
-  "hero_note": "Gratuito e open source. Nessun account. Nessun caricamento di documenti.",
+  "hero_note": "Gratuito e open source. Nessun account. Nessun caricamento.",
   "hero_shotAlt": "DartPDF su desktop e telefono, con un contratto firmato: campi del modulo compilati, clausole evidenziate, un commento e una firma autografa.",
   "hero_deviceTag": "Resta sul tuo dispositivo",
   "promo_videoAria": "Breve video di DartPDF: evidenziare, firmare, compilare un modulo, apporre un timbro, riordinare le pagine e firmare digitalmente un PDF.",
@@ -244,7 +244,7 @@
   "nf_linkSdk": "Flutter PDF SDK",
   "nf_linkSdkDesc": "Integra visualizzatore ed editor nella tua app Dart o Flutter.",
   "nf_linkPrivacy": "Privacy",
-  "nf_linkPrivacyDesc": "Nessun account, nessuna analisi, nessun caricamento di documenti: ecco l'informativa.",
+  "nf_linkPrivacyDesc": "Nessun account, nessuna analisi, nessun caricamento: ecco l'informativa.",
   "nf_linkSource": "Codice sorgente",
   "nf_linkSourceDesc": "Motore e app completi, open source con licenza Apache-2.0.",
 

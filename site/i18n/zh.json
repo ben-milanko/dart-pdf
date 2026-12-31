@@ -244,7 +244,7 @@
   "nf_linkSdk": "Flutter PDF SDK",
   "nf_linkSdkDesc": "把查看器和编辑器嵌入你自己的 Dart 或 Flutter 应用。",
   "nf_linkPrivacy": "隐私",
-  "nf_linkPrivacyDesc": "没有账号、没有分析、不上传文档 - 这是隐私政策。",
+  "nf_linkPrivacyDesc": "没有账号、没有分析、没有上传 - 这是隐私政策。",
   "nf_linkSource": "源代码",
   "nf_linkSourceDesc": "整个引擎和应用均以 Apache-2.0 开源。",
 
