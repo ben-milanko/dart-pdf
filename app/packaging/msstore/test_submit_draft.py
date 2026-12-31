@@ -9,16 +9,66 @@ import tempfile
 import unittest
 from unittest.mock import Mock, patch
 from urllib.error import HTTPError, URLError
+from urllib.parse import parse_qs, urlsplit
+import xml.etree.ElementTree as ET
+import zipfile
 
 import submit_draft as api
 
 TOKEN = 'private-access-sentinel'
-SAS = 'https://example.invalid/upload?sig=private-sas-sentinel'
+SAS = 'https://example.blob.core.windows.net/upload?sig=private-sas-sentinel'
 
 
 def http_error(status, code='Store.Invalid_1-2'):
     body = json.dumps({'code': code, 'message': 'private-body' + TOKEN + SAS}).encode()
     return HTTPError(SAS, status, 'private-body', {}, io.BytesIO(body))
+
+
+def bundle(entries):
+    file = io.BytesIO()
+    with zipfile.ZipFile(file, 'w', zipfile.ZIP_DEFLATED) as archive:
+        for name, data in entries.items():
+            archive.writestr(name, data)
+    return file.getvalue()
+
+
+PACKAGE = {api.UPLOAD: b'original package bytes'}
+
+
+class Blob:
+    def __init__(self):
+        self.data = bundle(PACKAGE)
+        self.calls = []
+        self.blocks = {}
+        self.denied = False
+        self.corrupt = None
+
+    def open(self, request):
+        self.calls.append(request.method)
+        if request.has_header('Authorization'):
+            raise AssertionError('Store token sent to blob')
+        if request.method == 'GET':
+            if self.denied:
+                raise http_error(403, 'private-body')
+            response = io.BytesIO(self.data)
+            response.headers = {'ETag': '"original"'}
+            return response
+        query = parse_qs(urlsplit(request.full_url).query)
+        if query['comp'] == ['block']:
+            if len(request.data) > 4 * 1024**2:
+                raise AssertionError('oversized block')
+            self.blocks[query['blockid'][0]] = request.data
+        elif (query['comp'] == ['blocklist'] and request.get_header('If-match') == '"original"'
+              and request.get_header('X-ms-blob-content-type') == 'application/zip'):
+            self.data = b''.join(self.blocks[node.text] for node in ET.fromstring(request.data))
+            if self.corrupt:
+                with zipfile.ZipFile(io.BytesIO(self.data)) as archive:
+                    entries = {name: archive.read(name) for name in archive.namelist()}
+                self.corrupt(entries)
+                self.data = bundle(entries)
+        else:
+            raise AssertionError('unexpected blob write')
+        return io.BytesIO()
 
 
 class DraftTests(unittest.TestCase):
@@ -46,6 +96,8 @@ class DraftTests(unittest.TestCase):
         api.english(self.live)['releaseNotes'] = 'previous'
         self.calls = []
         self.states = [{'status': 'PreProcessing'}]
+        self.blob = Blob()
+        self.put_error = None
         self.token_error = None
         self.failures = {}
         self.timeout = False
@@ -60,8 +112,12 @@ class DraftTests(unittest.TestCase):
 
     def open(self, request, timeout):
         method, url = request.method, request.full_url
+        if url.startswith(SAS):
+            return self.blob.open(request)
         self.calls.append((method, url))
         if method == 'PUT':
+            if self.put_error:
+                raise self.put_error
             self.body = json.loads(request.data)
             api.english(self.draft).update(api.english(self.body))
             self.mutate()
@@ -87,6 +143,8 @@ class DraftTests(unittest.TestCase):
                   patch.object(api.time, 'sleep')):
                 opener.return_value.open.side_effect = self.open
                 result = api.main()
+                for call in opener.call_args_list:
+                    self.assertEqual(call.args, (api.read.NoRedirect,))
             text = summary.read_text()
         for secret in (TOKEN, 'private-sas-sentinel', 'fileUploadUrl', 'private-price',
                        'private-title', 'private-copy', 'private-body', self.notes):
@@ -105,7 +163,7 @@ class DraftTests(unittest.TestCase):
     def test_wrong_version_id_and_confirmation(self):
         self.dispatch(VERSION='invalid', success=False)
         self.assertFalse(self.calls)
-        for action in ('save-notes', 'save-description', 'submit'):
+        for action in ('save-notes', 'save-description', 'save-pictures', 'submit'):
             self.dispatch(action, success=False, CONFIRM='DARTPDF:wrong')
             self.assertFalse(self.calls)
         self.app['pendingApplicationSubmission']['id'] = '124'
@@ -118,10 +176,142 @@ class DraftTests(unittest.TestCase):
                             (first, {'version': 'invalid'}), (second, {'fileStatus': 'Uploaded'}),
                             (second, {'fileStatus': 'PendingUpload'}), (self.draft, {'status': 'Published'})]:
             with patch.dict(obj, change):
-                for action in ('check', 'save-notes', 'save-description', 'submit'):
+                for action in ('check', 'save-notes', 'save-description', 'save-pictures', 'submit'):
                     with self.subTest(change=change, action=action):
                         self.dispatch(action, success=False)
                         self.assertTrue(all(m == 'GET' for m, _ in self.calls))
+
+    def test_save_pictures_preserves_package_and_other_listings(self):
+        old = dict(imageType='Screenshot', fileStatus='Uploaded', fileName='old.png', caption='old')
+        logo = dict(imageType='Logo', fileStatus='None', fileName='logo.png')
+        api.english(self.draft)['images'] = [old, logo]
+        self.draft['listings']['fr-fr']['baseListing']['images'] = [old]
+        expected = api.writable(self.draft)
+        files = {'en-us/Screenshot_' + p.name: p.read_bytes()
+                 for p in sorted(api.PICTURES.glob('*.png'))}
+        api.english(expected)['images'] = [dict(old, fileStatus='PendingDelete'), logo] + [
+            dict(fileName=name, fileStatus='PendingUpload', imageType='Screenshot') for name in files]
+        with patch.object(api, 'BLOCK', 256 * 1024):
+            self.assertIn('Saved pictures verified', self.dispatch('save-pictures'))
+        self.assertGreater(len(self.blob.blocks), 1)
+        self.assertEqual(self.body, expected)
+        with zipfile.ZipFile(io.BytesIO(self.blob.data)) as archive:
+            self.assertEqual(archive.namelist(), [api.UPLOAD, *files])
+            self.assertEqual({name: archive.read(name) for name in archive.namelist()}, PACKAGE | files)
+        self.blob.calls.clear()
+        text = self.dispatch()
+        self.assertIn('Screenshot PendingUpload ' + str(len(files)), text)
+        self.assertIn('Screenshot Uploaded 1', text)
+        self.assertIn('Screenshot PendingDelete 1', text)
+        self.assertIn('Logo None 1', text)
+        self.assertIn('readable True matches draft True', text)
+        self.assertEqual(self.blob.calls, ['GET'])
+        self.dispatch('submit')
+        self.assertEqual(self.blob.calls, ['GET', 'GET'])
+        self.assertIn(('POST', api.submission_url('123') + '/commit'), self.calls)
+
+    def test_provider_echo_of_signature_alone_is_redacted(self):
+        self.states = [{'status': 'CommitFailed', 'statusDetails': {
+            'errors': [{'code': 'InvalidPackage', 'details': 'Bad signature private-sas-sentinel'}]}}]
+        self.assertIn('Bad signature [redacted]', self.dispatch('submit', success=False))
+
+    def test_unreadable_blob_changes_nothing(self):
+        self.blob.denied = True
+        self.assertIn('readable False matches draft False', self.dispatch())
+        self.assertIn('Cannot read staged ZIP', self.dispatch('save-pictures', success=False))
+        self.assertEqual(self.blob.calls, ['GET', 'GET'])
+        self.assertTrue(all(method == 'GET' for method, _ in self.calls))
+        self.dispatch('submit')
+        self.assertEqual(len(self.blob.calls), 2)
+
+    def test_rejects_wrong_blob_origin_and_oversized_download(self):
+        for url in (SAS.replace('https:', 'http:'), SAS.replace('.net/', '.net.evil/'),
+                    SAS.replace('example.', 'private@example.'), SAS.replace('.net/', '.net@evil/')):
+            with patch.dict(self.draft, fileUploadUrl=url):
+                self.assertIn('Expected a signed HTTPS', self.dispatch('save-pictures', success=False))
+        self.assertFalse(self.blob.calls)
+        with patch.object(api, 'LIMIT', 100), patch.object(api, 'BLOCK', 32):
+            self.assertIn('size limit', self.dispatch('save-pictures', success=False))
+        self.assertEqual(self.blob.calls, ['GET'])
+
+    def test_rejects_corrupt_or_unexpected_zip_before_writes(self):
+        corrupt = bytearray(bundle(PACKAGE))
+        corrupt[corrupt.index(b'PK\x01\x02') - 3] ^= 1  # Bad compressed data, intact directory.
+        for data in (b'bad zip', corrupt, bundle({'wrong': b'pkg'}),
+                     bundle(PACKAGE | {'extra': b'unknown'})):
+            self.blob.data = data
+            self.assertIn('matches draft False', self.dispatch())
+            self.dispatch('save-pictures', success=False)
+            self.assertTrue(all(method == 'GET' for method, _ in self.calls))
+            self.assertEqual(set(self.blob.calls), {'GET'})
+
+    def test_refuses_missing_or_changed_bytes_after_upload(self):
+        for corrupt in (lambda entries: entries.pop(api.UPLOAD),
+                        lambda entries: entries.update({api.UPLOAD: b'different'}),
+                        lambda entries: entries.update({next(reversed(entries)): b'different'})):
+            self.blob = Blob()
+            self.blob.corrupt = corrupt
+            text = self.dispatch('save-pictures', success=False)
+            self.assertIn('Uploaded ZIP verification failed', text)
+            self.assertTrue(all(method == 'GET' for method, _ in self.calls))
+
+    def test_retry_after_put_failure_and_success(self):
+        self.put_error = http_error(409)
+        self.assertIn('Failed during save pictures', self.dispatch('save-pictures', success=False))
+        self.assertNotIn('images', api.english(self.draft))
+        with zipfile.ZipFile(io.BytesIO(self.blob.data)) as archive:
+            self.assertEqual(archive.read(api.UPLOAD), PACKAGE[api.UPLOAD])
+        self.dispatch('submit')  # The original package-only draft still works.
+        self.put_error = None
+        self.blob.calls.clear()
+        self.assertIn('Saved pictures verified', self.dispatch('save-pictures'))
+        saved = deepcopy(self.draft)
+        self.assertIn('already saved', self.dispatch('save-pictures'))
+        self.assertEqual(self.blob.calls, ['GET', 'GET'])
+        self.assertTrue(all(method == 'GET' for method, _ in self.calls))
+        self.assertEqual(self.draft, saved)
+
+    def test_retry_rejects_unrecognized_picture_bytes(self):
+        self.put_error = http_error(409)
+        self.dispatch('save-pictures', success=False)
+        with zipfile.ZipFile(io.BytesIO(self.blob.data)) as archive:
+            entries = {name: archive.read(name) for name in archive.namelist()}
+        entries[next(reversed(entries))] = b'different'
+        self.blob.data = bundle(entries)
+        self.blob.calls.clear()
+        self.put_error = None
+        self.assertIn('Unexpected staged', self.dispatch('save-pictures', success=False))
+        self.assertEqual(self.blob.calls, ['GET'])
+        self.assertTrue(all(method == 'GET' for method, _ in self.calls))
+
+    def test_picture_save_readback_rejects_drift(self):
+        for mutate in (lambda: api.english(self.draft)['images'].reverse(),
+                       lambda: self.draft['applicationPackages'][1].update(id='789')):
+            self.mutate = mutate
+            self.assertIn('Failed during read back', self.dispatch('save-pictures', success=False))
+
+    def test_submit_checks_all_pending_images(self):
+        self.draft['listings']['fr-fr']['platformOverrides'] = {'Desktop': {'images': [
+            dict(imageType='Logo', fileStatus='PendingUpload', fileName='fr-fr/logo.png')]}}
+        logo = {'fr-fr/logo.png': b'logo'}
+        for entries in (PACKAGE, logo):
+            self.blob.data = bundle(entries)
+            self.dispatch('submit', success=False)
+            self.assertTrue(all(method == 'GET' for method, _ in self.calls))
+        self.blob.data = bundle(PACKAGE | logo)
+        self.dispatch('submit')
+
+    def test_invalid_pictures_never_touch_blob(self):
+        png = next(api.PICTURES.glob('*.png')).read_bytes()
+        with tempfile.TemporaryDirectory() as temp, patch.object(api, 'PICTURES', Path(temp)):
+            self.dispatch('save-pictures', success=False)
+            for data in (b'not png', png[:-1], png[:16] + bytes(8) + png[24:]):
+                (Path(temp) / 'a.png').write_bytes(data)
+                self.dispatch('save-pictures', success=False)
+            for i in range(10):
+                (Path(temp) / f'{i}.png').touch()
+            self.assertIn('1 to 10', self.dispatch('save-pictures', success=False))
+        self.assertFalse(self.blob.calls)
 
     def test_submit_requires_saved_notes(self):
         api.english(self.draft)['releaseNotes'] = 'old'

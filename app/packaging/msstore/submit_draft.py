@@ -1,14 +1,23 @@
-"""Inspect, update English copy on, or commit one existing Storeflight draft."""
+"""Inspect, update English listing assets on, or commit one existing Storeflight draft."""
+import base64
+from collections import Counter
 from copy import deepcopy
 from difflib import unified_diff
+import hashlib
 import html
 import json
 import os
 import re
+import stat
+import struct
 import sys
+import tempfile
 import time
 from urllib.error import HTTPError, URLError
+from urllib.parse import quote, unquote
 import urllib.request
+import zipfile
+import zlib
 
 from check_release_notes import APP, checked_notes
 import read_evidence as read
@@ -16,6 +25,9 @@ import read_evidence as read
 PRODUCT_URL = read.BASE + read.PRODUCT
 LISTING = APP / 'packaging/msstore/listing/en-US.json'
 UPLOAD = 'dartpdf-windows-store.msixupload'
+PICTURES = APP.parent / 'doc/marketing/app/windows'
+BLOCK = 4 * 1024**2
+LIMIT = 1024**3
 LEGACY_MINIMUMS = ('minimumDirectXVersion', 'minimumSystemRam')
 
 
@@ -145,6 +157,200 @@ def validate(draft, sid, version):
             'Staged package version differs from the release.')
 
 
+def images(draft):
+    for listing in draft['listings'].values():
+        for base in [listing['baseListing'], *(listing.get('platformOverrides') or {}).values()]:
+            yield from base.get('images') or []
+
+
+def pending_images(draft):
+    return {i['fileName'].replace('\\', '/') for i in images(draft)
+            if i['fileStatus'] == 'PendingUpload'}
+
+
+def picture_hash(path):
+    # Check the PNG chunks and compressed scanlines, including indexed PNGs.
+    require(not path.is_symlink() and path.stat().st_size <= 50_000_000,
+            'Expected a local screenshot of at most 50 MB.')
+    data = path.read_bytes()
+    invalid = 'Invalid PNG screenshot.'
+    require(data.startswith(b'\x89PNG\r\n\x1a\n') and data[8:16] == b'\0\0\0\rIHDR'
+            and len(data) >= 33, invalid)
+    w, h, depth, color, compression, filtering, interlace = struct.unpack('>IIBBBBB', data[16:29])
+    short, long = sorted((w, h))
+    require(768 <= short <= 2160 and 1366 <= long <= 3840,
+            'Expected desktop screenshots from 1366 × 768 through 3840 × 2160.')
+    channels = {0: 1, 2: 3, 3: 1, 4: 2, 6: 4}.get(color)
+    require(channels and depth in (1, 2, 4, 8, 16) and (depth >= 8 or color in (0, 3))
+            and not (color == 3 and depth == 16) and compression == filtering == 0
+            and interlace in (0, 1), invalid)
+    pos, palette, compressed = 8, False, bytearray()
+    while True:
+        size = int.from_bytes(data[pos:pos + 4], 'big')
+        kind = data[pos + 4:pos + 8]
+        end = pos + 8 + size
+        require(end + 4 <= len(data) and zlib.crc32(data[pos + 4:end])
+                == int.from_bytes(data[end:end + 4], 'big'), invalid)
+        if kind == b'PLTE':
+            require(0 < size <= 768 and size % 3 == 0 and not compressed, invalid)
+            palette = True
+        elif kind == b'IDAT':
+            compressed.extend(data[pos + 8:end])
+        elif kind == b'IEND':
+            require(size == 0 and end + 4 == len(data) and (color != 3 or palette), invalid)
+            break
+        else:
+            require(pos == 8 or kind[:1].islower(), invalid)
+        pos = end + 4
+    # Adam7 interlacing stores seven smaller passes, each with its own row width.
+    passes = [(0, 0, 8, 8), (4, 0, 8, 8), (0, 4, 4, 8), (2, 0, 4, 4),
+              (0, 2, 2, 4), (1, 0, 2, 2), (0, 1, 1, 2)] if interlace else [(0, 0, 1, 1)]
+    rows = [1 + (len(range(x, w, dx)) * channels * depth + 7) // 8
+            for x, y, dx, dy in passes for _ in range(y, h, dy)]
+    decoder = zlib.decompressobj()
+    try:
+        pixels = decoder.decompress(compressed, sum(rows) + 1)
+    except zlib.error:
+        raise Refused(invalid) from None
+    require(decoder.eof and not decoder.unused_data and len(pixels) == sum(rows), invalid)
+    pos = 0
+    for row in rows:
+        require(pixels[pos] <= 4, invalid)
+        pos += row
+    return hashlib.sha256(data).digest()
+
+
+def blob_request(url, data=None, headers=None):
+    require(isinstance(url, str) and re.fullmatch(
+        r'https://[a-z0-9]{3,24}\.blob\.core\.windows\.net/[^?#\s]+\?[^#\s]+', url),
+        'Expected a signed HTTPS Azure blob URL.')
+    request = urllib.request.Request(url.replace('+', '%2B'), data, headers or {},
+                                     method='GET' if data is None else 'PUT')
+    try:
+        return urllib.request.build_opener(read.NoRedirect).open(request, timeout=60)
+    except HTTPError as error:
+        error.close()
+        operation = 'read staged ZIP' if data is None else 'upload combined ZIP'
+        raise Refused(f'Cannot {operation} (HTTP {error.code:d}). Check blob permissions and expiry.') from None
+
+
+def download(url, file):
+    try:
+        with blob_request(url) as response:
+            while chunk := response.read(BLOCK):
+                require(file.tell() + len(chunk) <= LIMIT, 'Staged ZIP exceeds the size limit.')
+                file.write(chunk)
+            return response.headers['ETag']
+    except Refused:
+        raise
+    except Exception:
+        raise Refused('Cannot read staged ZIP. Check blob read permission and expiry.') from None
+
+
+def upload(url, file, etag):
+    # Only Put Block List replaces the blob. Keep concurrent replacements intact.
+    require(etag and file.seek(0, 2) <= LIMIT, 'Missing blob ETag or oversized ZIP.')
+    file.seek(0)
+    prefix = os.urandom(44)
+    blocks = []
+    while chunk := file.read(BLOCK):
+        block = base64.b64encode(prefix + len(blocks).to_bytes(4, 'big')).decode()
+        with blob_request(url + '&comp=block&blockid=' + quote(block, safe=''), chunk):
+            blocks.append(f'<Uncommitted>{block}</Uncommitted>')
+    body = ('<BlockList>' + ''.join(blocks) + '</BlockList>').encode()
+    with blob_request(url + '&comp=blocklist', body,
+                      {'If-Match': etag, 'x-ms-blob-content-type': 'application/zip'}):
+        pass
+
+
+def hashes(file):
+    try:
+        with zipfile.ZipFile(file) as archive:
+            entries = archive.infolist()
+            require(sum(i.file_size for i in entries) <= LIMIT, 'Expanded ZIP exceeds the size limit.')
+            result = {}
+            for item in entries:
+                name = item.filename
+                require(stat.S_IFMT(item.external_attr >> 16) in (0, stat.S_IFREG)
+                        and item.compress_type in (zipfile.ZIP_STORED, zipfile.ZIP_DEFLATED)
+                        and item.file_size and name == item.orig_filename and name not in result
+                        and '\\' not in name and ':' not in name
+                        and not {'', '.', '..'}.intersection(name.split('/')),
+                        'Unexpected ZIP entry.')
+                with archive.open(item) as source:
+                    result[name] = hashlib.file_digest(source, 'sha256').digest()
+            return result
+    except Refused:
+        raise
+    except Exception:
+        raise Refused('Cannot verify staged ZIP integrity.') from None
+
+
+def inspect_zip(draft, report, *, checking=False):
+    report.phase = 'inspect staged ZIP'
+    readable = False
+    try:
+        with tempfile.TemporaryFile() as file:
+            download(draft.get('fileUploadUrl'), file)
+            readable = True
+            actual = hashes(file)
+            require(actual.keys() == {UPLOAD} | pending_images(draft),
+                    'ZIP entries differ from the package and pending images.')
+    except Refused as error:
+        if not checking:
+            raise
+        report('Staged ZIP readable', readable, 'matches draft', False, '-', str(error))
+    else:
+        report('Staged ZIP readable', True, 'matches draft', True)
+
+
+def stage_pictures(body, url, report):
+    report.phase = 'validate pictures'
+    paths = sorted(PICTURES.glob('*.png'))
+    require(1 <= len(paths) <= 10, 'Expected 1 to 10 desktop screenshots.')
+    require(all('\\' not in p.name and ':' not in p.name for p in paths),
+            'Unexpected screenshot filename.')
+    files = {'en-us/Screenshot_' + p.name: p for p in paths}
+    pictures = {name: picture_hash(path) for name, path in files.items()}
+    base = english(body)
+    previous = base.get('images') or []
+    replacement = []
+    for image in previous:
+        if image['imageType'] == 'Screenshot':
+            if image['fileStatus'] == 'PendingUpload' and image['fileName'] in files:
+                continue
+            image = dict(image, fileStatus='PendingDelete')
+        replacement.append(image)
+    replacement.extend(dict(fileName=name, imageType='Screenshot', fileStatus='PendingUpload')
+                       for name in files)
+    report.phase = 'read staged ZIP'
+    with tempfile.TemporaryFile() as file:
+        etag = download(url, file)
+        current = hashes(file)
+        # A previous attempt may have committed the blocks but missed the Store PUT.
+        expected = {UPLOAD} | pending_images(body)
+        require(current.keys() in (expected, expected | pictures.keys()) and
+                all(current[k] == pictures[k] for k in pictures.keys() & current.keys()),
+                'Unexpected staged package or pictures.')
+        base['images'] = replacement
+        require(pending_images(body) == (expected - {UPLOAD}) | pictures.keys(),
+                'Cannot replace unrelated pending uploads.')
+        if current.keys() != expected | pictures.keys():
+            report.phase = 'upload pictures'
+            with zipfile.ZipFile(file, 'a', zipfile.ZIP_DEFLATED) as archive:
+                for name, path in files.items():
+                    if name not in current:
+                        archive.write(path, name)
+            require(hashes(file) == current | pictures, 'Combined ZIP verification failed.')
+            upload(url, file, etag)
+            report.phase = 'verify uploaded ZIP'
+            with tempfile.TemporaryFile() as saved:
+                download(url, saved)
+                require(hashes(saved) == current | pictures, 'Uploaded ZIP verification failed.')
+    report('Package and picture hashes verified.')
+    return previous != replacement
+
+
 class Store:
     def __init__(self, sid):
         self.url = submission_url(sid)
@@ -210,7 +416,7 @@ def commit(store, report):
 
 def run(version, sid, action, confirm, report):
     submission_url(sid)
-    require(action in ('check', 'save-notes', 'save-description', 'submit'), 'Invalid action.')
+    require(action in ('check', 'save-notes', 'save-description', 'save-pictures', 'submit'), 'Invalid action.')
     require(action == 'check' or confirm == f'DARTPDF:{version}.0:{sid}:{action}',
             'Confirmation does not match the requested write.')
     require(version, 'Missing version.')
@@ -228,7 +434,11 @@ def run(version, sid, action, confirm, report):
     draft = store.get(store.url)
     require(draft['id'] == sid, 'Submission identity mismatch.')
 
-    report.secrets.append(draft.get('fileUploadUrl'))
+    url = draft.get('fileUploadUrl')
+    report.secrets.append(url)
+    if isinstance(url, str):
+        for signature in re.findall(r'[?&]sig=([^&]+)', url):
+            report.secrets.extend((signature, unquote(signature)))
     report('Submission', sid, draft['status'])
     for p in draft['applicationPackages']:
         report('Package', p['fileName'], p['fileStatus'], p.get('version') or '')
@@ -247,18 +457,32 @@ def run(version, sid, action, confirm, report):
     validate(draft, sid, version)
     edits = {'save-notes': ('releaseNotes', notes, 'notes'),
              'save-description': ('description', description, 'description')}
-    if action in edits:
-        field, value, label = edits[action]
-        report.phase = 'save ' + label
+    if action == 'check':
+        counts = Counter((i['imageType'], i['fileStatus']) for i in images(draft))
+        report('Listing images', str(sum(counts.values())))
+        for (kind, status), count in sorted(counts.items()):
+            report(kind, status, str(count))
+        inspect_zip(draft, report, checking=True)
+    elif action in edits or action == 'save-pictures':
         body = writable(draft)
-        english(body)[field] = value
+        if action == 'save-pictures':
+            label = 'pictures'
+            if not stage_pictures(body, url, report):
+                report('Pictures already saved.')
+                return
+        else:
+            field, value, label = edits[action]
+            english(body)[field] = value
+        report.phase = 'save ' + label
         store.exchange('PUT', body)
         report.phase = 'read back'
         saved = store.get(store.url)
         require(saved['id'] == sid, 'Submission identity mismatch.')
-        field_matches = normalized(english(saved).get(field)) == normalized(value)
         actual = writable(saved)
-        english(actual)[field] = value
+        if action in edits:
+            require(normalized(english(saved).get(field)) == normalized(value),
+                    f'Saved {label} did not match.')
+            english(actual)[field] = value
         for obj in (body, actual):
             del obj['applicationPackages']
         changed = changed_fields(body, actual)
@@ -268,10 +492,11 @@ def run(version, sid, action, confirm, report):
             report('Other changed fields', ', '.join(sorted(changed)))
             raise Refused('Other fields changed during save.')
         validate(saved, sid, version)
-        require(field_matches, f'Saved {label} did not match.')
         report(f'Saved {label} verified.')
     elif action == 'submit':
         require(notes_match, 'Save and verify the English notes before submission.')
+        if pending_images(draft):
+            inspect_zip(draft, report)
         commit(store, report)
 
 
