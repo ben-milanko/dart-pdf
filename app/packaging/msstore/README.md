@@ -149,6 +149,10 @@ path in its error.
 
 ## Per-release flow
 
+Do not run Submit Windows Store draft while a Storeflight run with
+`microsoft_store` is active. The draft workflow checks for overlapping jobs
+at startup, but the workflows use separate concurrency groups.
+
 1. Stage `dartpdf-windows-store.msixupload` once through Storeflight or the
    manual fallback. Keep the pending submission ID. The package may be absent
    from Partner Center. **Do not edit the API draft there.** Microsoft
