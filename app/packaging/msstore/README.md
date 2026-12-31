@@ -31,12 +31,43 @@ Builds the Store MSIX and pushes it into a Partner Center submission. Packaging 
 
 CI wiring is [`.github/workflows/release-windows-store.yml`](../../../.github/workflows/release-windows-store.yml).
 `.github/workflows/ci.yml`'s `windows-store-scripts` job parse-checks the
-PowerShell and the `msix_config` block on every PR, so neither can rot without a
-Windows runner.
+PowerShell, checks the `msix_config` block and exercises the archive layout
+with dummy files on Linux. Run the offline test from the repository root with
+`pwsh -NoProfile -File app/packaging/msstore/test-package-symbols.ps1`.
 
 Both scripts are **Windows-only** at run time: `msix` shells out to the
 `makeappx.exe`/`makepri.exe` it bundles (no Windows SDK needed), and `msstore` is
 a Windows binary here. Everything else about the scripts is portable.
+
+## Native crash symbols
+
+The manual **Release Windows Store** workflow keeps three files in the
+`windows-store-msix` artifact under the same layout as `app/build/windows/msstore/`:
+
+- `dartpdf-windows-store.msix` is the unsigned installable package.
+- `dartpdf-windows-store.appxsym` is a flat ZIP of Release linker PDBs and
+  `flutter_windows.dll.pdb` from the building SDK's
+  `bin/cache/artifacts/engine/windows-x64-release/` directory.
+- `upload/dartpdf-windows-store.msixupload` is a ZIP containing just the two
+  files above at its root. Use this file to stage the draft.
+
+CMake writes linker PDBs to `build/windows/x64/symbols/Release` outside the
+runner bundle shared by the installer, portable zip and nightly zip.
+Packaging requires the runner, printing plugin, Explorer handler and engine
+symbols and includes other plugins' linker PDBs from the same build directory.
+It rejects any PDB inside the MSIX. Use a clean build when changing plugins.
+These symbols cover native stacks only. Keep them with the matching build.
+
+In msstore CLI v0.3.9 the [Flutter publisher](https://github.com/microsoft/msstore-cli/blob/v0.3.9/MSStore.CLI/ProjectConfigurators/FlutterProjectConfigurator.cs)
+searches for all `.msix` files recursively. Passing the upload path explicitly
+selects the [single-file publisher](https://github.com/microsoft/msstore-cli/blob/v0.3.9/MSStore.CLI/ProjectConfigurators/MSIXProjectPublisher.cs).
+Its input directory contains only the `.msixupload`.
+
+**Storeflight still stages the plain MSIX.** Its publisher is external to
+this repository. The workflow's artifact globs do not establish which file
+it would submit. The Windows command passes `-PlainMsix` to build the
+`.appxsym` beside the package without generating a second candidate.
+The Storeflight artifact globs do not retain the standalone `.appxsym`.
 
 ## What is *not* scriptable
 
@@ -73,7 +104,7 @@ needs a package already uploaded by step 6. Partner Center is at
       brand-new product, Microsoft Store Developer CLI v0.3.9 can report a
       successful `--noCommit` upload without attaching that first package in
       the Partner Center UI. If *Packages* is still incomplete, download the
-      artifact and upload the MSIX there once. After that bootstrap, the CLI
+      artifact and upload the `.msixupload` there once. After that bootstrap, the CLI
       updates the registered submission on later releases.
 - [ ] **7. Complete the first submission in the UI.** Listing description,
       screenshots, category, privacy policy URL (host `app/PRIVACY.md`, as Play
@@ -116,9 +147,9 @@ material isn't accompanied by everything needed to use it.
 
 **This repo is public, so Actions logs are world-readable.** GitHub masks
 registered secret values, but the scripts don't rely on that: they never echo a
-credential. `build-msix.ps1` does print the four public identifiers, which is the
+credential. `build-msix.ps1` prints the three package identity values, which is the
 whole reason they are variables rather than secrets. Keep that split if you add
-logging. The workflow's artifact upload is a narrow `*.msix` glob, so the
+logging. The workflow lists the three artifact paths explicitly, so the
 credential file `msstore reconfigure` writes cannot be picked up.
 
 The identity values are deliberately **not** in `app/pubspec.yaml`: a checked-in
@@ -146,9 +177,8 @@ change notes: Microsoft's CLI can replace an existing draft.
   appends `.0`; the pubspec build number goes to Flutter as `--build-number`, not
   into the MSIX version. Bumping only the build number therefore produces a
   version the Store rejects as a duplicate — bump `X.Y.Z`.
-- **The MSIX carries no MSVC runtime.** Unlike the NSIS/zip artifacts in
-  `release-app.yml`, which copy `msvcp140.dll` & friends to run on clean PCs, an
-  MSIX gets its runtime from the OS via the framework dependency.
+- **The MSIX bundles the VC runtime.** The msix 3.18 package copies matching
+  runtime DLLs via `copyVCLibsFiles`. No manual copy step is needed.
 - **`.pdf` association** is declared by `msix_config`'s `file_extension`, which
   is what registers DartPDF as a PDF handler at install time. The NSIS installer
   does the same thing through the registry. Neither can make DartPDF the

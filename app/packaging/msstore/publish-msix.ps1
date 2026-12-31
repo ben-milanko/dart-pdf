@@ -13,7 +13,7 @@
   Store until the exact package and What's New are verified in Partner Center.
 
 .PARAMETER MsixPath
-  The .msix to upload - the output of build-msix.ps1.
+  The .msixupload to stage - the output of build-msix.ps1.
 
 .PARAMETER CliVersion
   msstore CLI release tag to install. Pinned so a CLI release cannot silently
@@ -25,7 +25,7 @@
   $env:MSSTORE_CERTIFICATE_BASE64 = '...'
   $env:MSSTORE_CERTIFICATE_PASSWORD = '...'
   $env:MSSTORE_PRODUCT_ID = '9NABCDEFGHIJ'
-  ./publish-msix.ps1 -MsixPath ../../build/windows/msstore/dartpdf-windows-store.msix
+  ./publish-msix.ps1 -MsixPath ../../build/windows/msstore/upload/dartpdf-windows-store.msixupload
 #>
 [CmdletBinding()]
 param(
@@ -42,8 +42,10 @@ $ErrorActionPreference = 'Stop'
 if ($Commit -or $RolloutPercentage -ge 0) {
   throw "Certification requires verifying version-matched What's New in Partner Center."
 }
-if (-not (Test-Path $MsixPath)) { throw "MSIX not found: $MsixPath" }
-$MsixPath = (Resolve-Path $MsixPath).Path
+$upload = Get-Item -LiteralPath $MsixPath
+if ($upload.PSIsContainer -or $upload.Extension -cne '.msixupload') {
+  throw "Expected a .msixupload file: $MsixPath"
+}
 
 function Get-RequiredEnv {
   param([string]$Name, [string]$Where)
@@ -124,11 +126,10 @@ try {
   # --- Publish ------------------------------------------------------------
   # --appId is needed because we never ran `msstore init` - the package is built
   # by build-msix.ps1, not by the CLI, so there is no CLI-side project state.
-  # v0.3.9 accepts a package directory, not a package-file argument; this
-  # directory contains only the single deterministic Store MSIX.
-  $inputDirectory = Split-Path -Parent $MsixPath
+  # v0.3.9's Flutter publisher only finds .msix files. Pass the file as
+  # pathOrUrl to select MSIXProjectPublisher, which sends exactly that file.
   $publishArgs = @(
-    'publish', '--inputDirectory', $inputDirectory, '--appId', $productId
+    'publish', $upload.FullName, '--inputDirectory', $upload.DirectoryName, '--appId', $productId
   )
   Write-Host "Uploading as a DRAFT. Verify the version and What's New in Partner Center before certification."
   $publishArgs += '--noCommit'

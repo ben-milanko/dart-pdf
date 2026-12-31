@@ -141,14 +141,15 @@ jobs:
         if: steps.gate.outputs.enabled == 'true'
         with:
           name: windows-store-msix
-          path: app/build/windows/msstore/*.msix
+          if-no-files-found: error
+          path: |
+            app/build/windows/msstore/dartpdf-windows-store.msix
+            app/build/windows/msstore/dartpdf-windows-store.appxsym
+            app/build/windows/msstore/upload/dartpdf-windows-store.msixupload
 
       - name: Stage the Microsoft Store draft only
         if: steps.gate.outputs.enabled == 'true'
         shell: pwsh
         run: |
-          $msix = (Get-ChildItem app/build/windows/msstore -Filter *.msix |
-            Select-Object -First 1).FullName
-          if (-not $msix) { throw 'No .msix to publish' }
-
-          ./app/packaging/msstore/publish-msix.ps1 -MsixPath $msix
+          ./app/packaging/msstore/publish-msix.ps1 `
+            -MsixPath app/build/windows/msstore/upload/dartpdf-windows-store.msixupload

@@ -65,6 +65,8 @@ build:
         - -NoProfile
         - -File
         - packaging/msstore/build-msix.ps1
+        # Keep only the plain package discoverable by the external publisher.
+        - -PlainMsix
       timeout_minutes: 90
     snap:
       command: >-
