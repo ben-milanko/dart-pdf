@@ -1,0 +1,3 @@
+DartPDF 16.8.0
+
+Sejajarkan dua versi gambar dan telusuri tiap perubahan. Urutkan, filter, dan ekspor semua markup di daftar baru. Seret toolbar ke tepi, klik kanan untuk menyesuaikan, dan pilih warna aksen ikon baru. Pengguna lama bisa memilih toolbar tetap atau mengambang. Di ponsel, satu kisi untuk semua grup alat. Palet perintah memuat fungsi edit umum. Gambar detail tampil lebih cepat, garis tipis tetap proporsional saat dizum. Masalah aplikasi terhenti saat menutup jendela telah diatasi.

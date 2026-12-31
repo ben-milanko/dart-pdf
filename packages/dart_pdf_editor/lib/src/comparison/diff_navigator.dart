@@ -285,7 +285,7 @@ class _ChangeBadge extends StatelessWidget {
         height: size,
         decoration: BoxDecoration(
             color: style.color, borderRadius: BorderRadius.circular(5)),
-        child: Icon(style.icon,
+        child: PdfIcon(style.icon,
             size: size * 0.8,
             color: style.color.computeLuminance() > 0.3
                 ? const Color(0xFF1B1B1B)

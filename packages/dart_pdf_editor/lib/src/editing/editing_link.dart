@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../design/material_host.dart';
+import '../design/pdf_icon.dart';
 import '../dialog.dart';
 import '../l10n/pdf_l10n.dart';
 import 'editing_controller.dart';
@@ -113,12 +114,12 @@ class _AddLinkDialogState extends State<_AddLinkDialog> {
             segments: [
               ButtonSegment(
                 value: _LinkKind.web,
-                icon: const Icon(Icons.link),
+                icon: const PdfIcon(Icons.link),
                 label: Text(l10n.linkKindWeb),
               ),
               ButtonSegment(
                 value: _LinkKind.page,
-                icon: const Icon(Icons.description_outlined),
+                icon: const PdfIcon(Icons.description_outlined),
                 label: Text(l10n.linkKindPage),
               ),
             ],

@@ -1,11 +1,11 @@
-# Linux desktop test matrix (pre-launch)
+# Linux desktop test matrix
 
 The Linux target is CI-verified for **build + headless smoke** only
 (`.github/workflows/ci.yml` `linux` job: `flutter build linux --release`,
 `desktop-file-validate`, `appstreamcli validate`, an 8s `xvfb-run` launch marked
 `continue-on-error`). That does **not** exercise a real compositor, scaling, a
 keyring, or the portal file paths. This checklist is the manual pass to run on
-real hardware/VMs before submitting to Flathub and before the launch posts.
+real hardware/VMs before submitting to Flathub.
 
 Run each row on **both a Wayland session and an X11 session**. Two boxes cover
 most of the field: a **GNOME** machine (Wayland default, Mutter fractional
@@ -92,7 +92,7 @@ Legend: ☐ todo · ✅ pass · ⚠️ pass-with-note · ❌ fail (file an issue
 Record one line per environment: `<distro> <de> <wayland|x11> <scale> — <passes/fails>`.
 File failures as GitHub issues and link them in the relevant row.
 
-### 2026-07-25 — whistler (Ubuntu 24.04.4, x86_64, glibc 2.39), headless over SSH
+### 2026-07-25 — Ubuntu 24.04.4, x86_64, glibc 2.39, headless over SSH
 
 Ran the headless-capable rows against the **real `app-v3.0.0` release artifacts**
 (tarball + AppImage downloaded on the box). This machine has no active graphical
@@ -126,5 +126,4 @@ still need a box with a live Wayland/X11 desktop.
   has no WM so the window stays 10×10 and the frame grab is black; no WM /
   xdotool / Xlib available without `sudo`. Neither is a bug for a normal local
   Linux X11/Wayland desktop (real GPU + DRI3) — it's specific to this headless
-  SSH setup. A real visual needs a machine with a live desktop session (e.g.
-  alta/hakuba/laax when online) or a local run of the AppImage.
+  SSH setup. A real visual needs a machine with a live desktop session or a local run of the AppImage.

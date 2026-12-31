@@ -1,6 +1,6 @@
 # Scanned MRC pages rendered as a flat grey sheet
 
-A VicTrack A3 drawing (`STD_C0001A.PDF`) rendered page 1 as a dark grey
+A scanned A3 drawing rendered page 1 as a dark grey
 blur - no white ground, no legible text, just a smear where the keyplan
 should be. Every other page in the file (vector CAD) was fine.
 

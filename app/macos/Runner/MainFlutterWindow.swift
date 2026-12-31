@@ -103,6 +103,7 @@ class MainFlutterWindow: NSWindow {
   ) {
     guard !channelsConfigured else { return }
     channelsConfigured = true
+    CrashNotes.shared.attach(binaryMessenger)
 
     // Wire the incoming-file channel to the Dart IncomingFileService.
     let channel = FlutterMethodChannel(

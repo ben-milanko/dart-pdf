@@ -1,0 +1,3 @@
+DartPDF 16.7.1
+
+Dopasuj do siebie dwie wersje rysunku, sprawdź, co dodano, usunięto lub zmieniono, i przechodź między zmianami. Nowa lista znaczników pozwala je sortować, filtrować i eksportować. Szczegółowe rysunki działają szybciej, a kolejność odczytu wartości wyrównanych do prawej w formularzach jest poprawna. Znaczniki nie są już ucinane na krawędzi strony ani rozmyte po zmianie powiększenia.

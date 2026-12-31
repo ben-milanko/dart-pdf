@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/rendering.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'document_tab_icon.dart';
 import 'document_tab_tile.dart';
 import 'document_tabs_labels.dart';
 
@@ -185,7 +186,7 @@ class _DocumentTabsOverviewState<T extends Object>
       children: [
         IconButton(
           key: ValueKey('$prefix-tabs-select-done'),
-          icon: const Icon(Icons.arrow_back),
+          icon: const DocumentTabIcon(Icons.arrow_back),
           tooltip: material.cancelButtonLabel,
           onPressed: () => setState(() => _selected = null),
         ),
@@ -201,20 +202,20 @@ class _DocumentTabsOverviewState<T extends Object>
         ),
         IconButton(
           key: ValueKey('$prefix-tabs-select-all'),
-          icon: const Icon(Icons.select_all),
+          icon: const DocumentTabIcon(Icons.select_all),
           tooltip: material.selectAllButtonLabel,
           onPressed: matches.isEmpty ? null : () => _toggleAll(matches),
         ),
         if (onShare != null && shareIcon != null && widget.shareLabel != null)
           IconButton(
             key: ValueKey('$prefix-tabs-share-selected'),
-            icon: Icon(shareIcon),
+            icon: DocumentTabIcon(shareIcon),
             tooltip: widget.shareLabel,
             onPressed: none ? null : () => onShare(_checkedTabs),
           ),
         IconButton(
           key: ValueKey('$prefix-tabs-close-selected'),
-          icon: const Icon(Icons.close),
+          icon: const DocumentTabIcon(Icons.close),
           tooltip: labels.closeSelectedTabs,
           onPressed: none
               ? null
@@ -257,14 +258,14 @@ class _DocumentTabsOverviewState<T extends Object>
                     ),
                     IconButton(
                       key: ValueKey('$prefix-tabs-select'),
-                      icon: const Icon(Icons.checklist),
+                      icon: const DocumentTabIcon(Icons.checklist),
                       tooltip: labels.selectTabs,
                       onPressed: () => setState(() => _selected = {}),
                     ),
                     if (widget.onOpen != null)
                       IconButton(
                         key: ValueKey('$prefix-tabs-open'),
-                        icon: const Icon(Icons.add),
+                        icon: const DocumentTabIcon(Icons.add),
                         tooltip: labels.openTab,
                         onPressed: widget.onOpen,
                       ),
@@ -281,12 +282,12 @@ class _DocumentTabsOverviewState<T extends Object>
             textInputAction: TextInputAction.go,
             decoration: InputDecoration(
               hintText: labels.searchTabs,
-              prefixIcon: const Icon(Icons.search),
+              prefixIcon: const DocumentTabIcon(Icons.search),
               suffixIcon: _query.text.isEmpty
                   ? null
                   : IconButton(
                       key: ValueKey('$prefix-tabs-search-clear'),
-                      icon: const Icon(Icons.clear),
+                      icon: const DocumentTabIcon(Icons.clear),
                       tooltip: labels.clearTabSearch,
                       onPressed: () {
                         _query.clear();

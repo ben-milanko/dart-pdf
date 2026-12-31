@@ -8,7 +8,7 @@ page decodes on the main thread and long documents jank - with nothing in the
 logs to explain why.
 
 The fonts degrading quietly is fine (a menu group disappears, obvious enough);
-the worker doing it is not. Ben's call (over bundling the worker by default or
+the worker doing it is not. The choice (over bundling the worker by default or
 leaving it fully silent) was to keep the full ~1.7 MB size win for viewer apps
 but make the regression **discoverable in development**.
 

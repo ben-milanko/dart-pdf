@@ -45,8 +45,8 @@ alone cannot cover this failure: they mock native scanning and do not run R8.
 - Installed a minified release test copy under
   `dev.milanko.dartpdf.scantest`, using a temporary Gradle init script to change
   only its application ID. This preserves the Play app's data and documents.
-  Scan opened ML Kit's camera UI. Ben completed a scan, the app opened a
-  one-page Untitled document, and he confirmed it works. The test app and its
+  Scan opened ML Kit's camera UI. A completed scan opened as a
+  one-page Untitled document. The test app and its
   document were left installed; the Play app still needs the next release.
 
 Fresh-worktree build note: run `flutter build apk --release` with its normal

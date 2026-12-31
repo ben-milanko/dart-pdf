@@ -75,7 +75,7 @@ replacement.
 ## UI (`dart_pdf_editor`)
 
 - `text_style_prompt.dart`: `showPdfStyledTextPrompt` -> a dialog that
-  **reuses the toolbar's text-box style controls** (Ben's review ask on
+  **reuses the toolbar's text-box style controls** (asked for in review on
   #207): the shared `FontStyleToggles` (Bold/Italic), a font-size slider,
   and a `PdfColorSwatchRow` for the fill, above a text field. Returns
   `PdfStyledTextEdit(text, style)`. Overrides are opt-in - size/style/fill

@@ -11,6 +11,35 @@ class AppLocalizationsFr extends AppLocalizations {
   AppLocalizationsFr([String locale = 'fr']) : super(locale);
 
   @override
+  String get layoutChoiceTitle =>
+      'Choisissez la disposition des barres d’outils';
+
+  @override
+  String get layoutChoiceNew => 'Nouvelle disposition';
+
+  @override
+  String get layoutChoiceNewDescription =>
+      'Tous les outils sont visibles dans des barres fixes au-dessus de la page.';
+
+  @override
+  String get layoutChoiceUseNew => 'Utiliser la nouvelle disposition';
+
+  @override
+  String get layoutChoiceOld => 'Ancienne disposition';
+
+  @override
+  String get layoutChoiceOldDescription =>
+      'Un groupe d’outils à la fois dans des barres flottantes sur la page.';
+
+  @override
+  String get layoutChoiceUseOld => 'Utiliser l’ancienne disposition';
+
+  @override
+  String layoutChoiceFooter(String setting) {
+    return 'Vous pouvez modifier ce choix dans Paramètres : $setting';
+  }
+
+  @override
   String get updateSkipVersion => 'Ignorer cette version';
 
   @override
@@ -1488,4 +1517,31 @@ class AppLocalizationsFr extends AppLocalizations {
   @override
   String get tiledPdfSourceUnsupported =>
       'Le PDF doit être entièrement chargé et non chiffré pour être découpé en feuilles.';
+
+  @override
+  String get crashTitle => 'DartPDF a planté la dernière fois';
+
+  @override
+  String get crashQuestion =>
+      'Envoyer ce rapport pour aider à corriger le problème ? Voici tout ce qui sera envoyé.';
+
+  @override
+  String get crashSend => 'Envoyer';
+
+  @override
+  String get crashDecline => 'Ne pas envoyer';
+
+  @override
+  String get crashSent => 'Rapport de plantage envoyé';
+
+  @override
+  String get crashFailure =>
+      'Impossible d’envoyer le rapport. Vérifiez votre connexion et réessayez.';
+
+  @override
+  String get privacyPolicy => 'Politique de confidentialité';
+
+  @override
+  String get crashWebTitle =>
+      'Une erreur s’est produite dans DartPDF lors de la dernière utilisation';
 }

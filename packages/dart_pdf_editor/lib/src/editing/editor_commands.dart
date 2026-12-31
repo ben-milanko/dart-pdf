@@ -8,12 +8,17 @@ import '../l10n/pdf_l10n.dart';
 import '../pdf_editor_view.dart' show PdfEditorFeatures;
 import '../pdf_viewer.dart';
 import 'editing_color_pick.dart';
+import 'editing_color_processing.dart';
 import 'editing_controller.dart';
 import 'editing_measure.dart';
 import 'editing_preferences.dart';
 import 'editing_signature.dart';
+import 'editing_stamps.dart';
+import 'editing_table.dart';
+import 'editing_takeoff.dart';
 import 'editing_tool_catalog.dart';
 import 'models/panel_dock.dart';
+import 'models/prompts.dart';
 import 'tool_shortcuts.dart';
 
 /// An armable tool choice: an editing [tool], or a text-[markup] kind. Both
@@ -23,7 +28,7 @@ typedef PdfToolChoice = ({PdfEditTool? tool, PdfMarkupKind? markup});
 /// Which part of the editor a [PdfCommand] belongs to - what a command
 /// palette shows as its source and what a host filters on.
 enum PdfCommandCategory {
-  /// Arms an editing tool or a text-markup kind.
+  /// Arms an editing tool or text markup, or invokes a stock dock action.
   tool,
 
   /// Shows or hides a dockable panel.
@@ -273,6 +278,12 @@ class PdfEditorCommands extends ChangeNotifier {
   /// Whether Save can run now. Null means whenever the document has
   /// unsaved edits.
   bool Function()? saveEnabled;
+
+  /// Host callbacks passed to the library's stock management dialogs.
+  PdfTextPrompt? textPrompt;
+  PdfImagePicker? imagePicker;
+  PdfStampExportCallback? onExportStamps;
+  PdfStampImportCallback? onImportStamps;
 
   PdfEditingPreferences get _prefs => preferences ?? _controller.preferences;
 
@@ -642,6 +653,238 @@ class PdfEditorCommands extends ChangeNotifier {
         onUndo: undoable && _controller.canUndo ? _controller.undo : null);
   }
 
+  /// Opens the handwritten signature library, preserving the host's rename
+  /// prompt and the controller's add/redraw/select/delete behavior.
+  Future<void> manageSignatures(BuildContext context,
+      {PdfTextPrompt? renamePrompt}) {
+    final controller = _controller;
+    final prompt = renamePrompt ?? textPrompt ?? pdfPresentTextPrompt;
+    Future<PdfInkSignature?> capture(BuildContext context,
+            {PdfInkSignature? initial}) =>
+        PdfEditorPresenter.of(context).signature(
+          context,
+          PdfSignatureRequest(
+            initialColor: initial == null
+                ? controller.color
+                : Color(0xFF000000 | initial.color),
+            initialStrokeWidth:
+                initial?.strokeWidth ?? controller.preferences.strokeWidth,
+            pickColor: (context, color) => pickEditingColor(context, controller,
+                initial: color, fromPage: false),
+          ),
+        );
+    return showPdfSignatureLibrary(
+      context,
+      signatures: controller.savedSignatures,
+      activeId: controller.activeSavedSignature?.id,
+      onAdd: (context) async {
+        final drawing = await capture(context);
+        return drawing == null ? null : controller.addSavedSignature(drawing);
+      },
+      onRename: (context, signature) async {
+        final name = await prompt(context,
+            title: pdfL10n(context).signatureLibraryRenameTitle,
+            initial: signature.name,
+            multiline: false);
+        if (name == null || !controller.renameSavedSignature(signature, name)) {
+          return null;
+        }
+        return controller.savedSignatures
+            .firstWhere((entry) => entry.id == signature.id);
+      },
+      onRedraw: (context, signature) async {
+        final drawing = await capture(context, initial: signature.signature);
+        if (drawing == null ||
+            !controller.redrawSavedSignature(signature, drawing)) {
+          return null;
+        }
+        return controller.savedSignatures
+            .firstWhere((entry) => entry.id == signature.id);
+      },
+      onSelect: controller.selectSavedSignature,
+      onDelete: controller.removeSavedSignature,
+    );
+  }
+
+  /// Opens the stamp library with the same optional host image/file callbacks
+  /// as the toolbar.
+  Future<void> manageStamps(
+    BuildContext context, {
+    required PdfImagePicker? pickImage,
+    required PdfStampExportCallback? exportStamps,
+    required PdfStampImportCallback? importStamps,
+  }) =>
+      showPdfStampPicker(context,
+          controller: _controller,
+          imagePicker: pickImage,
+          onExportStamps: exportStamps,
+          onImportStamps: importStamps);
+
+  /// Opens the document-wide colour processing tool, using the same dialog
+  /// and success notice as either toolbar presentation.
+  Future<void> showColorProcessing(BuildContext context) async {
+    final controller = _controller;
+    final count = await showPdfColorProcessingDialog(
+      context,
+      controller: controller,
+      preferences: controller.preferences,
+    );
+    if (count == null || _disposed || !context.mounted) return;
+    PdfEditorPresenter.of(context).notice(
+      context,
+      PdfEditorNotice(pdfL10n(context).tbColorsReplaced(count),
+          kind: PdfNoticeKind.success),
+    );
+  }
+
+  /// Opens the table editor on the page currently visible in the viewer.
+  Future<void> insertTable(BuildContext context) => showPdfTableEditor(
+        context,
+        controller: _controller,
+        pageIndex: viewerController.currentPage,
+      );
+
+  /// Opens the stock takeoff totals sheet.
+  Future<void> showTakeoffTotals(BuildContext context) =>
+      PdfEditorPresenter.of(context).sheet<void>(
+        context,
+        PdfSheetRequest<void>(
+          builder: (context) => SafeArea(
+            child: SingleChildScrollView(
+              child: PdfTakeoffPanel(controller: _controller),
+            ),
+          ),
+        ),
+      );
+
+  /// Applies redactions only after the existing irreversible-operation
+  /// confirmation (and optional flatten-to-images mode).
+  Future<void> applyRedactions(BuildContext context) async {
+    final controller = _controller;
+    if (!controller.hasRedactionMarks) return;
+    final revision = controller.revisionId;
+    final asImages = ValueNotifier(false);
+    final confirmed = await PdfEditorPresenter.of(context).confirm(
+      context,
+      PdfConfirmRequest(
+        key: const ValueKey('pdf-redaction-confirm'),
+        confirmKey: const ValueKey('pdf-redaction-confirm-apply'),
+        title: pdfL10n(context).tbApplyRedactionsTitle,
+        message: pdfL10n(context).tbApplyRedactionsMessage,
+        confirmLabel: pdfL10n(context).apply,
+        destructive: true,
+        option: PdfConfirmOption(
+          key: const ValueKey('pdf-redaction-as-images'),
+          label: pdfL10n(context).tbRedactAsImages,
+          detail: pdfL10n(context).tbRedactAsImagesDetail,
+          value: asImages,
+        ),
+      ),
+    );
+    final images = asImages.value;
+    asImages.dispose();
+    if (!confirmed ||
+        _disposed ||
+        !context.mounted ||
+        !identical(controller, _controller) ||
+        controller.revisionId != revision) {
+      return;
+    }
+    final burned = images
+        ? await controller.applyRedactionsAsImages()
+        : controller.applyRedactions();
+    if (_disposed || !context.mounted) return;
+    showUndoNotice(
+      context,
+      burned
+          ? pdfL10n(context).tbRedactionsApplied
+          : pdfL10n(context).tbNoRedactionsToApply,
+      undoable: false,
+    );
+  }
+
+  /// Whether the toolbar's colour-processing action is part of an exposed
+  /// editing surface. A restricted tool set must not unlock this operation.
+  static bool allowsColorProcessing(Set<PdfEditTool>? tools,
+          {required bool showColorProcessing}) =>
+      showColorProcessing &&
+      (tools == null ||
+          tools.any((tool) => switch (tool) {
+                PdfEditTool.content ||
+                PdfEditTool.form ||
+                PdfEditTool.redact ||
+                PdfEditTool.snapshot =>
+                  true,
+                _ => false,
+              }));
+
+  /// Opens the search panel in its find-to-redact mode.
+  void findToRedact() => _prefs
+    ..searchRedactExpanded = true
+    ..showSearchResultsPanel = true;
+
+  PdfCommand _stockAction(PdfStockToolAction action, PdfToolGroup? group) {
+    final controller = _controller;
+    bool enabled() =>
+        !_disposed &&
+        identical(controller, _controller) &&
+        switch (action) {
+          PdfStockToolAction.undo => controller.canUndo,
+          PdfStockToolAction.redo => controller.canRedo,
+          PdfStockToolAction.flattenForm => controller.acroForm != null,
+          PdfStockToolAction.applyRedactions => controller.hasRedactionMarks,
+          _ => true,
+        };
+    return PdfCommand(
+      id: action.id,
+      icon: action.icon,
+      label: action.label,
+      tooltip: action.tooltip,
+      category: PdfCommandCategory.tool,
+      toolGroup: group,
+      enabled: _DerivedFlag(controller, enabled),
+      selected: action == PdfStockToolAction.hand
+          ? _DerivedFlag(controller, () => controller.isHandMode)
+          : PdfCommand.neverSelected,
+      invoke: (context) async {
+        if (!enabled()) return;
+        switch (action) {
+          case PdfStockToolAction.hand:
+            activateHandMode();
+          case PdfStockToolAction.undo:
+            controller.undo();
+          case PdfStockToolAction.redo:
+            controller.redo();
+          case PdfStockToolAction.insertTable:
+            await insertTable(context);
+          case PdfStockToolAction.drawSignature:
+            await drawSignature(context);
+          case PdfStockToolAction.manageSignatures:
+            await manageSignatures(context);
+          case PdfStockToolAction.manageStamps:
+            await manageStamps(context,
+                pickImage: imagePicker,
+                exportStamps: onExportStamps,
+                importStamps: onImportStamps);
+          case PdfStockToolAction.measurementScale:
+            await setMeasurementScale(context);
+          case PdfStockToolAction.takeoffTotals:
+            await showTakeoffTotals(context);
+          case PdfStockToolAction.colorProcessing:
+            await showColorProcessing(context);
+          case PdfStockToolAction.flatten:
+            flatten(context);
+          case PdfStockToolAction.flattenForm:
+            flattenFormFields(context);
+          case PdfStockToolAction.findToRedact:
+            findToRedact();
+          case PdfStockToolAction.applyRedactions:
+            await applyRedactions(context);
+        }
+      },
+    );
+  }
+
   // ---- prompts ----------------------------------------------------------
   //
   // Every prompt and notice the commands raise goes through the nearest
@@ -746,7 +989,8 @@ class PdfEditorCommands extends ChangeNotifier {
 
   /// Everything this editor can do, as [PdfCommand]s: its tools and markup
   /// kinds (in [toolGroups] order, filtered by [tools] and [features]), then
-  /// - when [features] says the stock shell is around - its panels and view
+  /// stock toolbar actions when the toolbar is offered, and - when [features]
+  /// says the stock shell is around - its panels and view
   /// options, the view modes when [viewMode] is set, and Save / Save as when
   /// [onSave] / [onSaveAs] are.
   ///
@@ -809,6 +1053,52 @@ class PdfEditorCommands extends ChangeNotifier {
       }
     }
     if (features == null) return commands;
+
+    // The dock has discrete action buttons as well as armable tools. Keep
+    // those discoverable through the same catalogue, observing both the
+    // host's group filter and its allowed tool/feature policy.
+    bool toolOn(PdfEditTool tool) =>
+        (tools?.contains(tool) ?? true) &&
+        (features.tools?.contains(tool) ?? true);
+    final editColor = allowsColorProcessing({
+      for (final tool in PdfEditTool.values)
+        if (toolOn(tool)) tool
+    }, showColorProcessing: features.colorProcessing);
+    for (final action in features.toolbar
+        ? PdfStockToolAction.values
+        : const <PdfStockToolAction>[]) {
+      final kind = action.group;
+      final group = kind == null
+          ? null
+          : _toolGroups
+              .where((g) =>
+                  g.kind == kind &&
+                  groupOn(g) &&
+                  (g.tools.any((entry) =>
+                          entry.command != null ||
+                          (entry.tool != null && toolOn(entry.tool!)) ||
+                          (entry.markup != null && markupOn)) ||
+                      (kind == PdfEditToolGroup.edit && editColor)))
+              .firstOrNull;
+      if (kind != null && group == null) continue;
+      final included = switch (action) {
+        PdfStockToolAction.undo || PdfStockToolAction.redo => features.undoRedo,
+        PdfStockToolAction.drawSignature ||
+        PdfStockToolAction.manageSignatures =>
+          toolOn(PdfEditTool.signature),
+        PdfStockToolAction.manageStamps => toolOn(PdfEditTool.stamp),
+        PdfStockToolAction.colorProcessing => editColor,
+        PdfStockToolAction.flatten => features.flatten,
+        PdfStockToolAction.flattenForm =>
+          features.flatten && toolOn(PdfEditTool.form),
+        PdfStockToolAction.findToRedact => features.search &&
+            features.searchResultsPanel &&
+            toolOn(PdfEditTool.redact),
+        PdfStockToolAction.applyRedactions => toolOn(PdfEditTool.redact),
+        _ => true,
+      };
+      if (included) commands.add(_stockAction(action, group));
+    }
 
     PdfCommand toggle(
       String id,

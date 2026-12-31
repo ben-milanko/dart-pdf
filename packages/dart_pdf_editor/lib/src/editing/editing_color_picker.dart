@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
 import '../design/material_host.dart';
+import '../design/pdf_icon.dart';
 import '../dialog.dart';
 import '../l10n/pdf_l10n.dart';
 import 'models/color_format.dart';
@@ -320,7 +321,7 @@ class _PdfColorPickerState extends State<PdfColorPicker> {
                 height: 38,
                 child: IconButton(
                   key: const ValueKey('pdf-color-eyedropper'),
-                  icon: const Icon(Icons.colorize, size: 20),
+                  icon: const PdfIcon(Icons.colorize, size: 20),
                   tooltip: pdfL10n(context).tbPickColorFromPage,
                   visualDensity: VisualDensity.compact,
                   onPressed: pickFromPage,
@@ -346,7 +347,7 @@ class _PdfColorPickerState extends State<PdfColorPicker> {
                   child: Row(mainAxisSize: MainAxisSize.min, children: [
                     Text(_format.label,
                         style: Theme.of(context).textTheme.labelMedium),
-                    const Icon(Icons.arrow_drop_down, size: 18),
+                    const PdfIcon(Icons.arrow_drop_down, size: 18),
                   ]),
                 ),
               ),

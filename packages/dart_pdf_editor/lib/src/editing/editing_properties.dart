@@ -4,6 +4,7 @@ import 'package:pdf_document/pdf_document.dart';
 import 'package:pdf_cos/pdf_cos.dart' show CosName;
 
 import '../design/material_host.dart';
+import '../design/pdf_icon.dart';
 import 'annotation_presentation.dart';
 import 'editing_color_pick.dart';
 import 'editing_controller.dart';
@@ -406,7 +407,7 @@ class _PdfAnnotationPropertiesPanelState
                 child:
                     Text(title, style: Theme.of(context).textTheme.labelLarge),
               ),
-              Icon(expanded ? Icons.expand_more : Icons.chevron_right,
+              PdfIcon(expanded ? Icons.expand_more : Icons.chevron_right,
                   size: 20, color: scheme.onSurfaceVariant),
             ]),
           ),
@@ -440,7 +441,7 @@ class _PdfAnnotationPropertiesPanelState
         ],
         if (onClear != null)
           IconButton(
-            icon: const Icon(Icons.format_color_reset_outlined, size: 18),
+            icon: const PdfIcon(Icons.format_color_reset_outlined, size: 18),
             tooltip: clearTooltip ?? pdfL10n(context).propNoFill,
             visualDensity: VisualDensity.compact,
             onPressed: color == null && !varies ? null : onClear,
@@ -457,7 +458,7 @@ class _PdfAnnotationPropertiesPanelState
               borderRadius: BorderRadius.circular(4),
             ),
             child: color == null
-                ? Icon(Icons.block, size: 16, color: scheme.outline)
+                ? PdfIcon(Icons.block, size: 16, color: scheme.outline)
                 : null,
           ),
         ),
@@ -899,7 +900,7 @@ class _PdfAnnotationPropertiesPanelState
           Expanded(child: Text(pdfL10n(context).propUnderline)),
           IconButton(
             key: const ValueKey('pdf-prop-text-underline'),
-            icon: const Icon(Icons.format_underlined, size: 18),
+            icon: const PdfIcon(Icons.format_underlined, size: 18),
             tooltip: underlines.varies
                 ? pdfL10n(context).propVaries
                 : pdfL10n(context).propUnderline,
@@ -1259,7 +1260,7 @@ class _PdfAnnotationPropertiesPanelState
     final l = pdfL10n(context);
     final sections = <Widget>[
       ListTile(
-        leading: Icon(annotation.calloutRegion != null
+        leading: PdfIcon(annotation.calloutRegion != null
             ? Icons.cloud_queue
             : annotation.isCallout
                 ? Icons.chat_bubble_outline
@@ -1398,7 +1399,7 @@ class _PdfAnnotationPropertiesPanelState
           listenable: _reply,
           builder: (context, _) => IconButton(
             key: const ValueKey('pdf-prop-reply-send'),
-            icon: const Icon(Icons.send, size: 20),
+            icon: const PdfIcon(Icons.send, size: 20),
             tooltip: l.sidebarReply,
             onPressed: _reply.text.trim().isEmpty
                 ? null
@@ -1467,7 +1468,7 @@ class _PdfAnnotationPropertiesPanelState
     final l = pdfL10n(context);
     final sections = <Widget>[
       ListTile(
-        leading: const Icon(Icons.select_all),
+        leading: const PdfIcon(Icons.select_all),
         title: Text(l.propAnnotationCount(count)),
         subtitle: Text(l.propEditsApplyToAll),
       ),

@@ -2,16 +2,19 @@ import 'dart:async';
 
 import 'package:dart_pdf_editor/dart_pdf_editor.dart';
 import 'package:dart_pdf_editor_assets/dart_pdf_editor_assets.dart';
+import 'package:dart_pdf_tabs/dart_pdf_tabs.dart' show DocumentTabIconTheme;
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'adaptive_memory.dart';
+import 'app_theme.dart';
 import 'build_channel.dart';
 import 'devtools.dart';
 import 'document_tab.dart';
 import 'editor_screen.dart';
 import 'keyless_signing.dart';
 import 'launcher_offer.dart';
+import 'layout_choice.dart';
 import 'keyboard_availability.dart';
 import 'l10n/app_delegates.dart';
 import 'l10n/app_localizations.dart';
@@ -25,6 +28,11 @@ import 'window_sessions.dart';
 import 'window_support.dart';
 import 'windows_activity.dart';
 
+/// Run before constructing any preferences, journals, developer tools,
+/// launcher offers, update checks or window sessions on every platform.
+Future<Widget> prepareDartPdfApp(List<String> args) async =>
+    DartPdfEditorApp(launchArgs: args, layoutChoice: await LayoutChoice.read());
+
 /// The DartPDF application. Owns the device-local UI preferences so
 /// the MaterialApp can follow the persisted light/dark choice and every
 /// editing session shares the same tool styles, panel layout, and viewport
@@ -34,7 +42,10 @@ import 'windows_activity.dart';
 /// budgets, developer options, and the keyless-signing session remain
 /// process-wide rather than being initialized once per native window.
 class DartPdfEditorApp extends StatefulWidget {
-  const DartPdfEditorApp({super.key, this.launchArgs = const []});
+  const DartPdfEditorApp(
+      {super.key, this.layoutChoice, this.launchArgs = const []});
+
+  final LayoutChoice? layoutChoice;
 
   /// Command-line arguments the app was launched with (desktop file opens).
   final List<String> launchArgs;
@@ -182,6 +193,7 @@ class _DartPdfEditorAppState extends State<DartPdfEditorApp> {
       title: kProductDisplayName,
       builder: (_) => _DartPdfWindow(
         prefs: _prefs,
+        layoutChoice: widget.layoutChoice,
         tabDragCoordinator: _tabDragCoordinator,
         onNewWindow: _openNewWindow,
         windowSessions: _windowSessions,
@@ -202,6 +214,7 @@ class _DartPdfEditorAppState extends State<DartPdfEditorApp> {
   Widget build(BuildContext context) {
     return _DartPdfWindow(
       prefs: _prefs,
+      layoutChoice: widget.layoutChoice,
       tabDragCoordinator: _tabDragCoordinator,
       launchArgs: widget.launchArgs,
       autoCheckUpdates: true,
@@ -223,6 +236,7 @@ class _DartPdfEditorAppState extends State<DartPdfEditorApp> {
 class _DartPdfWindow extends StatelessWidget {
   const _DartPdfWindow({
     required this.prefs,
+    required this.layoutChoice,
     required this.tabDragCoordinator,
     this.launchArgs = const [],
     this.autoCheckUpdates = false,
@@ -236,6 +250,7 @@ class _DartPdfWindow extends StatelessWidget {
     this.onRestoreWindow,
   });
 
+  final LayoutChoice? layoutChoice;
   final PdfEditingPreferences prefs;
   final TabDragCoordinator tabDragCoordinator;
   final WindowSessions? windowSessions;
@@ -261,7 +276,9 @@ class _DartPdfWindow extends StatelessWidget {
         title: kProductDisplayName,
         builder: (context, child) => WebSafeArea(
             child: KeyboardAvailability(
-                child: PdfDismissKeyboardOnTapOutside(child: child!))),
+                child: DocumentTabIconTheme(
+                    builder: PdfIcon.new,
+                    child: PdfDismissKeyboardOnTapOutside(child: child!)))),
         localizationsDelegates: appLocalizationsDelegates,
         // With no matching platform locale (e.g. Linux's C locale), use
         // English instead of the generated list's first language, Arabic.
@@ -295,18 +312,15 @@ class _DartPdfWindow extends StatelessWidget {
         },
         showPerformanceOverlay:
             AppDevTools.instance.showPerformanceOverlay.value,
-        theme: ThemeData(colorSchemeSeed: Colors.indigo, useMaterial3: true),
-        darkTheme: ThemeData(
-          colorSchemeSeed: Colors.indigo,
-          brightness: Brightness.dark,
-          useMaterial3: true,
-        ),
+        theme: editorTheme(Brightness.light, accent: prefs.themeAccent),
+        darkTheme: editorTheme(Brightness.dark, accent: prefs.themeAccent),
         themeMode: materialThemeMode(prefs.themePreference),
         home: LauncherOffer(
           enabled: ownsApplicationSession &&
               !kIsWeb &&
               defaultTargetPlatform == TargetPlatform.linux,
           child: EditorScreen(
+            layoutChoice: layoutChoice,
             prefs: prefs,
             tabDragCoordinator: tabDragCoordinator,
             launchArgs: launchArgs,
@@ -358,10 +372,11 @@ class _WindowShellSelectorState extends State<_WindowShellSelector> {
   // Baselined in initState, not lazily: a lazy first read would happen inside
   // the first _onChanged - the preference load applying a saved theme or
   // locale - and compare the new values with themselves.
-  late (PdfThemePreference, Locale?, Locale?, bool) _selected;
+  late (PdfThemePreference, Color?, Locale?, Locale?, bool) _selected;
 
-  (PdfThemePreference, Locale?, Locale?, bool) _select() => (
+  (PdfThemePreference, Color?, Locale?, Locale?, bool) _select() => (
         widget.prefs.themePreference,
+        widget.prefs.themeAccent,
         widget.prefs.locale,
         AppDevTools.instance.localeOverride.value,
         AppDevTools.instance.showPerformanceOverlay.value,
@@ -403,3 +418,13 @@ class _WindowShellSelectorState extends State<_WindowShellSelector> {
   @override
   Widget build(BuildContext context) => widget.builder(context);
 }
+
+/// Keep the vector library in the deferred editor loading unit.
+ThemeData editorTheme(Brightness brightness, {Color? accent}) =>
+    appTheme(brightness,
+        accent: accent,
+        selectedIcon: const PdfIcon(Icons.check),
+        actionIcons: ActionIconThemeData(
+          backButtonIconBuilder: (_) => const PdfIcon(Icons.arrow_back),
+          closeButtonIconBuilder: (_) => const PdfIcon(Icons.close),
+        ));

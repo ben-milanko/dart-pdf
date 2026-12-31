@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
 
 import 'document_tab_drag_start_listener.dart';
+import 'document_tab_icon.dart';
 import 'document_tabs_labels.dart';
 import 'middle_ellipsis_text.dart';
 
@@ -363,7 +364,7 @@ class DocumentTabStrip<T extends Object> extends StatelessWidget {
                   visualDensity: VisualDensity.compact,
                   padding: EdgeInsets.zero,
                   constraints: BoxConstraints.tightFor(width: buttonWidth),
-                  icon: const Icon(Icons.add),
+                  icon: const DocumentTabIcon(Icons.add),
                   tooltip: labels.openTab,
                   onPressed: onAdd,
                 ),
@@ -378,7 +379,7 @@ class DocumentTabStrip<T extends Object> extends StatelessWidget {
                   visualDensity: VisualDensity.compact,
                   padding: EdgeInsets.zero,
                   constraints: BoxConstraints.tightFor(width: buttonWidth),
-                  icon: const Icon(Icons.grid_view),
+                  icon: const DocumentTabIcon(Icons.grid_view),
                   tooltip: labels.viewAllTabs,
                   onPressed: onShowAll,
                 ),
@@ -454,7 +455,8 @@ class DocumentTabStrip<T extends Object> extends StatelessWidget {
         children: [
           Padding(
             padding: const EdgeInsetsDirectional.only(end: 6),
-            child: Icon(Icons.circle, size: 8, color: scheme.primary),
+            child:
+                DocumentTabIcon(Icons.circle, size: 8, color: scheme.primary),
           ),
           Flexible(child: text),
         ],
@@ -494,7 +496,7 @@ class DocumentTabStrip<T extends Object> extends StatelessWidget {
                 if (showClose)
                   IconButton(
                     key: ValueKey('tab-close-$index'),
-                    icon: const Icon(Icons.close, size: 16),
+                    icon: const DocumentTabIcon(Icons.close, size: 16),
                     visualDensity: VisualDensity.compact,
                     padding: EdgeInsets.zero,
                     constraints:

@@ -19,7 +19,7 @@ echo "generating public corpus into $OUT"
   $DART packages/pdf_cos/tool/gen_cad_pdf.dart "$OUT/cad-sheet-8p.pdf" \
     8 6000 20260718)
 # Diagram-dense sheets: the rail/utility circuit-diagram class profiled from
-# a real (unredistributable) ARTC overhead-wiring diagram - ~280k content
+# a real (unredistributable) overhead-wiring diagram - ~280k content
 # ops per page, ~5 MB decoded content per page, tokenizer/interpreter
 # saturation. Same generator, density cranked 5x.
 (cd "$ROOT" &&

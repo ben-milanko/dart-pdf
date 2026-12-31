@@ -60,6 +60,22 @@ class MainActivity : FlutterActivity(), InputManager.InputDeviceListener {
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "dev.milanko.dartpdf/crash_note")
+            .setMethodCallHandler { call, result ->
+                when (call.method) {
+                    "install" -> {
+                        CrashHandler.install(java.io.File(call.argument<String>("path")!!))
+                        result.success(android.os.Build.VERSION.RELEASE)
+                    }
+                    "exit" -> {
+                        val since = call.argument<Number>("since")!!.toLong()
+                        val until = call.argument<Number>("until")!!.toLong()
+                        val app = applicationContext
+                        copyExecutor.execute { result.success(nativeExit(app, since, until)) }
+                    }
+                    else -> result.notImplemented()
+                }
+            }
         keyboardChannel = MethodChannel(
             flutterEngine.dartExecutor.binaryMessenger, "dev.milanko.dartpdf/keyboard"
         ).also { keyboard ->

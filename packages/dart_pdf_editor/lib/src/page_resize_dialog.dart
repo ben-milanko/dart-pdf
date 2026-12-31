@@ -4,6 +4,7 @@ import 'package:pdf_document/pdf_document.dart';
 
 import 'design/editor_presenter.dart';
 import 'design/material_host.dart';
+import 'design/pdf_icon.dart';
 import 'dialog.dart';
 import 'l10n/pdf_l10n.dart';
 
@@ -337,12 +338,12 @@ class _PdfPageResizeDialogState extends State<_PdfPageResizeDialog> {
               segments: [
                 ButtonSegment(
                   value: false,
-                  icon: const Icon(Icons.stay_current_portrait),
+                  icon: const PdfIcon(Icons.stay_current_portrait),
                   label: Text(l10n.pageResizePortrait),
                 ),
                 ButtonSegment(
                   value: true,
-                  icon: const Icon(Icons.stay_current_landscape),
+                  icon: const PdfIcon(Icons.stay_current_landscape),
                   label: Text(l10n.pageResizeLandscape),
                 ),
               ],

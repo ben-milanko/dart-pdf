@@ -1,0 +1,8 @@
+{
+  "functions": [{ "source": "functions", "codebase": "crash-notes" }],
+  "firestore": [{
+    "database": "crash-notes",
+    "rules": "firestore.rules",
+    "indexes": "firestore.indexes.json"
+  }]
+}

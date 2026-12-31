@@ -1,9 +1,9 @@
 # Vector print: stencil masks printed white
 
-A user printed one page of a signalling correlation pack (an A1 GEC drawing
-from 1984, scanned and stored as 126 CCITT G4 `/ImageMask` strips, 3337x20
+A user printed one page of a marked-up drawing set (an A1 drawing,
+scanned and stored as 126 CCITT G4 `/ImageMask` strips, 3337x20
 each, painted with `0 0 0 scn`) and got only the markups - stamps, clouds and
-measured voltages - on blank paper.
+typed notes - on blank paper.
 
 ## Cause
 

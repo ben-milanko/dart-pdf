@@ -2897,4 +2897,110 @@ class DartPdfEditorLocalizationsJa extends DartPdfEditorLocalizations {
 
   @override
   String get pageArrangeConfirm => '並べ替え';
+
+  @override
+  String get tbBarGrip => 'ドラッグしてドッキング、またはクリックして配置を選択';
+
+  @override
+  String get tbDockTop => '上';
+
+  @override
+  String get tbDockBottom => '下';
+
+  @override
+  String get tbDockLeft => '左';
+
+  @override
+  String get tbDockRight => '右';
+
+  @override
+  String get tbDockWithMainToolbar => 'メインツールバーと一緒';
+
+  @override
+  String get tbStyleInToolBars => 'ツールバー内';
+
+  @override
+  String get tbSeparateStyleBar => '独立したスタイルバー';
+
+  @override
+  String get tbToolbarLayout => 'ツールバーのレイアウト';
+
+  @override
+  String get tbToolbarLayoutMain => 'メインツールバー';
+
+  @override
+  String get tbToolbarLayoutStyle => 'スタイルの設定';
+
+  @override
+  String get tbToolbarLayoutStyleHint =>
+      'スタイルバーは、どのツールや選択でも色・線・不透明度・フォントを同じ場所にまとめます。';
+
+  @override
+  String get tbToolbarLayoutToolBars => 'ツールバー';
+
+  @override
+  String get tbToolbarLayoutToolBarsHint =>
+      '端にドッキングしたツールバーはそこに開いたままになります。メインツールバーと一緒の場合は、グループを選ぶと開きます。';
+
+  @override
+  String get tbToolbarLayoutReset => 'レイアウトをリセット';
+
+  @override
+  String get tbToolbarMode => 'ツールバー';
+
+  @override
+  String get tbToolbarDocked => '端にドッキング';
+
+  @override
+  String get tbToolbarFloating => 'ページ上にフローティング';
+
+  @override
+  String get tbFloatingToolbar => 'ページ上にフローティング';
+
+  @override
+  String get tbPropertiesHint => 'ツールを選ぶか注釈を選択するとプロパティが表示されます';
+
+  @override
+  String get tbToolbarLayoutPropertiesHint =>
+      'プロパティバーには、選択範囲の操作とツールのオプションやスタイルがまとめて表示されます。';
+
+  @override
+  String get tbFloatingToolbars => 'フローティングツールバー';
+
+  @override
+  String get tbFloatingToolbarsHint => 'ツールバーをウィンドウの端にドッキングせず、ページ上に浮かせて表示します';
+
+  @override
+  String get tbPackToolbars => 'ツールバーを詰めて配置';
+
+  @override
+  String get tbPackToolbarsHint =>
+      '前の行の空きを埋めて、ドッキングしたツールバーが占める領域を減らします。ツールバーの並び順が変わることがあります。';
+
+  @override
+  String get tbMainInHeader => 'メインツールバーをヘッダーに表示';
+
+  @override
+  String get tbMainInHeaderHint =>
+      'ツールバーを上部にドッキングしているとき、元に戻す・やり直し・手のひら・選択を検索の横に表示します。';
+
+  @override
+  String get tbShowToolbarNames => 'ツールバー名を表示';
+
+  @override
+  String get tbShowToolbarNamesHint =>
+      'ドッキングした各ツールバー（マークアップ、描画…）のツールの横に名前を表示します。オフにすると領域を節約でき、名前はツールチップに残ります。';
+
+  @override
+  String get tbCustomizeToolbars => 'ツールバーをカスタマイズ';
+
+  @override
+  String get tbCustomizeToolbarsHint =>
+      'ツールバーを別の端へドラッグしたり並べ替えたりするためのグリップを表示します。終わったら［完了］をクリックします。';
+
+  @override
+  String get tbMoveEarlier => '前へ移動';
+
+  @override
+  String get tbMoveLater => '後ろへ移動';
 }

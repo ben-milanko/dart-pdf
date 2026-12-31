@@ -1,4 +1,5 @@
 import 'dart:async';
+import '../design/pdf_icon.dart';
 import '../design/viewer_tokens.dart';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
@@ -4262,7 +4263,24 @@ class _EditingPageOverlayState extends State<EditingPageOverlay>
           () => 'page=${widget.pageIndex} kind=${details.kind?.name}');
       _beginInteraction(PdfEditingInteractionIntent.viewportPan, details.kind);
       _viewportPanning = true;
+      _viewportPanSlop = computePanSlop(details.kind ?? PointerDeviceKind.touch,
+          MediaQuery.maybeGestureSettingsOf(context));
     }
+  }
+
+  /// Travel still to leave out of a viewport pan. This detector anchors its
+  /// drags at the press point (a shape starts where the pen went down), so
+  /// its first update carries everything the finger did before the drag was
+  /// recognized. A stroke wants that; a page scroll would lurch by it on
+  /// every swipe, which a list's own drag never does.
+  double _viewportPanSlop = 0;
+
+  Offset _withoutPanSlop(Offset delta) {
+    final slop = _viewportPanSlop;
+    _viewportPanSlop = 0;
+    final distance = delta.distance;
+    if (slop == 0 || distance < slop) return delta;
+    return delta * (1 - slop / distance);
   }
 
   /// Whether a touch/stylus long-press at [position] would open an
@@ -4349,7 +4367,7 @@ class _EditingPageOverlayState extends State<EditingPageOverlay>
       return;
     }
     if (_viewportPanning) {
-      _host.panViewport?.call(details.delta);
+      _host.panViewport?.call(_withoutPanSlop(details.delta));
       return;
     }
     if (_signatureDrag) {
@@ -5803,21 +5821,21 @@ class _EditingPageOverlayState extends State<EditingPageOverlay>
           child: Row(mainAxisSize: MainAxisSize.min, children: [
             IconButton(
               key: const ValueKey('pdf-selection-chip-delete'),
-              icon: const Icon(Icons.delete_outline),
+              icon: const PdfIcon(Icons.delete_outline),
               tooltip: l10n.delete,
               onPressed: delete,
             ),
             if (canEdit)
               IconButton(
                 key: const ValueKey('pdf-selection-chip-edit'),
-                icon: const Icon(Icons.edit_outlined),
+                icon: const PdfIcon(Icons.edit_outlined),
                 tooltip: l10n.overlayEditText,
                 onPressed: edit,
               ),
             if (hasMenu)
               IconButton(
                 key: const ValueKey('pdf-selection-chip-menu'),
-                icon: const Icon(Icons.more_horiz),
+                icon: const PdfIcon(Icons.more_horiz),
                 tooltip: l10n.overlayMore,
                 onPressed: more,
               ),
@@ -6012,7 +6030,7 @@ class _EditingPageOverlayState extends State<EditingPageOverlay>
                   Builder(builder: (buttonContext) {
                     return IconButton(
                       key: const ValueKey('pdf-inline-text-font'),
-                      icon: const Icon(Icons.font_download_outlined),
+                      icon: const PdfIcon(Icons.font_download_outlined),
                       tooltip: pdfL10n(context).overlayFont,
                       onPressed: enabled
                           ? () => _showInlineTextFontMenu(buttonContext)
@@ -6021,7 +6039,7 @@ class _EditingPageOverlayState extends State<EditingPageOverlay>
                   }),
                   IconButton(
                     key: const ValueKey('pdf-inline-text-size-down'),
-                    icon: const Icon(Icons.text_decrease),
+                    icon: const PdfIcon(Icons.text_decrease),
                     tooltip: pdfL10n(context).overlaySmaller,
                     onPressed: enabled
                         ? () => _applyInlineTextStyle(
@@ -6030,7 +6048,7 @@ class _EditingPageOverlayState extends State<EditingPageOverlay>
                   ),
                   IconButton(
                     key: const ValueKey('pdf-inline-text-size-up'),
-                    icon: const Icon(Icons.text_increase),
+                    icon: const PdfIcon(Icons.text_increase),
                     tooltip: pdfL10n(context).overlayLarger,
                     onPressed: enabled
                         ? () => _applyInlineTextStyle(
@@ -6039,7 +6057,7 @@ class _EditingPageOverlayState extends State<EditingPageOverlay>
                   ),
                   IconButton(
                     key: const ValueKey('pdf-inline-text-underline'),
-                    icon: const Icon(Icons.format_underlined),
+                    icon: const PdfIcon(Icons.format_underlined),
                     tooltip: pdfL10n(context).overlayUnderline,
                     isSelected: current.underline,
                     // underline works with or without a selection (whole box)
@@ -6048,7 +6066,7 @@ class _EditingPageOverlayState extends State<EditingPageOverlay>
                   Builder(builder: (buttonContext) {
                     return IconButton(
                       key: const ValueKey('pdf-inline-text-color'),
-                      icon: Icon(Icons.format_color_text, color: iconColor),
+                      icon: PdfIcon(Icons.format_color_text, color: iconColor),
                       tooltip: pdfL10n(context).overlayColor,
                       onPressed: () async {
                         await _pickInlineTextColor(buttonContext, iconColor);

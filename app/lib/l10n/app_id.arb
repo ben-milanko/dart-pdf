@@ -1,5 +1,13 @@
 {
   "@@locale": "id",
+  "layoutChoiceTitle": "Pilih tata letak toolbar",
+  "layoutChoiceNew": "Tata letak baru",
+  "layoutChoiceNewDescription": "Semua alat terlihat di toolbar yang terpasang tetap di atas halaman.",
+  "layoutChoiceUseNew": "Gunakan tata letak baru",
+  "layoutChoiceOld": "Tata letak lama",
+  "layoutChoiceOldDescription": "Satu grup alat ditampilkan bergantian di toolbar yang mengambang di atas halaman.",
+  "layoutChoiceUseOld": "Gunakan tata letak lama",
+  "layoutChoiceFooter": "Anda dapat mengubahnya di Pengaturan: {setting}",
   "updateSkipVersion": "Lewati versi ini",
   "settingsUpdateSkipped": "Versi ini dilewati. Anda tidak akan diberi tahu lagi tentang versi ini, tetapi Anda masih dapat menginstalnya di sini.",
   "add": "Tambah",
@@ -375,5 +383,13 @@
   "tiledPdfLayout": "Lembar: {count} ({columns} melintang × {rows} menurun) pada {scale}%",
   "tiledPdfFlattened": "Anotasi yang terlihat menyatu dengan salinan. Dokumen asli tetap dapat diedit.",
   "tiledPdfInvalid": "Periksa skala, margin, dan tumpang tindih. Satu gambar dapat memakai hingga 999 lembar.",
-  "tiledPdfSourceUnsupported": "Untuk membagi halaman, PDF harus sudah dimuat sepenuhnya dan tidak dienkripsi."
+  "tiledPdfSourceUnsupported": "Untuk membagi halaman, PDF harus sudah dimuat sepenuhnya dan tidak dienkripsi.",
+  "crashTitle": "DartPDF berhenti tiba-tiba terakhir kali digunakan",
+  "crashQuestion": "Kirim laporan ini untuk membantu memperbaiki masalah? Hanya informasi berikut yang akan dikirim.",
+  "crashSend": "Kirim",
+  "crashDecline": "Jangan kirim",
+  "crashSent": "Laporan terkirim",
+  "crashFailure": "Laporan tidak dapat dikirim. Periksa koneksi Anda dan coba lagi.",
+  "privacyPolicy": "Kebijakan privasi",
+  "crashWebTitle": "Terjadi kesalahan saat terakhir kali Anda menggunakan DartPDF"
 }

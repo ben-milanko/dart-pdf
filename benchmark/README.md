@@ -201,7 +201,7 @@ page count the tools agree on, so the throughput numbers are comparable.
 Anything works: point the harnesses at a directory (searched recursively) or a
 single file. The checked-in `test_corpora/pdfjs` (171 edge-case PDFs) and
 `test_corpora/ghent` (54 print-conformance PDFs) make a reproducible default;
-Ben's git-ignored `corpus/` (real-world CAD/scans/reports) is the realistic
+a git-ignored `corpus/` (real-world CAD/scans/reports) is the realistic
 stress set:
 
 ```bash

@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:dart_pdf_editor/dart_pdf_editor.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:pdf_document/pdf_document.dart' show PdfRect;
 import 'package:pdf_test_fixtures/pdf_test_fixtures.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -170,6 +171,47 @@ void main() {
 
     expect(store.lastLength, expected,
         reason: 'the revision that arrived mid-write still reached the store');
+  });
+
+  testWidgets('a pending write cannot resurrect a saved revision',
+      (tester) async {
+    final store = _BlockingStore();
+    final autosave = controllerOver(store);
+    final tab = openTab(path: null);
+    addTearDown(tab.dispose);
+    autosave.track(tab);
+    tab.session!.addBookmark('pending');
+    await settle(tester);
+    expect(store.inFlight, 1);
+    tab.markSaved();
+    await autosave.noteSaved(tab);
+    store.release();
+    await settle(tester);
+    expect(await store.list(), isEmpty);
+  });
+
+  testWidgets('a redaction burn starts a fresh mirror for subsequent edits',
+      (tester) async {
+    final store = InMemoryUnsavedChangesStore();
+    final autosave = controllerOver(store);
+    final tab = DocumentTab.document(
+        title: 'form.pdf', bytes: buildMultiPagePdf(1), preferences: prefs);
+    addTearDown(tab.dispose);
+    autosave.track(tab);
+    final session = tab.session!;
+    session.addRedaction(0, const PdfRect(60, 715, 200, 748));
+    await settle(tester);
+    final old = (await store.list()).single;
+    expect(session.applyRedactions(), isTrue);
+    final saved = session.bytes.length;
+    session.addBookmark('later');
+    tab.markSaved(length: saved);
+    await autosave.noteSaved(tab);
+    await settle(tester);
+    final record = (await store.list()).single;
+    expect(record.id, isNot(old.id),
+        reason: 'stores append to the previous bytes under the same id');
+    expect(await store.read(record), session.bytes);
   });
 
   testWidgets('saving drops the record', (tester) async {

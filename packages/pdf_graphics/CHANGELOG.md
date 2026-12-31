@@ -1,5 +1,14 @@
 # Changelog
 
+## 16.8.0
+
+- Accept `pause` in overrides of `PdfInterpreter.drawPageOperationsAsync` and add `contains` to custom implementations of `PdfImageDecodeCache`. See the [16.8.0 migration guide](https://github.com/ben-milanko/dart-pdf/blob/main/doc/MIGRATING-16.8.0.md).
+- Use standard widths for all 202 encoded ZapfDingbats glyphs when the PDF supplies neither widths nor an embedded font. This keeps ticks and other marks from being squeezed to the left.
+
+## 16.7.1
+
+- Align with the DartPDF 16.7.1 SDK release.
+
 ## 16.7.0
 
 - Merge the cells of line-work tiling patterns into one path per region, and paint simple hatches that need up to 65,536 tiles.

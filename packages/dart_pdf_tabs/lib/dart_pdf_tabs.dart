@@ -7,6 +7,7 @@
 library;
 
 export 'src/document_tab_drag_start_listener.dart';
+export 'src/document_tab_icon.dart' show DocumentTabIconTheme;
 export 'src/document_tab_strip.dart';
 export 'src/document_tab_tile.dart';
 export 'src/document_tabs.dart';

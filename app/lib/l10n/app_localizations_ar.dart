@@ -11,6 +11,34 @@ class AppLocalizationsAr extends AppLocalizations {
   AppLocalizationsAr([String locale = 'ar']) : super(locale);
 
   @override
+  String get layoutChoiceTitle => 'اختر تخطيط أشرطة الأدوات';
+
+  @override
+  String get layoutChoiceNew => 'التخطيط الجديد';
+
+  @override
+  String get layoutChoiceNewDescription =>
+      'تظهر كل الأدوات في أشرطة ثابتة أعلى الصفحة.';
+
+  @override
+  String get layoutChoiceUseNew => 'استخدام التخطيط الجديد';
+
+  @override
+  String get layoutChoiceOld => 'التخطيط السابق';
+
+  @override
+  String get layoutChoiceOldDescription =>
+      'تظهر مجموعة أدوات واحدة في كل مرة في أشرطة عائمة فوق الصفحة.';
+
+  @override
+  String get layoutChoiceUseOld => 'استخدام التخطيط السابق';
+
+  @override
+  String layoutChoiceFooter(String setting) {
+    return 'يمكنك تغيير هذا الخيار في الإعدادات: $setting';
+  }
+
+  @override
   String get updateSkipVersion => 'تخطي هذا الإصدار';
 
   @override
@@ -1489,4 +1517,30 @@ class AppLocalizationsAr extends AppLocalizations {
   @override
   String get tiledPdfSourceUnsupported =>
       'يلزم ملف PDF غير مشفّر ومحمّل بالكامل لتقسيمه إلى أوراق.';
+
+  @override
+  String get crashTitle => 'تعطّل DartPDF في المرة السابقة';
+
+  @override
+  String get crashQuestion =>
+      'هل تريد إرسال هذا التقرير للمساعدة في إصلاح المشكلة؟ هذا كل ما سيُرسل.';
+
+  @override
+  String get crashSend => 'إرسال';
+
+  @override
+  String get crashDecline => 'عدم الإرسال';
+
+  @override
+  String get crashSent => 'تم إرسال تقرير التعطّل';
+
+  @override
+  String get crashFailure =>
+      'تعذّر إرسال التقرير. تحقّق من اتصالك وحاول مرة أخرى.';
+
+  @override
+  String get privacyPolicy => 'سياسة الخصوصية';
+
+  @override
+  String get crashWebTitle => 'حدث خطأ في DartPDF في المرة السابقة';
 }

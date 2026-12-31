@@ -1,6 +1,6 @@
 # DartPDF privacy policy
 
-_Last updated: 22 December 2026_
+_Last updated: 31 December 2026_
 
 DartPDF is a PDF viewer and editor published by Railway Engineering Solutions
 Pty Ltd ("we", "us"). This policy explains how the app handles your
@@ -10,9 +10,13 @@ features connect to the internet, and this policy lists them.**
 
 ## What we collect
 
-**Nothing.** DartPDF has no analytics, no advertising, and no accounts, and we
-run no servers that receive your data. We do not collect or log any personal
-information, usage data, or device identifiers.
+**We receive nothing from the app unless you choose to send it.** DartPDF
+has no analytics of its own, no advertising, and no accounts. The only thing
+the app can send us is a crash note, and only when you choose Send. Two
+optional features send data to other organisations: signing with your email
+sends your email address to Sigstore, and scanning on Android sends Google
+technical data about your device and the scanner. All three are described
+below.
 
 ## Your documents and OCR
 
@@ -49,13 +53,34 @@ internet request, the service that answers can see your IP address.
 - **Text recognition (OCR).** On first use, the installed apps ask before
   downloading the recognition model from GitHub. The web version loads the
   model from its own site and the software that runs it from jsDelivr.
-- **Scanning on Android.** The scanner is Google ML Kit. Google says it
-  processes images on your device and [sends Google
-  metrics](https://developers.google.com/ml-kit/terms) about its performance
-  and use.
+- **Crash notes.** Sent to our server only when you choose Send. See the
+  section below.
+- **Scanning on Android.** The scanner is Google ML Kit. Your scans are
+  processed on your device. Google
+  [receives](https://developers.google.com/ml-kit/terms) your device model
+  and Android version, a device identifier and an identifier for this
+  installation, and data about how the scanner performs and is used.
 - **On the web.** The web version is hosted on Google's Firebase Hosting and
   may load fonts and components from Google. The DartPDF website loads its
   fonts from Google. PDFs you open stay in your browser.
+
+## Crash notes
+
+The next time you open DartPDF after a crash, it puts together a short note
+on your device, shows you all of it, and asks whether to send it. If you
+choose Don't send, the note is deleted. The web version does the same after
+an unexpected error.
+
+The note says which version of DartPDF you have and where you got it, the
+version of your operating system or browser, your graphics chip and its
+driver version if DartPDF can tell, and where in the code it stopped,
+including the names of the program files involved. It has no document names
+or text, no account or device identifier, and no copy of the app's memory.
+
+A note you send goes to a server we run on Google Cloud in the United
+States. We don't record your IP address. We add the note to a running total
+for that crash instead of keeping it on its own, and delete the total 90
+days after the last note about the same crash.
 
 ## Device permissions
 
@@ -86,8 +111,8 @@ policies.
 
 ## Children
 
-DartPDF is a general-purpose productivity tool and does not knowingly collect
-any information from anyone, including children.
+DartPDF is a general-purpose productivity tool and does not knowingly
+collect personal information from anyone, including children.
 
 ## Changes to this policy
 

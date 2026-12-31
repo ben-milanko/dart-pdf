@@ -78,7 +78,7 @@ IconData pdfMeasurementKindIcon(PdfMeasurementKind kind) => switch (kind) {
       PdfMeasurementKind.areaCutout => Icons.crop_din,
       PdfMeasurementKind.volume => Icons.view_in_ar,
       PdfMeasurementKind.angle => Icons.architecture,
-      PdfMeasurementKind.arc => Icons.gesture,
+      PdfMeasurementKind.arc => Icons.rounded_corner,
       PdfMeasurementKind.slope => Icons.trending_up,
     };
 

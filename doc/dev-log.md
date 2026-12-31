@@ -34,7 +34,7 @@ button toggles back). Test gotchas: TestGesture can't set pressure -
 dispatch raw PointerDown/Move/Up via tester.binding.handlePointerEvent
 (supply delta); the eyedropper's toImage needs `tester.runAsync` after
 the tap (poll isPickingColor with real delays).
-Eyedropper preview (from Ben's feedback): `PdfPageColorSampler`
+Eyedropper preview (from the maintainer's feedback): `PdfPageColorSampler`
 (renderer.dart) rasterizes a page once (1px/pt) and answers `colorAt`
 lookups from the cached ByteData - per-event re-rendering would be far
 too slow; `sampleColor` is now the one-shot wrapper. The overlay keys
@@ -44,7 +44,7 @@ down/move (touch/pencil) via a floating swatch+hex chip
 raw pointer-up (so tap and press-drag-release both pick; the tap
 handler no-ops while picking). dart:typed_data must be imported
 explicitly for ByteData (flutter/painting doesn't re-export it).
-Persisted UI preferences (Ben: save them locally, default behavior):
+Persisted UI preferences (save them locally, default behavior):
 `PdfEditingPreferences` (editing_preferences.dart, backed by
 shared_preferences, keys `dart_pdf_editor.editing.*`) - color/strokeWidth/
 fontSize/opacity/fingerDrawsInk plus host-chrome flags
@@ -73,7 +73,7 @@ needs `scrollable:` scoped to the toolbar once a viewer is in the tree
 (two Scrollables otherwise). Example app: ⌘F/Ctrl+F focuses search via
 CallbackShortcuts wrapping the Scaffold (shortcuts bubble up the focus
 tree from the viewer's focus node).
-Custom stamps (editing_stamps.dart, Ben's ask): `PdfCustomStamp`
+Custom stamps (editing_stamps.dart): `PdfCustomStamp`
 (caption + RGB color, JSON) - saved list persists via preferences
 `customStamps` (a string-list key, one JSON blob per stamp).
 `controller.activeStamp` is transient (each session starts in the
@@ -88,7 +88,7 @@ active stamp it prompts as before. Toolbar: a `style` icon button
 `showPdfStampEditor`, text field key 'pdf-stamp-text'; the 'Type the
 text for each stamp' tile clears activeStamp). Deleting the active
 stamp also clears it.
-Live drag preview (Ben's ask): moving/resizing a selected annotation
+Live drag preview: moving/resizing a selected annotation
 shows its real appearance at the dragged rect, Acrobat-style - the
 original stays rendered, a ~75% ghost rides the drag.
 `PdfInterpreter.drawAnnotation(page, annotation)` (single-annotation
@@ -136,7 +136,7 @@ ten creation paths and is preserved across setSelectedText's
 remove+re-add. Tile subtitle is 'author - contents'. Example app:
 person_outline AppBar button prompts for the name. Tests:
 editing_sidebar_test.dart.
-Ink smoothing (Ben: "curves looked chunked"): points are sampled once
+Ink smoothing: points are sampled once
 per frame, so fast strokes left long straight `l` segments.
 `pdfInkCurveControls(points)` (annotation_editor.dart, exported beside
 pdfInkStrokeWidth) converts a polyline to Catmull-Rom cubic controls -
@@ -149,7 +149,7 @@ overshoot" test). The same helper drives the live previews so drawn ==
 committed: overlay `_EditingPreviewPainter` (cubicTo; controls computed
 in page space then mapped - affine, order irrelevant) and the signature
 pad painter. /InkList still stores the raw samples per spec.
-Scrollbars (Ben: "very hard to see"): the implicit desktop bar lived
+Scrollbars: the implicit desktop bar lived
 inside the InteractiveViewer (thin, scaled away when zoomed) - now
 suppressed via ScrollConfiguration(scrollbars: false). `_PdfScrollbar`
 (pdf_viewer.dart, axis-generic) paints outside the transform in the
@@ -185,8 +185,7 @@ ViewerScreen) with an AppBar button cycling system→light→dark. Test
 gotcha (dark_mode_test.dart): re-pumping MaterialApp with a new theme
 animates via AnimatedTheme - a single pump still reads the old
 brightness, so assert light and dark in separate tests.
-Page color (Ben: "instead of a white page it must be blue or green or
-another arbitrary colour"): the paper is just the fill renderPicture
+Page color: the paper is just the fill renderPicture
 paints under the content, so `PdfPageRenderer.renderPicture/renderImage/
 sampleColor/PdfPageColorSampler.of` take `pageColor` (default white) and
 `PdfViewer.pageColor` threads it through _PdfViewerPage → PdfPageView
@@ -202,7 +201,7 @@ pref into both the viewer and the thumbnail strip. Test gotcha
 widget tests - placeholders are already replaced after a pump, so
 assert on the RawImage/RepaintBoundary pixels (poll with runAsync
 delays), not on placeholder ColoredBoxes.
-In-place text (Ben: write in place, edit after creation, font + size):
+In-place text (write in place, edit after creation, font + size):
 `PdfStandardFont` (pdf_cos-free, content_writer.dart) - Helv/TiRo/Cour
 resource names, BaseFont, per-font ascent, AFM widths (new
 `timesRomanWidths`; Courier is flat 600), `measureStandardText`, and a
@@ -258,8 +257,7 @@ is cumulative, not a delta; widget tests can't reproduce the lazy-list
 estimate drift (animateTo lays pages out continuously, so the
 zoomed-search test is the regression gate for jump accuracy - it
 fails by t_y/s ≈ 240px un-fixed).
-Multi-platform example (Ben: "make sure the example runs on all
-platforms"): the example app has shells for all six platforms (ios/
+Multi-platform example: the example app has shells for all six platforms (ios/
 android/web/windows/linux generated with --org dev.milanko alongside
 the original macos). main.dart is dart:io-free: open uses XFile
 (readAsBytes + file.name), the type filter carries extensions +
@@ -421,8 +419,7 @@ queue yield via Future.delayed(zero) leaves stray fake timers, so the
 thumbnail render queue serializes on the rasterize awaits alone; never
 chain async work through a STATIC Future in widget-tested code - each
 test's FakeAsync zone dies with the test and the chain dies with it.
-Viewport indicator contrast (Ben: "I still don't see the viewport
-preview"): the strip's viewport mark painted in colorScheme.primary -
+Viewport indicator contrast: the strip's viewport mark painted in colorScheme.primary -
 in a dark M3 theme that's light lavender over the (white) thumbnail,
 ~1.7:1, invisible; the feature predates dark mode and was only ever
 seen against light-theme primary. The mark paints over the PAPER, not
@@ -432,7 +429,7 @@ for recolored paper too). Contrast tests live in
 editing_panels_test.dart (read the private painter's color via a
 dynamic cast; light and dark asserted in separate tests per the
 AnimatedTheme gotcha).
-Viewer-state clobber (the REAL cause of Ben's invisible indicator -
+Viewer-state clobber (the REAL cause of the invisible indicator -
 contrast was secondary): PdfViewerController delegates through a
 `_state` pointer set in the viewer's initState and cleared in dispose.
 When a host recreates the viewer ELEMENT - the example's keyless Row
@@ -701,9 +698,9 @@ editing_sidebar_test detail tiles (sidebar mounts fine without a
 viewer), editing_panels_test clearance (assert the list widgets'
 `padding`). buildAcroFormPdf/buildAnnotatedPdf already cover fields
 and link actions; link-over-text needed an inline fixture.
-Scrollbar jumping, the SECOND cause (Ben, AMT-SP-101.pdf, 291 pages =
-232 portrait + 59 landscape A4): debug-logged scroll state while he
-scrolled - maxScrollExtent oscillated 93k↔162k px between FRAMES.
+Scrollbar jumping, the SECOND cause (a mixed-size document, 291 pages =
+232 portrait + 59 landscape A4): debug-logged scroll state while
+scrolling - maxScrollExtent oscillated 93k↔162k px between FRAMES.
 itemExtentBuilder gives every child an exact layout offset, but the
 sliver's TOTAL scrollExtent comes from
 childManager.estimateMaxScrollOffset (average built-child extent
@@ -834,7 +831,7 @@ paint position and hit region disagree mid-animation (tap lands on
 the barrier, menu dismisses, value never set); commit-tap targets
 must stay inside the 800×600 viewport (view(450, 300) is y≈643 -
 silently misses, editor never closes).
-Batch 3, session 7 (iPad input, from Ben's on-device testing): five
+Batch 3, session 7 (iPad input, from the maintainer's on-device testing): five
 fixes/features. (1) Touch pinch zoom: InteractiveViewer's scale
 recognizer always lost the arena (list drag at 18px, overlay pan at
 36px with a tool armed) - `_EagerPinchRecognizer` (pdf_viewer.dart,
@@ -880,7 +877,7 @@ apply on lift (one undo); live fade + afterimage = painter
 rasterCurrent); invertedStylus erases while INK is armed; mouse uses
 the arena (_panErasing, click via _onTapUp); toolbar button
 Icons.auto_fix_normal (no real eraser glyph in the icon font), shown
-for all input - Ben suggested maybe hiding it from mouse users, but
+for all input - the maintainer suggested maybe hiding it from mouse users, but
 click-to-erase is genuinely useful on desktop; the touch_app
 finger-toggle now also shows with the eraser armed. Tests:
 editing_ipad_test.dart (17 - pinch via two TestGestures, raw stroke
@@ -891,7 +888,7 @@ needing two annotations must finishInk between strokes; a touch tap
 on overlay chrome resolves only after the viewer's 400ms double-tap
 timeout, and pumpAndSettle does NOT advance that timer (no frames
 scheduled) - pump(400ms) explicitly.
-Batch 3, session 8 (touch text selection, from Ben's iPad testing -
+Batch 3, session 8 (touch text selection, from the maintainer's iPad testing -
 "scroll gets caught in text selection"): the viewer's selection pan
 recognizer accepted touch, so any swipe with a horizontal component
 crossed pan slop before the list's vertical drag could claim it and
@@ -929,8 +926,7 @@ handle hit boxes overlap across the stem zone and the end handle
 (above the text line) in tests; touch chip taps need the usual
 pump(400ms); existing selection tests were already mouse-kind so the
 recognizer restriction broke none.
-Batch 3, session 9 (circle eraser, Ben: "PSPDFKit style circle eraser
-which slices annotations"): the eraser now slices ink instead of
+Batch 3, session 9 (circle eraser): the eraser now slices ink instead of
 deleting whole annotations. pdf_document: `pdfSliceInkStrokes(strokes,
 pressures, from, to, radius)` (annotation_editor.dart, exported) -
 one capsule stamp; per stroke segment the erased t-interval is found
@@ -977,7 +973,7 @@ cut bounds ±0.5pt through the full pointer→commit chain). Gotcha: an
 eraser tap is a single-point path - sliceInk/pdfSliceInkStrokes treat
 path.length == 1 as a degenerate capsule (a circle stamp), don't skip
 it.
-Batch 4, session 1 (resize & text-box correctness, from Ben's comment
+Batch 4, session 1 (resize & text-box correctness, from the maintainer's comment
 batch): three fixes. (1) Rotated-resize anchoring: the committed
 annotation re-rotates about the NEW local box's center
 (resizeAnnotationLocal places localTo rotated about localTo's center),
@@ -1334,9 +1330,9 @@ Preference `showAnnotations` (bool, default true); example: AppBar
 visibility/visibility_off toggle wired into viewer + thumbnails.
 Tests: annotation_metadata_test +1 (flags round-trip),
 editing_readonly_test.dart (7), annotations_visibility_test.dart (6).
-Publishing round (Ben: pub.dev hosting + web demo): the Flutter package
-is now **dart_pdf_editor** (pub.dev already had a `pdf_flutter`; Ben picked
-the name) - directory, lib entry, and every reference renamed
+Publishing round (pub.dev hosting + web demo): the Flutter package
+is now **dart_pdf_editor** (pub.dev already had a `pdf_flutter`) -
+directory, lib entry, and every reference renamed
 (mechanical sed; suites re-ran green). All five packages are
 publish-ready: Apache-2.0 LICENSE at root + copied per package,
 CHANGELOG.md + README.md per package, pubspecs carry repository
@@ -1350,17 +1346,17 @@ also killed the long-standing analyzer info). All 5 dry-runs pass with
 only the dirty-git warning; archives 63–500KB. First-publish order
 (hosted constraints must resolve): pdf_cos → pdf_test_fixtures →
 pdf_document → pdf_graphics → dart_pdf_editor; repo must be PUBLIC first so
-pub.dev verifies the repository links; publishing is Ben's manual step
-(needs his pub.dev auth). pdf_test_fixtures publishes too - it's a dev
+pub.dev verifies the repository links; publishing is a manual step
+(needs pub.dev auth). pdf_test_fixtures publishes too - it's a dev
 dep of the others, and pana resolves dev deps, so leaving it private
-would tank scores. Web demo: Firebase project `dart-pdf-demo` (Ben's
-account), hosting serves example/build/web at
+would tank scores. Web demo: Firebase project `dart-pdf-demo`,
+hosting serves example/build/web at
 https://dart-pdf-demo.web.app (firebase.json + .firebaserc in example/;
 no immutable cache headers - main.dart.js isn't content-hashed);
 redeploy = build web --release + firebase deploy --only hosting.
 Text reflow (#128) has since landed: a paragraph-aware reading view
 with its own extraction logic (commit ec2c174).
-Touch round (Ben's comments: fling, paste on touch, visible fields):
+Touch round (the maintainer's comments: fling, paste on touch, visible fields):
 three features. (1) Touch fling: the overlay's viewport pan
 (_viewportPanning) ended by dropping details.velocity, so finger
 scrolls with a tool armed stopped dead at lift-off (reader-mode
@@ -1406,13 +1402,13 @@ your own alpha; default 0x2E4D90FE). Preference `highlightFormFields`
 test window's AppBar by 35px: ALL example AppBar actions are now
 VisualDensity.compact (the row was already at its limit; remember
 this before adding another button). Pre-existing test failure fixed
-in passing: 9bbfc87 (Ben, outside sessions) flipped
+in passing: 9bbfc87 flipped
 showThumbnailSidebar's default to true; editing_preferences_test
 still expected false - suites had been red since. Tests:
 editing_fling_test (3), editing_longpress_menu_test (6, incl. the
 claim-gate regression "long-press on page text still selects the
 word"), form_field_highlight_test (5).
-Finger-toggle visibility (Ben: "still shown on non-touch displays"):
+Finger-toggle visibility:
 `controller.hasTouchInput` - true on iOS/Android/Fuchsia
 (defaultTargetPlatform), elsewhere flips on the first TOUCH
 pointer-down seen by the viewer's raw listener or a Listener wrapping
@@ -1426,7 +1422,7 @@ TargetPlatformVariant.only(...)`. A touch tap with ink armed draws a
 DOT whose 800ms auto-commit timer outlives the test (!timersPending)
 - touch in reader mode, then arm ink. flutter_test's default platform
 is android, so existing touch_app-dependent tests pass unchanged.
-Drop-in shells (Ben: out-of-the-box viewer/editor widgets; the example
+Drop-in shells (out-of-the-box viewer/editor widgets; the example
 must use them): `PdfReader` (pdf_reader.dart) and `PdfEditorView`
 (dart_pdf_editor_view.dart), both exported - composed entirely from the
 existing public parts. Shared package-private chrome in
@@ -1461,8 +1457,7 @@ URL - out of the pub archive, renders once the repo is public. Tests:
 pdf_shell_test.dart (16); the example tests passed unchanged (their
 coordinates derive from the live viewer rect, so the 48px header is
 absorbed).
-Fast-scroll previews (Ben: "Bluebeam shows low-res content while
-scrolling, ours is blank"): the render hold stays - held pages now
+Fast-scroll previews: the render hold stays - held pages now
 paint a small cached raster stretched to page size instead of blank
 paper. `PdfPagePreviewCache` (preview_cache.dart, exported) - LRU
 (capacity 300) of ≤200px-longest-side images keyed by page INDEX,
@@ -1498,9 +1493,9 @@ integration via debugPreviewCache + jump - full rasters held while
 previews paint - and pagePreviews:false); render_hold_test's
 mid-flight assertion is now "no FULL raster" (RawImage ≤200px =
 preview, the feature working as intended). Verified live on macOS
-against corpus AMT-SP-101.pdf (291 pages): mid-scrollbar-drag pages
+against a 291-page corpus document: mid-scrollbar-drag pages
 show soft content, settle renders crisp.
-Branding (Ben: logo/banner doubling as app icon): doc/logo.svg is the
+Branding (logo/banner doubling as app icon): doc/logo.svg is the
 master mark - 1024 rounded square (rx 224), Dart-blue gradient
 #16BAFD→#0169B4, white dog-eared page, amber highlight bar, gradient
 ink swoosh. doc/banner.svg = mark + wordmark + tagline on #202124; its
@@ -1523,7 +1518,7 @@ Package rename #2 (pub.dev rejected `pdf_editor` at real publish -
 "too similar to another active package: pdfeditor", an abandoned
 3-year-old iOS plugin; similarity = names matching with underscores
 stripped, and it's only checked server-side at publish, never by
-dry-run): the Flutter package is now **dart_pdf_editor** (Ben picked
+dry-run): the Flutter package is now **dart_pdf_editor** (the maintainer picked
 it; pdf_editor_flutter was rejected as risky - `flutter_pdf_editor`
 exists and is active). Mechanical: git mv of the package dir, lib
 entry (lib/dart_pdf_editor.dart), and doc/dart_pdf_editor_example.jpg,
@@ -1562,8 +1557,7 @@ through the same path). Tests: pdf_shell_test (colorControls hides
 changer / present by default), page_color_test ("a translucent paper
 colour washes over white" - 0x80FF0000 reads ~(255,127,127) not
 (255,0,0), the clean discriminator vs the old un-backed raster).
-Shape resize line-width stretch (Ben: "annotation line width gets
-stretched in the preview before returning to original"): the
+Shape resize line-width stretch: the
 move/resize drag previews via a rasterized appearance ghost scaled
 from the resting rect onto the dragged rect, so a Square/Circle's
 stroke thickened with the box and snapped back on commit - because the
@@ -1593,8 +1587,7 @@ regenerate). Tests: editing_shape_resize_test.dart (3 - the painter's
 `shapeResize` via the dynamic cast: constant 2px stroke at 0.5px/pt
 under a big widen, ellipse flag, ghost suppressed; commit keeps the
 original borderWidth).
-Reopen-where-you-left-off (Ben: "opening the same document should open
-with the same viewport"): `PdfViewport` (viewport.dart, exported via
+Reopen-where-you-left-off: `PdfViewport` (viewport.dart, exported via
 pdf_viewer) - a resolution-INDEPENDENT snapshot (page at the viewport's
 top-left + fractional top/left into it + effective zoom), so it restores
 at any window size; JSON-encoded. `PdfViewerController.captureViewport`/
@@ -1666,8 +1659,7 @@ pdf_document image_pdf_test.dart + import_source_test.dart; dart_pdf_editor
 ocr_test.dart (userSpaceRect mapping; applyOcr with a fake engine -
 invisible proven by the OCR'd raster being byte-identical to the original).
 
-Stretch-flip (Ben: "allow inverting the annotation if stretching past
-the 0 point"): a resize handle dragged past the opposite edge now
+Stretch-flip: a resize handle dragged past the opposite edge now
 inverts the annotation instead of clamping at the minimum. `_resizedRect`
 (editing_overlay.dart) lets the dragged edge cross its anchor - it
 returns `(normalizedRect, flipX, flipY)` (the rect stays positive so
@@ -1701,8 +1693,7 @@ matrix). Gotcha: a rotated local-frame flip test must size `localTo`
 from the appearance quad's edge lengths (not the page /Rect, whose dims
 are swapped under rotation) or the "flip" silently resizes too.
 
-Interactive form fill in reading mode (Ben: "users need to enter text
-into form fields, and interact with check boxes, buttons, drop-downs"):
+Interactive form fill in reading mode:
 filling was already complete behind the form-AUTHORING tool
 (`PdfEditTool.form`) - this surfaces it in plain reading / default mode
 so a reader clicks a field and types, the way Acrobat/Chrome/Preview do,
@@ -1744,7 +1735,7 @@ not 'Large'); don't tap-test suppression with the ink tool armed (the
 dot's 800ms auto-commit timer trips !timersPending) - assert the layer's
 absence with find.byType(FormInteractionLayer) instead.
 
-Shape-style batch (Ben's comment list): seven features. (1) Line type
+Shape-style batch (the maintainer's comment list): seven features. (1) Line type
 (dash) for ALL stroked subtypes: the model's boolean `dashed` collapsed
 into an explicit `List<double>? dashPattern` (null = solid) threaded
 through `_borderStyle`/`_shapeContent`/`_lineContent` and every creator
@@ -1808,8 +1799,7 @@ readout widget test ends with pump(400ms) to drain the double-tap timer;
 14 Ghent render-baseline tests fail on this machine independent of these
 changes (pre-existing raster diffs, confirmed by stashing).
 
-Bottom-sheet panels on small screens (Ben: "the panels and strips should
-be bottom sheets on small screens"): below `pdfShellCompactWidth` (700,
+Bottom-sheet panels on small screens: below `pdfShellCompactWidth` (700,
 the existing compact threshold) the shells float the side panels and the
 thumbnail strip up from the bottom instead of docking them - a docked
 280px panel crowds the page out on a phone. `pdfShellUseBottomSheets(
@@ -1849,11 +1839,9 @@ with a resize grip, the reader strip is a sheet). Gotcha: the default
 800x600 test surface is ABOVE 700, so existing shell tests stay docked
 untouched; `compactScreen` (600x800) drives the sheet path.
 
-Form-tool field manipulation (Ben: "the form tool should allow
-manipulating the forms - size, field name - since reading mode already
-fills them"): with read-mode `FormInteractionLayer` owning fill, the
+Form-tool field manipulation: with read-mode `FormInteractionLayer` owning fill, the
 `PdfEditTool.form` tool now SELECTS widgets for move/resize/rename on a
-single tap, and DOUBLE-tap fills (Ben's pick of the tap-fork). Widgets
+single tap, and DOUBLE-tap fills (the maintainer's pick of the tap-fork). Widgets
 were excluded from the generic selection (`_unselectable` has 'Widget')
 because the §12.5.5 stretch breaks a field - so manipulation goes
 through form-aware paths instead. Controller (editing_controller.dart):
@@ -1890,7 +1878,7 @@ drags out a new field; hover cursor shows move/resize/click/precise
 accordingly. The resize drag previews via the generic stretch ghost then
 snaps to the regenerated appearance on raster (same as the FreeText
 fallback) - no widget-specific preview. Single-tap select costs the
-~300ms double-tap delay (inherent to enabling onDoubleTap) - Ben's
+~300ms double-tap delay (inherent to enabling onDoubleTap) - the maintainer's
 accepted trade for the fork. Tests: pdf_document form_fill_test (+3:
 resize rewrites /Rect + re-lays the value at the new BBox, checkbox mark
 regenerates at the new size, missing-field no-op); dart_pdf_editor
@@ -1902,7 +1890,7 @@ asserts the widget MOVED (it used to assert nothing happened). Toolbar
 tooltip is now 'Form fields - tap to select, double-tap to fill, drag to
 add' (pdf_shell/toolbar tests that find it by tooltip updated).
 
-Bold/italic text-box fonts (Ben: font selection + outline/fill in the
+Bold/italic text-box fonts (font selection + outline/fill in the
 style popup, expand font choices): `PdfStandardFont` grew from 3 to all
 12 base-14 text faces - `PdfStandardFontFamily {sans, serif, mono}` is
 the family axis, orthogonal to `isBold`/`isItalic`; `styled(family,
@@ -1939,7 +1927,7 @@ editing_font_render_test (end-to-end raster). The existing 'Serif'/'Mono'
 tap tests still pass - tapping a family with no B/I set yields the base
 variant.
 
-Insert image (Ben: "allow inserting an image into the PDF"): a new
+Insert image: a new
 `PdfEditTool.image` inserts a PNG/JPEG as a /Stamp annotation, so it
 inherits select/move/resize/rotate/delete for free. pdf_document:
 `PdfEditor.addImageStamp(pageIndex, rect, PdfEmbeddableImage, {opacity,
@@ -1972,8 +1960,7 @@ addImageInRect fit, junk reject, viewer tool tap runs picker / cancel /
 no-picker). Pre-existing example/test failures (7, Text("0") duplicate
 + others) are unrelated - present without this change.
 
-Per-tool style memory (Ben: "save the styling preferences per annotation
-tool"): each annotation tool now remembers its own colour, stroke,
+Per-tool style memory: each annotation tool now remembers its own colour, stroke,
 opacity, font, line style/endings and fills, so the yellow highlighter
 stays yellow while ink stays black across tool switches and sessions.
 The live single values in `PdfEditingPreferences` stay the source of
@@ -2002,8 +1989,7 @@ style, markup highlighter colour, no-slot inherits, persistence into a
 fresh session). The 14 Ghent render-baseline failures are pre-existing
 on this machine, unrelated.
 
-Thumbnail multi-select (Ben: "shift click to multi select pages in the
-thumbnail strip"): the strip gained a page selection alongside the
+Thumbnail multi-select: the strip gained a page selection alongside the
 annotation selection. Controller (editing_controller.dart, "page
 selection" section): `_selectedPages` (a Set<int>) + `_pageSelectionAnchor`
 (the last plain/⌘ click - what a shift-click extends from); getters
@@ -2035,8 +2021,7 @@ widget tests set tester.view 800×1400 so the lazy list builds every tile,
 and drive modifiers with sendKeyDownEvent/sendKeyUpEvent(LogicalKeyboardKey
 .shift/.controlLeft) around the tap.
 
-Count tool / check-marks (Ben: "a check symbol they can place, like
-Bluebeam's count tool"): `PdfEditTool.count` - tapping drops a check-mark
+Count tool / check-marks: `PdfEditTool.count` - tapping drops a check-mark
 and keeps a running tally. pdf_document: `PdfEditor.addCheckMark(pageIndex,
 rect, {color, opacity, author, name})` (annotation_editor.dart) writes a
 tick (`_checkMarkContent` - a stroked 3-point path, round caps, centered in
@@ -2061,7 +2046,7 @@ editing_count_test.dart (6 - placement/clamp/colour, cross-page tally with
 undo/redo, viewer tap drops marks). The 14 Ghent render-baseline failures
 are pre-existing on this machine, unrelated.
 
-OCR engine plugin (Ben: "support SOTA OCR + docs to set it up"): the OCR
+OCR engine plugin: the OCR
 seam (`PdfOcrEngine`/`applyOcr`, dart_pdf_editor) now has a shipping
 backend - a new workspace package **`packages/pdf_ocr_vlm`**
 (`VlmOcrEngine implements PdfOcrEngine`). It POSTs each page raster (PNG
@@ -2087,8 +2072,8 @@ end-to-end selectable layer, non-200 → VlmOcrException, polygon/varied-key
 parsing. README is the setup doc (SOTA landscape table, Docker/vLLM
 one-liner, the JSON contract + a ~30-line FastAPI/PaddleOCR reference
 adapter, cloud-VLM override example). Added to the root workspace list;
-deps http ^1.2.0. Not in the first-publish order yet (Ben's call).
-Example-app wiring (Ben: "with a way to supply creds or login"): main.dart
+deps http ^1.2.0. Not in the first-publish order yet (the maintainer's call).
+Example-app wiring: main.dart
 'More actions ▸ Add OCR text layer…' (enabled iff a session tab is active)
 opens `_OcrSettingsDialog` (keys 'ocr-endpoint'/'ocr-model'/'ocr-api-key'/
 'ocr-run' - endpoint + model + optional bearer token, obscured, plus a
@@ -2100,7 +2085,7 @@ app's life - the API key is kept in MEMORY ONLY, never written to disk (so
 the example needs no shared_preferences for it). dep pdf_ocr_vlm ^0.1.0.
 The 9 example test failures are pre-existing on this machine (raster/
 headless) - identical set with and without this wiring, zero regressions.
-On-device downloadable OCR (Ben, follow-on from #76: a downloadable OCR
+On-device downloadable OCR (the maintainer, follow-on from #76: a downloadable OCR
 module for the full app on native platforms): #76 shipped the OCR *seam*
 (`PdfOcrEngine`/`applyOcr`) and `pdf_ocr_vlm` (HTTP/cloud tier - dots.ocr
 over vLLM). This adds the OFFLINE tier as a new workspace package
@@ -2129,7 +2114,7 @@ as #76's GPU path). `OnDeviceOcrEngine implements PdfOcrEngine` takes any
 `OcrModelRunner` (engine + geometry mapping fully tested with a fake runner;
 `fromDownloadedModel(manager, model)` builds the ONNX runner). MODEL HOSTING:
 ONNX bundles aren't shipped in-tree - `PdfOcrModels.ppOcrV5Mobile` points its
-file URLs at a `ocr-models-v1` GitHub release Ben must publish (paddle2onnx
+file URLs at a `ocr-models-v1` GitHub release the maintainer must publish (paddle2onnx
 recipe in the package README); `sha256` is OPTIONAL (null skips verify) so
 the default works once assets exist, and a missing asset 404s with a clear
 `PdfOcrModelException`. App wiring (`app/lib/ocr.dart` `OnDeviceOcr` +
@@ -2142,10 +2127,9 @@ dart:io IS used in this leaf package (file cache) - that's allowed here
 layering chain). Tests: pdf_ocr_ondevice (27 - ctc/db/preprocess/ocr_image
 pure, model_manager via MockClient+temp dir, engine end-to-end via fake
 runner + rendered page) and app/test/ocr_menu_test.dart (2). Added to root
-workspace after pdf_ocr_vlm. Not in the first-publish order (Ben's call,
+workspace after pdf_ocr_vlm. Not in the first-publish order (the maintainer's call,
 like pdf_ocr_vlm).
-On-disk cache (Ben: "implement on-disk cache to further optimise the
-library; minimal deps, must work everywhere"): a pluggable persistent
+On-disk cache: a pluggable persistent
 cache layered across the stack, matching the existing host-seam pattern
 (PdfOcrEngine/PdfImportSource) - the library never touches storage itself
 (dart:io stays banned below the Flutter layer, web keeps working), the
@@ -2228,8 +2212,7 @@ an image across two sessions, empty-key no-op, loadFromDisk leaves a fresh
 in-session preview alone). GOTCHA: tests must capture page objects ONCE
 (like the viewer's `_pages`) - repeated `document.page(i)` calls can return
 fresh wrappers, defeating the preview cache's identity-based `isFresh`.
-Apple Pencil double-tap → eraser (Ben: "double tap on apple pencil to
-switch to eraser and back"): the pencil's hardware double-tap (and Pencil
+Apple Pencil double-tap → eraser: the pencil's hardware double-tap (and Pencil
 Pro squeeze) is an iOS `UIPencilInteraction` - Flutter exposes NO framework
 event for it, so the gesture is bridged natively. Three layers. (1) Core
 pairing: `PdfEditingController.togglePencilEraser()` (editing_controller.dart)
@@ -2280,8 +2263,7 @@ action + overrides, dispose clears the handler, unknown method ignored, plus
 PdfPencilTapAction.fromName/togglesEraser; the binding tests deliver the call
 via `defaultBinaryMessenger.handlePlatformMessage` the way iOS does). macOS/
 Android/web get no pencil interaction (the gesture doesn't exist there).
-Search options (Ben: "the search panel should allow for additional
-controls, match case, full word, etc."): match-case / whole-word / regex
+Search options: match-case / whole-word / regex
 toggles for document search. pdf_graphics `PdfPageText.findAll` grew
 `wholeWord` (matches bounded by non-word chars - `_isWholeWord`/
 `_isWordChar`, [0-9A-Za-z_]) and `regex` (Dart RegExp; an invalid pattern
@@ -2308,8 +2290,7 @@ Shell wiring: the editor shell (`PdfEditorView`) passes
 results panel carries the controls, keeping the compact (≤600px) header
 from pushing the annotation/properties toggles off-screen (the
 pdf-shell-annotations-toggle tap-misses otherwise); the reader (no results
-panel) keeps the inline field toggles. Persistence (Ben follow-up: "the
-three toggles aren't persisted like sibling search prefs"):
+panel) keeps the inline field toggles. Persistence:
 `PdfEditingPreferences.searchMatchCase/searchWholeWord/searchRegex` (three
 bool keys - NOT a `PdfSearchOptions` field, since editing_preferences sits
 below pdf_viewer and importing it would cycle pdf_viewer→editing_controller
@@ -2319,12 +2300,11 @@ flags via `prefs.ready.then` in initState (after the frame, so
 setSearchOptions never fires during build; the prefs' _modified guard keeps
 a programmatic pre-load change winning) and write-throughs on every toggle.
 `PdfSearchField` gained a `preferences` param; both shells pass `prefs` to
-their field (and the panel already had it). Regex caveat documented (Ben:
-"runs synchronously with no ReDoS/timeout guard, undocumented"): dartdoc on
+their field (and the panel already had it). Regex caveat documented: dartdoc on
 `PdfSearchOptions.regex` and `findAll`'s regex param notes matching is
 synchronous on the calling thread with no timeout - fine for local desktop,
 a host exposing it to untrusted input should guard it (no isolate/timeout
-added; Ben called the desktop behaviour acceptable). Tests: pdf_graphics
+added; the maintainer called the desktop behaviour acceptable). Tests: pdf_graphics
 text_extraction_test (+2: whole-word boundaries, regex incl. invalid →
 empty); dart_pdf_editor search_navigation_test (+6: controller re-run per
 option, no-query store, field toggles re-search, showOptions:false hides
@@ -2332,8 +2312,7 @@ them, panel toggles, persist+seed via tester.runAsync for the async prefs
 load - a bare `await prefs.ready` hangs under widget-test FakeAsync) and
 editing_preferences_test (+3 assertions: round-trip + defaults for the
 three flags).
-Rotate pages from the thumbnail strip (Ben: "add a tool to rotate
-selected pages from the thumbnail strip"): `PdfEditor.rotatePages(indices,
+Rotate pages from the thumbnail strip: `PdfEditor.rotatePages(indices,
 degrees)` (page_editor.dart) writes each page's /Rotate = current display
 rotation + degrees, normalized to 0/90/180/270, explicitly onto the page
 dict (overrides inherited /Rotate); degrees must be a multiple of 90, a
@@ -2356,8 +2335,7 @@ pdf_document page_ops_test (rotate group - accumulation, CCW normalize,
 full-turn/empty no-op, non-quarter + out-of-range reject) and
 dart_pdf_editor editing_page_ops_test (controller round-trips + selection
 survives; strip widget tests for the bar + per-tile button).
-In-app update checker (Ben: "add a self update mechanism to the DartPDF
-app"). The standalone app ships from GitHub Releases tagged `app-v<version>`
+In-app update checker. The standalone app ships from GitHub Releases tagged `app-v<version>`
 (release-app.yml attaches per-platform artifacts), so "self update" here is
 an honest *checker* - not a silent binary-replacer - that polls the Releases
 API and points the user at the right download. `app/lib/update.dart`:
@@ -2393,8 +2371,7 @@ app/pubspec.yaml. Tests: update_test.dart (version parse/order, fromJson,
 check outcomes, throttle/force, dismiss, per-platform downloadUrl) and
 update_settings_test.dart (Settings check→available+download / up-to-date,
 startup banner + Later, no banner when current).
-Open recents in the example app (Ben: "Include open recents on the app
-popup menu"): a new `RecentFilesStore` (example/lib/recent_files.dart)
+Open recents in the example app: a new `RecentFilesStore` (example/lib/recent_files.dart)
 remembers opened PDFs on the same `PdfCacheStore` the page caches already
 use (filesystem on native, IndexedDB on web), so a recent reopens on every
 platform - including web, where a picked file has no reusable path. It
@@ -2408,8 +2385,7 @@ PdfDiskCache). main.dart: `_recents` built from the shared `_cacheStore`
 (now `late final`, overridable via the new `ViewerApp.cacheStore` /
 `ViewerScreen.cacheStore` seam for tests); recorded on every successful
 `_pickFile`/`_openPath`; the app popup menu gained an "Open a PDF…" entry
-and a "Recent files" **submenu** (Ben follow-up: "This should be a submenu
-in the popup. Open files shouldn't appear in the recents") - a nested
+and a "Recent files" **submenu** - a nested
 `PopupMenuButton` (key `recent-files-submenu`) listing up to
 `_maxRecentMenuItems` (8) files + "Clear recent files". The row carries a
 no-op value so the inner button owns the tap (the inner InkWell wins the
@@ -2424,8 +2400,7 @@ eviction, keep-newest, touch/remove/clear, reload across a fresh store,
 notifications) and recent_files_menu_test (recents stay behind the submenu,
 open-tab titles excluded - verified via the demo tab, clear removes the
 row, empty shows none).
-Clearer thumbnail selection (Ben: "the UI is not clear enough if pages are
-selected in the thumbs strip"): the old cue was a single 14%-alpha primary
+Clearer thumbnail selection: the old cue was a single 14%-alpha primary
 tint behind the tile, easy to miss - and indistinguishable on a
 shift/⌘-selected page that isn't the current page (which already wears the
 bold 2px primary thumbnail border). `_PageTile` (editing_thumbnails.dart)
@@ -2447,8 +2422,7 @@ style) and the newer "tall" style rewrites the whole file. Test:
 editing_page_ops_test 'a check badge marks each selected tile' (badge
 count tracks the selection via find.byIcon(Icons.check) - the strip has no
 other check icon).
-Clearer thumbnail selection (Ben: "the UI is not clear enough if pages are
-selected in the thumbs strip"): the old cue was a single 14%-alpha primary
+Clearer thumbnail selection: the old cue was a single 14%-alpha primary
 tint behind the tile, easy to miss - and indistinguishable on a
 shift/⌘-selected page that isn't the current page (which already wears the
 bold 2px primary thumbnail border). `_PageTile` (editing_thumbnails.dart)
@@ -2498,8 +2472,7 @@ actual f32-precision contract, not an f64 round-trip the wire format never
 promised. No format-version bump: these buffers are transient
 isolate/worker messages (the only `serializeCommands`/`deserializeCommands`
 callers are the render-worker entrypoints), never persisted across builds.
-Actual-size page scaling (Ben: "make documents scale in the viewer …
-scaled per the actual document size", not all width-constrained). The
+Actual-size page scaling (not all width-constrained). The
 viewer used to lay every page out at `viewportWidth × layoutZoom`, so all
 pages - and every document - rendered at the same on-screen width
 regardless of their real point dimensions; only the aspect ratio survived
@@ -2531,15 +2504,14 @@ snapshot) stay fit-width multiples - capture/restore round-trips
 untouched. Consequence: there are two "home" states - double-tap toggles
 fit-width ↔ 2.5× (conventional mobile zoom-to-fit), the toolbar reset/100%
 goes to actual size; a page wider than the viewport at 100% pans
-horizontally through the existing transform tier (per Ben's choice: open
+horizontally through the existing transform tier (per the maintainer's choice: open
 fit-to-page, scroll H at 100%). Tests: zoom assertions across
 pdf_viewer/editing_ipad/editing_sidebar/editing_chrome/editing_text_edit/
 pdf_scrollbar/viewport_test rebased from the old "1 = fit-width" to px/pt
 (fit-width = viewportWidth/pageWidthPt; e.g. 800/612 for the standard
 612pt fixture), and chrome/handle/h-scrollbar checks divide the px/pt zoom
 back to the transform scale they actually track.
-Windows on-device OCR mojibake - the real fix (Ben: "Despite a PR trying
-to fix the issue, this bug still comes up for OCR on windows"). Symptom: a
+Windows on-device OCR mojibake - the real fix. Symptom: a
 screenshot of `OCR failed: code=3, message=Load model from <CJK garbage>
 … failed. File doesn't exist`. PR #98 (ae60b10) had diagnosed it as
 non-ASCII chars in the user-profile path and added an ASCII-only staging
@@ -2561,7 +2533,7 @@ affected. Removed the whole staging apparatus + its
 `onnx_ocr_model_runner_test.dart` (it only exercised the dead path logic;
 the surviving `load()` is native-only, unverifiable in the sandbox per the
 #76 honesty posture). 30 package tests still green; analyzer clean.
-Web OCR tiling (Ben: "the OCR on web isn't working well" - a scanned A3 CAD
+Web OCR tiling (a scanned A3 CAD
 drawing came back as a stream of hallucinated dimension tokens, "20m 30m
 15m 16.2M…"). Root cause is resolution, not the parser. The web path
 (`app/lib/ocr_web.dart`) renders each page at pixelRatio 2 and hands the
@@ -2630,9 +2602,7 @@ row under `Style`) and the properties panel `_textStyleControls`. Default
 path renders identically to before; the only behaviour change is the rare
 "force RTL direction onto LTR text" edge case, which now no longer reverses
 on resize (arguably the prior bug).
-Dedicated page-grid view (Ben: "add a new view that is a dedicated
-thumbnail view ... all the same page controls as the strip ... allow
-changing the size of the thumbnails"): `PdfThumbnailView`
+Dedicated page-grid view: `PdfThumbnailView`
 (editing_thumbnails.dart, exported) - a full-area reflowing grid of page
 thumbnails with the strip's whole control set, plus a header size
 slider. Built in the SAME file as `PdfThumbnailSidebar` so it reuses the
@@ -2714,7 +2684,7 @@ and a read-only strip (no menu without a handler; export-only with one),
 plus a `duplicatePages` unit group. 47 page-ops tests green; the existing
 reorder test (`editing_test.dart`) still passes both its long-press-touch
 and immediate-mouse drag paths; analyzer clean.
-Web OCR "TypeError: Failed to fetch" (Ben, follow-on to the tiling fix). The
+Web OCR "TypeError: Failed to fetch" (the maintainer, follow-on to the tiling fix). The
 deployed app is served cross-origin-isolated (`app/firebase.json`:
 COOP `same-origin` + COEP `require-corp`) so skwasm's multithreaded WASM
 renderer can use SharedArrayBuffer. But the browser-local OCR (`app/lib/ocr_web.dart`)
@@ -2724,7 +2694,7 @@ a CORP header - those CDNs don't, so the download was blocked and surfaced as
 `TypeError: Failed to fetch` (the engine's `onToast('OCR failed: $e')`). It was
 NOT a regression from the main merge (the COEP block predates it); the earlier
 garbled-but-working run was a local `flutter run`, which doesn't apply
-firebase.json headers. Fix (Ben's pick over self-hosting the model or
+firebase.json headers. Fix (the maintainer's pick over self-hosting the model or
 investigating further): switch COEP to `credentialless`. Same page isolation
 (crossOriginIsolated stays true on Chromium/Firefox, so the multithreaded
 renderer is unaffected), but cross-origin resources load WITHOUT credentials

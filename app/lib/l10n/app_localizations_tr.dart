@@ -11,6 +11,34 @@ class AppLocalizationsTr extends AppLocalizations {
   AppLocalizationsTr([String locale = 'tr']) : super(locale);
 
   @override
+  String get layoutChoiceTitle => 'Araç çubuğu düzenini seçin';
+
+  @override
+  String get layoutChoiceNew => 'Yeni düzen';
+
+  @override
+  String get layoutChoiceNewDescription =>
+      'Tüm araçlar sayfanın üstüne sabitlenmiş çubuklarda görünür.';
+
+  @override
+  String get layoutChoiceUseNew => 'Yeni düzeni kullan';
+
+  @override
+  String get layoutChoiceOld => 'Eski düzen';
+
+  @override
+  String get layoutChoiceOldDescription =>
+      'Sayfa üzerinde yüzen çubuklarda her seferinde bir araç grubu görünür.';
+
+  @override
+  String get layoutChoiceUseOld => 'Eski düzeni kullan';
+
+  @override
+  String layoutChoiceFooter(String setting) {
+    return 'Bunu Ayarlar bölümünden değiştirebilirsiniz: $setting';
+  }
+
+  @override
   String get updateSkipVersion => 'Bu sürümü atla';
 
   @override
@@ -1464,4 +1492,30 @@ class AppLocalizationsTr extends AppLocalizations {
   @override
   String get tiledPdfSourceUnsupported =>
       'Döşeme için PDF tamamen yüklenmiş ve şifrelenmemiş olmalıdır.';
+
+  @override
+  String get crashTitle => 'DartPDF son kullanımda çöktü';
+
+  @override
+  String get crashQuestion =>
+      'Sorunu çözmemize yardımcı olmak için bu raporu göndermek ister misiniz? Yalnızca aşağıdaki bilgiler gönderilecek.';
+
+  @override
+  String get crashSend => 'Gönder';
+
+  @override
+  String get crashDecline => 'Gönderme';
+
+  @override
+  String get crashSent => 'Çökme raporu gönderildi';
+
+  @override
+  String get crashFailure =>
+      'Rapor gönderilemedi. Bağlantınızı kontrol edip tekrar deneyin.';
+
+  @override
+  String get privacyPolicy => 'Gizlilik politikası';
+
+  @override
+  String get crashWebTitle => 'DartPDF son kullanımda bir hatayla karşılaştı';
 }

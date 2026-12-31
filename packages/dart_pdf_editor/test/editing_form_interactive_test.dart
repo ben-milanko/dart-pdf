@@ -74,6 +74,79 @@ void main() {
   }
 
   group('interactive forms in default / reader mode', () {
+    testWidgets('one mouse click from text to another field', (tester) async {
+      for (final target in [
+        'next',
+        'drag',
+        'agree',
+        'color',
+        'size',
+        'address',
+        'touch'
+      ]) {
+        Uint8List? bytes;
+        if (target == 'next') {
+          await tester.binding.setSurfaceSize(const Size(800, 1600));
+          addTearDown(() => tester.binding.setSurfaceSize(null));
+          final editor = PdfEditor(PdfDocument.open(buildMultiPagePdf(2)));
+          for (var p = 0; p < 2; p++) {
+            editor.addTextField(
+                p, p == 0 ? 'name' : 'next', const PdfRect(72, 700, 300, 724));
+          }
+          bytes = editor.save();
+        }
+        final session = await pumpViewer(tester, bytes: bytes);
+        Finder field(int page, String name, [int index = 0]) =>
+            find.byKey(ValueKey('pdf-form-field-$page-$name-$index'));
+        await tester.tap(field(0, 'name'), kind: PointerDeviceKind.mouse);
+        await tester.pumpAndSettle();
+        final input = find.byKey(const ValueKey('pdf-form-text-editor'));
+        await tester.enterText(input, 'First');
+        final destination = field(
+            target == 'next' ? 1 : 0,
+            switch (target) {
+              'drag' || 'touch' => 'agree',
+              _ => target,
+            },
+            target == 'color' ? 1 : 0);
+        final click = await tester.startGesture(tester.getCenter(destination),
+            kind: target == 'touch'
+                ? PointerDeviceKind.touch
+                : PointerDeviceKind.mouse);
+        await tester.pump();
+        expect(session.acroForm!.fieldNamed('name')!.value, 'First');
+        if (target == 'drag') await click.moveBy(const Offset(80, 0));
+        await click.up();
+        await tester.pump(const Duration(milliseconds: 400));
+        await settle(tester);
+        if (target == 'drag') {
+          expect(session.acroForm!.fieldNamed('agree')!.isChecked, isFalse);
+          expect(input, findsNothing);
+          await tester.pumpWidget(const SizedBox());
+          continue;
+        }
+        if (target == 'address' || target == 'next') {
+          await tester.enterText(input, 'Second');
+          await tap(tester, view(450, 620));
+          expect(session.acroForm!.fieldNamed(target)!.value, 'Second');
+        } else if (target == 'size') {
+          await tester.tap(find.text('Large').last);
+          await settle(tester);
+          expect(session.acroForm!.fieldNamed(target)!.value, 'L');
+        } else if (target == 'agree' || target == 'touch') {
+          expect(session.acroForm!.fieldNamed('agree')!.isChecked, isTrue);
+        } else {
+          expect(session.acroForm!.fieldNamed(target)!.value, 'Blue');
+        }
+        session.undo();
+        expect(session.acroForm!.fieldNamed('name')!.value, 'First');
+        session.undo();
+        expect(session.canUndo, isFalse);
+        await settle(tester);
+        await tester.pumpWidget(const SizedBox());
+      }
+    });
+
     testWidgets('text field fills with no tool armed (editor default mode)',
         (tester) async {
       final session = await pumpViewer(tester);

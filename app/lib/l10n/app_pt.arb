@@ -1,5 +1,13 @@
 {
   "@@locale": "pt",
+  "layoutChoiceTitle": "Escolha a disposição das barras de ferramentas",
+  "layoutChoiceNew": "Nova disposição",
+  "layoutChoiceNewDescription": "Todas as ferramentas à vista em barras fixas acima da página.",
+  "layoutChoiceUseNew": "Usar a nova disposição",
+  "layoutChoiceOld": "Disposição anterior",
+  "layoutChoiceOldDescription": "Um grupo de ferramentas por vez em barras flutuantes sobre a página.",
+  "layoutChoiceUseOld": "Usar a disposição anterior",
+  "layoutChoiceFooter": "Você pode mudar isso em Configurações: {setting}",
   "updateSkipVersion": "Pular esta versão",
   "settingsUpdateSkipped": "Esta versão foi ignorada. Você não receberá mais notificações sobre ela, mas ainda poderá instalá-la aqui.",
   "add": "Adicionar",
@@ -375,5 +383,13 @@
   "tiledPdfLayout": "Folhas: {count} ({columns} na largura × {rows} na altura) a {scale}%",
   "tiledPdfFlattened": "As anotações visíveis são incorporadas à cópia. O original continua editável.",
   "tiledPdfInvalid": "Confira a escala, as margens e a sobreposição. Um desenho pode ocupar até 999 folhas.",
-  "tiledPdfSourceUnsupported": "Para dividir o desenho, o PDF deve estar totalmente carregado e sem criptografia."
+  "tiledPdfSourceUnsupported": "Para dividir o desenho, o PDF deve estar totalmente carregado e sem criptografia.",
+  "crashTitle": "O DartPDF falhou da última vez",
+  "crashQuestion": "Enviar este relatório para ajudar a corrigir o problema? Só estas informações serão enviadas.",
+  "crashSend": "Enviar",
+  "crashDecline": "Não enviar",
+  "crashSent": "Relatório de falha enviado",
+  "crashFailure": "Não foi possível enviar o relatório. Verifique sua conexão e tente de novo.",
+  "privacyPolicy": "Política de privacidade",
+  "crashWebTitle": "Ocorreu um erro no DartPDF da última vez"
 }

@@ -1,3 +1,7 @@
+## 0.14.1
+
+- Use `PdfIcon` for print preview controls so they match the editor.
+
 ## 0.14.0
 
 - Expose print jobs and diagnostics. Improve buffering on Windows and correct text placement when printing PDFs.

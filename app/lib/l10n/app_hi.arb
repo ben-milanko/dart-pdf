@@ -1,5 +1,13 @@
 {
   "@@locale": "hi",
+  "layoutChoiceTitle": "टूलबार का लेआउट चुनें",
+  "layoutChoiceNew": "नया लेआउट",
+  "layoutChoiceNewDescription": "सभी टूल पेज के ऊपर स्थिर टूलबार में दिखते हैं।",
+  "layoutChoiceUseNew": "नया लेआउट इस्तेमाल करें",
+  "layoutChoiceOld": "पुराना लेआउट",
+  "layoutChoiceOldDescription": "पेज पर तैरते टूलबार में एक बार में टूल का एक समूह दिखता है।",
+  "layoutChoiceUseOld": "पुराना लेआउट इस्तेमाल करें",
+  "layoutChoiceFooter": "आप इसे सेटिंग्स में बदल सकते हैं: {setting}",
   "updateSkipVersion": "इस संस्करण को छोड़ें",
   "settingsUpdateSkipped": "इस संस्करण को छोड़ दिया गया है। आपको इसके बारे में फिर से सूचित नहीं किया जाएगा, लेकिन आप इसे यहाँ से इंस्टॉल कर सकते हैं।",
   "add": "जोड़ें",
@@ -375,5 +383,13 @@
   "tiledPdfLayout": "शीटें: {count} ({columns} चौड़ाई में × {rows} ऊँचाई में), {scale}% पर",
   "tiledPdfFlattened": "दिखाई देने वाले चिह्न कॉपी में स्थायी रूप से जुड़ जाते हैं। मूल फ़ाइल संपादन योग्य रहती है।",
   "tiledPdfInvalid": "स्केल, हाशिये और ओवरलैप जाँचें। एक प्लॉट में अधिकतम 999 शीटें हो सकती हैं।",
-  "tiledPdfSourceUnsupported": "टाइलों में बाँटने के लिए PDF पूरी तरह लोड और एन्क्रिप्शन से मुक्त होनी चाहिए।"
+  "tiledPdfSourceUnsupported": "टाइलों में बाँटने के लिए PDF पूरी तरह लोड और एन्क्रिप्शन से मुक्त होनी चाहिए।",
+  "crashTitle": "पिछली बार DartPDF क्रैश हो गया था",
+  "crashQuestion": "क्या समस्या ठीक करने में मदद के लिए यह रिपोर्ट भेजें? सिर्फ़ यही जानकारी भेजी जाएगी।",
+  "crashSend": "भेजें",
+  "crashDecline": "न भेजें",
+  "crashSent": "क्रैश रिपोर्ट भेज दी गई",
+  "crashFailure": "रिपोर्ट नहीं भेजी जा सकी। अपना कनेक्शन जाँचें और फिर कोशिश करें।",
+  "privacyPolicy": "निजता नीति",
+  "crashWebTitle": "पिछली बार DartPDF में कोई गड़बड़ी हुई थी"
 }

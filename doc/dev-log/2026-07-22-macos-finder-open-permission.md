@@ -4,7 +4,7 @@ Opening a file with the app from Finder ("Open With" / double-click /
 drag onto the dock icon) could fail before the app ever saw the file, with
 the system dialog:
 
-> The application "DartPDF" does not have permission to open "CH458 Leeor Loop".
+> The application "DartPDF" does not have permission to open "Track plan".
 
 ## Root cause
 
@@ -20,7 +20,7 @@ a file whose type resolves to the PDF UTI (normally via a `.pdf`
 extension). It does **not** cover a PDF delivered without a `.pdf`
 extension or with an unrecognised dynamic UTI - common for files exported
 from document-management / engineering systems (the reporting file,
-"CH458 Leeor Loop", is a signalling drawing). Such a file resolves to
+"Track plan", is a signalling drawing). Such a file resolves to
 `public.data` (or a `dyn.*` UTI), which the app didn't declare, so
 LaunchServices refused to issue the grant and Finder showed the
 permission error. Nothing in the Swift runner (`AppDelegate.application(_:

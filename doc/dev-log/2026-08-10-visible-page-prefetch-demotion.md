@@ -1,6 +1,6 @@
 # Pages popping in and out at the screen edge (#657)
 
-Reported against a 63-page, 36 MB CAD/scan correlation pack on Windows:
+Reported against a 63-page, 36 MB CAD/scan document on Windows:
 scrolling around, the pages above and below the one being read visibly
 **pop in and out** as they sit near the screen edge. The attached devtools
 export showed the decoded-image cache thrashing (11 entries / 130 MB held,

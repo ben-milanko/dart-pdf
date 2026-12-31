@@ -263,7 +263,7 @@ class _DevToolsPanelState extends State<DevToolsPanel> {
             (widget.bottomSheet
                 ? IconButton(
                     key: const ValueKey('devtools-close'),
-                    icon: const Icon(Icons.close, size: 18),
+                    icon: const PdfIcon(Icons.close, size: 18),
                     visualDensity: VisualDensity.compact,
                     tooltip: 'Close',
                     onPressed: widget.onClose,
@@ -280,7 +280,7 @@ class _DevToolsPanelState extends State<DevToolsPanel> {
             handle,
             const SizedBox(width: 4),
           ],
-          Icon(Icons.build_outlined,
+          PdfIcon(Icons.build_outlined,
               size: 18, color: theme.colorScheme.primary),
           const SizedBox(width: 8),
           Expanded(
@@ -288,7 +288,7 @@ class _DevToolsPanelState extends State<DevToolsPanel> {
           ),
           IconButton(
             key: const ValueKey('devtools-export'),
-            icon: const Icon(Icons.download_outlined, size: 18),
+            icon: const PdfIcon(Icons.download_outlined, size: 18),
             visualDensity: VisualDensity.compact,
             tooltip: 'Export snapshot as JSON',
             onPressed: () => unawaited(_exportSnapshot()),
@@ -475,7 +475,7 @@ class _DevToolsPanelState extends State<DevToolsPanel> {
             ),
             IconButton(
               key: const ValueKey('devtools-workers-down'),
-              icon: const Icon(Icons.remove, size: 16),
+              icon: const PdfIcon(Icons.remove, size: 16),
               visualDensity: VisualDensity.compact,
               onPressed: pdfRenderWorkerPoolSize > 1
                   ? () => setState(() {
@@ -487,7 +487,7 @@ class _DevToolsPanelState extends State<DevToolsPanel> {
             Text('$pdfRenderWorkerPoolSize', style: theme.textTheme.bodyMedium),
             IconButton(
               key: const ValueKey('devtools-workers-up'),
-              icon: const Icon(Icons.add, size: 16),
+              icon: const PdfIcon(Icons.add, size: 16),
               visualDensity: VisualDensity.compact,
               onPressed: pdfRenderWorkerPoolSize < 8
                   ? () => setState(() {
@@ -527,6 +527,7 @@ class _DevToolsPanelState extends State<DevToolsPanel> {
     final rtl = Directionality.of(context) == TextDirection.rtl;
     return _section(theme, 'Locale (testing)', [
       DropdownButton<Locale?>(
+        icon: const PdfIcon(Icons.arrow_drop_down),
         key: const ValueKey('devtools-locale-dropdown'),
         isExpanded: true,
         value: override.value,
@@ -652,7 +653,7 @@ class _DevToolsPanelState extends State<DevToolsPanel> {
           dense: true,
           contentPadding: EdgeInsets.zero,
           secondary: IconButton(
-            icon: const Icon(Icons.info_outline, size: 16),
+            icon: const PdfIcon(Icons.info_outline, size: 16),
             visualDensity: VisualDensity.compact,
             tooltip: 'What is this?',
             onPressed: () => _explain(title, help),
@@ -836,7 +837,7 @@ class _DevToolsPanelState extends State<DevToolsPanel> {
                       fontFeatures: const [FontFeature.tabularFigures()],
                     ),
                   ),
-                  const Icon(Icons.arrow_drop_down, size: 18),
+                  const PdfIcon(Icons.arrow_drop_down, size: 18),
                 ],
               ),
             ),
@@ -1218,7 +1219,7 @@ class _DevToolsPanelState extends State<DevToolsPanel> {
           mode: LaunchMode.externalApplication,
         ),
       ),
-      icon: const Icon(Icons.download, size: 18),
+      icon: const PdfIcon(Icons.download, size: 18),
       label: Text(platform),
     );
   }
@@ -1269,7 +1270,7 @@ class _DevToolsPanelState extends State<DevToolsPanel> {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Text(_backendLabel(mode), style: theme.textTheme.bodySmall),
-                    const Icon(Icons.arrow_drop_down, size: 18),
+                    const PdfIcon(Icons.arrow_drop_down, size: 18),
                   ],
                 ),
               ),
@@ -1688,7 +1689,7 @@ class _DevToolsPanelState extends State<DevToolsPanel> {
           key: const ValueKey('devtools-log-filter'),
           decoration: const InputDecoration(
             isDense: true,
-            prefixIcon: Icon(Icons.filter_alt_outlined, size: 16),
+            prefixIcon: PdfIcon(Icons.filter_alt_outlined, size: 16),
             hintText: 'Filter',
           ),
           onChanged: (v) => setState(() => _logFilter = v),

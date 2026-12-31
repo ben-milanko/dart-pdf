@@ -2963,4 +2963,113 @@ class DartPdfEditorLocalizationsFr extends DartPdfEditorLocalizations {
 
   @override
   String get pageArrangeConfirm => 'Réorganiser';
+
+  @override
+  String get tbBarGrip =>
+      'Faites glisser pour ancrer ou cliquez pour choisir l’emplacement';
+
+  @override
+  String get tbDockTop => 'Haut';
+
+  @override
+  String get tbDockBottom => 'Bas';
+
+  @override
+  String get tbDockLeft => 'Gauche';
+
+  @override
+  String get tbDockRight => 'Droite';
+
+  @override
+  String get tbDockWithMainToolbar => 'Avec la barre principale';
+
+  @override
+  String get tbStyleInToolBars => 'Dans les barres d’outils';
+
+  @override
+  String get tbSeparateStyleBar => 'Barre de style séparée';
+
+  @override
+  String get tbToolbarLayout => 'Disposition des barres d’outils';
+
+  @override
+  String get tbToolbarLayoutMain => 'Barre principale';
+
+  @override
+  String get tbToolbarLayoutStyle => 'Contrôles de style';
+
+  @override
+  String get tbToolbarLayoutStyleHint =>
+      'Une barre de style regroupe couleur, trait, opacité et police au même endroit pour chaque outil et sélection.';
+
+  @override
+  String get tbToolbarLayoutToolBars => 'Barres d’outils';
+
+  @override
+  String get tbToolbarLayoutToolBarsHint =>
+      'Une barre ancrée à un bord y reste ouverte. Avec la barre principale, elle s’ouvre quand vous choisissez son groupe.';
+
+  @override
+  String get tbToolbarLayoutReset => 'Réinitialiser la disposition';
+
+  @override
+  String get tbToolbarMode => 'Barres d’outils';
+
+  @override
+  String get tbToolbarDocked => 'Ancrées aux bords';
+
+  @override
+  String get tbToolbarFloating => 'Flottantes sur la page';
+
+  @override
+  String get tbFloatingToolbar => 'Flotter sur la page';
+
+  @override
+  String get tbPropertiesHint =>
+      'Choisissez un outil ou sélectionnez une annotation pour voir ses propriétés';
+
+  @override
+  String get tbToolbarLayoutPropertiesHint =>
+      'La barre des propriétés réunit les actions de la sélection ainsi que les options et le style de l’outil.';
+
+  @override
+  String get tbFloatingToolbars => 'Barres d’outils flottantes';
+
+  @override
+  String get tbFloatingToolbarsHint =>
+      'Faire flotter les barres d’outils sur la page au lieu de les ancrer aux bords de la fenêtre';
+
+  @override
+  String get tbPackToolbars => 'Compacter les barres d’outils';
+
+  @override
+  String get tbPackToolbarsHint =>
+      'Remplit les espaces des rangées précédentes pour que les barres ancrées prennent moins de place. Les barres peuvent apparaître dans le désordre.';
+
+  @override
+  String get tbMainInHeader => 'Barre principale dans l’en-tête';
+
+  @override
+  String get tbMainInHeaderHint =>
+      'Affiche Annuler, Rétablir, Main et Sélection à côté de la recherche quand les barres sont ancrées en haut.';
+
+  @override
+  String get tbShowToolbarNames => 'Afficher les noms des barres';
+
+  @override
+  String get tbShowToolbarNamesHint =>
+      'Étiquette chaque barre ancrée (Annotation, Dessin…) à côté de ses outils. Désactivé, cela libère de la place ; les noms restent dans les info-bulles.';
+
+  @override
+  String get tbCustomizeToolbars => 'Personnaliser les barres d’outils';
+
+  @override
+  String get tbCustomizeToolbarsHint =>
+      'Affiche des poignées pour déplacer les barres vers un autre bord ou les réordonner. Cliquez sur OK une fois terminé.';
+
+  @override
+  String get tbMoveEarlier => 'Déplacer avant';
+
+  @override
+  String get tbMoveLater => 'Déplacer après';
 }

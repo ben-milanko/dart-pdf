@@ -11,6 +11,34 @@ class AppLocalizationsRu extends AppLocalizations {
   AppLocalizationsRu([String locale = 'ru']) : super(locale);
 
   @override
+  String get layoutChoiceTitle => 'Выберите расположение панелей инструментов';
+
+  @override
+  String get layoutChoiceNew => 'Новое расположение';
+
+  @override
+  String get layoutChoiceNewDescription =>
+      'Все инструменты видны на закреплённых панелях над страницей.';
+
+  @override
+  String get layoutChoiceUseNew => 'Использовать новое расположение';
+
+  @override
+  String get layoutChoiceOld => 'Прежнее расположение';
+
+  @override
+  String get layoutChoiceOldDescription =>
+      'На плавающих панелях поверх страницы видна одна группа инструментов за раз.';
+
+  @override
+  String get layoutChoiceUseOld => 'Использовать прежнее расположение';
+
+  @override
+  String layoutChoiceFooter(String setting) {
+    return 'Этот выбор можно изменить в разделе «Настройки»: $setting';
+  }
+
+  @override
   String get updateSkipVersion => 'Пропустить эту версию';
 
   @override
@@ -1491,4 +1519,30 @@ class AppLocalizationsRu extends AppLocalizations {
   @override
   String get tiledPdfSourceUnsupported =>
       'Для разбиения нужен полностью загруженный и незашифрованный PDF.';
+
+  @override
+  String get crashTitle => 'В прошлый раз в DartPDF произошёл сбой';
+
+  @override
+  String get crashQuestion =>
+      'Отправить отчёт, чтобы помочь устранить проблему? Будут отправлены только эти данные.';
+
+  @override
+  String get crashSend => 'Отправить';
+
+  @override
+  String get crashDecline => 'Не отправлять';
+
+  @override
+  String get crashSent => 'Отчёт о сбое отправлен';
+
+  @override
+  String get crashFailure =>
+      'Не удалось отправить отчёт. Проверьте подключение и повторите попытку.';
+
+  @override
+  String get privacyPolicy => 'Политика конфиденциальности';
+
+  @override
+  String get crashWebTitle => 'В прошлый раз в DartPDF произошла ошибка';
 }

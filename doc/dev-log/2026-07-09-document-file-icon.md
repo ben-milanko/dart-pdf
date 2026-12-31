@@ -8,7 +8,7 @@ handled by DartPDF instead of the DartPDF logo.
 ## Root cause
 
 The file icon a shell draws for a document is supplied by whichever app is
-the user's **default handler** for that type. On Ben's Mac DartPDF *is* the
+the user's **default handler** for that type. On the test Mac DartPDF *is* the
 default PDF handler (`LSCopyDefaultApplicationURLForURL` →
 `/Applications/DartPDF.app`), but its `CFBundleDocumentTypes` entry declared
 no `CFBundleTypeIconFile`, so Launch Services had no doc-type icon to draw and

@@ -1,0 +1,3 @@
+DartPDF 16.7.1
+
+Alinea dos versiones de un dibujo, mira qué se ha añadido, eliminado o modificado y recorre cada cambio. La nueva tabla de marcas permite ordenar, filtrar y exportar todas las marcas. Además, los dibujos detallados van más rápido y corregimos el orden de lectura de los valores alineados a la derecha en formularios. También corregimos las marcas que se cortaban en el borde de la página o se veían borrosas tras hacer zoom.

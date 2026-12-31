@@ -4,7 +4,7 @@ Builds on the l10n infrastructure landed on `feat/i18n`
 (`2026-07-21`, commit 4d4656b): `flutter_localizations` + `intl` + ARB +
 `gen-l10n`, generated Dart checked in, and the `pdfL10n()`/`appL10n()`
 English-fallback wrappers so hosts and widget tests keep working without
-registering a delegate. See `I18N_HANDOVER.md` for the original plan.
+registering a delegate.
 
 ## What landed
 

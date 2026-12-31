@@ -2,7 +2,7 @@ DartPDF to edytor PDF, który działa w całości na Twoim urządzeniu.
 
 Otwórz dowolny plik PDF, aby nanieść oznaczenia, wypełnić formularze, podpisać go, wymazać treść, zmienić kolejność stron lub edytować tekst i obrazy na stronie. Zmiany zapisują się z powrotem do oryginalnego pliku.
 
-Nic nie jest przesyłane. Bez konta, bez synchronizacji i bez reklam.
+DartPDF nigdy nie przesyła Twoich dokumentów. Bez konta, bez synchronizacji i bez reklam.
 
 Funkcje:
 

@@ -1,5 +1,13 @@
 {
   "@@locale": "nl",
+  "layoutChoiceTitle": "Kies een indeling voor de werkbalken",
+  "layoutChoiceNew": "Nieuwe indeling",
+  "layoutChoiceNewDescription": "Alle gereedschappen in beeld in vaste balken boven de pagina.",
+  "layoutChoiceUseNew": "Nieuwe indeling gebruiken",
+  "layoutChoiceOld": "Oude indeling",
+  "layoutChoiceOldDescription": "Eén groep gereedschappen tegelijk in zwevende balken op de pagina.",
+  "layoutChoiceUseOld": "Oude indeling gebruiken",
+  "layoutChoiceFooter": "Je kunt dit wijzigen in Instellingen: {setting}",
   "updateSkipVersion": "Deze versie overslaan",
   "settingsUpdateSkipped": "Deze versie is overgeslagen. Je ontvangt er geen meldingen meer over, maar je kunt deze hier nog steeds installeren.",
   "add": "Toevoegen",
@@ -375,5 +383,13 @@
   "tiledPdfLayout": "Vellen: {count} ({columns} breed × {rows} hoog) op {scale}%",
   "tiledPdfFlattened": "Zichtbare markeringen worden vastgelegd in de kopie. Het origineel blijft bewerkbaar.",
   "tiledPdfInvalid": "Controleer schaal, marges en overlap. Een tekening mag maximaal 999 vellen beslaan.",
-  "tiledPdfSourceUnsupported": "Voor tegelen moet de PDF volledig geladen en niet-versleuteld zijn."
+  "tiledPdfSourceUnsupported": "Voor tegelen moet de PDF volledig geladen en niet-versleuteld zijn.",
+  "crashTitle": "DartPDF is de vorige keer gecrasht",
+  "crashQuestion": "Wil je deze melding verzenden om het probleem te helpen oplossen? Dit is alles wat er wordt verzonden.",
+  "crashSend": "Verzenden",
+  "crashDecline": "Niet verzenden",
+  "crashSent": "Crashmelding verzonden",
+  "crashFailure": "De melding kon niet worden verzonden. Controleer je verbinding en probeer het opnieuw.",
+  "privacyPolicy": "Privacybeleid",
+  "crashWebTitle": "De vorige keer is er een fout opgetreden in DartPDF"
 }

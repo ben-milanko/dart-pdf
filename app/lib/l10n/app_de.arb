@@ -1,5 +1,13 @@
 {
   "@@locale": "de",
+  "layoutChoiceTitle": "Anordnung der Symbolleisten wählen",
+  "layoutChoiceNew": "Neue Anordnung",
+  "layoutChoiceNewDescription": "Alle Werkzeuge sind in festen Leisten oberhalb der Seite sichtbar.",
+  "layoutChoiceUseNew": "Neue Anordnung verwenden",
+  "layoutChoiceOld": "Bisherige Anordnung",
+  "layoutChoiceOldDescription": "Jeweils eine Werkzeuggruppe in schwebenden Leisten über der Seite.",
+  "layoutChoiceUseOld": "Bisherige Anordnung verwenden",
+  "layoutChoiceFooter": "Unter Einstellungen können Sie dies ändern: {setting}",
   "updateSkipVersion": "Diese Version überspringen",
   "settingsUpdateSkipped": "Diese Version wird übersprungen. Du erhältst keine weiteren Benachrichtigungen dazu, kannst sie aber hier weiterhin installieren.",
   "add": "Hinzufügen",
@@ -375,5 +383,13 @@
   "tiledPdfLayout": "Blätter: {count} ({columns} nebeneinander × {rows} untereinander) bei {scale} %",
   "tiledPdfFlattened": "Sichtbare Markierungen werden in die Kopie eingebettet. Das Original bleibt bearbeitbar.",
   "tiledPdfInvalid": "Prüfen Sie Maßstab, Ränder und Überlappung. Eine Zeichnung darf höchstens 999 Blätter belegen.",
-  "tiledPdfSourceUnsupported": "Zum Kacheln muss die PDF vollständig geladen und unverschlüsselt sein."
+  "tiledPdfSourceUnsupported": "Zum Kacheln muss die PDF vollständig geladen und unverschlüsselt sein.",
+  "crashTitle": "DartPDF ist beim letzten Mal abgestürzt",
+  "crashQuestion": "Möchten Sie diesen Bericht senden, um bei der Fehlerbehebung zu helfen? Nur die hier gezeigten Daten werden gesendet.",
+  "crashSend": "Senden",
+  "crashDecline": "Nicht senden",
+  "crashSent": "Absturzbericht gesendet",
+  "crashFailure": "Der Bericht konnte nicht gesendet werden. Prüfen Sie Ihre Verbindung und versuchen Sie es erneut.",
+  "privacyPolicy": "Datenschutzerklärung",
+  "crashWebTitle": "Bei der letzten Verwendung von DartPDF ist ein Fehler aufgetreten"
 }

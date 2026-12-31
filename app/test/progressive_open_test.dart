@@ -149,12 +149,21 @@ void main() {
     final viewer = preview.controller!;
     expect(fallbackReads, 0);
 
-    // Let both reads fail without pumping the replacement frame. The old
-    // reader is still mounted and must retain a live controller until then.
+    // A failed bookmark read still falls back to asynchronous file I/O.
+    // The app logs the final failure and replaces the tab synchronously.
+    // Yield to I/O without pumping the frame that unmounts the reader.
+    bool failureLogged() => AppDevTools.instance.log.any(
+          (entry) => entry.message.startsWith('open failure: broken.pdf - '),
+        );
     await tester.runAsync(() async {
       failFullRead.complete();
-      await Future<void>.delayed(const Duration(milliseconds: 30));
+      final wait = Stopwatch()..start();
+      while (!failureLogged() && wait.elapsed < const Duration(seconds: 5)) {
+        await Future<void>.delayed(Duration.zero);
+      }
     });
+    expect(failureLogged(), isTrue,
+        reason: 'Timed out waiting for open failure');
     expect(fallbackReads, 1);
     expect(find.byType(PdfReader), findsOneWidget);
     void listener() {}

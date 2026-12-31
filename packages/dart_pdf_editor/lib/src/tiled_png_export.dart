@@ -39,6 +39,7 @@ Future<Uint8List> exportTiledPng(
       rotation: plan.rotation,
     ),
     maxImagePixelRatio: ratio,
+    devicePixelRatio: ratio,
   );
   try {
     // IDAT chunks are consecutive pieces of a single zlib stream, not

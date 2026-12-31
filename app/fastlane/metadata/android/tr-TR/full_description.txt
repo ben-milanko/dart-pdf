@@ -2,7 +2,7 @@ DartPDF, tamamen cihazınızda çalışan bir PDF düzenleyicidir.
 
 Herhangi bir PDF'yi açarak işaretleyin, formları doldurun, imzalayın, içeriği karartın, sayfaları yeniden düzenleyin ya da sayfadaki metni ve görselleri düzenleyin. Değişiklikler orijinal dosyaya geri kaydedilir.
 
-Hiçbir şey yüklenmez. Hesap, senkronizasyon ve reklam yok.
+DartPDF belgelerinizi asla yüklemez. Hesap, senkronizasyon ve reklam yok.
 
 Özellikler:
 

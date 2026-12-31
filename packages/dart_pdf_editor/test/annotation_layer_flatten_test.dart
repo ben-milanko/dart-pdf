@@ -32,6 +32,9 @@ void main() {
 
   final boundary = GlobalKey();
 
+  /// Shows the viewer [pumpViewer] built, again.
+  late Future<void> Function({Set<String> hidden}) show;
+
   Uint8List markedUp(int count, {int pages = 1}) {
     final editor = PdfEditor(PdfDocument.open(buildMultiPagePdf(pages)));
     for (var i = 0; i < count; i++) {
@@ -49,6 +52,7 @@ void main() {
     WidgetTester tester,
     Uint8List bytes, {
     PdfViewerController? controller,
+    PdfViewerFit fit = PdfViewerFit.width,
   }) async {
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = const Size(700, 900);
@@ -57,15 +61,17 @@ void main() {
     addTearDown(editing.dispose);
     await tester.pumpWidget(const SizedBox());
     events.clear();
-    await tester.pumpWidget(MaterialApp(
-      home: RepaintBoundary(
-        key: boundary,
-        child: PdfViewer(
-            editing: editing,
-            controller: controller,
-            initialFit: PdfViewerFit.width),
-      ),
-    ));
+    show = ({Set<String> hidden = const {}}) => tester.pumpWidget(MaterialApp(
+          home: RepaintBoundary(
+            key: boundary,
+            child: PdfViewer(
+                editing: editing,
+                controller: controller,
+                hiddenAnnotationSubtypes: hidden,
+                initialFit: fit),
+          ),
+        ));
+    await show();
     return editing;
   }
 
@@ -100,6 +106,29 @@ void main() {
       if (d > 0) differing++;
     }
     expect(worst, lessThanOrEqualTo(2), reason: '$differing bytes differ');
+  }
+
+  /// What the layer looks like when it draws every picture: hiding a kind of
+  /// markup and showing it again drops the image until the layer has rested.
+  Future<Uint8List> picturePixels(WidgetTester tester) async {
+    await show(hidden: const {'FreeText'});
+    await advance(tester, settle: false);
+    await show(hidden: const {});
+    events.clear();
+    await advance(tester, settle: false);
+    expect(events, isEmpty, reason: 'the pictures must still be drawn');
+    return pixels(tester);
+  }
+
+  /// Checks the image now on screen against the pictures it stands for.
+  Future<void> expectMatchesPictures(WidgetTester tester) async {
+    // Hiding and showing also redraws the page beneath; do that once first, so
+    // only the markups can differ.
+    await picturePixels(tester);
+    await advance(tester, settle: true);
+    expect(events, isNotEmpty);
+    final flat = await pixels(tester);
+    expectSamePicture(flat, await picturePixels(tester));
   }
 
   testWidgets('the flattened layer looks like the pictures it replaces',
@@ -182,5 +211,101 @@ void main() {
     await pumpViewer(tester, markedUp(20));
     await advance(tester, settle: true);
     expect(events, isEmpty);
+  });
+
+  /// [markedUp], and markups that hang over every edge of the page.
+  Uint8List overhanging({int rotation = 0}) {
+    final editor = PdfEditor(PdfDocument.open(markedUp(100)));
+    for (final rect in const [
+      PdfRect(-25, 300, 30, 340),
+      PdfRect(590, 500, 640, 540),
+      PdfRect(200, -20, 260, 18),
+      PdfRect(300, 770, 360, 815),
+    ]) {
+      editor.addSquare(0, rect, strokeColor: 0xFF0000, fillColor: 0x88CCFF);
+    }
+    if (rotation != 0) editor.rotatePage(0, rotation);
+    return editor.save();
+  }
+
+  for (final rotation in const [0, 90]) {
+    testWidgets(
+        'markups over the page edge keep their overhang, page turned $rotation',
+        (tester) async {
+      final controller = PdfViewerController();
+      addTearDown(controller.dispose);
+      await pumpViewer(tester, overhanging(rotation: rotation),
+          controller: controller, fit: PdfViewerFit.page);
+      controller.setZoom(0.8);
+      await advance(tester, settle: true);
+      expect(events.last, (104, 0));
+      await expectMatchesPictures(tester);
+    });
+  }
+
+  testWidgets('a markup far off the page is drawn by itself', (tester) async {
+    final editor = PdfEditor(PdfDocument.open(markedUp(100)))
+      ..addSquare(0, const PdfRect(-2000, 300, -1900, 340));
+    await pumpViewer(tester, editor.save());
+    await advance(tester, settle: true);
+    expect(events, [(100, 1)]);
+  });
+
+  testWidgets('markups are as sharp as the pictures after a zoom',
+      (tester) async {
+    final controller = PdfViewerController();
+    addTearDown(controller.dispose);
+    await pumpViewer(tester, markedUp(100), controller: controller);
+    await advance(tester, settle: true);
+    // Leaves the page's corner part-way across a screen pixel.
+    for (final zoom in const [1.37, 1.13]) {
+      controller.setZoom(zoom);
+      await advance(tester, settle: true);
+      await expectMatchesPictures(tester);
+      await advance(tester, settle: true);
+    }
+  });
+
+  testWidgets('a scroll redoes the image only when it lands between pixels',
+      (tester) async {
+    await pumpViewer(tester, markedUp(100, pages: 2));
+    await advance(tester, settle: true);
+    final position = tester
+        .stateList<ScrollableState>(find.byType(Scrollable))
+        .first
+        .position;
+
+    events.clear();
+    position.jumpTo(position.pixels + 40);
+    await advance(tester, settle: true);
+    await advance(tester, settle: true);
+    expect(events, isEmpty);
+
+    position.jumpTo(position.pixels + 0.4);
+    await advance(tester, settle: true);
+    await advance(tester, settle: true);
+    expect(events, [(100, 0)]);
+    await expectMatchesPictures(tester);
+  });
+
+  testWidgets('flattening never reaches the file', (tester) async {
+    final bytes = overhanging();
+    final editing = await pumpViewer(tester, bytes);
+    await advance(tester, settle: true);
+    expect(events.last, (104, 0));
+    expect(editing.bytes, bytes);
+
+    editing.selectAnnotation(0, 0);
+    editing.deleteSelected();
+    await advance(tester, settle: true);
+    expect(events.last, (103, 0));
+    final saved = PdfDocument.open(editing.bytes).page(0).annotations;
+    expect(saved, hasLength(103));
+    expect(
+        saved.map((a) => a.rect),
+        containsAll(const [
+          PdfRect(-25, 300, 30, 340),
+          PdfRect(300, 770, 360, 815),
+        ]));
   });
 }

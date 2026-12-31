@@ -1,0 +1,3 @@
+DartPDF 16.8.0
+
+Dopasuj dwie wersje rysunku i przejrzyj kolejno zmiany. Sortuj, filtruj i eksportuj znaczniki z nowej listy. Przeciągaj paski do krawędzi, dostosuj je prawym przyciskiem myszy i wybierz kolor akcentu nowych ikon. Jeśli już używasz DartPDF, wybierz stałe lub pływające paski. Na telefonie jedna siatka dla wszystkich grup. Paleta poleceń obejmuje typowe funkcje edycji. Rysunki widać szybciej, cienkie linie skalują się przy zbliżeniu. Usunięto awarię przy zamykaniu okna.

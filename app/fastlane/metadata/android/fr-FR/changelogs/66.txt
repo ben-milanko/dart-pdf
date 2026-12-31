@@ -1,0 +1,3 @@
+DartPDF 16.8.0
+
+Alignez deux versions d’un dessin et parcourez les écarts. Triez, filtrez et exportez les marques dans la nouvelle liste. Glissez les barres au bord, adaptez-les d’un clic droit et choisissez la couleur des nouvelles icônes. Déjà sur DartPDF ? Choisissez des barres fixes ou flottantes. Sur mobile, une grille pour tous les outils. La palette inclut les commandes d’édition usuelles. Affichage accéléré, traits fins adaptés au zoom. Plantage à la fermeture d’une fenêtre corrigé.

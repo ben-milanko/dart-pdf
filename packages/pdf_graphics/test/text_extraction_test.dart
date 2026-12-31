@@ -852,7 +852,7 @@ void main() {
     // MicroStation draws its lettering as vector paths and lays a `3 Tr` run
     // in a base-14 font with no /Widths over it for search. CAD text height
     // is the cap height, so the drawn capitals stand on the baseline and reach
-    // the font size: the MTM-CAM-GSR-0182 drawing's "STAGE 3" at 14.173pt has
+    // the font size: one real drawing's "STAGE 3" at 14.173pt has
     // glyphs from y 136.5 to 151.2 over a baseline at 136.77.
     const overlay = 'BT 3 Tr /F1 14.173 Tf 1.0794 0 0 1 406.7401 136.7681 Tm '
         '(STAGE 3) Tj ET';

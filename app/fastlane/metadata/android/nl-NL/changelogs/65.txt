@@ -1,0 +1,3 @@
+DartPDF 16.7.1
+
+Lijn twee versies van een tekening uit, bekijk wat is toegevoegd, verwijderd of gewijzigd en loop elke wijziging langs. In de nieuwe markeringenlijst kun je alle markeringen sorteren, filteren en exporteren. Gedetailleerde tekeningen zijn sneller en de leesvolgorde van rechts uitgelijnde formulierwaarden is hersteld. Ook worden markeringen niet meer afgekapt aan de paginarand en blijven ze scherp na het zoomen.

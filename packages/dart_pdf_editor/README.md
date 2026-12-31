@@ -339,8 +339,13 @@ editor from scratch. None of them needs a `MaterialApp`.
 
 ### Setup
 
-The stock chrome draws Material Icons, so the host app's `pubspec.yaml` must
-bundle that font:
+The editor draws its own vector icons in light and dark themes. The tool
+and command APIs still use `IconData`, so a custom button can use
+`PdfIcon(command.icon, size: 20)` for the same artwork. An identifier
+outside the editor's set uses its original icon font.
+
+Keep the Material Icons font enabled in the host's `pubspec.yaml` for
+framework controls and any Material icons supplied by the host.
 
 ```yaml
 flutter:
@@ -388,7 +393,9 @@ child: ...)`, which takes any widget.
 
 ### 1. Tokens
 
-`PdfEditorThemeData` holds the editor's design tokens - status colours
+`PdfEditorThemeData` holds the editor's design tokens - the primary chrome
+colour (`primary`), the independent two-tone icon detail accent
+(`iconSecondaryAccent`), status colours
 (`success`, `warning`, `danger`, `info`), the small section-label style, the
 compact-layout width (`compactWidth`, 700 by default - `pdfShellCompactWidth`)
 and how far notices float above the toolbar (`toastLift`) - plus the canvas
@@ -403,6 +410,8 @@ any design system.
 PdfEditorView(
   bytes: bytes,
   theme: const PdfEditorThemeData(
+    primary: Color(0xFF00695C),
+    iconSecondaryAccent: Color(0xFFFFB454),
     danger: Color(0xFFB00020),
     compactWidth: 600,
     viewer: PdfViewerThemeData(
@@ -412,6 +421,11 @@ PdfEditorView(
   ),
 );
 ```
+
+Leave `iconSecondaryAccent` unset to keep the original gold (light/dark
+adapted). Set it to any colour independently of `primary` to match your
+SDK integration's brand. This only changes the multi-colour icon artwork,
+not annotation colours, document content or explicit colour swatches.
 
 Or set them once for several editors with
 `PdfEditorScope(presenter: ..., theme: ..., child: ...)`, and read the
@@ -602,7 +616,15 @@ Actions(
 )
 ```
 
-`toolGroups` orders the dock and takes groups of your own; an entry can be a
+**Toolbars.** On desktop the default toolbar docks at the top. A wide
+window shows tools in one row. At intermediate widths the editor pairs
+tools within each group, and at narrower widths it wraps the groups.
+Phones use a compact tool sheet. In **View**, users can move groups to
+other edges, reorder them, show group names or switch to floating palettes.
+`PdfEditingPreferences` saves the docked and floating arrangements
+separately.
+
+`toolGroups` orders the dock and takes groups of your own. An entry can be a
 stock tool, a markup kind or a `PdfCommand`:
 
 ```dart
@@ -660,8 +682,7 @@ notices appear as a toast in the root overlay. Wrap any stock widget you
 mount on its own (a `PdfEditingToolbar` next to your own viewer) in
 `PdfMaterialHost`, give text fields in your own dialogs
 `contextMenuBuilder: pdfTextContextMenu`, and use `PdfDropdown` rather than
-`DropdownButton`. The chrome still draws Material Icons, so
-`uses-material-design: true` is still needed.
+`DropdownButton`.
 
 [`example/lib/cupertino_host.dart`](example/lib/cupertino_host.dart) puts the
 layers together: a `CupertinoApp` whose nav bar is built from the header

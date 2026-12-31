@@ -11,6 +11,32 @@ class AppLocalizationsZh extends AppLocalizations {
   AppLocalizationsZh([String locale = 'zh']) : super(locale);
 
   @override
+  String get layoutChoiceTitle => '选择工具栏布局';
+
+  @override
+  String get layoutChoiceNew => '新布局';
+
+  @override
+  String get layoutChoiceNewDescription => '所有工具都显示在页面上方的固定工具栏中。';
+
+  @override
+  String get layoutChoiceUseNew => '使用新布局';
+
+  @override
+  String get layoutChoiceOld => '旧布局';
+
+  @override
+  String get layoutChoiceOldDescription => '工具栏浮动在页面上，每次显示一组工具。';
+
+  @override
+  String get layoutChoiceUseOld => '使用旧布局';
+
+  @override
+  String layoutChoiceFooter(String setting) {
+    return '你可以在“设置”中更改此选项：$setting';
+  }
+
+  @override
   String get updateSkipVersion => '跳过此版本';
 
   @override
@@ -1418,11 +1444,61 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get tiledPdfSourceUnsupported => '仅支持对已完全加载且未加密的 PDF 进行分幅。';
+
+  @override
+  String get crashTitle => 'DartPDF 上次崩溃了';
+
+  @override
+  String get crashQuestion => '是否发送这份报告，帮助解决问题？只会发送以下内容。';
+
+  @override
+  String get crashSend => '发送';
+
+  @override
+  String get crashDecline => '不发送';
+
+  @override
+  String get crashSent => '已发送崩溃报告';
+
+  @override
+  String get crashFailure => '无法发送报告。请检查网络连接后重试。';
+
+  @override
+  String get privacyPolicy => '隐私政策';
+
+  @override
+  String get crashWebTitle => '上次使用 DartPDF 时发生了错误';
 }
 
 /// The translations for Chinese, using the Han script (`zh_Hant`).
 class AppLocalizationsZhHant extends AppLocalizationsZh {
   AppLocalizationsZhHant() : super('zh_Hant');
+
+  @override
+  String get layoutChoiceTitle => '選擇工具列配置';
+
+  @override
+  String get layoutChoiceNew => '新配置';
+
+  @override
+  String get layoutChoiceNewDescription => '所有工具都顯示在頁面上方的固定工具列中。';
+
+  @override
+  String get layoutChoiceUseNew => '使用新配置';
+
+  @override
+  String get layoutChoiceOld => '舊配置';
+
+  @override
+  String get layoutChoiceOldDescription => '工具列浮動在頁面上，每次顯示一組工具。';
+
+  @override
+  String get layoutChoiceUseOld => '使用舊配置';
+
+  @override
+  String layoutChoiceFooter(String setting) {
+    return '你可以在「設定」中更改此選項：$setting';
+  }
 
   @override
   String get updateSkipVersion => '略過此版本';
@@ -2833,4 +2909,28 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get tiledPdfSourceUnsupported => '僅支援對已完整載入且未加密的 PDF 進行分幅。';
+
+  @override
+  String get crashTitle => 'DartPDF 上次當機了';
+
+  @override
+  String get crashQuestion => '要傳送這份報告來協助解決問題嗎？只會傳送以下內容。';
+
+  @override
+  String get crashSend => '傳送';
+
+  @override
+  String get crashDecline => '不傳送';
+
+  @override
+  String get crashSent => '已傳送當機報告';
+
+  @override
+  String get crashFailure => '無法傳送報告。請檢查網路連線後再試一次。';
+
+  @override
+  String get privacyPolicy => '隱私權政策';
+
+  @override
+  String get crashWebTitle => '上次使用 DartPDF 時發生錯誤';
 }

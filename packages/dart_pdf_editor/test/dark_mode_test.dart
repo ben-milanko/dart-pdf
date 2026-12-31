@@ -90,6 +90,32 @@ void main() {
     expect(b.themePreference, PdfThemePreference.dark);
   });
 
+  test('a custom theme accent persists, resets and never changes tool color',
+      () async {
+    SharedPreferences.setMockInitialValues({});
+    final a = PdfEditingPreferences();
+    await a.ready;
+    final toolColor = a.color;
+    expect(a.themeAccent, isNull);
+    a.themeAccent = const Color(0x8840A070);
+    await pumpEventQueue();
+    expect(a.themeAccent, const Color(0xFF40A070));
+    expect(a.color, toolColor);
+
+    final b = PdfEditingPreferences();
+    await b.ready;
+    expect(b.themeAccent, const Color(0xFF40A070));
+    expect(b.color, toolColor);
+    b.themeAccent = null;
+    await pumpEventQueue();
+    final c = PdfEditingPreferences();
+    await c.ready;
+    expect(c.themeAccent, isNull);
+    a.dispose();
+    b.dispose();
+    c.dispose();
+  });
+
   test('a theme saved by the ThemeMode-typed member reads back', () async {
     // Older builds wrote ThemeMode.name under this key; the new enum
     // shares the key and the value names.

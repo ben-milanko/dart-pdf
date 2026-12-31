@@ -1,7 +1,7 @@
 import 'dart:async';
 
 import 'package:dart_pdf_editor/dart_pdf_editor.dart'
-    show pdfFloatingToastMargin, pdfSearchFieldBorderRadius;
+    show PdfIcon, pdfFloatingToastMargin, pdfSearchFieldBorderRadius;
 import 'package:dart_pdf_tabs/dart_pdf_tabs.dart';
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
@@ -113,7 +113,7 @@ class RecentFilesScreen extends StatelessWidget {
               key: const ValueKey('recent-files-clear'),
               tooltip: l10n.editorClearRecentFiles,
               onPressed: recents.isEmpty ? null : recents.clear,
-              icon: const Icon(Icons.clear_all),
+              icon: const PdfIcon(Icons.clear_all),
             ),
           ),
           const SizedBox(width: 8),
@@ -364,7 +364,7 @@ class _StartPanelState extends State<_StartPanel> {
                           color: scheme.primaryContainer,
                           shape: BoxShape.circle,
                         ),
-                        child: Icon(Icons.upload_file_outlined,
+                        child: PdfIcon(Icons.upload_file_outlined,
                             size: 36, color: scheme.onPrimaryContainer),
                       ),
                       const SizedBox(height: 20),
@@ -388,7 +388,7 @@ class _StartPanelState extends State<_StartPanel> {
                         onPressed: onOpen,
                         style: FilledButton.styleFrom(
                             padding: buttonPadding, minimumSize: buttonSize),
-                        icon: const Icon(Icons.folder_open),
+                        icon: const PdfIcon(Icons.folder_open),
                         label: _labelWithShortcut(
                             l10n.welcomeOpenPdf, openShortcut),
                       );
@@ -400,7 +400,7 @@ class _StartPanelState extends State<_StartPanel> {
                               style: OutlinedButton.styleFrom(
                                   padding: buttonPadding,
                                   minimumSize: buttonSize),
-                              icon: const Icon(Icons.note_add_outlined),
+                              icon: const PdfIcon(Icons.note_add_outlined),
                               label: _labelWithShortcut(
                                   l10n.welcomeNewDocument, newShortcut),
                             );
@@ -444,7 +444,8 @@ class _StartPanelState extends State<_StartPanel> {
         Row(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(Icons.lock_outline, size: 16, color: scheme.onSurfaceVariant),
+            PdfIcon(Icons.lock_outline,
+                size: 16, color: scheme.onSurfaceVariant),
             const SizedBox(width: 6),
             Flexible(
               child: Text(
@@ -613,14 +614,14 @@ class _RecentSearchField extends StatelessWidget {
         textInputAction: TextInputAction.search,
         decoration: InputDecoration(
           hintText: appL10n(context).welcomeSearchRecentFiles,
-          prefixIcon: const Icon(Icons.search),
+          prefixIcon: const PdfIcon(Icons.search),
           suffixIcon: controller.text.isEmpty
               ? null
               : IconButton(
                   key: const ValueKey('recent-files-search-clear'),
                   tooltip: appL10n(context).clear,
                   onPressed: controller.clear,
-                  icon: const Icon(Icons.close),
+                  icon: const PdfIcon(Icons.close),
                 ),
           border: const OutlineInputBorder(
               borderRadius: pdfSearchFieldBorderRadius),
@@ -637,7 +638,7 @@ class _NoMatchingRecents extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(
+            PdfIcon(
               Icons.search_off,
               size: 48,
               color: Theme.of(context).colorScheme.onSurfaceVariant,
@@ -668,12 +669,12 @@ class _ViewToggle extends StatelessWidget {
       segments: [
         ButtonSegment(
           value: RecentsView.list,
-          icon: const Icon(Icons.view_list_outlined, size: 18),
+          icon: const PdfIcon(Icons.view_list_outlined, size: 18),
           tooltip: l10n.welcomeViewAsList,
         ),
         ButtonSegment(
           value: RecentsView.grid,
-          icon: const Icon(Icons.grid_view_outlined, size: 18),
+          icon: const PdfIcon(Icons.grid_view_outlined, size: 18),
           tooltip: l10n.welcomeViewAsGrid,
         ),
       ],
@@ -924,7 +925,7 @@ class _RecentsList extends StatelessWidget {
                     : Text(appL10n(context).welcomePickAgainToReopen),
             enabled: entry.isReopenable,
             trailing: IconButton(
-              icon: const Icon(Icons.close, size: 18),
+              icon: const PdfIcon(Icons.close, size: 18),
               tooltip: appL10n(context).welcomeRemoveFromRecent,
               onPressed: () => recents.remove(entry.id),
             ),
@@ -1050,7 +1051,7 @@ class _RecentGridTile extends StatelessWidget {
                 color: theme.colorScheme.surface.withValues(alpha: 0.85),
                 shape: const CircleBorder(),
                 child: IconButton(
-                  icon: const Icon(Icons.close, size: 16),
+                  icon: const PdfIcon(Icons.close, size: 16),
                   visualDensity: VisualDensity.compact,
                   padding: const EdgeInsets.all(4),
                   constraints: const BoxConstraints(),
@@ -1249,7 +1250,7 @@ class _RecentThumbnailState extends State<_RecentThumbnail> {
         border: Border.all(color: scheme.outlineVariant),
       ),
       child: Center(
-        child: Icon(Icons.description_outlined,
+        child: PdfIcon(Icons.description_outlined,
             size: widget.iconSize, color: scheme.onSurfaceVariant),
       ),
     );

@@ -22,5 +22,5 @@ and unsaved-change storage/recovery. Rename coverage includes Android and
 iOS, tablet title taps, cancellation, validation, sharing, metadata
 persistence, and preserving the live edit session. Changed Dart files
 analyze cleanly. The Android ARM64 release builds and passes the APK scanner
-constructor check. Device installation was deferred when Ben unplugged the
-Pixel; the rename flow has not yet been checked on physical hardware.
+constructor check. Device installation was deferred because no Pixel was
+connected; the rename flow has not yet been checked on physical hardware.

@@ -133,6 +133,54 @@ abstract class AppLocalizations {
     Locale.fromSubtags(languageCode: 'zh', scriptCode: 'Hant')
   ];
 
+  /// Toolbar layout chooser. Choose a toolbar layout
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a toolbar layout'**
+  String get layoutChoiceTitle;
+
+  /// Toolbar layout chooser. New layout
+  ///
+  /// In en, this message translates to:
+  /// **'New layout'**
+  String get layoutChoiceNew;
+
+  /// Toolbar layout chooser. Every tool in view, in bars fixed above the page.
+  ///
+  /// In en, this message translates to:
+  /// **'Every tool in view, in bars fixed above the page.'**
+  String get layoutChoiceNewDescription;
+
+  /// Toolbar layout chooser. Use new layout
+  ///
+  /// In en, this message translates to:
+  /// **'Use new layout'**
+  String get layoutChoiceUseNew;
+
+  /// Toolbar layout chooser. Old layout
+  ///
+  /// In en, this message translates to:
+  /// **'Old layout'**
+  String get layoutChoiceOld;
+
+  /// Toolbar layout chooser. One set of tools at a time, in bars that float over the page.
+  ///
+  /// In en, this message translates to:
+  /// **'One set of tools at a time, in bars that float over the page.'**
+  String get layoutChoiceOldDescription;
+
+  /// Toolbar layout chooser. Use old layout
+  ///
+  /// In en, this message translates to:
+  /// **'Use old layout'**
+  String get layoutChoiceUseOld;
+
+  /// Toolbar layout chooser. You can change this in Settings: {setting}
+  ///
+  /// In en, this message translates to:
+  /// **'You can change this in Settings: {setting}'**
+  String layoutChoiceFooter(String setting);
+
   /// Button to skip notifications for this exact update while retaining manual installation.
   ///
   /// In en, this message translates to:
@@ -2388,6 +2436,54 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Tiling requires a fully loaded, unencrypted PDF.'**
   String get tiledPdfSourceUnsupported;
+
+  /// Title after an unexpected exit.
+  ///
+  /// In en, this message translates to:
+  /// **'DartPDF crashed last time'**
+  String get crashTitle;
+
+  /// Consent question above the complete crash note.
+  ///
+  /// In en, this message translates to:
+  /// **'Send this note to help fix it? This is everything that gets sent.'**
+  String get crashQuestion;
+
+  /// Button to send the displayed note.
+  ///
+  /// In en, this message translates to:
+  /// **'Send'**
+  String get crashSend;
+
+  /// Button to delete the note locally.
+  ///
+  /// In en, this message translates to:
+  /// **'Don\'t send'**
+  String get crashDecline;
+
+  /// Toast after a successful submission.
+  ///
+  /// In en, this message translates to:
+  /// **'Crash note sent'**
+  String get crashSent;
+
+  /// Failure to send a crash note.
+  ///
+  /// In en, this message translates to:
+  /// **'The note couldn\'t be sent. Check your connection and try again.'**
+  String get crashFailure;
+
+  /// Link to the privacy policy.
+  ///
+  /// In en, this message translates to:
+  /// **'Privacy policy'**
+  String get privacyPolicy;
+
+  /// Title for an uncaught web error from the previous session.
+  ///
+  /// In en, this message translates to:
+  /// **'DartPDF ran into an error last time'**
+  String get crashWebTitle;
 }
 
 class _AppLocalizationsDelegate

@@ -1,0 +1,3 @@
+DartPDF 16.8.0
+
+Allinea due versioni di un disegno e scorri le modifiche. Ordina, filtra ed esporta i markup dal nuovo elenco. Trascina le barre al bordo, adattale col clic destro e scegli il colore delle nuove icone. Se usi già DartPDF, puoi scegliere barre fisse o mobili. Sul telefono una griglia per tutti i gruppi. La tavolozza include i comandi di modifica comuni. Disegni visualizzati prima, linee sottili in scala con lo zoom. Risolto un arresto anomalo alla chiusura di una finestra.

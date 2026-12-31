@@ -361,7 +361,7 @@ class _ViewerScreenState extends State<ViewerScreen> {
         PopupMenuItem<_DemoAnnotAction>(
           value: _DemoAnnotAction.copy,
           child: ListTile(
-            leading: const Icon(Icons.copy),
+            leading: const PdfIcon(Icons.copy),
             // the request already carries the selection the viewer made
             title: Text(request.selectedText.isEmpty
                 ? 'Copy (custom)'
@@ -373,7 +373,7 @@ class _ViewerScreenState extends State<ViewerScreen> {
         const PopupMenuItem<_DemoAnnotAction>(
           value: _DemoAnnotAction.highlight,
           child: ListTile(
-            leading: Icon(Icons.brush_outlined),
+            leading: PdfIcon(Icons.brush_outlined),
             title: Text('Highlight (custom)'),
             dense: true,
             contentPadding: EdgeInsets.zero,
@@ -382,7 +382,7 @@ class _ViewerScreenState extends State<ViewerScreen> {
         PopupMenuItem<_DemoAnnotAction>(
           value: _DemoAnnotAction.sendTo,
           child: ListTile(
-            leading: const Icon(Icons.send),
+            leading: const PdfIcon(Icons.send),
             // branch on what the viewer resolved, not on a re-run hit test
             title: Text(switch (request.target) {
               PdfContextMenuTarget.annotation =>
@@ -616,7 +616,7 @@ class _ViewerScreenState extends State<ViewerScreen> {
     Widget? trailing,
   }) =>
       ListTile(
-        leading: Icon(icon),
+        leading: PdfIcon(icon),
         title: Text(title),
         trailing: trailing ??
             (shortcut == null
@@ -799,7 +799,7 @@ class _ViewerScreenState extends State<ViewerScreen> {
               ),
         ),
         const SizedBox(width: 12),
-        const Icon(Icons.arrow_right),
+        const PdfIcon(Icons.arrow_right),
       ],
     );
     return [
@@ -827,7 +827,7 @@ class _ViewerScreenState extends State<ViewerScreen> {
               PopupMenuItem<VoidCallback>(
                 enabled: false,
                 child: ListTile(
-                  leading: const Icon(Icons.history_toggle_off),
+                  leading: const PdfIcon(Icons.history_toggle_off),
                   title: Text(appL10n(context).exNoRecentFiles),
                   contentPadding: EdgeInsets.zero,
                 ),
@@ -837,7 +837,7 @@ class _ViewerScreenState extends State<ViewerScreen> {
                 PopupMenuItem<VoidCallback>(
                   value: () => unawaited(_openRecent(entry)),
                   child: ListTile(
-                    leading: const Icon(Icons.picture_as_pdf_outlined),
+                    leading: const PdfIcon(Icons.picture_as_pdf_outlined),
                     title: Text(
                       entry.title.isEmpty
                           ? appL10n(context).exUntitled
@@ -851,7 +851,7 @@ class _ViewerScreenState extends State<ViewerScreen> {
               PopupMenuItem<VoidCallback>(
                 value: () => unawaited(_recents.clear()),
                 child: ListTile(
-                  leading: const Icon(Icons.clear_all),
+                  leading: const PdfIcon(Icons.clear_all),
                   title: Text(appL10n(context).exClearRecentFiles),
                   contentPadding: EdgeInsets.zero,
                 ),
@@ -1707,7 +1707,7 @@ class _ViewerScreenState extends State<ViewerScreen> {
               PopupMenuButton<int>(
                 key: const ValueKey('dartpdf-worker-pool-menu'),
                 tooltip: _workerPoolTooltip,
-                icon: Icon(_performance.mode.isAuto
+                icon: PdfIcon(_performance.mode.isAuto
                     ? Icons.auto_awesome
                     : Icons.memory),
                 onSelected: _setPerformanceMode,
@@ -1740,7 +1740,7 @@ class _ViewerScreenState extends State<ViewerScreen> {
                 builder: (context, _) => !tab.viewer!.hasSelection
                     ? const SizedBox.shrink()
                     : IconButton(
-                        icon: const Icon(Icons.copy),
+                        icon: const PdfIcon(Icons.copy),
                         tooltip: appL10n(context).exCopySelectedText,
                         onPressed: () async {
                           await tab.viewer!.copySelection();
@@ -1761,13 +1761,13 @@ class _ViewerScreenState extends State<ViewerScreen> {
                   children: [
                     FilledButton.icon(
                       onPressed: _pickFile,
-                      icon: const Icon(Icons.folder_open),
+                      icon: const PdfIcon(Icons.folder_open),
                       label: Text(appL10n(context).exOpenPdfButton),
                     ),
                     const SizedBox(height: 12),
                     FilledButton.tonalIcon(
                       onPressed: _openDemo,
-                      icon: const Icon(Icons.auto_awesome),
+                      icon: const PdfIcon(Icons.auto_awesome),
                       label: Text(appL10n(context).exTryDemo),
                     ),
                   ],
@@ -1916,7 +1916,7 @@ class _ViewerScreenState extends State<ViewerScreen> {
                   padding: EdgeInsets.zero,
                   constraints:
                       const BoxConstraints.tightFor(width: buttonWidth),
-                  icon: const Icon(Icons.add),
+                  icon: const PdfIcon(Icons.add),
                   tooltip: appL10n(context).exOpenInNewTab,
                   onPressed: _pickFile,
                 ),
@@ -1980,7 +1980,7 @@ class _ViewerScreenState extends State<ViewerScreen> {
                   ),
                 ),
                 IconButton(
-                  icon: const Icon(Icons.close, size: 16),
+                  icon: const PdfIcon(Icons.close, size: 16),
                   visualDensity: VisualDensity.compact,
                   padding: EdgeInsets.zero,
                   constraints:
@@ -2301,7 +2301,7 @@ class _OcrSettingsDialogState extends State<_OcrSettingsDialog> {
                 helperText: appL10n(context).exApiKeyHelper,
                 border: const OutlineInputBorder(),
                 suffixIcon: IconButton(
-                  icon: Icon(
+                  icon: PdfIcon(
                       _obscureKey ? Icons.visibility : Icons.visibility_off),
                   tooltip: _obscureKey
                       ? appL10n(context).exShow
@@ -2314,7 +2314,7 @@ class _OcrSettingsDialogState extends State<_OcrSettingsDialog> {
             Align(
               alignment: AlignmentDirectional.centerStart,
               child: TextButton.icon(
-                icon: const Icon(Icons.help_outline, size: 18),
+                icon: const PdfIcon(Icons.help_outline, size: 18),
                 label: Text(appL10n(context).exHowToSetupOcr),
                 onPressed: widget.onOpenDocs,
               ),
@@ -2331,7 +2331,7 @@ class _OcrSettingsDialogState extends State<_OcrSettingsDialog> {
             onSubmit: _run,
             child: FilledButton.icon(
               key: const ValueKey('ocr-run'),
-              icon: const Icon(Icons.document_scanner_outlined),
+              icon: const PdfIcon(Icons.document_scanner_outlined),
               label: Text(appL10n(context).exRunOcr),
               onPressed: _run,
             )),
@@ -2469,12 +2469,12 @@ class _CounterControl extends StatelessWidget {
         mainAxisAlignment: MainAxisAlignment.spaceEvenly,
         children: [
           IconButton(
-            icon: const Icon(Icons.remove),
+            icon: const PdfIcon(Icons.remove),
             onPressed: () => onChanged(count - 1),
           ),
           Text('$count', style: Theme.of(context).textTheme.titleMedium),
           IconButton(
-            icon: const Icon(Icons.add),
+            icon: const PdfIcon(Icons.add),
             onPressed: () => onChanged(count + 1),
           ),
         ],

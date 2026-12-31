@@ -1,5 +1,5 @@
 import 'package:dart_pdf_editor/dart_pdf_editor.dart'
-    show PdfDialogSubmit, showPdfDialog;
+    show PdfDialogSubmit, PdfIcon, showPdfDialog;
 import 'package:material_ui/material_ui.dart';
 import 'package:pdf_document/pdf_document.dart';
 
@@ -39,6 +39,7 @@ Future<PdfPageSize?> showNewDocumentDialog(BuildContext context) {
               Text(appL10n(context).newDocPageSize),
               const SizedBox(height: 8),
               DropdownButton<_PageSizePreset>(
+                icon: const PdfIcon(Icons.arrow_drop_down),
                 key: const ValueKey('new-document-page-size'),
                 value: preset,
                 isExpanded: true,
@@ -61,12 +62,12 @@ Future<PdfPageSize?> showNewDocumentDialog(BuildContext context) {
                 segments: [
                   ButtonSegment(
                     value: Orientation.portrait,
-                    icon: const Icon(Icons.stay_current_portrait),
+                    icon: const PdfIcon(Icons.stay_current_portrait),
                     label: Text(appL10n(context).newDocPortrait),
                   ),
                   ButtonSegment(
                     value: Orientation.landscape,
-                    icon: const Icon(Icons.stay_current_landscape),
+                    icon: const PdfIcon(Icons.stay_current_landscape),
                     label: Text(appL10n(context).newDocLandscape),
                   ),
                 ],

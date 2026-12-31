@@ -1,7 +1,10 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:dart_pdf_editor/dart_pdf_editor.dart';
+import 'package:dart_pdf_editor_app/document_library.dart';
+import 'package:dart_pdf_editor_app/document_tab.dart';
 import 'package:dart_pdf_editor_app/editor_screen.dart';
 import 'package:dart_pdf_editor_app/file_io.dart';
 import 'package:dart_pdf_editor_app/unsaved_changes.dart';
@@ -10,8 +13,31 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
+import 'package:pdf_document/pdf_document.dart' show PdfRect;
 import 'package:pdf_test_fixtures/pdf_test_fixtures.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+class _Files implements PdfSnapshotStore {
+  final dir = Directory.systemTemp.createTempSync('snapshot');
+  int count = 0;
+  Completer<void>? gate;
+  @override
+  bool get available => true;
+  @override
+  Future<String> store(Uint8List bytes, {bool ocrResult = false}) async {
+    await gate?.future;
+    final file = File('${dir.path}/${count++}.pdf')..writeAsBytesSync(bytes);
+    return file.path;
+  }
+
+  @override
+  Future<Set<String>> prune(Set<String> keep) async {
+    for (final file in dir.listSync()) {
+      if (!keep.contains(file.path)) file.deleteSync();
+    }
+    return keep;
+  }
+}
 
 class _TemporaryFiles extends PathProviderPlatform {
   _TemporaryFiles(this.path);
@@ -109,17 +135,22 @@ void main() {
     });
     tearDown(() => preferences.dispose());
 
-    Future<PdfEditingController> open(
-        WidgetTester tester,
-        Future<SaveResult> Function(BuildContext, Uint8List, String)
-            save) async {
+    Future<PdfEditingController> open(WidgetTester tester,
+        Future<SaveResult> Function(BuildContext, Uint8List, String) save,
+        {_Files? files}) async {
+      final key = await files?.store(bytes);
       await tester.binding.setSurfaceSize(const Size(1400, 900));
       addTearDown(() => tester.binding.setSurfaceSize(null));
       await tester.pumpWidget(MaterialApp(
           home: EditorScreen(
         prefs: preferences,
         unsavedChangesStore: store,
-        initialDocument: (bytes: bytes, title: 'form.pdf'),
+        pdfSnapshots: files,
+        initialHandoff: DocumentHandoff(
+            bytes: bytes,
+            savedLength: bytes.length,
+            cachePath: key,
+            title: 'form.pdf'),
         saveDocumentAs: save,
       )));
       await tester.pump();
@@ -129,14 +160,69 @@ void main() {
           .controller!;
     }
 
+    testWidgets('Recent reopens the redacted download', (tester) async {
+      final files = _Files();
+      addTearDown(() => files.dir.deleteSync(recursive: true));
+      await tester.binding.setSurfaceSize(const Size(1400, 900));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      late Uint8List downloaded;
+      final original = buildMultiPagePdf(1);
+      final key = await files.store(original);
+      await tester.pumpWidget(MaterialApp(
+          home: EditorScreen(
+        prefs: preferences,
+        pdfSnapshots: files,
+        unsavedChangesStore: store,
+        initialHandoff: DocumentHandoff(
+            bytes: original,
+            savedLength: original.length,
+            cachePath: key,
+            title: 'sample.pdf'),
+        saveDocumentAs: (_, bytes, name) async {
+          downloaded = Uint8List.fromList(bytes);
+          return SaveResult.downloaded(name);
+        },
+      )));
+      await tester.pumpAndSettle();
+      PdfEditingController current() =>
+          tester.widget<PdfEditorView>(find.byType(PdfEditorView)).controller!;
+      expect(latin1.decode(current().bytes), contains('Page 1'));
+      current().addRedaction(0, const PdfRect(60, 715, 200, 748));
+      expect(current().applyRedactions(), isTrue);
+      files.gate = Completer<void>();
+      await tester.pump();
+      await tester.tap(find.byKey(const ValueKey('pdf-shell-save')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Close tab'));
+      await tester.pumpAndSettle();
+      expect(find.byType(PdfEditorView), findsNothing);
+      files.gate!.complete();
+      await tester.pumpAndSettle();
+      final path = files.dir.listSync().single.path;
+      await tester.runAsync(() async {
+        await tester.tap(find.byKey(ValueKey('recent-tile-thumb-$path')));
+        for (var i = 0;
+            i < 30 && find.byType(PdfEditorView).evaluate().isEmpty;
+            i++) {
+          await tester.pump(const Duration(milliseconds: 20));
+          await Future<void>.delayed(const Duration(milliseconds: 10));
+        }
+      });
+      await tester.pumpAndSettle();
+      expect(latin1.decode(current().bytes), isNot(contains('Page 1')));
+      expect(current().bytes, downloaded);
+    });
+
     testWidgets('edits during a save remain dirty and recoverable',
         (tester) async {
       final completion = Completer<SaveResult>();
+      final files = _Files();
+      addTearDown(() => files.dir.deleteSync(recursive: true));
       Uint8List? written;
       final controller = await open(tester, (c, bytes, name) {
         written = Uint8List.fromList(bytes);
         return completion.future;
-      });
+      }, files: files);
       controller.addBookmark('Saved revision');
       await tester.pump();
       await tester.tap(find.byKey(const ValueKey('pdf-shell-save')));
@@ -145,7 +231,7 @@ void main() {
       controller.addBookmark('Edit made while saving');
       await tester.pump(const Duration(seconds: 2));
       expect(controller.bytes.length, greaterThan(written!.length));
-      completion.complete(SaveResult.downloaded('form.pdf'));
+      completion.complete(SaveResult.shared());
       await tester.pump();
       await tester.pump(const Duration(seconds: 2));
       expect(_dirtyDot(), findsOneWidget);
@@ -153,6 +239,34 @@ void main() {
       expect(records, hasLength(1));
       expect(records.single.length, controller.bytes.length);
       expect(records.single.savedLength, written!.length);
+      expect(records.single.cachePath, files.dir.listSync().single.path);
+      expect(File(records.single.cachePath!).readAsBytesSync(), written);
+      expect(await store.read(records.single), controller.bytes);
+    });
+
+    testWidgets(
+        'a completed download allows another save while its snapshot is pending',
+        (tester) async {
+      final files = _Files();
+      addTearDown(() => files.dir.deleteSync(recursive: true));
+      final downloads = <Uint8List>[];
+      final controller = await open(tester, (_, bytes, name) async {
+        downloads.add(Uint8List.fromList(bytes));
+        return SaveResult.downloaded(name);
+      }, files: files);
+      files.gate = Completer<void>();
+      for (final name in ['first', 'second']) {
+        controller.addBookmark(name);
+        await tester.pump();
+        await tester.tap(find.byKey(const ValueKey('pdf-shell-save')));
+        await tester.pump();
+      }
+      expect(find.text('Downloaded form.pdf'), findsOneWidget);
+      files.gate!.complete();
+      await tester.pumpAndSettle();
+      expect(downloads, hasLength(2));
+      expect(File(files.dir.listSync().single.path).readAsBytesSync(),
+          downloads.last);
     });
 
     testWidgets('a second Save cannot open another destination while pending',

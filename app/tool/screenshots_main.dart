@@ -21,6 +21,7 @@ import 'dart:io';
 import 'dart:ui' as ui;
 
 import 'package:dart_pdf_editor/dart_pdf_editor.dart';
+import 'package:dart_pdf_tabs/dart_pdf_tabs.dart' show DocumentTabIconTheme;
 import 'package:dart_pdf_editor_assets/dart_pdf_editor_assets.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/foundation.dart';
@@ -28,7 +29,8 @@ import 'package:flutter/rendering.dart';
 import 'package:pdf_document/pdf_document.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import 'package:dart_pdf_editor_app/app.dart' show materialThemeMode;
+import 'package:dart_pdf_editor_app/app.dart'
+    show materialThemeMode, editorTheme;
 import 'package:dart_pdf_editor_app/editor_screen.dart';
 import 'package:dart_pdf_editor_app/keyboard_availability.dart';
 import 'package:dart_pdf_editor_app/l10n/app_delegates.dart';
@@ -347,16 +349,13 @@ class _AppScreenshotsState extends State<AppScreenshots> {
         child: MaterialApp(
           debugShowCheckedModeBanner: false,
           title: 'DartPDF',
-          builder: (context, child) => KeyboardAvailability(child: child!),
+          builder: (context, child) => KeyboardAvailability(
+              child: DocumentTabIconTheme(builder: PdfIcon.new, child: child!)),
           localizationsDelegates: appLocalizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
           locale: const Locale('en'),
-          theme: ThemeData(colorSchemeSeed: Colors.indigo, useMaterial3: true),
-          darkTheme: ThemeData(
-            colorSchemeSeed: Colors.indigo,
-            brightness: Brightness.dark,
-            useMaterial3: true,
-          ),
+          theme: editorTheme(Brightness.light),
+          darkTheme: editorTheme(Brightness.dark),
           themeMode: materialThemeMode(_prefs.themePreference),
           home: EditorScreen(
             key: ValueKey(_scene.name),

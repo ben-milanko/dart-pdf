@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <!-- DartCAD mark: a door-swing arc (a quarter circle with its two radii,
+       the most familiar symbol on a floor plan) on blueprint paper, with an
+       amber CAD crosshair and pick box snapped to the arc.
+       The same artwork is the app icon. tool/make_icons.sh renders it with
+       rx="0" (full bleed) for iOS, the web's maskable icons and
+       icon-1024.png, and as-is (rounded) everywhere else. -->
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#2F6FDE"/>
+      <stop offset="1" stop-color="#0B3784"/>
+    </linearGradient>
+    <clipPath id="tile">
+      <rect width="1024" height="1024" rx="224"/>
+    </clipPath>
+  </defs>
+
+  <rect width="1024" height="1024" rx="224" fill="url(#bg)"/>
+
+  <!-- blueprint grid: minor every 64, major every 256 -->
+  <g clip-path="url(#tile)" stroke="#FFFFFF" fill="none">
+    <path stroke-opacity="0.07" stroke-width="3"
+          d="M64 0V1024M128 0V1024M192 0V1024M320 0V1024M384 0V1024M448 0V1024M576 0V1024M640 0V1024M704 0V1024M832 0V1024M896 0V1024M960 0V1024
+             M0 64H1024M0 128H1024M0 192H1024M0 320H1024M0 384H1024M0 448H1024M0 576H1024M0 640H1024M0 704H1024M0 832H1024M0 896H1024M0 960H1024"/>
+    <path stroke-opacity="0.14" stroke-width="4"
+          d="M256 0V1024M512 0V1024M768 0V1024M0 256H1024M0 512H1024M0 768H1024"/>
+  </g>
+
+  <!-- the door swing: hinge at (288,760), leaf up to (288,312), arc to (736,760) -->
+  <g fill="none" stroke="#FFFFFF" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M 736 760 H 288 V 312" stroke-width="44"/>
+    <path d="M 288 312 A 448 448 0 0 1 736 760" stroke-width="22" stroke-dasharray="1 0"/>
+  </g>
+  <!-- hinge node -->
+  <circle cx="288" cy="760" r="34" fill="#FFFFFF"/>
+
+  <!-- amber crosshair + pick box, snapped to the arc at 45 degrees:
+       (288 + 448 cos45, 760 - 448 sin45) = (605, 443) -->
+  <g stroke="#FFB020" stroke-linecap="round" fill="none">
+    <path d="M 605 263 V 391 M 605 495 V 623 M 425 443 H 553 M 657 443 H 785" stroke-width="22"/>
+    <rect x="553" y="391" width="104" height="104" rx="10" stroke-width="22"/>
+  </g>
+</svg>

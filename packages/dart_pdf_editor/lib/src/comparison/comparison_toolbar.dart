@@ -141,13 +141,13 @@ class _PdfComparisonToolbar extends StatelessWidget {
       segments: [
         ButtonSegment(
           value: PdfComparisonMode.sideBySide,
-          icon: const Icon(Icons.view_column_outlined),
+          icon: const PdfIcon(Icons.view_column_outlined),
           label: narrow ? null : Text(l10n.compareSideBySide),
           tooltip: narrow ? l10n.compareSideBySide : null,
         ),
         ButtonSegment(
           value: PdfComparisonMode.overlay,
-          icon: const Icon(Icons.layers_outlined),
+          icon: const PdfIcon(Icons.layers_outlined),
           label: narrow ? null : Text(l10n.compareOverlay),
           tooltip: narrow ? l10n.compareOverlay : null,
         ),
@@ -189,13 +189,13 @@ class _PdfComparisonToolbar extends StatelessWidget {
           IconButton(
             key: const ValueKey('pdf-compare-prev'),
             tooltip: '${l10n.comparePreviousChange} (P)',
-            icon: const Icon(Icons.keyboard_arrow_up),
+            icon: const PdfIcon(Icons.keyboard_arrow_up),
             onPressed: shown.isEmpty ? null : comparison.previousChange,
           ),
           IconButton(
             key: const ValueKey('pdf-compare-next'),
             tooltip: '${l10n.compareNextChange} (N)',
-            icon: const Icon(Icons.keyboard_arrow_down),
+            icon: const PdfIcon(Icons.keyboard_arrow_down),
             onPressed: shown.isEmpty ? null : comparison.nextChange,
           ),
         ]);
@@ -206,7 +206,7 @@ class _PdfComparisonToolbar extends StatelessWidget {
             key: const ValueKey('pdf-compare-list'),
             tooltip: l10n.compareChangeList,
             isSelected: view._listShown,
-            icon: const Icon(Icons.format_list_bulleted),
+            icon: const PdfIcon(Icons.format_list_bulleted),
             onPressed: view._toggleList,
           )
         : null;
@@ -229,7 +229,7 @@ class _PdfComparisonToolbar extends StatelessWidget {
                   // which sheets to line up is not known yet
                   enabled: view._comparison.isPairingSettled,
                   child: ListTile(
-                    leading: const Icon(Icons.straighten),
+                    leading: const PdfIcon(Icons.straighten),
                     title: Text(l10n.compareLineUp),
                   ),
                 ),
@@ -237,7 +237,7 @@ class _PdfComparisonToolbar extends StatelessWidget {
                   key: const ValueKey('pdf-compare-swap'),
                   value: view._swap,
                   child: ListTile(
-                    leading: const Icon(Icons.swap_horiz),
+                    leading: const PdfIcon(Icons.swap_horiz),
                     title: Text(l10n.compareSwap),
                   ),
                 ),
@@ -288,7 +288,7 @@ class _PdfComparisonToolbar extends StatelessWidget {
               return room >= 900
                   ? TextButton.icon(
                       key: const ValueKey('pdf-compare-line-up'),
-                      icon: const Icon(Icons.straighten, size: 20),
+                      icon: const PdfIcon(Icons.straighten, size: 20),
                       label: Text(l10n.compareLineUp),
                       onPressed: run,
                     )
@@ -296,7 +296,7 @@ class _PdfComparisonToolbar extends StatelessWidget {
                       key: const ValueKey('pdf-compare-line-up'),
                       tooltip: l10n.compareLineUp,
                       isSelected: view._aligning,
-                      icon: const Icon(Icons.straighten),
+                      icon: const PdfIcon(Icons.straighten),
                       onPressed: run,
                     );
             },
@@ -304,7 +304,7 @@ class _PdfComparisonToolbar extends StatelessWidget {
           IconButton(
             key: const ValueKey('pdf-compare-swap'),
             tooltip: l10n.compareSwap,
-            icon: const Icon(Icons.swap_horiz),
+            icon: const PdfIcon(Icons.swap_horiz),
             onPressed: view._swap,
           ),
         ]),
@@ -357,7 +357,7 @@ class _Legend extends StatelessWidget {
           showCheckmark: false,
           avatar: shown
               ? _ChangeBadge(style: style)
-              : const Icon(Icons.visibility_off_outlined, size: 18),
+              : const PdfIcon(Icons.visibility_off_outlined, size: 18),
           labelPadding: const EdgeInsets.symmetric(horizontal: 6),
           label: Text(style.name),
           selected: shown,
@@ -397,7 +397,7 @@ class _AlignBar extends StatelessWidget {
         IconButton(
           key: ValueKey('pdf-compare-nudge-$key'),
           tooltip: tip,
-          icon: Icon(icon, size: 32),
+          icon: PdfIcon(icon, size: 32),
           onPressed: busy ? null : () => view._nudge(x * step, y * step),
         );
 
@@ -437,7 +437,7 @@ class _AlignBar extends StatelessWidget {
               else ...[
                 TextButton.icon(
                   key: const ValueKey('pdf-compare-pick'),
-                  icon: const Icon(Icons.my_location, size: 18),
+                  icon: const PdfIcon(Icons.my_location, size: 18),
                   label: Text(l10n.comparePickPoints),
                   onPressed: busy ? null : view._startPicking,
                 ),

@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title data-i18n="index_metaTitle">DartPDF: private, local PDF editor for every device</title>
   <meta name="description" data-i18n-attr="content:index_metaDesc"
-    content="Edit PDFs locally on desktop, mobile, or web. Annotate, run OCR, fill forms, add drawn or digital signatures, redact, compare, and edit text. No uploads." />
+    content="Edit PDFs locally on desktop, mobile, or web. Annotate, run OCR, fill forms, add drawn or digital signatures, redact, compare, and edit text. DartPDF never uploads your documents." />
   <link rel="canonical" href="https://dart-pdf.com/" />
 
   <!-- Open Graph -->
@@ -25,7 +25,7 @@
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:title" data-i18n-attr="content:index_metaTitle" content="DartPDF: private, local PDF editor for every device" />
   <meta name="twitter:description" data-i18n-attr="content:index_metaDesc"
-    content="Edit, annotate, run OCR, fill forms, add drawn or digital signatures, redact, and compare PDFs without uploads." />
+    content="Edit, annotate, run OCR, fill forms, add drawn or digital signatures, redact, and compare PDFs. DartPDF never uploads your documents." />
   <meta name="twitter:image" content="https://dart-pdf.com/assets/og-image.png" />
 
   <link rel="icon" href="/favicon.ico" sizes="any" />
@@ -340,6 +340,7 @@
       height: 6px;
       border-radius: 50%;
       background: #2bb673;
+      flex: none;
       display: inline-block;
     }
 
@@ -1121,6 +1122,22 @@
       color: var(--grey);
     }
 
+    .related-app {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      margin-top: 12px;
+      min-height: 44px;
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--blue-2);
+    }
+
+    .related-app:hover {
+      text-decoration: underline;
+      text-underline-offset: .2em;
+    }
+
     .foot-cols {
       display: flex;
       gap: 64px;
@@ -1448,7 +1465,7 @@
           </a>
         </div>
         <p class="hero-practice"><a href="/guides/fill-pdf-forms#practice" hreflang="en" lang="en">Try a practice PDF form (English)</a></p>
-        <p class="hero-note"><span class="dot"></span> <span data-i18n="hero_note">Free and open source. No account. No uploads.</span></p>
+        <p class="hero-note"><span class="dot"></span> <span data-i18n="hero_note">Free and open source. No account. DartPDF never uploads your documents.</span></p>
       </div>
       <div class="reveal" style="transition-delay:.08s;">
         <div class="hero-visual">
@@ -1666,8 +1683,7 @@
       <div class="reveal">
         <p class="eyebrow" style="color:#6fd0ff;" data-i18n="privBand_eyebrow">Privacy</p>
         <h2 style="margin-top:14px;" data-i18n="privBand_h2">Your documents never leave your device.</h2>
-        <p data-i18n="privBand_p">DartPDF has no servers, analytics, or ads. It works with files locally, including OCR, and shares a document
-          only when you choose a destination.</p>
+        <p data-i18n="privBand_p">DartPDF has no analytics or ads. It works with files locally, including OCR, and shares a document only when you choose a destination.</p>
         <a class="link" href="/privacy" aria-label="Read the privacy policy" data-i18n-attr="aria-label:privBand_link">
           <span data-i18n="privBand_link">Read the privacy policy</span>
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
@@ -1900,6 +1916,12 @@
             DartPDF
           </a>
           <p data-i18n="foot_tagline">A private, local PDF editor for every device.</p>
+          <a class="related-app" href="https://dart-cad.com/" target="_blank" rel="noopener">
+            <img src="/assets/dartcad.svg" width="22" height="22" alt="" />
+            DartCAD
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+              stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7M9 7h8v8" /></svg>
+          </a>
         </div>
         <div class="foot-cols">
           <div class="foot-col">

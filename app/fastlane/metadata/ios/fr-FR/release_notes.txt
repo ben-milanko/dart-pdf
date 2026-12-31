@@ -1,3 +1,5 @@
-DartPDF 16.7.0
+DartPDF 16.8.0
 
-Alignez deux versions d’un dessin, voyez ce qui a été ajouté, supprimé ou modifié et parcourez chaque changement. La nouvelle liste des marques permet de les trier, de les filtrer et de les exporter. Les dessins détaillés s’affichent plus vite et l’ordre de lecture des valeurs de formulaire alignées à droite est corrigé.
+Alignez deux versions d’un dessin et parcourez les changements. Triez, filtrez et exportez les marques dans la nouvelle liste. Glissez les barres au bord, adaptez-les d’un clic droit et choisissez la couleur des nouvelles icônes. Si vous utilisez déjà DartPDF, choisissez entre les nouvelles barres fixes et les anciennes barres flottantes à l’ouverture de cette version. Vous pouvez modifier ce choix dans Paramètres. Sur mobile, une grille réunit les groupes d’outils. La palette regroupe les commandes usuelles d’édition. Les dessins détaillés s’affichent plus vite, les traits fins suivent le zoom. Plantage à la fermeture d’une fenêtre corrigé.
+
+Après un plantage, DartPDF peut vous montrer un court rapport en entier et ne l’envoie qu’avec votre accord.

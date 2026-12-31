@@ -22,7 +22,7 @@
   Passed to Flutter as --build-number. Defaults to the pubspec build number.
 
 .PARAMETER OutputDir
-  Where the .msix is written. Defaults to app/build/windows/msstore.
+  Where the package and symbols are written. Defaults to app/build/windows/msstore.
 
 .EXAMPLE
   $env:MSSTORE_IDENTITY_NAME       = '12345ABCDE.DartPDF'
@@ -99,17 +99,23 @@ Write-Host "  identity_name          : $identityName"
 Write-Host "  publisher              : $publisher"
 Write-Host "  publisher_display_name : $publisherDisplayName"
 
+$OutputDir = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($OutputDir)
+$buildDir = Join-Path $appDir 'build/windows/x64'
+# Windows can return both flutter and flutter.bat. Resolve one SDK path.
+$flutterCommand = Get-Command flutter -CommandType Application | Select-Object -First 1
+$flutterBin = Split-Path -Parent $flutterCommand.Source
+$enginePdb = Join-Path $flutterBin 'cache/artifacts/engine/windows-x64-release/flutter_windows.dll.pdb'
+
 Push-Location $appDir
 try {
-  & flutter build windows --release `
+  $crashArgs = @(if ($env:CRASH_NOTES_URL) { "--dart-define=CRASH_NOTES_URL=$env:CRASH_NOTES_URL" })
+  & flutter build windows --release @crashArgs `
     --build-name=$Version --build-number=$BuildNumber
   if ($LASTEXITCODE -ne 0) { throw "flutter build windows failed ($LASTEXITCODE)" }
   & build/windows/x64/runner/Release/dartpdf.exe --version
   if ($LASTEXITCODE -ne 0) { throw "dartpdf.exe smoke check failed ($LASTEXITCODE)" }
 
-  # The Release folder is what the portable zip ships; the MSIX runtime is
-  # supplied by the OS, so no msvcp140/vcruntime140 copy is needed here (unlike
-  # the NSIS/zip artifacts in release-app.yml).
+  # msix 3.18 copies matching VC runtime DLLs via copyVCLibsFiles.
   New-Item -ItemType Directory -Force -Path $OutputDir | Out-Null
 
   & dart run msix:create `
@@ -124,8 +130,7 @@ try {
   Pop-Location
 }
 
-$msix = Get-ChildItem -Path $OutputDir -Filter '*.msix' | Select-Object -First 1
-if (-not $msix) { throw "No .msix produced in $OutputDir" }
+$msix = Get-Item -LiteralPath (Join-Path $OutputDir 'dartpdf-windows-store.msix')
 
 # An unsigned package is the expected shape for a Store submission. Catch the
 # opposite mistake - a signed one, which the Store rejects - before upload.
@@ -135,4 +140,5 @@ if ($signature.Status -eq 'Valid') {
 }
 
 Write-Host "MSIX ready: $($msix.FullName) ($([math]::Round($msix.Length / 1MB, 1)) MB)"
-Write-Output $msix.FullName
+& "$PSScriptRoot/package-symbols.ps1" -MsixPath $msix.FullName `
+  -SymbolDir (Join-Path $buildDir 'symbols/Release') -EnginePdb $enginePdb

@@ -1,7 +1,7 @@
 # 2026-07-22 — i18n locale sizing: web deferred loading + native prune tool
 
 Follow-up to the phase-1 extraction (`2026-07-22-i18n-extraction.md`, PR #477).
-Question from Ben before committing to translating additional languages: can a
+Question before committing to translating additional languages: can a
 host include only the locales it wants, to keep app size down — ideally
 following the parent app's i18n config automatically?
 
@@ -74,7 +74,7 @@ Three bundles (`packages/dart_pdf_editor`, `app`, `.../example`):
 On **web** it's a clear win (only the active locale's chunk downloads). On
 **native** AOT it gives no size benefit (everything is bundled regardless) and
 adds a one-frame delay before localized UI paints, plus the test-settling
-requirement above. We enable it anyway (Ben's call) because web is where DartPDF
+requirement above. We enable it anyway because web is where DartPDF
 ships the demo and where download size matters; native size is handled by
 `trim_locales.sh`. If the native first-frame delay ever bites, flip
 `use-deferred-loading` off in the l10n.yaml files and regenerate - the wrappers

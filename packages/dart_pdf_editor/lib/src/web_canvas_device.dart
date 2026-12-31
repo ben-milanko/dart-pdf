@@ -421,7 +421,7 @@ class _BrowserCanvasDevice implements PdfDevice, PdfTiledCellSink {
             ys[t] + box.top >= visible!.bottom &&
             ys[t] + box.bottom <= visible!.top);
 
-    final cell = pdfCanvas2dMergedCell(command);
+    final cell = pdfCanvas2dMergedCell(command, hairlineWidth: hairlineWidth);
     if (cell == null) {
       for (var t = 0; t < xs.length; t++) {
         if (!shows(t)) continue;

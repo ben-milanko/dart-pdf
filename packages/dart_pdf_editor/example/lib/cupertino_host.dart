@@ -18,9 +18,7 @@
 // Run it with:
 //   fvm flutter run -t lib/cupertino_host.dart
 //
-// Icons come from the commands' IconData (Material glyphs, bundled by
-// uses-material-design) - CupertinoIcons would need the cupertino_icons
-// package, which the editor does not depend on.
+// PdfIcon draws the same tool symbols in the Cupertino and Material hosts.
 
 import 'dart:async';
 
@@ -180,7 +178,7 @@ class _CommandButton extends StatelessWidget {
                 color: selected ? theme.primaryColor : null,
                 onPressed:
                     enabled ? () => unawaited(command.invoke(context)) : null,
-                child: Icon(
+                child: PdfIcon(
                   command.icon,
                   size: 22,
                   color: selected

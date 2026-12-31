@@ -47,6 +47,26 @@ class ReleaseNotesTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             checked_notes(self.app)
 
+    def test_windows_store_upload_includes_symbols_and_replaces_packages(self):
+        config = (ROOT / 'storeflight.yaml').read_text()
+        windows = config.split('\n    windows:\n')[1].split('\n    snap:\n')[0]
+        self.assertRegex(windows, (
+            r'(?m)^      artifact: build/windows/msstore/upload/'
+            r'dartpdf-windows-store\.msixupload$'
+        ))
+        store = config.split('      microsoft_store:\n')[1].split('      snap:\n')[0]
+        self.assertRegex(store, r'(?m)^        replace_packages: true$')
+        workflow = (ROOT / '.github/workflows/storeflight.yml').read_text()
+        job = workflow.split('\n  microsoft_store:\n')[1].split('\n  snap:\n')[0]
+        self.assertIn('ref: d8c52c6dfaaa8285eed492294e2901e18122d0a2', job)
+        self.assertIn(
+            'uses: microsoft/microsoft-store-apppublisher@v1.4\n'
+            '        with:\n          version: v0.4.5\n', job,
+        )
+        manual = (APP / 'packaging/msstore/publish-msix.ps1').read_text()
+        self.assertIn("$CliVersion = 'v0.4.5'", manual)
+        self.assertIn("$publishArgs += '--replacePackages'", manual)
+
     def test_public_workflows_only_stage_drafts(self):
         workflows = ROOT / '.github/workflows'
         for workflow in ['storeflight.yml', 'release-windows-store.yml']:

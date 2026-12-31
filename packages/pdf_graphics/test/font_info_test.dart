@@ -196,6 +196,74 @@ void main() {
     expect(info.verticalAdvanceOf(6), closeTo(-1.0, 1e-9));
   });
 
+  test('ZapfDingbats supplies AFM widths across the built-in encoding', () {
+    final info = PdfFontInfo.load(
+        cos,
+        CosDictionary({
+          'Subtype': const CosName('Type1'),
+          'BaseFont': const CosName('ABCDEF+ZapfDingbats'),
+        }));
+    const advances = {
+      0x20: 278,
+      0x21: 974,
+      0x33: 755,
+      0x34: 846,
+      0x38: 677,
+      0x48: 816,
+      0x6c: 791,
+      0x6e: 761,
+      0x75: 788,
+      0x7e: 668,
+      0x80: 390,
+      0x8d: 334,
+      0xa1: 732,
+      0xef: 874,
+      0xf1: 874,
+      0xfe: 918,
+    };
+    for (final entry in advances.entries) {
+      expect(info.widthOf(entry.key), entry.value / 1000,
+          reason: 'code ${entry.key}');
+    }
+    for (final code in [0x1f, 0x7f, 0x8e, 0xa0, 0xf0, 0xff]) {
+      expect(info.widthOf(code), 0.5);
+    }
+  });
+
+  test('explicit ZapfDingbats widths take precedence, including gaps', () {
+    final info = PdfFontInfo.load(
+        cos,
+        CosDictionary({
+          'Subtype': const CosName('Type1'),
+          'BaseFont': const CosName('ZapfDingbats'),
+          'FirstChar': const CosInteger(0x34),
+          'Widths': CosArray([const CosInteger(321)]),
+          'FontDescriptor':
+              CosDictionary({'MissingWidth': const CosInteger(450)}),
+        }));
+    expect(info.widthOf(0x34), 0.321);
+    expect(info.widthOf(0x38), 0.45);
+  });
+
+  test('an embedded ZapfDingbats face keeps its own advances', () {
+    // A cmap-less subset names its two glyphs through the post table.
+    final program =
+        buildTestTrueTypeFont(includeCmap: false, includePost: true);
+    final info = PdfFontInfo.load(
+        cos,
+        CosDictionary({
+          'Subtype': const CosName('TrueType'),
+          'BaseFont': const CosName('ZapfDingbats'),
+          'Encoding': const CosName('WinAnsiEncoding'),
+          'FontDescriptor': CosDictionary({
+            'FontFile2': CosStream(CosDictionary(), program),
+          }),
+        }));
+    expect(info.hasOutlines, isTrue);
+    expect(info.widthOf(65), 0.6);
+    expect(info.widthOf(66), 1.0);
+  });
+
   test('ZapfDingbats decodes built-in symbol codes to Unicode', () {
     final font = CosDictionary({
       'Subtype': const CosName('Type1'),

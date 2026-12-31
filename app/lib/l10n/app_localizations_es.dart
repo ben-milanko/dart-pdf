@@ -11,6 +11,35 @@ class AppLocalizationsEs extends AppLocalizations {
   AppLocalizationsEs([String locale = 'es']) : super(locale);
 
   @override
+  String get layoutChoiceTitle =>
+      'Elige la disposición de las barras de herramientas';
+
+  @override
+  String get layoutChoiceNew => 'Nueva disposición';
+
+  @override
+  String get layoutChoiceNewDescription =>
+      'Todas las herramientas a la vista en barras fijas encima de la página.';
+
+  @override
+  String get layoutChoiceUseNew => 'Usar la nueva disposición';
+
+  @override
+  String get layoutChoiceOld => 'Disposición anterior';
+
+  @override
+  String get layoutChoiceOldDescription =>
+      'Un grupo de herramientas a la vez en barras que flotan sobre la página.';
+
+  @override
+  String get layoutChoiceUseOld => 'Usar la disposición anterior';
+
+  @override
+  String layoutChoiceFooter(String setting) {
+    return 'Puedes cambiarlo en Configuración: $setting';
+  }
+
+  @override
   String get updateSkipVersion => 'Omitir esta versión';
 
   @override
@@ -1481,4 +1510,30 @@ class AppLocalizationsEs extends AppLocalizations {
   @override
   String get tiledPdfSourceUnsupported =>
       'Para dividir el plano, el PDF debe estar totalmente cargado y sin cifrar.';
+
+  @override
+  String get crashTitle => 'DartPDF falló la última vez';
+
+  @override
+  String get crashQuestion =>
+      '¿Quieres enviar este informe para ayudar a solucionar el problema? Esto es todo lo que se enviará.';
+
+  @override
+  String get crashSend => 'Enviar';
+
+  @override
+  String get crashDecline => 'No enviar';
+
+  @override
+  String get crashSent => 'Informe de fallo enviado';
+
+  @override
+  String get crashFailure =>
+      'No se pudo enviar el informe. Comprueba tu conexión y vuelve a intentarlo.';
+
+  @override
+  String get privacyPolicy => 'Política de privacidad';
+
+  @override
+  String get crashWebTitle => 'Se produjo un error en DartPDF la última vez';
 }
