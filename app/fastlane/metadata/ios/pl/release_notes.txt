@@ -1,5 +1,5 @@
 DartPDF 16.8.0
 
-Przeciągnij paski narzędzi do krawędzi lub kliknij je prawym przyciskiem myszy, aby je dostosować. Wybierz kolor akcentu nowych ikon. Na telefonie wszystkie grupy narzędzi są w jednej siatce. Aktywne narzędzie widać obok wskaźnika. Paleta poleceń zawiera teraz typowe funkcje edycji. Grubość cienkich linii CAD skaluje się przy powiększaniu. Usunęliśmy błąd powodujący awarię przy zamykaniu okna.
+Dopasuj dwie wersje rysunku i przejrzyj kolejno zmiany. Nowa lista znaczników pozwala je sortować, filtrować i eksportować. Przeciągaj paski do krawędzi, dostosuj je prawym przyciskiem myszy i wybierz kolor akcentu nowych ikon. Na telefonie wszystkie grupy narzędzi są w jednej siatce. Paleta poleceń obejmuje typowe funkcje edycji. Szczegółowe rysunki wyświetlają się szybciej, a cienkie linie skalują się przy zbliżeniu. Usunięto awarię przy zamykaniu okna.
 
 Po awarii DartPDF może wyświetlić cały krótki raport i wyśle go tylko za Twoją zgodą.

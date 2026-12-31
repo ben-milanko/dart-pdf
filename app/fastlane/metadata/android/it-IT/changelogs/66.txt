@@ -1,3 +1,3 @@
 DartPDF 16.8.0
 
-Trascina le barre degli strumenti su un bordo o fai clic destro per personalizzarle. Scegli il colore di risalto delle nuove icone. Sul telefono, tutti i gruppi di strumenti sono in un’unica griglia. Lo strumento attivo appare accanto al puntatore. La tavolozza dei comandi include le comuni azioni di modifica. Lo spessore delle linee CAD sottili segue lo zoom. Abbiamo risolto un arresto anomalo alla chiusura di una finestra.
+Allinea due versioni di un disegno e scorri le modifiche. Ordina, filtra ed esporta i markup dal nuovo elenco. Trascina le barre ai bordi, personalizzale con un clic destro e scegli il colore di risalto delle nuove icone. Sul telefono tutti i gruppi sono in una griglia. La tavolozza include i comandi di modifica comuni. I disegni dettagliati appaiono prima e le linee sottili mantengono lo spessore con lo zoom. Risolto un arresto anomalo alla chiusura di una finestra.

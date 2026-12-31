@@ -1,5 +1,5 @@
 DartPDF 16.8.0
 
-Seret bilah alat ke tepi mana pun atau klik kanan untuk menyesuaikannya. Pilih warna aksen untuk ikon baru. Di ponsel, semua grup alat tampil dalam satu kisi. Alat aktif muncul di samping penunjuk. Palet perintah kini mencakup tindakan penyuntingan umum. Ketebalan garis tipis CAD mengikuti skala saat diperbesar. Kami memperbaiki masalah yang membuat aplikasi berhenti saat jendela ditutup.
+Sejajarkan dua versi gambar dan telusuri tiap perubahan. Urutkan, filter, dan ekspor semua markup di daftar baru. Seret bilah alat ke tepi, klik kanan untuk menyesuaikan, dan pilih warna aksen ikon baru. Di ponsel, semua grup alat ada dalam satu kisi. Palet perintah kini memuat fungsi edit umum. Gambar detail tampil lebih cepat, garis tipis tetap proporsional saat dizum. Masalah aplikasi terhenti saat menutup jendela telah diatasi.
 
 Jika aplikasi berhenti tiba-tiba, DartPDF dapat menampilkan laporan singkat secara lengkap dan hanya akan mengirimnya jika Anda setuju.
