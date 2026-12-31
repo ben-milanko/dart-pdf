@@ -247,12 +247,11 @@ std::vector<std::wstring> FindEvent(long long since_ms, long long until_ms) {
                L"' and @SystemTime < '" + end + L"']]]";
   EventHandle events{EvtQuery(nullptr, L"Application", query.c_str(),
                               EvtQueryChannelPath | EvtQueryReverseDirection)};
-  // Project just these fields. Never render event XML, messages or paths.
-  LPCWSTR paths[] = {L"Event/EventData/Data[1]", L"Event/EventData/Data[2]",
-                     L"Event/EventData/Data[4]", L"Event/EventData/Data[7]",
-                     L"Event/EventData/Data[8]"};
-  EventHandle fields{EvtCreateRenderContext(ARRAYSIZE(paths), paths,
-                                             EvtRenderContextValues)};
+  // Values in EventData order. Positional XPath is refused here, and the
+  // fields only have names on newer Windows. Never touch the later values:
+  // they include the application and module paths.
+  constexpr int kApp = 0, kVersion = 1, kModule = 3, kCode = 6, kOffset = 7;
+  EventHandle fields{EvtCreateRenderContext(0, nullptr, EvtRenderContextUser)};
   if (!events.handle || !fields.handle) return {};
   for (int i = 0; i < 512; ++i) {
     EventHandle event{};
@@ -260,18 +259,20 @@ std::vector<std::wstring> FindEvent(long long since_ms, long long until_ms) {
     if (!EvtNext(events.handle, 1, &event.handle, 500, 0, &count)) break;
     EVT_VARIANT values[256]{};
     if (!EvtRender(fields.handle, event.handle, EvtRenderEventValues,
-                   sizeof(values), values, &bytes, &count) || count != 5)
-      continue;
-    if (values[0].Type != EvtVarTypeString ||
-        values[1].Type != EvtVarTypeString ||
-        values[2].Type != EvtVarTypeString) continue;
+                   sizeof(values), values, &bytes, &count) ||
+        count <= kOffset) continue;
+    if (values[kApp].Type != EvtVarTypeString ||
+        values[kVersion].Type != EvtVarTypeString ||
+        values[kModule].Type != EvtVarTypeString) continue;
     wchar_t code[17], offset[17];
-    const auto app = values[0].StringVal;
+    const auto app = values[kApp].StringVal;
     if (!app || _wcsicmp(app, L"dart_pdf_editor_app.exe")) continue;
-    const auto exception = HexField(values[3], code);
-    const auto relative = HexField(values[4], offset);
-    if (values[1].StringVal && values[2].StringVal && exception && relative) {
-      return {app, values[1].StringVal, values[2].StringVal, exception, relative};
+    const auto exception = HexField(values[kCode], code);
+    const auto relative = HexField(values[kOffset], offset);
+    if (values[kVersion].StringVal && values[kModule].StringVal && exception &&
+        relative) {
+      return {app, values[kVersion].StringVal, values[kModule].StringVal,
+              exception, relative};
     }
   }
   return {};

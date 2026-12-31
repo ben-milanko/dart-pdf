@@ -97,6 +97,8 @@ Future<CrashAnswer?> showCrashNote(BuildContext context, CrashNote note,
                       ),
                     ),
                     TextButton(
+                      // Line the label up with the text above it.
+                      style: TextButton.styleFrom(padding: EdgeInsets.zero),
                       onPressed: () =>
                           launchUrl(Uri.parse('https://dart-pdf.com/privacy')),
                       child: Text(strings.privacyPolicy),
