@@ -20,7 +20,7 @@ const withFrames = frames => [...lines.slice(0, 6), ...frames].join('\n');
 
 test('format 1', () => {
   assert.deepEqual(note, {
-    version: '16.7.1', build: '65', source: 'Microsoft Store',
+    app: 'DartPDF', version: '16.7.1', build: '65', source: 'Microsoft Store',
     system: 'Windows', systemVersion: 'Windows 10.0.26100.2894', arch: 'x64', graphics: '10de:2504 31.0.15.3623',
     code: 'c0000005', frames: lines.slice(6),
   });
@@ -49,6 +49,7 @@ test('reject malformed lines, extra data and free text', () => {
     assert.equal(parseNote(body.replace(field, 'This is a sentence.')), null, field);
   }
   for (const [field, bad] of [
+    ['DartPDF', 'DartPDFDartCAD'], ['DartPDF', 'DartCad'], ['DartPDF', 'DartPDD'],
     ['note 1', 'note 2'], ['16.7.1', '1000.0.0'], ['16.7.1', '1.2'], ['65', '1234567'],
     ['Microsoft Store', 'Store'], ['26100', '1234567'], ['10.0.', '1000.0.'], ['x64', 'x86'],
     ['10de', '10DE'], ['2504', '123'], ['NVIDIA', 'NVΙDIA'], ['31.0', '123456.0'],
@@ -123,6 +124,21 @@ test('40 distinct keys plus overflow, existing keys still increment', async () =
   }
   assert.equal(crash.systems['Windows 10.0.0.0'], 2);
   assert.equal(crash.graphics['10de:2504 1.0.0.0'], 2);
+});
+
+test('otherwise identical notes have separate app totals and one daily cap', async () => {
+  const db = database();
+  const cad = parseNote(body.replace('DartPDF', 'DartCAD'));
+  assert.deepEqual(cad, { ...note, app: 'DartCAD' });
+  assert.notEqual(crashId(note), crashId(cad));
+  db.docs.set('days/2026-12-31', { count: 998 });
+  for (const input of [note, cad]) assert.equal(await recordNote(db, input, start), true);
+  for (const input of [note, cad]) {
+    const crash = db.docs.get('crashes/' + crashId(input));
+    assert.equal(crash.app, input.app);
+    assert.equal(crash.count, 1);
+    assert.equal(await recordNote(db, input, start), false);
+  }
 });
 
 test('daily limit across crashes, no writes on refusal, reset at UTC midnight', async () => {
@@ -215,6 +231,29 @@ for (const entry of cases) {
   });
 }
 
+test('Linux accepts only the reporting app’s main executable', () => {
+  const pdf = sample(cases[5]);
+  const cad = pdf.replace('DartPDF', 'DartCAD');
+  assert.ok(parseNote(pdf));
+  assert.equal(parseNote(cad), null);
+  assert.ok(parseNote(cad.replace('dart_pdf_editor_app', 'dartcad')));
+  assert.equal(parseNote(pdf.replace('dart_pdf_editor_app', 'dartcad')), null);
+});
+
+test('Java frames allow common method names and reject filename suffixes for both apps', () => {
+  for (const app of ['DartPDF', 'DartCAD']) {
+    const input = sample(cases[7]).replace('DartPDF', app);
+    assert.ok(parseNote(input));
+    for (const method of ['step', 'obj', 'sat', 'ply', 'svg']) {
+      assert.ok(parseNote(input + '\ncom.example.Runner.' + method + ':12'), method);
+    }
+    for (const ext of ['pdf', 'dwg', 'dxf', 'dgn', 'stp', 'iges', 'igs',
+      'sab', 'smt', 'smb', 'stl', 'DwG']) {
+      assert.equal(parseNote(input + '\nSample.' + ext + ':12'), null, ext);
+    }
+  }
+});
+
 test('graphics, browsers and native module variants', () => {
   for (const gpu of ['Apple A18', 'Apple M3 Pro', 'Apple M4 Max', 'Apple M1 Ultra', 'Intel 8086:0001']) {
     assert.ok(parseNote(body.replace(lines[3], 'Graphics: ' + gpu)));
@@ -271,8 +310,9 @@ test('system family separates crashes and browser versions share a total', async
   assert.deepEqual(crash.systems, { 'Web Chrome 143': 1, 'Web Edge 142': 1 });
 });
 
-test('CORS allowlist contains exactly the three web origins', () => {
+test('CORS allowlist contains exactly the five web origins', () => {
   assert.deepEqual(origins, [
     'https://app.dart-pdf.com', 'https://dartpdf-app.web.app', 'https://app-nightly.dart-pdf.com',
+    'https://app.dart-cad.com', 'https://dartcad-app.web.app',
   ]);
 });

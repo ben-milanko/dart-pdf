@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 
-export function crashId({ version, build, source, system, arch, code, frames }) {
-  const key = [version, build, source, system, arch, code, ...frames.slice(0, 5)];
+export function crashId({ app, version, build, source, system, arch, code, frames }) {
+  const key = [app, version, build, source, system, arch, code, ...frames.slice(0, 5)];
   return createHash('sha256').update(JSON.stringify(key)).digest('hex').slice(0, 32);
 }
 
@@ -25,12 +25,12 @@ export function recordNote(db, note, now = new Date()) {
     if (count >= 1000) return false;
 
     const old = (await tx.get(crash)).data();
-    const { version, build, source, system, arch, code, frames } = note;
+    const { app, version, build, source, system, arch, code, frames } = note;
     // Transactions started on opposite sides of midnight can commit out of order.
     const lastDay = old?.lastDay > day ? old.lastDay : day;
     tx.set(daily, { count: count + 1, expireAt: expiry(day) });
     tx.set(crash, {
-      version, build, source, system, arch, code, frames: old?.frames ?? frames,
+      app, version, build, source, system, arch, code, frames: old?.frames ?? frames,
       count: (old?.count ?? 0) + 1,
       systems: increment(old?.systems, note.systemVersion),
       graphics: increment(old?.graphics, note.graphics),
