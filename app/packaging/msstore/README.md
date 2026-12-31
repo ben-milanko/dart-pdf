@@ -22,7 +22,8 @@ JSON automatically.
 The sting trailer and upload artwork are in
 [`doc/marketing/motion/`](../../../doc/marketing/motion/README.md).
 
-Builds the Store MSIX and pushes it into a Partner Center submission. Packaging and draft upload use the CLI. Listing verification and certification use Partner Center:
+The CLI stages the Windows package. The submission API handles listing
+verification, release notes and certification.
 
 | Step | Tool | Script |
 |---|---|---|
@@ -91,16 +92,10 @@ needs a package already uploaded by step 6. Partner Center is at
 - [ ] **4. Set the 4 repository variables** (*Settings → Secrets and variables →
       Actions → Variables*). Values and dashboard paths: table below.
 - [ ] **5. Set the 5 repository secrets** (same page, *Secrets* tab).
-- [ ] **6. Dry-run the pipeline.** Actions → *Release Windows Store* → Run
-      workflow (draft only). This builds the symbol-bearing upload and stages a
-      draft — the first end-to-end proof, since `makeappx`/`makepri` and Store
-      authentication cannot be tested off Windows. Check the
-      `windows-store-msix` artifact exists and the run didn't skip (a skip means
-      a value from 4-5 is missing; the log's `::notice::` names which). On a
-      brand-new product, verify that the draft actually contains the package.
-      If *Packages* is still incomplete, download the
-      artifact and upload the `.msixupload` there once. After that bootstrap, the CLI
-      updates the registered submission on later releases.
+- [ ] **6. Build the first package.** Run `build-msix.ps1` with the registered
+      package identity and upload the resulting `.msixupload` in Partner Center
+      as part of the first manual submission. Start API staging after that
+      submission is published.
 - [ ] **7. Complete the first submission in the UI.** Listing description,
       screenshots, category, privacy policy URL (host `app/PRIVACY.md`, as Play
       does) and the age-rating questionnaire. Screenshots and age rating are not
@@ -154,12 +149,27 @@ path in its error.
 
 ## Per-release flow
 
-The active Storeflight Windows lane and the legacy manual fallback validate
-the version-specific notes and stage the `.msixupload` as a draft only. In Partner
-Center, verify the exact package version and save and reopen the matching
-**What's new in this version** before requesting certification. Recheck the
-notes on the published submission. Never rerun the package upload just to
-change notes: Microsoft's CLI can replace an existing draft.
+1. Stage `dartpdf-windows-store.msixupload` once through Storeflight or the
+   manual fallback. Keep the pending submission ID. The package may be absent
+   from Partner Center. **Do not edit the API draft there.** Microsoft
+   [warns that portal edits can prevent further API writes](https://learn.microsoft.com/en-us/windows/uwp/monetize/manage-app-submissions).
+2. Run [Submit Windows Store draft](../../../.github/workflows/submit-windows-store-draft.yml)
+   on protected `main`. Use the same `version` (X.Y.Z from the app pubspec) and
+   `submission_id` throughout. Start with `check` and leave `confirm` blank.
+   Review the package rows, listing languages and other changed fields in
+   the summary. Investigate unexpected changes before proceeding.
+3. Run `save-notes` with `confirm` set to
+   `DARTPDF:<version>.0:<submission_id>:save-notes`. This saves the English
+   What's New text and reads back the draft to verify the change.
+   To apply the reviewed English description diff too, run `save-description`
+   with `DARTPDF:<version>.0:<submission_id>:save-description`. Otherwise skip it.
+4. Run `check` again. Verify the same package replacement and matching notes.
+5. Run `submit` with `DARTPDF:<version>.0:<submission_id>:submit`. Review
+   the reported status and any errors. If the result is unclear, check the
+   [submission status](https://learn.microsoft.com/en-us/windows/uwp/monetize/get-status-for-an-app-submission)
+   before considering another attempt. Verify the notes after publication.
+
+Never rerun the upload to change notes. It can replace the draft.
 
 ## Gotchas
 

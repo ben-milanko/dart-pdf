@@ -65,14 +65,20 @@ listing, use an explicitly reviewed `release_listing_policy: sync` bootstrap.
 For every Windows application release, update
 `release-notes/<version>-stores.txt` and
 `packaging/msstore/listing/en-US.json` with the same version-matched text.
-Both Windows upload workflows check those files and create a draft only.
-In Partner Center, open the exact DartPDF production draft, check that its
-MSIX is `<version>.0`, paste the approved text into **What's new in this
-version**, save and reopen the same draft to verify the text before submitting
-it for certification. Preserve other listing fields, existing locales and
-publish controls. Do not recreate a draft to update its notes. After release,
-verify the same submission is public and read the notes back. Package-only and
-beta releases must not overwrite the public listing.
+Storeflight stages the symbol-bearing `.msixupload` with `--noCommit`.
+Keep the draft in the submission API throughout. Editing it in Partner Center
+can [block API updates and certification](https://learn.microsoft.com/en-us/windows/uwp/monetize/manage-app-submissions).
+
+Run [Submit Windows Store draft](../.github/workflows/submit-windows-store-draft.yml)
+on protected `main` with the app version and staged submission ID. Run
+`check`, review the packages and other changed fields, then run `save-notes`.
+Review the English description diff. Run `save-description` only if this release
+should replace the live copy. A description mismatch does not block submission.
+Run `check` again and confirm the English notes match before running `submit`.
+Each write requires `DARTPDF:<version>.0:<submission_id>:<action>`.
+See the [per-release steps](packaging/msstore/README.md#per-release-flow).
+After publication, verify the same submission and its notes. Package-only
+and beta releases must not overwrite the public listing.
 
 ## Version source
 
@@ -309,8 +315,8 @@ means concretely:
   `.github/workflows/release-windows-store.yml`. Both package the unsigned
   MSIX and matching `.appxsym` in one `.msixupload`. The Microsoft Store
   Developer CLI v0.4.5 replaces all draft packages with this single x64
-  upload. Both routes stop at a draft. Verify the package and release notes
-  in Partner Center before requesting certification.
+  upload. Both routes stop at a draft. Use the [draft workflow](#microsoft-store-whats-new)
+  to verify the package, save the notes and request certification.
 
   The one-time account setup is *not* scriptable — the app must be created and
   its name reserved in Partner Center by hand, an Azure AD app has to be

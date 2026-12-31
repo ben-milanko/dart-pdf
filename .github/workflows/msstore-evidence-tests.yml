@@ -2,6 +2,9 @@ name: Microsoft evidence reader tests
 on:
   pull_request:
     paths:
+      - 'app/packaging/msstore/submit_draft.py'
+      - 'app/packaging/msstore/test_submit_draft.py'
+      - '.github/workflows/submit-windows-store-draft.yml'
       - 'app/packaging/msstore/read_evidence.py'
       - 'app/packaging/msstore/test_read_evidence.py'
       - 'app/packaging/msstore/check_release_notes.py'
@@ -18,6 +21,9 @@ on:
   push:
     branches: [main]
     paths:
+      - 'app/packaging/msstore/submit_draft.py'
+      - 'app/packaging/msstore/test_submit_draft.py'
+      - '.github/workflows/submit-windows-store-draft.yml'
       - 'app/packaging/msstore/read_evidence.py'
       - 'app/packaging/msstore/test_read_evidence.py'
       - 'app/packaging/msstore/check_release_notes.py'
@@ -49,3 +55,5 @@ jobs:
         run: python -m unittest discover -v -s app/packaging/msstore -p 'test_read_evidence.py'
       - name: Verify the Windows release-notes gate
         run: python -m unittest discover -v -s app/packaging/msstore -p 'test_release_notes.py'
+      - name: Exercise draft checks and writes offline
+        run: python -m unittest discover -v -s app/packaging/msstore -p 'test_submit_draft.py'

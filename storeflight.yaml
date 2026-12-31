@@ -163,7 +163,7 @@ profiles:
         replace_packages: true
         product_id: 9N071VSV6RGK
         # CLI upload does not carry the version-matched listing notes.
-        # Verify the existing draft and What's New in Partner Center first.
+        # Use Submit Windows Store draft for notes and certification.
         submit_for_review: false
         credentials:
           tenant_id: env:MSSTORE_TENANT_ID
