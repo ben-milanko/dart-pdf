@@ -1,3 +1,5 @@
-DartPDF 16.7.1
+DartPDF 16.8.0
 
-Căn khớp hai phiên bản của một bản vẽ, xem nội dung nào được thêm, xóa hoặc thay đổi và duyệt qua từng thay đổi. Danh sách đánh dấu mới cho phép bạn sắp xếp, lọc và xuất mọi đánh dấu. Bản vẽ chi tiết chạy nhanh hơn và thứ tự đọc của các giá trị căn phải trong biểu mẫu đã được sửa. Chúng tôi cũng sửa lỗi đánh dấu bị cắt ở mép trang hoặc bị mờ sau khi thu phóng.
+Kéo thanh công cụ đến cạnh bất kỳ hoặc nhấp chuột phải để tùy chỉnh. Chọn màu nhấn cho các biểu tượng mới. Trên điện thoại, mọi nhóm công cụ đều nằm trong một lưới. Công cụ đang dùng hiện bên cạnh con trỏ. Bạn có thể thực hiện các thao tác chỉnh sửa thông dụng từ bảng lệnh. Độ dày của các nét mảnh trong bản vẽ CAD tăng theo đúng tỷ lệ khi phóng to. Đã sửa lỗi khiến ứng dụng thoát đột ngột khi đóng cửa sổ.
+
+Sau khi gặp sự cố, DartPDF có thể hiển thị toàn bộ nội dung của một báo cáo ngắn và chỉ gửi khi bạn đồng ý.

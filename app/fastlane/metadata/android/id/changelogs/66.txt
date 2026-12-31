@@ -1,0 +1,3 @@
+DartPDF 16.8.0
+
+Seret bilah alat ke tepi mana pun atau klik kanan untuk menyesuaikannya. Pilih warna aksen untuk ikon baru. Di ponsel, semua grup alat tampil dalam satu kisi. Alat aktif muncul di samping penunjuk. Palet perintah kini mencakup tindakan penyuntingan umum. Ketebalan garis tipis CAD mengikuti skala saat diperbesar. Kami memperbaiki masalah yang membuat aplikasi berhenti saat jendela ditutup.

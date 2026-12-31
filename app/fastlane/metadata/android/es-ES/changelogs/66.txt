@@ -1,0 +1,3 @@
+DartPDF 16.8.0
+
+Arrastra las barras de herramientas a cualquier borde o haz clic derecho para personalizarlas. Elige el color de acento de los nuevos iconos. En el móvil, una cuadrícula reúne todos los grupos de herramientas. La herramienta activa aparece junto al puntero. La paleta de comandos incluye las acciones de edición habituales. El grosor de las líneas finas de CAD se ajusta al zoom. Corregimos un fallo al cerrar una ventana.

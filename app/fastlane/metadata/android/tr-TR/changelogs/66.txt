@@ -1,0 +1,3 @@
+DartPDF 16.8.0
+
+Araç çubuklarını istediğiniz kenara sürükleyin veya sağ tıklayarak özelleştirin. Yeni simgeler için bir vurgu rengi seçin. Telefonda tüm araç grupları tek bir ızgarada görünür. Etkin araç işaretçinin yanında gösterilir. Standart düzenleme işlemlerine artık komut paletinden erişebilirsiniz. Yakınlaştırdıkça ince CAD çizgilerinin kalınlığı ölçekle orantılı olarak artar. Pencereyi kapatırken oluşan çökme giderildi.

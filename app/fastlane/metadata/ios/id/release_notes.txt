@@ -1,3 +1,5 @@
-DartPDF 16.7.1
+DartPDF 16.8.0
 
-Sejajarkan dua versi gambar, lihat apa yang ditambahkan, dihapus, atau diubah, lalu telusuri setiap perubahan. Daftar markup baru memungkinkan Anda mengurutkan, memfilter, dan mengekspor semua markup. Gambar yang detail kini lebih cepat dan urutan baca nilai formulir rata kanan telah diperbaiki. Markup yang terpotong di tepi halaman atau tampak buram setelah zoom juga telah diperbaiki.
+Seret bilah alat ke tepi mana pun atau klik kanan untuk menyesuaikannya. Pilih warna aksen untuk ikon baru. Di ponsel, semua grup alat tampil dalam satu kisi. Alat aktif muncul di samping penunjuk. Palet perintah kini mencakup tindakan penyuntingan umum. Ketebalan garis tipis CAD mengikuti skala saat diperbesar. Kami memperbaiki masalah yang membuat aplikasi berhenti saat jendela ditutup.
+
+Jika aplikasi berhenti tiba-tiba, DartPDF dapat menampilkan laporan singkat secara lengkap dan hanya akan mengirimnya jika Anda setuju.

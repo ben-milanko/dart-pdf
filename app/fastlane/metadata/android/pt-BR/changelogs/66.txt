@@ -1,0 +1,3 @@
+DartPDF 16.8.0
+
+Arraste as barras de ferramentas para uma borda ou clique com o botão direito para personalizá-las. Escolha a cor de destaque dos novos ícones. No celular, todos os grupos de ferramentas ficam em uma só grade. A ferramenta ativa aparece ao lado do ponteiro. A paleta de comandos inclui as ações de edição mais comuns. A espessura das linhas finas de CAD acompanha o zoom. Corrigimos uma falha ao fechar uma janela.

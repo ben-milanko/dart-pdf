@@ -1,0 +1,3 @@
+DartPDF 16.8.0
+
+Kéo thanh công cụ đến cạnh bất kỳ hoặc nhấp chuột phải để tùy chỉnh. Chọn màu nhấn cho các biểu tượng mới. Trên điện thoại, mọi nhóm công cụ đều nằm trong một lưới. Công cụ đang dùng hiện bên cạnh con trỏ. Bạn có thể thực hiện các thao tác chỉnh sửa thông dụng từ bảng lệnh. Độ dày của các nét mảnh trong bản vẽ CAD tăng theo đúng tỷ lệ khi phóng to. Đã sửa lỗi khiến ứng dụng thoát đột ngột khi đóng cửa sổ.

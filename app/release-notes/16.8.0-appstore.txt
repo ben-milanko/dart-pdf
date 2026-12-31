@@ -1,0 +1,5 @@
+DartPDF 16.8.0
+
+Drag toolbars to any edge or right-click to customize them. Choose an accent color for the new icons. On phones, all tool groups now appear in one grid. The active tool appears beside the pointer, and you can run standard editing actions from the command palette. Thin CAD lines now scale correctly as you zoom in. We fixed a crash that could happen when closing a window.
+
+After a crash, DartPDF may show you a short report in full and will send it only if you choose to share it.

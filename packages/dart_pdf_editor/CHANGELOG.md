@@ -1,5 +1,14 @@
 # Changelog
 
+## 16.8.0
+
+- Dock and customise toolbars from their grips or context menus. Show all tool groups in one responsive grid on phones.
+- Let the header and toolbars follow finger movement when entering or leaving full screen on phones.
+- Add two-tone `PdfIcon` artwork and a configurable secondary accent.
+- Show the active tool and modifiers beside the pointer and ignore late pointer events after viewer disposal.
+- Expose standard editing actions to command palettes through the same commands as the toolbar.
+- Scale thin CAD strokes with zoom so they no longer stay a single pixel wide.
+
 ## 16.7.1
 
 - Keep markups whole past the page edge and sharp after a zoom, on pages with 64 or more markups.

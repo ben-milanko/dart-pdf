@@ -1,0 +1,3 @@
+DartPDF 16.8.0
+
+Ziehen Sie Symbolleisten an einen Rand oder passen Sie sie per Rechtsklick an. Wählen Sie eine Akzentfarbe für die neuen Symbole. Auf dem Handy sehen Sie alle Werkzeuggruppen in einem Raster. Das aktive Werkzeug erscheint am Mauszeiger. Die Befehlspalette bietet jetzt die üblichen Bearbeitungsfunktionen. Feine CAD-Linien werden beim Vergrößern korrekt skaliert. Ein Absturz beim Schließen eines Fensters wurde behoben.

@@ -1,0 +1,3 @@
+DartPDF 16.8.0
+
+Sleep werkbalken naar een rand of klik er met rechts op om ze aan te passen. Kies een accentkleur voor de nieuwe pictogrammen. Op je telefoon staan alle gereedschapsgroepen in één raster. Het actieve gereedschap verschijnt naast de aanwijzer. Via het opdrachtenpalet voer je nu de gangbare bewerkingen uit. Dunne CAD-lijnen worden bij inzoomen op de juiste schaal getoond. Een crash bij het sluiten van een venster is verholpen.

@@ -1,0 +1,3 @@
+DartPDF 16.8.0
+
+Faites glisser les barres d’outils vers un bord ou personnalisez-les d’un clic droit. Choisissez la couleur d’accent des nouvelles icônes. Sur téléphone, une grille réunit tous les groupes d’outils. L’outil actif s’affiche près du pointeur. La palette de commandes inclut les actions d’édition courantes. L’épaisseur des traits fins de CAO suit le zoom. Nous avons corrigé un plantage à la fermeture d’une fenêtre.
