@@ -72,6 +72,8 @@ can [block API updates and certification](https://learn.microsoft.com/en-us/wind
 Run [Submit Windows Store draft](../.github/workflows/submit-windows-store-draft.yml)
 on protected `main` with the app version and staged submission ID. Run
 `check`, review the packages and other changed fields, then run `save-notes`.
+Review the English description diff. Run `save-description` only if this release
+should replace the live copy. A description mismatch does not block submission.
 Run `check` again and confirm the English notes match before running `submit`.
 Each write requires `DARTPDF:<version>.0:<submission_id>:<action>`.
 See the [per-release steps](packaging/msstore/README.md#per-release-flow).

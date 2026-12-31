@@ -1,5 +1,6 @@
-"""Inspect, update English notes on, or commit one existing Storeflight draft."""
+"""Inspect, update English copy on, or commit one existing Storeflight draft."""
 from copy import deepcopy
+from difflib import unified_diff
 import html
 import json
 import os
@@ -13,6 +14,7 @@ from check_release_notes import APP, checked_notes
 import read_evidence as read
 
 PRODUCT_URL = read.BASE + read.PRODUCT
+LISTING = APP / 'packaging/msstore/listing/en-US.json'
 UPLOAD = 'dartpdf-windows-store.msixupload'
 LEGACY_MINIMUMS = ('minimumDirectXVersion', 'minimumSystemRam')
 
@@ -27,7 +29,7 @@ class Report:
         self.phase = 'compare'
         self.secrets = []
 
-    def __call__(self, *fields):
+    def __call__(self, *fields, limit=None):
         # Provider messages may echo credentials, signed links or Markdown.
         require(all(isinstance(field, (str, bool, type(None))) for field in fields),
                 'Unexpected summary field type.')
@@ -35,7 +37,10 @@ class Report:
         for secret in self.secrets:
             if isinstance(secret, str) and secret:
                 line = line.replace(secret, '[redacted]')
+        line = re.sub(r'(?i)https?://dart-pdf\.com(?:/\S*)?(?=\s|$)', '[link]', line)
         line = re.sub(r'(?i)https?://\S+|bearer\s+\S+|fileUploadUrl', '[redacted]', line)
+        if limit and len(line) > limit:
+            line = line[:limit] + '\n… (diff truncated)'
         print('<pre>' + html.escape(line) + '</pre>', file=self.summary, flush=True)
 
     def failure(self, error):
@@ -116,8 +121,18 @@ def english(draft):
     return draft['listings']['en-us']['baseListing']
 
 
-def matches(draft, notes):
-    return (english(draft).get('releaseNotes') or '').replace('\r\n', '\n').strip() == notes
+def normalized(text):
+    return (text or '').replace('\r\n', '\n').strip()
+
+
+def report_description(report, draft, description):
+    current = normalized(english(draft).get('description'))
+    expected = normalized(description)
+    report('en-us description matches', current == expected)
+    if current != expected:
+        diff = unified_diff(current.splitlines(), expected.splitlines(),
+                            fromfile='draft', tofile='repository', n=1, lineterm='')
+        report('\n'.join(diff), limit=2000)
 
 
 def validate(draft, sid, version):
@@ -195,11 +210,13 @@ def commit(store, report):
 
 def run(version, sid, action, confirm, report):
     submission_url(sid)
-    require(action in ('check', 'save-notes', 'submit'), 'Invalid action.')
+    require(action in ('check', 'save-notes', 'save-description', 'submit'), 'Invalid action.')
     require(action == 'check' or confirm == f'DARTPDF:{version}.0:{sid}:{action}',
             'Confirmation does not match the requested write.')
     require(version, 'Missing version.')
     _, notes = checked_notes(APP, version)
+    description = json.loads(LISTING.read_text(encoding='utf-8'))['description']
+    require(isinstance(description, str) and description.strip(), 'Missing English description.')
     report.phase = 'token'
     store = Store(sid)
     report.secrets.append(store.token)
@@ -216,7 +233,9 @@ def run(version, sid, action, confirm, report):
     for p in draft['applicationPackages']:
         report('Package', p['fileName'], p['fileStatus'], p.get('version') or '')
     report('Listing languages', ', '.join(sorted(draft['listings'])))
-    report('en-us notes match', matches(draft, notes))
+    notes_match = normalized(english(draft).get('releaseNotes')) == notes
+    report('en-us notes match', notes_match)
+    report_description(report, draft, description)
     report.phase = 'read published'
     published_id = app['lastPublishedApplicationSubmission']['id']
     published = store.get(submission_url(published_id))
@@ -226,17 +245,20 @@ def run(version, sid, action, confirm, report):
     changed = changed_fields(before, after)
     report('Other changed fields', ', '.join(changed) or 'none')
     validate(draft, sid, version)
-    if action == 'save-notes':
-        report.phase = 'save notes'
+    edits = {'save-notes': ('releaseNotes', notes, 'notes'),
+             'save-description': ('description', description, 'description')}
+    if action in edits:
+        field, value, label = edits[action]
+        report.phase = 'save ' + label
         body = writable(draft)
-        english(body)['releaseNotes'] = notes
+        english(body)[field] = value
         store.exchange('PUT', body)
         report.phase = 'read back'
         saved = store.get(store.url)
         require(saved['id'] == sid, 'Submission identity mismatch.')
-        notes_match = matches(saved, notes)
+        field_matches = normalized(english(saved).get(field)) == normalized(value)
         actual = writable(saved)
-        english(actual)['releaseNotes'] = notes
+        english(actual)[field] = value
         for obj in (body, actual):
             del obj['applicationPackages']
         changed = changed_fields(body, actual)
@@ -246,10 +268,10 @@ def run(version, sid, action, confirm, report):
             report('Other changed fields', ', '.join(sorted(changed)))
             raise Refused('Other fields changed during save.')
         validate(saved, sid, version)
-        require(notes_match, 'Saved notes do not match.')
-        report('Saved notes verified.')
+        require(field_matches, f'Saved {label} did not match.')
+        report(f'Saved {label} verified.')
     elif action == 'submit':
-        require(matches(draft, notes), 'Save and verify the English notes before submission.')
+        require(notes_match, 'Save and verify the English notes before submission.')
         commit(store, report)
 
 

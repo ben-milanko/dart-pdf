@@ -161,6 +161,8 @@ path in its error.
 3. Run `save-notes` with `confirm` set to
    `DARTPDF:<version>.0:<submission_id>:save-notes`. This saves the English
    What's New text and reads back the draft to verify the change.
+   To apply the reviewed English description diff too, run `save-description`
+   with `DARTPDF:<version>.0:<submission_id>:save-description`. Otherwise skip it.
 4. Run `check` again. Verify the same package replacement and matching notes.
 5. Run `submit` with `DARTPDF:<version>.0:<submission_id>:submit`. Review
    the reported status and any errors. If the result is unclear, check the

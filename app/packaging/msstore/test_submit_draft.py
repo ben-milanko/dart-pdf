@@ -24,6 +24,7 @@ def http_error(status, code='Store.Invalid_1-2'):
 class DraftTests(unittest.TestCase):
     def setUp(self):
         self.version, self.notes = api.checked_notes(api.APP)
+        self.description = json.loads(api.LISTING.read_text(encoding='utf-8'))['description']
         self.app = {'id': api.read.PRODUCT, 'pendingApplicationSubmission': {'id': '123'},
                     'lastPublishedApplicationSubmission': {'id': '122'}}
         self.draft = {
@@ -62,7 +63,7 @@ class DraftTests(unittest.TestCase):
         self.calls.append((method, url))
         if method == 'PUT':
             self.body = json.loads(request.data)
-            api.english(self.draft)['releaseNotes'] = api.english(self.body)['releaseNotes']
+            api.english(self.draft).update(api.english(self.body))
             self.mutate()
         if method == 'POST' and self.timeout:
             raise TimeoutError(SAS + TOKEN)
@@ -104,7 +105,7 @@ class DraftTests(unittest.TestCase):
     def test_wrong_version_id_and_confirmation(self):
         self.dispatch(VERSION='invalid', success=False)
         self.assertFalse(self.calls)
-        for action in ('save-notes', 'submit'):
+        for action in ('save-notes', 'save-description', 'submit'):
             self.dispatch(action, success=False, CONFIRM='DARTPDF:wrong')
             self.assertFalse(self.calls)
         self.app['pendingApplicationSubmission']['id'] = '124'
@@ -117,7 +118,7 @@ class DraftTests(unittest.TestCase):
                             (first, {'version': 'invalid'}), (second, {'fileStatus': 'Uploaded'}),
                             (second, {'fileStatus': 'PendingUpload'}), (self.draft, {'status': 'Published'})]:
             with patch.dict(obj, change):
-                for action in ('check', 'save-notes', 'submit'):
+                for action in ('check', 'save-notes', 'save-description', 'submit'):
                     with self.subTest(change=change, action=action):
                         self.dispatch(action, success=False)
                         self.assertTrue(all(m == 'GET' for m, _ in self.calls))
@@ -127,8 +128,57 @@ class DraftTests(unittest.TestCase):
         self.dispatch('submit', success=False)
         self.assertTrue(all(m == 'GET' for m, _ in self.calls))
 
+    def test_store_description_length(self):
+        # https://learn.microsoft.com/windows/apps/publish/publish-your-app/add-and-edit-store-listing-info
+        self.assertTrue(self.description.strip())
+        self.assertLessEqual(len(self.description), 10_000)
+
+    def test_description_diff_is_short_and_redacted(self):
+        api.english(self.draft)['description'] = (
+            f'Old copy https://dart-pdf.com/help {SAS} {TOKEN} <tag>\n' + 'x' * 3000)
+        text = self.dispatch()
+        self.assertIn('en-us description matches False', text)
+        self.assertIn('--- draft\n+++ repository\n@@', text)
+        self.assertIn('-Old copy [link] [redacted] [redacted] &lt;tag&gt;', text)
+        self.assertIn('diff truncated', text)
+        self.assertLess(len(text), 3000)
+
+    def test_description_match_ignores_windows_line_endings(self):
+        api.english(self.draft)['description'] = self.description.replace('\n', '\r\n')
+        text = self.dispatch()
+        self.assertIn('en-us description matches True', text)
+        self.assertNotIn('--- draft', text)
+
+    def test_submit_reports_but_allows_description_difference(self):
+        api.english(self.draft)['description'] = 'Keep existing copy'
+        text = self.dispatch('submit')
+        self.assertIn('en-us description matches False', text)
+        self.assertIn('-Keep existing copy', text)
+        self.assertIn('+' + api.html.escape(self.description.splitlines()[0]), text)
+        self.assertEqual([m for m, _ in self.calls if m != 'GET'], ['POST'])
+
+    def test_save_description_preserves_even_stale_notes(self):
+        api.english(self.draft).update(description='Old copy', releaseNotes='private-copy')
+        expected = api.writable(self.draft)
+        api.english(expected)['description'] = self.description
+        text = self.dispatch('save-description')
+        self.assertIn('Saved description verified', text)
+        self.assertEqual(self.body, expected)
+        url = api.submission_url('123')
+        self.assertEqual(self.calls[3:], [('PUT', url), ('GET', url)])
+
+    def test_description_readback_rejects_drift(self):
+        for obj, change in [(api.english(self.draft), {'description': 'wrong'}),
+                            (api.english(self.draft), {'releaseNotes': 'private-copy'}),
+                            (self.draft['pricing'], {'priceId': 'private-body'}),
+                            (self.draft['applicationPackages'][1], {'id': '789'})]:
+            with self.subTest(change=change), patch.dict(obj):
+                self.mutate = lambda: obj.update(change)
+                text = self.dispatch('save-description', success=False)
+                self.assertIn('Failed during read back', text)
+
     def test_only_notes_are_edited(self):
-        api.english(self.draft)['releaseNotes'] = 'old'
+        api.english(self.draft).update(releaseNotes='old', description='Keep existing copy')
         self.draft['newSetting'] = {'keep': True}
         def defaults():
             api.english(self.draft).update(supportContact='default', releaseNotes=self.notes.replace('\n', '\r\n'))
@@ -140,7 +190,8 @@ class DraftTests(unittest.TestCase):
         self.assertEqual(self.body, {
             'pricing': {'priceId': 'private-price'}, 'newSetting': {'keep': True},
             'packageDeliveryOptions': {'packageRollout': {'isPackageRollout': False}},
-            'listings': {'en-us': {'baseListing': {'releaseNotes': self.notes, 'title': 'private-title'}},
+            'listings': {'en-us': {'baseListing': {'releaseNotes': self.notes, 'title': 'private-title',
+                                                   'description': 'Keep existing copy'}},
                          'fr-fr': {'baseListing': {'releaseNotes': 'private-copy'}}},
             'applicationPackages': [
                 dict(fileName=name, fileStatus=status, minimumDirectXVersion='None', minimumSystemRam='None')
