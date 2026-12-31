@@ -14,20 +14,6 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 10
     steps:
-      - shell: pwsh
-        run: |
-          $zip = Join-Path $env:RUNNER_TEMP 'cli.zip'
-          Invoke-WebRequest https://github.com/microsoft/msstore-cli/releases/download/v0.4.5/MSStoreCLI-win-x64.zip -OutFile $zip
-          (Get-FileHash $zip -Algorithm SHA256).Hash.ToLowerInvariant()
-          Expand-Archive $zip -DestinationPath "$env:RUNNER_TEMP/cli"
-          Get-ChildItem "$env:RUNNER_TEMP/cli" | Format-Table Name, Length
-          # Hide the preinstalled .NET runtimes from the CLI.
-          $env:DOTNET_ROOT = "$env:RUNNER_TEMP/no-dotnet"
-          $env:PATH = "$env:SystemRoot/System32"
-          & "$env:RUNNER_TEMP/cli/msstore.exe" --version
-          "exit $LASTEXITCODE"
-          & "$env:RUNNER_TEMP/cli/msstore.exe" publish --help
-          "exit $LASTEXITCODE"
       - uses: microsoft/microsoft-store-apppublisher@v1.4
         with:
           version: v0.4.5
