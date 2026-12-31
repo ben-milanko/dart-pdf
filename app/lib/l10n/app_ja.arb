@@ -375,5 +375,13 @@
   "tiledPdfLayout": "用紙枚数: {count}（横 {columns} × 縦 {rows}）、倍率 {scale}%",
   "tiledPdfFlattened": "表示中の注釈はコピーに統合されます。元の PDF は引き続き編集できます。",
   "tiledPdfInvalid": "倍率、余白、重なりを確認してください。図面は最大 999 枚に分割できます。",
-  "tiledPdfSourceUnsupported": "PDF を分割するには、読み込みが完了していて、暗号化されていない必要があります。"
+  "tiledPdfSourceUnsupported": "PDF を分割するには、読み込みが完了していて、暗号化されていない必要があります。",
+  "crashTitle": "前回、DartPDF がクラッシュしました",
+  "crashQuestion": "問題の解決に役立てるため、このレポートを送信しますか？送信されるのは以下の内容だけです。",
+  "crashSend": "送信",
+  "crashDecline": "送信しない",
+  "crashSent": "クラッシュレポートを送信しました",
+  "crashFailure": "レポートを送信できませんでした。接続を確認して、もう一度お試しください。",
+  "privacyPolicy": "プライバシーポリシー",
+  "crashWebTitle": "前回、DartPDF でエラーが発生しました"
 }

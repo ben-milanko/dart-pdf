@@ -35,6 +35,8 @@ app:
 
 build:
   provider: flutter
+  # iOS, macOS and Android use the built-in provider. Its arguments are
+  # literal, so the release workflow passes CRASH_NOTES_URL via flutter-bin.
   options:
     macos:
       # Storeflight archives with xcodebuild and exports with these options,
@@ -65,10 +67,11 @@ build:
         - -NoProfile
         - -File
         - packaging/msstore/build-msix.ps1
+      artifact: build/windows/msstore/upload/dartpdf-windows-store.msixupload
       timeout_minutes: 90
     snap:
       command: >-
-        flutter build linux --release
+        flutter build linux --release ${CRASH_NOTES_URL:+"--dart-define=CRASH_NOTES_URL=$CRASH_NOTES_URL"}
         --build-name="$STOREFLIGHT_VERSION"
         --build-number="$STOREFLIGHT_BUILD_NUMBER"
         --dart-define=PDF_BUILD_COMMIT="$STOREFLIGHT_SOURCE_SHA" &&
@@ -83,7 +86,7 @@ build:
     # The self-hosted Flatpak publisher consumes this immutable Linux archive.
     flatpak:
       command: >-
-        flutter build linux --release
+        flutter build linux --release ${CRASH_NOTES_URL:+"--dart-define=CRASH_NOTES_URL=$CRASH_NOTES_URL"}
         --build-name="$STOREFLIGHT_VERSION"
         --build-number="$STOREFLIGHT_BUILD_NUMBER" &&
         mkdir -p build/storeflight/flatpak &&
@@ -156,6 +159,8 @@ profiles:
         credentials:
           service_account: ["file:app/.secrets/google-play-service-account.json", "env:PLAY_STORE_SERVICE_ACCOUNT_JSON"]
       microsoft_store:
+        # Replace the old .msix with the single x64 .msixupload.
+        replace_packages: true
         product_id: 9N071VSV6RGK
         # CLI upload does not carry the version-matched listing notes.
         # Verify the existing draft and What's New in Partner Center first.

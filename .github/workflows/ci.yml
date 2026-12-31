@@ -14,8 +14,8 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  # Which of the GPU and print jobs this change can affect (tool/ci_scope.py).
-  # Both need a macOS runner, which can take an hour or more to get, so a PR
+  # Which jobs this change can affect (tool/ci_scope.py).
+  # GPU and print need a macOS runner, which can take an hour or more to get, so a PR
   # that only edits docs or the website must not wait for them. Pushes to
   # main/deploy leave the outputs empty, and the jobs below run unless an
   # output is exactly 'false', so they also run if this job fails.
@@ -28,6 +28,7 @@ jobs:
       gpu: ${{ steps.scope.outputs.gpu }}
       gpu_perf: ${{ steps.scope.outputs.gpu_perf }}
       print: ${{ steps.scope.outputs.print }}
+      windows_app: ${{ steps.scope.outputs.windows_app }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -305,6 +306,27 @@ jobs:
           flags: app
           token: ${{ secrets.CODECOV_TOKEN }}
           fail_ci_if_error: false
+
+  windows-close-check:
+    name: Windows close check
+    needs: scope
+    if: ${{ !cancelled() && needs.scope.outputs.windows_app != 'false' }}
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: subosito/flutter-action@v2
+        env:
+          BASH_ENV: .github/scripts/flutter-unzip.sh
+        with:
+          flutter-version: 3.50.3
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      - run: flutter build windows --release
+        working-directory: app
+      - name: Close native windows under full page heap
+        shell: pwsh
+        run: ./app/tool/windows_close_check.ps1 -App app/build/windows/x64/runner/Release
 
   windows-clipboard:
     name: Windows clipboard
@@ -1022,6 +1044,9 @@ jobs:
             }
           }
           if ($failed) { exit 1 }
+      - name: Verify Store symbol archives with dummy binaries
+        shell: pwsh
+        run: ./app/packaging/msstore/test-package-symbols.ps1
       - name: Check the Store MSIX config stays complete
         shell: pwsh
         run: |

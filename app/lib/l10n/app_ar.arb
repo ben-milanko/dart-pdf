@@ -375,5 +375,13 @@
   "tiledPdfLayout": "الأوراق: {count} ({columns} عرضًا × {rows} طولًا) بمقياس {scale}%",
   "tiledPdfFlattened": "تُدمج العلامات الظاهرة في النسخة. ويظل الأصل قابلاً للتحرير.",
   "tiledPdfInvalid": "تحقّق من المقياس والهوامش والتداخل. الحد الأقصى 999 ورقة لكل مخطط.",
-  "tiledPdfSourceUnsupported": "يلزم ملف PDF غير مشفّر ومحمّل بالكامل لتقسيمه إلى أوراق."
+  "tiledPdfSourceUnsupported": "يلزم ملف PDF غير مشفّر ومحمّل بالكامل لتقسيمه إلى أوراق.",
+  "crashTitle": "تعطّل DartPDF في المرة السابقة",
+  "crashQuestion": "هل تريد إرسال هذا التقرير للمساعدة في إصلاح المشكلة؟ هذا كل ما سيُرسل.",
+  "crashSend": "إرسال",
+  "crashDecline": "عدم الإرسال",
+  "crashSent": "تم إرسال تقرير التعطّل",
+  "crashFailure": "تعذّر إرسال التقرير. تحقّق من اتصالك وحاول مرة أخرى.",
+  "privacyPolicy": "سياسة الخصوصية",
+  "crashWebTitle": "حدث خطأ في DartPDF في المرة السابقة"
 }

@@ -21,6 +21,9 @@ import UIKit
   func didInitializeImplicitFlutterEngine(_ engineBridge: FlutterImplicitEngineBridge) {
     GeneratedPluginRegistrant.register(with: engineBridge.pluginRegistry)
 
+    if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "CrashNotes") {
+      CrashNotes.shared.attach(registrar.messenger())
+    }
     if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "KeyboardAvailability") {
       let channel = FlutterMethodChannel(
         name: "dev.milanko.dartpdf/keyboard", binaryMessenger: registrar.messenger())

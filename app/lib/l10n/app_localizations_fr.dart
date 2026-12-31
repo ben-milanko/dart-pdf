@@ -1488,4 +1488,31 @@ class AppLocalizationsFr extends AppLocalizations {
   @override
   String get tiledPdfSourceUnsupported =>
       'Le PDF doit être entièrement chargé et non chiffré pour être découpé en feuilles.';
+
+  @override
+  String get crashTitle => 'DartPDF a planté la dernière fois';
+
+  @override
+  String get crashQuestion =>
+      'Envoyer ce rapport pour aider à corriger le problème ? Voici tout ce qui sera envoyé.';
+
+  @override
+  String get crashSend => 'Envoyer';
+
+  @override
+  String get crashDecline => 'Ne pas envoyer';
+
+  @override
+  String get crashSent => 'Rapport de plantage envoyé';
+
+  @override
+  String get crashFailure =>
+      'Impossible d’envoyer le rapport. Vérifiez votre connexion et réessayez.';
+
+  @override
+  String get privacyPolicy => 'Politique de confidentialité';
+
+  @override
+  String get crashWebTitle =>
+      'Une erreur s’est produite dans DartPDF lors de la dernière utilisation';
 }

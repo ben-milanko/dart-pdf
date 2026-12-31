@@ -1470,4 +1470,30 @@ class AppLocalizationsHi extends AppLocalizations {
   @override
   String get tiledPdfSourceUnsupported =>
       'टाइलों में बाँटने के लिए PDF पूरी तरह लोड और एन्क्रिप्शन से मुक्त होनी चाहिए।';
+
+  @override
+  String get crashTitle => 'पिछली बार DartPDF क्रैश हो गया था';
+
+  @override
+  String get crashQuestion =>
+      'क्या समस्या ठीक करने में मदद के लिए यह रिपोर्ट भेजें? सिर्फ़ यही जानकारी भेजी जाएगी।';
+
+  @override
+  String get crashSend => 'भेजें';
+
+  @override
+  String get crashDecline => 'न भेजें';
+
+  @override
+  String get crashSent => 'क्रैश रिपोर्ट भेज दी गई';
+
+  @override
+  String get crashFailure =>
+      'रिपोर्ट नहीं भेजी जा सकी। अपना कनेक्शन जाँचें और फिर कोशिश करें।';
+
+  @override
+  String get privacyPolicy => 'निजता नीति';
+
+  @override
+  String get crashWebTitle => 'पिछली बार DartPDF में कोई गड़बड़ी हुई थी';
 }

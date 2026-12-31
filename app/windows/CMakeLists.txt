@@ -29,6 +29,16 @@ set(CMAKE_SHARED_LINKER_FLAGS_PROFILE "${CMAKE_SHARED_LINKER_FLAGS_RELEASE}")
 set(CMAKE_C_FLAGS_PROFILE "${CMAKE_C_FLAGS_RELEASE}")
 set(CMAKE_CXX_FLAGS_PROFILE "${CMAKE_CXX_FLAGS_RELEASE}")
 
+# Keep linker PDBs outside runner/Release, the bundle shipped by every
+# Windows distribution. Set these before adding the runner and plugin targets.
+if(MSVC)
+  set(CMAKE_PDB_OUTPUT_DIRECTORY_RELEASE "${CMAKE_BINARY_DIR}/symbols/Release")
+  add_compile_options("$<$<CONFIG:Release>:/Zi>")
+  # /DEBUG changes the linker defaults. Preserve Release dead-code removal,
+  # identical COMDAT folding and non-incremental linking.
+  add_link_options("$<$<CONFIG:Release>:/DEBUG;/OPT:REF;/OPT:ICF;/INCREMENTAL:NO>")
+endif()
+
 # Use Unicode for all projects.
 add_definitions(-DUNICODE -D_UNICODE)
 

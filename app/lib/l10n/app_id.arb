@@ -375,5 +375,13 @@
   "tiledPdfLayout": "Lembar: {count} ({columns} melintang × {rows} menurun) pada {scale}%",
   "tiledPdfFlattened": "Anotasi yang terlihat menyatu dengan salinan. Dokumen asli tetap dapat diedit.",
   "tiledPdfInvalid": "Periksa skala, margin, dan tumpang tindih. Satu gambar dapat memakai hingga 999 lembar.",
-  "tiledPdfSourceUnsupported": "Untuk membagi halaman, PDF harus sudah dimuat sepenuhnya dan tidak dienkripsi."
+  "tiledPdfSourceUnsupported": "Untuk membagi halaman, PDF harus sudah dimuat sepenuhnya dan tidak dienkripsi.",
+  "crashTitle": "DartPDF berhenti tiba-tiba terakhir kali digunakan",
+  "crashQuestion": "Kirim laporan ini untuk membantu memperbaiki masalah? Hanya informasi berikut yang akan dikirim.",
+  "crashSend": "Kirim",
+  "crashDecline": "Jangan kirim",
+  "crashSent": "Laporan terkirim",
+  "crashFailure": "Laporan tidak dapat dikirim. Periksa koneksi Anda dan coba lagi.",
+  "privacyPolicy": "Kebijakan privasi",
+  "crashWebTitle": "Terjadi kesalahan saat terakhir kali Anda menggunakan DartPDF"
 }

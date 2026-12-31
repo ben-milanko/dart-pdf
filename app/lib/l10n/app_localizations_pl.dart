@@ -1511,4 +1511,30 @@ class AppLocalizationsPl extends AppLocalizations {
   @override
   String get tiledPdfSourceUnsupported =>
       'Do podziału potrzebny jest w pełni wczytany, niezaszyfrowany PDF.';
+
+  @override
+  String get crashTitle => 'Podczas ostatniego użycia wystąpiła awaria DartPDF';
+
+  @override
+  String get crashQuestion =>
+      'Wysłać ten raport, aby pomóc rozwiązać problem? Zostaną wysłane tylko poniższe dane.';
+
+  @override
+  String get crashSend => 'Wyślij';
+
+  @override
+  String get crashDecline => 'Nie wysyłaj';
+
+  @override
+  String get crashSent => 'Wysłano raport o awarii';
+
+  @override
+  String get crashFailure =>
+      'Nie udało się wysłać raportu. Sprawdź połączenie i spróbuj ponownie.';
+
+  @override
+  String get privacyPolicy => 'Polityka prywatności';
+
+  @override
+  String get crashWebTitle => 'Podczas ostatniego użycia DartPDF wystąpił błąd';
 }

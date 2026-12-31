@@ -1,0 +1,12 @@
+#!/usr/bin/env bash
+# Storeflight's built-in Flutter provider passes literal argv. Keep its
+# signing, retry and archive steps, adding only the optional compile define.
+set -euo pipefail
+case "${1-} ${2-}" in
+  "build ipa"|"build macos"|"build appbundle")
+    if [[ -n "${CRASH_NOTES_URL:-}" ]]; then
+      set -- "$@" "--dart-define=CRASH_NOTES_URL=$CRASH_NOTES_URL"
+    fi
+    ;;
+esac
+exec "${FLUTTER_ROOT:?Expected the Flutter SDK from flutter-action}/bin/flutter" "$@"

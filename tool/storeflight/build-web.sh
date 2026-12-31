@@ -17,6 +17,7 @@ else
 fi
 
 bash tool/build_web.sh --release \
+  ${CRASH_NOTES_URL:+"--dart-define=CRASH_NOTES_URL=$CRASH_NOTES_URL"} \
   --build-name="$STOREFLIGHT_VERSION" \
   --build-number="$STOREFLIGHT_BUILD_NUMBER"
 mkdir -p build/storeflight/web
