@@ -3,7 +3,7 @@
   "fieldOverrides": [
     { "collectionGroup": "crashes", "fieldPath": "expireAt", "ttl": true, "indexes": [] },
     { "collectionGroup": "days", "fieldPath": "expireAt", "ttl": true, "indexes": [] },
-    { "collectionGroup": "crashes", "fieldPath": "windows", "indexes": [] },
+    { "collectionGroup": "crashes", "fieldPath": "systems", "indexes": [] },
     { "collectionGroup": "crashes", "fieldPath": "graphics", "indexes": [] },
     { "collectionGroup": "crashes", "fieldPath": "frames", "indexes": [] }
   ]

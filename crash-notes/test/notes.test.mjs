@@ -1,13 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { parseNote } from '../functions/note.js';
-import { handler } from '../functions/handler.js';
+import { handler, origins } from '../functions/handler.js';
 import { crashId, recordNote } from '../functions/store.js';
 
 const lines = [
   'DartPDF crash note 1',
   'App: 16.7.1 (65), Microsoft Store',
-  'Windows: 10.0.26100.2894, x64',
+  'System: Windows 10.0.26100.2894, x64',
   'Graphics: NVIDIA 10de:2504, driver 31.0.15.3623',
   'Stopped: c0000005',
   'Where:',
@@ -21,7 +21,7 @@ const withFrames = frames => [...lines.slice(0, 6), ...frames].join('\n');
 test('format 1', () => {
   assert.deepEqual(note, {
     version: '16.7.1', build: '65', source: 'Microsoft Store',
-    windows: '10.0.26100.2894', arch: 'x64', graphics: '10de:2504 31.0.15.3623',
+    system: 'Windows', systemVersion: 'Windows 10.0.26100.2894', arch: 'x64', graphics: '10de:2504 31.0.15.3623',
     code: 'c0000005', frames: lines.slice(6),
   });
   for (const source of ['Direct download', 'Nightly']) {
@@ -91,7 +91,7 @@ const next = new Date('2027-01-01T00:00:00Z');
 test('group by first five frames, retain the original stack and roll expiry forward', async () => {
   const db = database();
   const first = { ...note, frames: Array(6).fill('other+0x0') };
-  const second = { ...first, windows: '11.0.0.0', graphics: 'unknown', frames: [...first.frames] };
+  const second = { ...first, systemVersion: 'Windows 11.0.0.0', graphics: 'unknown', frames: [...first.frames] };
   second.frames[5] = 'other+0x1';
   await recordNote(db, first, start);
   await recordNote(db, second, next);
@@ -100,7 +100,7 @@ test('group by first five frames, retain the original stack and roll expiry forw
   const crash = db.docs.get('crashes/' + crashId(first));
   assert.equal(crash.count, 2);
   assert.deepEqual(crash.frames, first.frames);
-  assert.deepEqual(crash.windows, { [note.windows]: 1, [second.windows]: 1 });
+  assert.deepEqual(crash.systems, { [note.systemVersion]: 1, [second.systemVersion]: 1 });
   assert.deepEqual(crash.graphics, { [note.graphics]: 1, unknown: 1 });
   assert.equal(crash.firstDay, '2026-12-31');
   assert.equal(crash.lastDay, '2027-01-01');
@@ -113,15 +113,15 @@ test('group by first five frames, retain the original stack and roll expiry forw
 test('40 distinct keys plus overflow, existing keys still increment', async () => {
   const db = database();
   for (let i = 0; i < 42; i++) {
-    await recordNote(db, { ...note, windows: '10.0.0.' + i, graphics: '10de:2504 1.0.0.' + i }, start);
+    await recordNote(db, { ...note, systemVersion: 'Windows 10.0.0.' + i, graphics: '10de:2504 1.0.0.' + i }, start);
   }
-  await recordNote(db, { ...note, windows: '10.0.0.0', graphics: '10de:2504 1.0.0.0' }, start);
+  await recordNote(db, { ...note, systemVersion: 'Windows 10.0.0.0', graphics: '10de:2504 1.0.0.0' }, start);
   const crash = db.docs.get('crashes/' + crashId(note));
-  for (const map of [crash.windows, crash.graphics]) {
+  for (const map of [crash.systems, crash.graphics]) {
     assert.equal(Object.keys(map).length, 41);
     assert.equal(map.other, 2);
   }
-  assert.equal(crash.windows['10.0.0.0'], 2);
+  assert.equal(crash.systems['Windows 10.0.0.0'], 2);
   assert.equal(crash.graphics['10de:2504 1.0.0.0'], 2);
 });
 
@@ -176,4 +176,103 @@ test('empty HTTP responses, only content type consulted, only fixed error logged
   await check(503);
   assert.deepEqual([...new Set(reads)], ['content-type']);
   assert.deepEqual(logs, [['Crash note processing failed']]);
+});
+
+const cases = [
+  ['Windows 10.0.26100.2894, x64', 'Microsoft Store', 'c0000005', 'a.dll+0x1'],
+  ['macOS 15.1, arm64', 'App Store', 'SIGBUS', 'libc++.1.dylib+0x2'],
+  ['iOS 18, arm64', 'App Store', 'SIGABRT', 'Flutter+0xa'],
+  ['iPadOS 18.0.1, arm64', 'Nightly', 'SIGILL', 'App_1+0x0'],
+  ['Linux 6.1.0, x64', 'Flatpak', 'SIGSEGV', 'libc++.so.1.2.3.4+0x3'],
+  ['Linux 6, arm', 'Snap', 'SIGFPE', 'dart_pdf_editor_app+0x4'],
+  ['Android 15, arm', 'Direct download', 'SIGSYS', 'base.apk+0xf'],
+  ['Android 16, arm64', 'Google Play', 'java.lang.IllegalStateException', 'com.foo.A$B.<init>:12'],
+  ['Web Chrome 143', 'Web', 'error', 'main.dart.js:100:2'],
+];
+
+function sample([os, source, code, frame]) {
+  return withFrames([frame]).replace('Microsoft Store', source)
+    .replace(lines[2], 'System: ' + os).replace('c0000005', code);
+}
+
+for (const entry of cases) {
+  const [os, source, code, frame] = entry;
+  test(os + ' ' + code + ' accepts only matching stack lines', () => {
+    const input = sample(entry);
+    const parsed = parseNote(input);
+    assert.equal(parsed.system, os.split(' ')[0]);
+    assert.equal(parsed.systemVersion, os.split(',')[0]);
+    assert.equal(parsed.arch, os.split(', ')[1] ?? 'web');
+    assert.equal(parsed.source, source);
+    assert.equal(parsed.code, code);
+    assert.deepEqual(parsed.frames, [frame]);
+    for (const bad of ['/home/sam/' + frame, 'Sam\\' + frame, 'Sam.pdf+0x1', 'Sam.pdf:1',
+      'Sam.pdf', 'Please open this file.', os.startsWith('Windows') ? 'lib.so+0x1' : 'a.dll+0x1',
+      code === 'error' ? 'other+0x0' : 'main.js:1:1']) {
+      assert.equal(parseNote(input + '\n' + bad), null, bad);
+    }
+    assert.equal(parseNote(input.replace(code, code === 'error' ? 'SIGBUS' : 'error')), null);
+  });
+}
+
+test('graphics, browsers and native module variants', () => {
+  for (const gpu of ['Apple A18', 'Apple M3 Pro', 'Apple M4 Max', 'Apple M1 Ultra', 'Intel 8086:0001']) {
+    assert.ok(parseNote(body.replace(lines[3], 'Graphics: ' + gpu)));
+  }
+  for (const gpu of ['Apple X9', 'Apple M123', 'Apple M2 Lite', 'Other 8086:0001']) {
+    assert.equal(parseNote(body.replace(lines[3], 'Graphics: ' + gpu)), null);
+  }
+  for (const browser of ['Edge', 'Safari', 'Firefox', 'Other']) {
+    assert.ok(parseNote(sample(cases[8]).replace('Chrome', browser)));
+  }
+  for (const mod of ['linker', 'linker64', 'app_process32', 'app_process64', 'a.so', 'a.jar', 'a.oat', 'a.odex']) {
+    assert.ok(parseNote(sample(cases[6]) + '\n' + mod + '+0x1'));
+  }
+});
+
+test('reject mismatched and malformed systems, stops and stacks', () => {
+  for (const [i, before, after] of [
+    [0, 'System: Windows ', 'Windows: '], [0, '10.0.26100.2894', '10.0.1'],
+    [1, '15.1', '1.2.3.4.5'], [1, 'SIGBUS', 'java.lang.AssertionError'],
+    [2, 'Flutter', 'a'.repeat(65)], [3, 'App_1', 'file.pdf'],
+    [4, '.1.2.3.4+', '.1.2.3.4.5+'], [6, 'SIGSYS', 'java.lang.AssertionError'],
+    [7, ':12', ':1234567'], [7, 'IllegalStateException', 'illegalException'],
+    [7, 'IllegalStateException', 'BadClass'], [7, 'java.lang.', 'a.'.repeat(9)],
+    [8, '143', '12345'], [8, '143', '143, x64'], [8, 'Chrome', 'Opera'],
+    [8, 'main.dart.js', 'main.js.pdf'], [8, ':100:', ':123456789:'],
+  ]) assert.equal(parseNote(sample(cases[i]).replace(before, after)), null, after);
+  assert.equal(parseNote(sample(cases[7]) + '\nother+0x1'), null);
+  assert.equal(parseNote(sample(cases[6]) + '\ncom.foo.Bar:2'), null);
+});
+
+test('4096-byte near misses, including repeated delimiters and long class names', () => {
+  for (const entry of cases) {
+    for (const unit of ['a.', '+0x', '.so.1234', 'A', '1']) {
+      for (const target of [entry[2], entry[3]]) {
+        const input = sample(entry);
+        const size = 4096 - input.length + target.length;
+        const bad = input.replace(target, unit.repeat(size).slice(0, size - 1) + '!');
+        assert.equal(Buffer.byteLength(bad), 4096);
+        assert.equal(parseNote(bad), null);
+      }
+    }
+  }
+});
+
+test('system family separates crashes and browser versions share a total', async () => {
+  const db = database();
+  assert.notEqual(crashId(note), crashId({ ...note, system: 'Linux' }));
+  const web = parseNote(sample(cases[8]));
+  await recordNote(db, web, start);
+  await recordNote(db, { ...web, systemVersion: 'Web Edge 142' }, start);
+  const crash = db.docs.get('crashes/' + crashId(web));
+  assert.equal(crash.system, 'Web');
+  assert.equal(crash.arch, 'web');
+  assert.deepEqual(crash.systems, { 'Web Chrome 143': 1, 'Web Edge 142': 1 });
+});
+
+test('CORS allowlist contains exactly the three web origins', () => {
+  assert.deepEqual(origins, [
+    'https://app.dart-pdf.com', 'https://dartpdf-app.web.app', 'https://app-nightly.dart-pdf.com',
+  ]);
 });

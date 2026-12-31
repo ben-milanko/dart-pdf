@@ -17,3 +17,9 @@ export function handler(save) {
     }
   };
 }
+
+export const origins = [
+  'https://app.dart-pdf.com',
+  'https://dartpdf-app.web.app',
+  'https://app-nightly.dart-pdf.com',
+];

@@ -1,7 +1,7 @@
 import { initializeApp } from 'firebase-admin/app';
 import { getFirestore } from 'firebase-admin/firestore';
 import { onRequest } from 'firebase-functions/v2/https';
-import { handler } from './handler.js';
+import { handler, origins } from './handler.js';
 import { recordNote } from './store.js';
 
 const db = getFirestore(initializeApp(), 'crash-notes');
@@ -15,5 +15,5 @@ export const crashNotes = onRequest({
   minInstances: 0,
   timeoutSeconds: 10,
   invoker: 'public',
-  cors: false,
+  cors: origins,
 }, handler(note => recordNote(db, note)));

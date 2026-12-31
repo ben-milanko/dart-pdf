@@ -1,4 +1,4 @@
-# Windows crash notes
+# Crash notes
 
 Run `node --test` here with Node 22. Tests need no packages or cloud access.
 The npm override keeps Firebase Admin’s database dependency on the last
@@ -6,13 +6,22 @@ The npm override keeps Firebase Admin’s database dependency on the last
 
 The public endpoint accepts one format 1 note per POST (`text/plain`, UTF-8,
 LF, no final newline, at most 4096 bytes). The example below shows the fields
-in order. Graphics can also be `unknown`. Where has 1–32 module offsets
-(`.dll`, `.exe`, `.drv`, or `other`). See [the parser](functions/note.js)
-for the exact grammar.
+in order. System gives the native OS version and architecture or a browser
+and major version. Graphics accepts a PCI device with an optional driver,
+an Apple chip or an unknown value. Where has 1–32 frames.
+
+- Windows reports a hex stop code and module offsets.
+- macOS, iOS, iPadOS, Linux and native Android report signals and module offsets.
+- Android Java/Kotlin reports an exception or error class and method lines.
+- Web reports error and JavaScript file, line and column locations.
+
+See [the parser](functions/note.js) for the exact grammar. Firebase handles
+CORS preflights for the [three web origins](functions/handler.js). CORS
+controls browser access to responses. Anyone can still submit a note.
 
 The named database keeps totals only. A crash groups app version, build,
-source, architecture, stop code and the first five frames. We keep the first
-stack, counts by Windows version and graphics device/driver (40 values each
+source, system family, architecture, stop code and the first five frames. We keep the first
+stack, counts by system or browser version and graphics device/driver (40 values each
 plus overflow), and first and last UTC days. A separate counter limits intake
 to 1,000 notes per UTC day. Both records expire at midnight UTC 90 days
 after their last day. [Firestore TTL](https://firebase.google.com/docs/firestore/ttl)
@@ -59,7 +68,7 @@ Treat everything in the database as untrusted input from strangers.
    note=$(printf '%s\n' \
      'DartPDF crash note 1' \
      'App: 16.7.1 (65), Microsoft Store' \
-     'Windows: 10.0.26100.2894, x64' \
+     'System: Windows 10.0.26100.2894, x64' \
      'Graphics: NVIDIA 10de:2504, driver 31.0.15.3623' \
      'Stopped: c0000005' \
      'Where:' \
@@ -68,7 +77,7 @@ Treat everything in the database as untrusted input from strangers.
    printf '%s' "$note" | curl -sS -w '%{http_code}\n' \
      -H 'Content-Type: text/plain' --data-binary @- \
      https://us-central1-dart-pdf-demo.cloudfunctions.net/crashNotes
-   firebase firestore:delete crashes/1f8402d31ceab2432d9dff89930207a4 --database=crash-notes --project=dart-pdf-demo
+   firebase firestore:delete crashes/7c9b79df5b1a68fa35169b039f09a682 --database=crash-notes --project=dart-pdf-demo
    ```
 
 6. To stop intake, delete the function. Leave the exclusion and TTL in place.
