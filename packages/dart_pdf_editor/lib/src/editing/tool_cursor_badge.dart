@@ -3,7 +3,7 @@ import 'package:flutter/widgets.dart';
 
 import '../design/pdf_icon.dart';
 
-/// A non-interactive, screen-space badge next to the mouse pointer. The
+/// A tiny, transparent tool glyph alongside the mouse pointer. The
 /// viewer supplies the icon for its current interaction mode and retains
 /// its existing MouseRegion (including enter and exit).
 ///
@@ -14,20 +14,18 @@ class PdfToolCursorBadgeRegion extends StatelessWidget {
     required this.icon,
     required this.active,
     required this.position,
-    required this.backgroundColor,
-    required this.borderColor,
     required this.child,
   });
 
   final IconData? icon;
   final bool active;
   final ValueNotifier<Offset?> position;
-  final Color backgroundColor;
-  final Color borderColor;
   final Widget child;
 
-  static const _extent = 22.0;
-  static const _gap = 12.0;
+  // A cursor accessory, not a floating control: the glyph sits immediately
+  // next to the hotspot, at a fixed logical size independent of document zoom.
+  static const _extent = 12.0;
+  static const _gap = 8.0;
 
   void _track(BuildContext context, PointerEvent event) {
     if (!active || event.kind != PointerDeviceKind.mouse) {
@@ -83,16 +81,10 @@ class PdfToolCursorBadgeRegion extends StatelessWidget {
                           left: _place(at.dx, size.width),
                           top: _place(at.dy, size.height),
                           child: RepaintBoundary(
-                            child: Container(
+                            child: SizedBox.square(
                               key: const ValueKey('pdf-tool-cursor-badge'),
-                              width: _extent,
-                              height: _extent,
-                              decoration: BoxDecoration(
-                                color: backgroundColor,
-                                border: Border.all(color: borderColor),
-                                borderRadius: BorderRadius.circular(5),
-                              ),
-                              child: PdfIcon(icon, size: 16),
+                              dimension: _extent,
+                              child: PdfIcon(icon, size: _extent),
                             ),
                           ),
                         ),

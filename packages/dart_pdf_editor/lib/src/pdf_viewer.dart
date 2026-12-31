@@ -9296,19 +9296,12 @@ class _PdfViewerState extends State<PdfViewer>
       : Positioned(
           left: 0, right: PdfScrollbar.hitExtent, bottom: 0, child: bar);
 
-  Widget _badgeRegion(Widget child) {
-    // Resolve theme colours under the viewer's existing presenter/host scope;
-    // the badge itself stays on the widgets layer.
-    final scheme = Theme.of(_ui).colorScheme;
-    return PdfToolCursorBadgeRegion(
-      icon: _toolCursorIcon(widget.editing),
-      active: widget.active,
-      position: _cursorBadgePosition,
-      backgroundColor: scheme.surfaceContainerHigh,
-      borderColor: scheme.outline,
-      child: child,
-    );
-  }
+  Widget _badgeRegion(Widget child) => PdfToolCursorBadgeRegion(
+        icon: _toolCursorIcon(widget.editing),
+        active: widget.active,
+        position: _cursorBadgePosition,
+        child: child,
+      );
 
   /// A context below the [PdfEditorScope] this viewer installs - what its
   /// own menus, prompts and notices open from, so they (and the prompts

@@ -62,13 +62,13 @@ void main() {
     final center = tester.getCenter(find.byType(PdfViewer));
     final mouse = await hover(tester, center);
     expectBadge(Icons.rectangle_outlined);
-    expect(tester.getRect(badge).topLeft, center + const Offset(12, 12));
-    expect(tester.getSize(badge), const Size.square(22));
+    expect(tester.getRect(badge).topLeft, center + const Offset(8, 8));
+    expect(tester.getSize(badge), const Size.square(12));
 
     final next = center + const Offset(40, -25);
     await mouse.moveTo(next);
     await tester.pump();
-    expect(tester.getRect(badge).topLeft, next + const Offset(12, 12));
+    expect(tester.getRect(badge).topLeft, next + const Offset(8, 8));
 
     // Change the actual tool without moving the mouse, including text markup.
     editing.tool = PdfEditTool.ink;
@@ -138,11 +138,11 @@ void main() {
     expectBadge(Icons.rectangle_outlined);
     viewer.setZoom(2);
     await tester.pumpAndSettle();
-    expect(tester.getSize(badge), const Size.square(22));
-    expect(tester.getRect(badge).topLeft, center + const Offset(12, 12));
+    expect(tester.getSize(badge), const Size.square(12));
+    expect(tester.getRect(badge).topLeft, center + const Offset(8, 8));
 
     // Stay clear of the actual scrollbar gutter while testing both edges.
-    final edge = viewport.bottomRight - const Offset(24, 24);
+    final edge = viewport.bottomRight - const Offset(16, 16);
     await mouse.moveTo(edge);
     await tester.pump();
     final rect = tester.getRect(badge);
@@ -204,7 +204,7 @@ void main() {
   });
 
   for (final brightness in Brightness.values) {
-    testWidgets('badge chrome follows the $brightness host scheme',
+    testWidgets('cursor glyph has no floating tile in $brightness mode',
         (tester) async {
       final theme = ThemeData(
           colorScheme: ColorScheme.fromSeed(
@@ -216,12 +216,20 @@ void main() {
       await tester.pump();
       await hover(tester, tester.getCenter(find.byType(PdfViewer)));
       expectBadge(Icons.rectangle_outlined);
-      final chrome =
-          tester.widget<Container>(badge).decoration! as BoxDecoration;
-      final scheme = Theme.of(tester.element(badge)).colorScheme;
-      expect(scheme.brightness, brightness);
-      expect(chrome.color, scheme.surfaceContainerHigh);
-      expect(chrome.border, Border.all(color: scheme.outline));
+      expect(tester.widget<SizedBox>(badge).width, 12);
+      expect(tester.widget<SizedBox>(badge).height, 12);
+      expect(find.descendant(of: badge, matching: find.byType(DecoratedBox)),
+          findsNothing);
+      expect(
+          tester
+              .widget<PdfIcon>(find.descendant(
+                of: badge,
+                matching: find.byIcon(Icons.rectangle_outlined),
+              ))
+              .size,
+          12);
+      expect(
+          Theme.of(tester.element(badge)).colorScheme.brightness, brightness);
     });
   }
 
