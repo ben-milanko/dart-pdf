@@ -783,14 +783,16 @@ class _FormInteractionLayerState extends State<FormInteractionLayer> {
 
   Widget _tapTarget(PdfFormField field, int widgetIndex,
       PdfAnnotation annotation, Rect rect) {
+    // Committing on pointer down reinserts the previous field into the
+    // Stack. Keep the pressed target's recognizer alive through pointer up.
     return Positioned.fromRect(
+      key: ValueKey(
+        'pdf-form-field-${widget.pageIndex}-${field.name}-$widgetIndex',
+      ),
       rect: rect,
       child: MouseRegion(
         cursor: _cursorFor(field),
         child: GestureDetector(
-          key: ValueKey(
-            'pdf-form-field-${widget.pageIndex}-${field.name}-$widgetIndex',
-          ),
           behavior: HitTestBehavior.opaque,
           onTapUp: (details) {
             final pageViewPosition = rect.topLeft + details.localPosition;
