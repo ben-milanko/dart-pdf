@@ -313,14 +313,15 @@ class PdfFontInfo {
       // extraction bounds drifted from what was painted.
       if (widths.isEmpty && subtypeName != 'Type3') {
         declaresNoWidths = true;
-        if (_isZapfDingbats(baseFont) &&
+        if (w is! CosArray &&
+            _isZapfDingbats(baseFont) &&
             trueType == null &&
             cff == null &&
             type1 == null) {
-          // ZapfDingbats AFM advances for the two check marks (a19, a20).
-          // The half-em default squeezes them into the left of a checkbox.
-          widths[0x33] = 0.755;
-          widths[0x34] = 0.846;
+          for (var i = 0; i < zapfDingbatsWidths.length; i++) {
+            final advance = zapfDingbatsWidths[i];
+            if (advance != 0) widths[0x20 + i] = advance / 1000;
+          }
         } else {
           _fillStandardWidths(baseFont, widths);
         }

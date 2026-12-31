@@ -44,32 +44,39 @@ void main() {
     expect(pdfCanvas2dSubstituteFamily('Symbol'),
         startsWith('Symbol, "DejaVu Sans"'));
   });
-  testWidgets('Zapf 0x34 paints a centred tick instead of a missing glyph',
-      (tester) async {
-    await tester.runAsync(() async {
-      final bytes =
-          File('../dart_pdf_editor_assets/assets/fonts/DejaVuSans.ttf')
-              .readAsBytesSync();
-      await (FontLoader(_family)
-            ..addFont(Future.value(ByteData.sublistView(bytes))))
-          .load();
-      final font = PdfFontInfo.load(
-          CosDocument.open(buildClassicPdf()),
-          CosDictionary({
-            'Subtype': const CosName('Type1'),
-            'BaseFont': const CosName('ZapfDingbats'),
-          }));
-      final width = font.widthOf(0x34);
-      final tick = await _ink(font.charFor(0x34), width);
-      final missing = await _ink('\u0378', width);
-      expect(tick.difference(missing).length + missing.difference(tick).length,
-          greaterThan(100));
-      final xs = tick.map((i) => i % 64).toList()..sort();
-      final ys = tick.map((i) => i ~/ 64).toList()..sort();
-      for (final axis in [xs, ys]) {
-        expect(axis.last - axis.first, inInclusiveRange(28, 54));
-        expect((axis.first + axis.last) / 2, closeTo(32, 6));
-      }
+  setUpAll(_loadFont);
+  for (final mark in ['4', '8', 'l', 'n', 'u', 'H']) {
+    testWidgets(
+        'Zapf "$mark" paints a centred form mark instead of a missing glyph',
+        (tester) async {
+      await tester.runAsync(() async {
+        final font = PdfFontInfo.load(
+            CosDocument.open(buildClassicPdf()),
+            CosDictionary({
+              'Subtype': const CosName('Type1'),
+              'BaseFont': const CosName('ZapfDingbats'),
+            }));
+        final code = mark.codeUnitAt(0);
+        final width = font.widthOf(code);
+        final ink = await _ink(font.charFor(code), width);
+        final missing = await _ink('\u0378', width);
+        expect(ink.difference(missing).length + missing.difference(ink).length,
+            greaterThan(100));
+        final xs = ink.map((i) => i % 64).toList()..sort();
+        final ys = ink.map((i) => i ~/ 64).toList()..sort();
+        for (final axis in [xs, ys]) {
+          expect(axis.last - axis.first, inInclusiveRange(28, 54));
+          expect((axis.first + axis.last) / 2, closeTo(31.5, 6));
+        }
+      });
     });
-  });
+  }
+}
+
+Future<void> _loadFont() async {
+  final bytes = File('../dart_pdf_editor_assets/assets/fonts/DejaVuSans.ttf')
+      .readAsBytesSync();
+  await (FontLoader(_family)
+        ..addFont(Future.value(ByteData.sublistView(bytes))))
+      .load();
 }
