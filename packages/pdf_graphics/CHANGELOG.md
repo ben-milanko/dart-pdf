@@ -2,7 +2,7 @@
 
 ## 16.8.0
 
-- Align with the DartPDF 16.8.0 SDK release.
+- Use standard widths for all 202 encoded ZapfDingbats glyphs when the PDF supplies neither widths nor an embedded font. This keeps ticks and other marks from being squeezed to the left.
 
 ## 16.7.1
 

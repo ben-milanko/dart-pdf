@@ -2,12 +2,15 @@
 
 ## 16.8.0
 
-- Dock and customise toolbars from their grips or context menus. Show all tool groups in one responsive grid on phones.
+- Dock and customise toolbars from their grips or context menus. Save docked and floating layouts separately.
+- Pair tools or wrap groups as the window narrows. Show all tool groups in one grid on phones.
 - Let the header and toolbars follow finger movement when entering or leaving full screen on phones.
-- Add two-tone `PdfIcon` artwork and a configurable secondary accent.
+- Add two-tone `PdfIcon` artwork and set the secondary accent independently with `PdfEditorThemeData.iconSecondaryAccent`.
 - Show the active tool and modifiers beside the pointer and ignore late pointer events after viewer disposal.
 - Expose standard editing actions to command palettes through the same commands as the toolbar.
-- Scale thin CAD strokes with zoom so they no longer stay a single pixel wide.
+- Scale thin CAD strokes with zoom while keeping zero-width hairlines one device pixel wide.
+- Activate the next form field on the first click when leaving a text field.
+- Fall back to DejaVu Sans from `dart_pdf_editor_assets` for ZapfDingbats and Symbol so checkbox ticks render without system symbol fonts, including in the web worker.
 
 ## 16.7.1
 
