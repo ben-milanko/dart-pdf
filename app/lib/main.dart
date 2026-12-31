@@ -87,7 +87,7 @@ class _DeferredApp extends StatefulWidget {
 
 class _DeferredAppState extends State<_DeferredApp> {
   Object? _error;
-  bool _loaded = false;
+  Widget? _app;
 
   @override
   void initState() {
@@ -98,7 +98,8 @@ class _DeferredAppState extends State<_DeferredApp> {
   Future<void> _load() async {
     try {
       await app.loadLibrary();
-      if (mounted) setState(() => _loaded = true);
+      final prepared = await app.prepareDartPdfApp(widget.launchArgs);
+      if (mounted) setState(() => _app = prepared);
     } catch (e) {
       if (mounted) setState(() => _error = e);
     }
@@ -106,9 +107,7 @@ class _DeferredAppState extends State<_DeferredApp> {
 
   @override
   Widget build(BuildContext context) {
-    if (_loaded) {
-      return app.DartPdfEditorApp(launchArgs: widget.launchArgs);
-    }
+    if (_app case final prepared?) return prepared;
     return MaterialApp(
       title: 'DartPDF',
       localizationsDelegates: appLocalizationsDelegates,

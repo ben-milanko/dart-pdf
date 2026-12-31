@@ -41,6 +41,7 @@ import 'incoming_file.dart';
 import 'keyless_identity_cache.dart';
 import 'keyless_signing.dart';
 import 'l10n/app_l10n.dart';
+import 'layout_choice.dart';
 import 'new_document.dart';
 import 'ocr.dart';
 import 'ocr_auto.dart';
@@ -129,6 +130,7 @@ class EditorScreen extends StatefulWidget {
   const EditorScreen({
     super.key,
     required this.prefs,
+    this.layoutChoice,
     this.launchArgs = const [],
     this.initialDocument,
     this.updateService,
@@ -167,6 +169,7 @@ class EditorScreen extends StatefulWidget {
     this.ratingPrompt,
   });
 
+  final LayoutChoice? layoutChoice;
   final PdfEditingPreferences prefs;
 
   /// Desktop launch arguments - a `.pdf` path here opens at startup.
@@ -561,6 +564,7 @@ class _EditorScreenState extends State<EditorScreen>
   void initState() {
     super.initState();
     _library = _createLibrary();
+    widget.layoutChoice?.attach(context, _layoutQuiet);
     PdfAnnotationSnapshotClipboard.instance.addListener(_onLocalAnnotationCopy);
     WidgetsBinding.instance.addObserver(this);
     if (kDevToolsEnabled) {
@@ -592,8 +596,11 @@ class _EditorScreenState extends State<EditorScreen>
       final restored = _restoreSession().then((_) {
         if (mounted) return _recoverOcr();
       });
+      final prompts = restored.then((_) async {
+        if (mounted) await widget.layoutChoice?.afterRestore(widget.prefs);
+      });
       if (kCrashNotesUrl.isNotEmpty) {
-        unawaited(checkCrashNote(context, restored, _toast));
+        unawaited(checkCrashNote(context, prompts, _toast));
       }
     } else if (widget.sessionSlot case final slot?
         when slot.documents.isNotEmpty) {
@@ -840,8 +847,29 @@ class _EditorScreenState extends State<EditorScreen>
     ]);
   }
 
+  bool _layoutQuiet() {
+    if (!_library.sessionLoaded || widget.prefs.toolbarCustomizing) {
+      return false;
+    }
+    for (final tab in _tabs) {
+      final edit = tab.session;
+      if (edit == null) continue;
+      if ((edit.mode.armsEditingGestures && !edit.mode.armsSelect) ||
+          edit.markupTool != null ||
+          edit.isEditingText ||
+          edit.isPickingColor ||
+          edit.isCroppingImage ||
+          edit.hasPendingInk ||
+          edit.hasPlacementDraft) {
+        return false;
+      }
+    }
+    return true;
+  }
+
   @override
   void dispose() {
+    widget.layoutChoice?.detach(context);
     _ratingPrompt.cancelPending();
     _lineArtSurveyTimer?.cancel();
     _lineArtSurveyTask?.cancel();

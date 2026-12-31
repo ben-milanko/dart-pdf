@@ -11,6 +11,33 @@ class AppLocalizationsKo extends AppLocalizations {
   AppLocalizationsKo([String locale = 'ko']) : super(locale);
 
   @override
+  String get layoutChoiceTitle => '도구 모음 배치 선택';
+
+  @override
+  String get layoutChoiceNew => '새 배치';
+
+  @override
+  String get layoutChoiceNewDescription => '페이지 위쪽에 고정된 도구 모음에 모든 도구가 표시됩니다.';
+
+  @override
+  String get layoutChoiceUseNew => '새 배치 사용';
+
+  @override
+  String get layoutChoiceOld => '기존 배치';
+
+  @override
+  String get layoutChoiceOldDescription =>
+      '페이지 위에 떠 있는 도구 모음에 한 번에 한 그룹씩 표시됩니다.';
+
+  @override
+  String get layoutChoiceUseOld => '기존 배치 사용';
+
+  @override
+  String layoutChoiceFooter(String setting) {
+    return '설정에서 변경할 수 있습니다: $setting';
+  }
+
+  @override
   String get updateSkipVersion => '이 버전 건너뛰기';
 
   @override

@@ -1,5 +1,13 @@
 {
   "@@locale": "pt",
+  "layoutChoiceTitle": "Escolha a disposição das barras de ferramentas",
+  "layoutChoiceNew": "Nova disposição",
+  "layoutChoiceNewDescription": "Todas as ferramentas à vista em barras fixas acima da página.",
+  "layoutChoiceUseNew": "Usar a nova disposição",
+  "layoutChoiceOld": "Disposição anterior",
+  "layoutChoiceOldDescription": "Um grupo de ferramentas por vez em barras flutuantes sobre a página.",
+  "layoutChoiceUseOld": "Usar a disposição anterior",
+  "layoutChoiceFooter": "Você pode mudar isso em Configurações: {setting}",
   "updateSkipVersion": "Pular esta versão",
   "settingsUpdateSkipped": "Esta versão foi ignorada. Você não receberá mais notificações sobre ela, mas ainda poderá instalá-la aqui.",
   "add": "Adicionar",

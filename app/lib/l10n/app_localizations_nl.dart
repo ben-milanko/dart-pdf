@@ -11,6 +11,34 @@ class AppLocalizationsNl extends AppLocalizations {
   AppLocalizationsNl([String locale = 'nl']) : super(locale);
 
   @override
+  String get layoutChoiceTitle => 'Kies een indeling voor de werkbalken';
+
+  @override
+  String get layoutChoiceNew => 'Nieuwe indeling';
+
+  @override
+  String get layoutChoiceNewDescription =>
+      'Alle gereedschappen in beeld in vaste balken boven de pagina.';
+
+  @override
+  String get layoutChoiceUseNew => 'Nieuwe indeling gebruiken';
+
+  @override
+  String get layoutChoiceOld => 'Oude indeling';
+
+  @override
+  String get layoutChoiceOldDescription =>
+      'Eén groep gereedschappen tegelijk in zwevende balken op de pagina.';
+
+  @override
+  String get layoutChoiceUseOld => 'Oude indeling gebruiken';
+
+  @override
+  String layoutChoiceFooter(String setting) {
+    return 'Je kunt dit wijzigen in Instellingen: $setting';
+  }
+
+  @override
   String get updateSkipVersion => 'Deze versie overslaan';
 
   @override

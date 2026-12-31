@@ -1,5 +1,13 @@
 {
   "@@locale": "ar",
+  "layoutChoiceTitle": "اختر تخطيط أشرطة الأدوات",
+  "layoutChoiceNew": "التخطيط الجديد",
+  "layoutChoiceNewDescription": "تظهر كل الأدوات في أشرطة ثابتة أعلى الصفحة.",
+  "layoutChoiceUseNew": "استخدام التخطيط الجديد",
+  "layoutChoiceOld": "التخطيط السابق",
+  "layoutChoiceOldDescription": "تظهر مجموعة أدوات واحدة في كل مرة في أشرطة عائمة فوق الصفحة.",
+  "layoutChoiceUseOld": "استخدام التخطيط السابق",
+  "layoutChoiceFooter": "يمكنك تغيير هذا الخيار في الإعدادات: {setting}",
   "updateSkipVersion": "تخطي هذا الإصدار",
   "settingsUpdateSkipped": "تم تخطي هذا الإصدار. لن يتم إشعارك به مجددًا، ولكن لا يزال بإمكانك تثبيته هنا.",
   "add": "إضافة",

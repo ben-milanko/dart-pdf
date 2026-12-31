@@ -11,6 +11,34 @@ class AppLocalizationsTr extends AppLocalizations {
   AppLocalizationsTr([String locale = 'tr']) : super(locale);
 
   @override
+  String get layoutChoiceTitle => 'Araç çubuğu düzenini seçin';
+
+  @override
+  String get layoutChoiceNew => 'Yeni düzen';
+
+  @override
+  String get layoutChoiceNewDescription =>
+      'Tüm araçlar sayfanın üstüne sabitlenmiş çubuklarda görünür.';
+
+  @override
+  String get layoutChoiceUseNew => 'Yeni düzeni kullan';
+
+  @override
+  String get layoutChoiceOld => 'Eski düzen';
+
+  @override
+  String get layoutChoiceOldDescription =>
+      'Sayfa üzerinde yüzen çubuklarda her seferinde bir araç grubu görünür.';
+
+  @override
+  String get layoutChoiceUseOld => 'Eski düzeni kullan';
+
+  @override
+  String layoutChoiceFooter(String setting) {
+    return 'Bunu Ayarlar bölümünden değiştirebilirsiniz: $setting';
+  }
+
+  @override
   String get updateSkipVersion => 'Bu sürümü atla';
 
   @override

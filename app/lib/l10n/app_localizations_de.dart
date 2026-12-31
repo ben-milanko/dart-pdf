@@ -11,6 +11,34 @@ class AppLocalizationsDe extends AppLocalizations {
   AppLocalizationsDe([String locale = 'de']) : super(locale);
 
   @override
+  String get layoutChoiceTitle => 'Anordnung der Symbolleisten wählen';
+
+  @override
+  String get layoutChoiceNew => 'Neue Anordnung';
+
+  @override
+  String get layoutChoiceNewDescription =>
+      'Alle Werkzeuge sind in festen Leisten oberhalb der Seite sichtbar.';
+
+  @override
+  String get layoutChoiceUseNew => 'Neue Anordnung verwenden';
+
+  @override
+  String get layoutChoiceOld => 'Bisherige Anordnung';
+
+  @override
+  String get layoutChoiceOldDescription =>
+      'Jeweils eine Werkzeuggruppe in schwebenden Leisten über der Seite.';
+
+  @override
+  String get layoutChoiceUseOld => 'Bisherige Anordnung verwenden';
+
+  @override
+  String layoutChoiceFooter(String setting) {
+    return 'Unter Einstellungen können Sie dies ändern: $setting';
+  }
+
+  @override
   String get updateSkipVersion => 'Diese Version überspringen';
 
   @override

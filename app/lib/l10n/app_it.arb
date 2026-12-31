@@ -1,5 +1,13 @@
 {
   "@@locale": "it",
+  "layoutChoiceTitle": "Scegli la disposizione delle barre degli strumenti",
+  "layoutChoiceNew": "Nuova disposizione",
+  "layoutChoiceNewDescription": "Tutti gli strumenti in vista nelle barre fisse sopra la pagina.",
+  "layoutChoiceUseNew": "Usa la nuova disposizione",
+  "layoutChoiceOld": "Disposizione precedente",
+  "layoutChoiceOldDescription": "Un gruppo di strumenti alla volta nelle barre mobili sulla pagina.",
+  "layoutChoiceUseOld": "Usa la disposizione precedente",
+  "layoutChoiceFooter": "Puoi cambiare questa scelta in Impostazioni: {setting}",
   "updateSkipVersion": "Salta questa versione",
   "settingsUpdateSkipped": "Questa versione è stata saltata. Non riceverai altre notifiche al riguardo, ma puoi comunque installarla qui.",
   "add": "Aggiungi",

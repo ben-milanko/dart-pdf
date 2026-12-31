@@ -1,5 +1,13 @@
 {
   "@@locale": "ko",
+  "layoutChoiceTitle": "도구 모음 배치 선택",
+  "layoutChoiceNew": "새 배치",
+  "layoutChoiceNewDescription": "페이지 위쪽에 고정된 도구 모음에 모든 도구가 표시됩니다.",
+  "layoutChoiceUseNew": "새 배치 사용",
+  "layoutChoiceOld": "기존 배치",
+  "layoutChoiceOldDescription": "페이지 위에 떠 있는 도구 모음에 한 번에 한 그룹씩 표시됩니다.",
+  "layoutChoiceUseOld": "기존 배치 사용",
+  "layoutChoiceFooter": "설정에서 변경할 수 있습니다: {setting}",
   "updateSkipVersion": "이 버전 건너뛰기",
   "settingsUpdateSkipped": "이 버전은 건너뛰었습니다. 이 버전에 대한 알림은 더 이상 표시되지 않지만 여기에서 설치할 수 있습니다.",
   "add": "추가",

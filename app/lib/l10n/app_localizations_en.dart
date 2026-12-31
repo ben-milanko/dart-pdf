@@ -11,6 +11,34 @@ class AppLocalizationsEn extends AppLocalizations {
   AppLocalizationsEn([String locale = 'en']) : super(locale);
 
   @override
+  String get layoutChoiceTitle => 'Choose a toolbar layout';
+
+  @override
+  String get layoutChoiceNew => 'New layout';
+
+  @override
+  String get layoutChoiceNewDescription =>
+      'Every tool in view, in bars fixed above the page.';
+
+  @override
+  String get layoutChoiceUseNew => 'Use new layout';
+
+  @override
+  String get layoutChoiceOld => 'Old layout';
+
+  @override
+  String get layoutChoiceOldDescription =>
+      'One set of tools at a time, in bars that float over the page.';
+
+  @override
+  String get layoutChoiceUseOld => 'Use old layout';
+
+  @override
+  String layoutChoiceFooter(String setting) {
+    return 'You can change this in Settings: $setting';
+  }
+
+  @override
   String get updateSkipVersion => 'Skip this version';
 
   @override
@@ -1496,6 +1524,34 @@ class AppLocalizationsEnAu extends AppLocalizationsEn {
   AppLocalizationsEnAu() : super('en_AU');
 
   @override
+  String get layoutChoiceTitle => 'Choose a toolbar layout';
+
+  @override
+  String get layoutChoiceNew => 'New layout';
+
+  @override
+  String get layoutChoiceNewDescription =>
+      'Every tool in view, in bars fixed above the page.';
+
+  @override
+  String get layoutChoiceUseNew => 'Use new layout';
+
+  @override
+  String get layoutChoiceOld => 'Old layout';
+
+  @override
+  String get layoutChoiceOldDescription =>
+      'One set of tools at a time, in bars that float over the page.';
+
+  @override
+  String get layoutChoiceUseOld => 'Use old layout';
+
+  @override
+  String layoutChoiceFooter(String setting) {
+    return 'You can change this in Settings: $setting';
+  }
+
+  @override
   String get updateSkipVersion => 'Skip this version';
 
   @override
@@ -2979,6 +3035,34 @@ class AppLocalizationsEnAu extends AppLocalizationsEn {
 /// The translations for English, as used in the United Kingdom (`en_GB`).
 class AppLocalizationsEnGb extends AppLocalizationsEn {
   AppLocalizationsEnGb() : super('en_GB');
+
+  @override
+  String get layoutChoiceTitle => 'Choose a toolbar layout';
+
+  @override
+  String get layoutChoiceNew => 'New layout';
+
+  @override
+  String get layoutChoiceNewDescription =>
+      'Every tool in view, in bars fixed above the page.';
+
+  @override
+  String get layoutChoiceUseNew => 'Use new layout';
+
+  @override
+  String get layoutChoiceOld => 'Old layout';
+
+  @override
+  String get layoutChoiceOldDescription =>
+      'One set of tools at a time, in bars that float over the page.';
+
+  @override
+  String get layoutChoiceUseOld => 'Use old layout';
+
+  @override
+  String layoutChoiceFooter(String setting) {
+    return 'You can change this in Settings: $setting';
+  }
 
   @override
   String get updateSkipVersion => 'Skip this version';

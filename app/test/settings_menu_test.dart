@@ -103,6 +103,25 @@ void main() {
     expect(prefs.themeAccent, isNull);
   });
 
+  testWidgets('the floating switch restores each main toolbar edge',
+      (tester) async {
+    await openSettings(tester);
+    final toggle = find.byKey(const ValueKey('settings-floating-toolbars'));
+    await tester.ensureVisible(toggle);
+    await tester.pumpAndSettle();
+    prefs.toolbarDock = PdfPanelDock.right;
+    await tester.tap(toggle);
+    await tester.pumpAndSettle();
+    expect(prefs.toolbarDock, PdfPanelDock.bottom);
+    prefs.toolbarDock = PdfPanelDock.left;
+    await tester.tap(toggle);
+    await tester.pumpAndSettle();
+    expect(prefs.toolbarDock, PdfPanelDock.right);
+    await tester.tap(toggle);
+    await tester.pumpAndSettle();
+    expect(prefs.toolbarDock, PdfPanelDock.left);
+  });
+
   testWidgets('settings switch the docked toolbars to tight packing and back',
       (tester) async {
     await openSettings(tester);

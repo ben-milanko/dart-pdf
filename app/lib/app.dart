@@ -14,6 +14,7 @@ import 'document_tab.dart';
 import 'editor_screen.dart';
 import 'keyless_signing.dart';
 import 'launcher_offer.dart';
+import 'layout_choice.dart';
 import 'keyboard_availability.dart';
 import 'l10n/app_delegates.dart';
 import 'l10n/app_localizations.dart';
@@ -27,6 +28,11 @@ import 'window_sessions.dart';
 import 'window_support.dart';
 import 'windows_activity.dart';
 
+/// Run before constructing any preferences, journals, developer tools,
+/// launcher offers, update checks or window sessions on every platform.
+Future<Widget> prepareDartPdfApp(List<String> args) async =>
+    DartPdfEditorApp(launchArgs: args, layoutChoice: await LayoutChoice.read());
+
 /// The DartPDF application. Owns the device-local UI preferences so
 /// the MaterialApp can follow the persisted light/dark choice and every
 /// editing session shares the same tool styles, panel layout, and viewport
@@ -36,7 +42,10 @@ import 'windows_activity.dart';
 /// budgets, developer options, and the keyless-signing session remain
 /// process-wide rather than being initialized once per native window.
 class DartPdfEditorApp extends StatefulWidget {
-  const DartPdfEditorApp({super.key, this.launchArgs = const []});
+  const DartPdfEditorApp(
+      {super.key, this.layoutChoice, this.launchArgs = const []});
+
+  final LayoutChoice? layoutChoice;
 
   /// Command-line arguments the app was launched with (desktop file opens).
   final List<String> launchArgs;
@@ -184,6 +193,7 @@ class _DartPdfEditorAppState extends State<DartPdfEditorApp> {
       title: kProductDisplayName,
       builder: (_) => _DartPdfWindow(
         prefs: _prefs,
+        layoutChoice: widget.layoutChoice,
         tabDragCoordinator: _tabDragCoordinator,
         onNewWindow: _openNewWindow,
         windowSessions: _windowSessions,
@@ -204,6 +214,7 @@ class _DartPdfEditorAppState extends State<DartPdfEditorApp> {
   Widget build(BuildContext context) {
     return _DartPdfWindow(
       prefs: _prefs,
+      layoutChoice: widget.layoutChoice,
       tabDragCoordinator: _tabDragCoordinator,
       launchArgs: widget.launchArgs,
       autoCheckUpdates: true,
@@ -225,6 +236,7 @@ class _DartPdfEditorAppState extends State<DartPdfEditorApp> {
 class _DartPdfWindow extends StatelessWidget {
   const _DartPdfWindow({
     required this.prefs,
+    required this.layoutChoice,
     required this.tabDragCoordinator,
     this.launchArgs = const [],
     this.autoCheckUpdates = false,
@@ -238,6 +250,7 @@ class _DartPdfWindow extends StatelessWidget {
     this.onRestoreWindow,
   });
 
+  final LayoutChoice? layoutChoice;
   final PdfEditingPreferences prefs;
   final TabDragCoordinator tabDragCoordinator;
   final WindowSessions? windowSessions;
@@ -307,6 +320,7 @@ class _DartPdfWindow extends StatelessWidget {
               !kIsWeb &&
               defaultTargetPlatform == TargetPlatform.linux,
           child: EditorScreen(
+            layoutChoice: layoutChoice,
             prefs: prefs,
             tabDragCoordinator: tabDragCoordinator,
             launchArgs: launchArgs,

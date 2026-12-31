@@ -1,5 +1,13 @@
 {
   "@@locale": "hi",
+  "layoutChoiceTitle": "टूलबार का लेआउट चुनें",
+  "layoutChoiceNew": "नया लेआउट",
+  "layoutChoiceNewDescription": "सभी टूल पेज के ऊपर स्थिर टूलबार में दिखते हैं।",
+  "layoutChoiceUseNew": "नया लेआउट इस्तेमाल करें",
+  "layoutChoiceOld": "पुराना लेआउट",
+  "layoutChoiceOldDescription": "पेज पर तैरते टूलबार में एक बार में टूल का एक समूह दिखता है।",
+  "layoutChoiceUseOld": "पुराना लेआउट इस्तेमाल करें",
+  "layoutChoiceFooter": "आप इसे सेटिंग्स में बदल सकते हैं: {setting}",
   "updateSkipVersion": "इस संस्करण को छोड़ें",
   "settingsUpdateSkipped": "इस संस्करण को छोड़ दिया गया है। आपको इसके बारे में फिर से सूचित नहीं किया जाएगा, लेकिन आप इसे यहाँ से इंस्टॉल कर सकते हैं।",
   "add": "जोड़ें",

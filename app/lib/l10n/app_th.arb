@@ -1,5 +1,13 @@
 {
   "@@locale": "th",
+  "layoutChoiceTitle": "เลือกเค้าโครงแถบเครื่องมือ",
+  "layoutChoiceNew": "เค้าโครงใหม่",
+  "layoutChoiceNewDescription": "เห็นเครื่องมือทั้งหมดในแถบที่ตรึงไว้เหนือหน้าเอกสาร",
+  "layoutChoiceUseNew": "ใช้เค้าโครงใหม่",
+  "layoutChoiceOld": "เค้าโครงเดิม",
+  "layoutChoiceOldDescription": "แสดงเครื่องมือทีละกลุ่มในแถบที่ลอยอยู่บนหน้าเอกสาร",
+  "layoutChoiceUseOld": "ใช้เค้าโครงเดิม",
+  "layoutChoiceFooter": "คุณเปลี่ยนตัวเลือกนี้ได้ในการตั้งค่า: {setting}",
   "updateSkipVersion": "ข้ามเวอร์ชันนี้",
   "settingsUpdateSkipped": "ข้ามเวอร์ชันนี้แล้ว คุณจะไม่ได้รับการแจ้งเตือนเกี่ยวกับเวอร์ชันนี้อีก แต่ยังสามารถติดตั้งได้ที่นี่",
   "add": "เพิ่ม",

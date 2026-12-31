@@ -133,6 +133,54 @@ abstract class AppLocalizations {
     Locale.fromSubtags(languageCode: 'zh', scriptCode: 'Hant')
   ];
 
+  /// Toolbar layout chooser. Choose a toolbar layout
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a toolbar layout'**
+  String get layoutChoiceTitle;
+
+  /// Toolbar layout chooser. New layout
+  ///
+  /// In en, this message translates to:
+  /// **'New layout'**
+  String get layoutChoiceNew;
+
+  /// Toolbar layout chooser. Every tool in view, in bars fixed above the page.
+  ///
+  /// In en, this message translates to:
+  /// **'Every tool in view, in bars fixed above the page.'**
+  String get layoutChoiceNewDescription;
+
+  /// Toolbar layout chooser. Use new layout
+  ///
+  /// In en, this message translates to:
+  /// **'Use new layout'**
+  String get layoutChoiceUseNew;
+
+  /// Toolbar layout chooser. Old layout
+  ///
+  /// In en, this message translates to:
+  /// **'Old layout'**
+  String get layoutChoiceOld;
+
+  /// Toolbar layout chooser. One set of tools at a time, in bars that float over the page.
+  ///
+  /// In en, this message translates to:
+  /// **'One set of tools at a time, in bars that float over the page.'**
+  String get layoutChoiceOldDescription;
+
+  /// Toolbar layout chooser. Use old layout
+  ///
+  /// In en, this message translates to:
+  /// **'Use old layout'**
+  String get layoutChoiceUseOld;
+
+  /// Toolbar layout chooser. You can change this in Settings: {setting}
+  ///
+  /// In en, this message translates to:
+  /// **'You can change this in Settings: {setting}'**
+  String layoutChoiceFooter(String setting);
+
   /// Button to skip notifications for this exact update while retaining manual installation.
   ///
   /// In en, this message translates to:

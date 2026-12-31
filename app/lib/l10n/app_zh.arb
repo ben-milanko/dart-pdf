@@ -1,5 +1,13 @@
 {
   "@@locale": "zh",
+  "layoutChoiceTitle": "选择工具栏布局",
+  "layoutChoiceNew": "新布局",
+  "layoutChoiceNewDescription": "所有工具都显示在页面上方的固定工具栏中。",
+  "layoutChoiceUseNew": "使用新布局",
+  "layoutChoiceOld": "旧布局",
+  "layoutChoiceOldDescription": "工具栏浮动在页面上，每次显示一组工具。",
+  "layoutChoiceUseOld": "使用旧布局",
+  "layoutChoiceFooter": "你可以在“设置”中更改此选项：{setting}",
   "updateSkipVersion": "跳过此版本",
   "settingsUpdateSkipped": "已跳过此版本。你不会再收到此版本的通知，但仍可在此安装。",
   "add": "添加",
