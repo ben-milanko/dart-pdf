@@ -11,6 +11,34 @@ class AppLocalizationsVi extends AppLocalizations {
   AppLocalizationsVi([String locale = 'vi']) : super(locale);
 
   @override
+  String get layoutChoiceTitle => 'Chọn bố cục thanh công cụ';
+
+  @override
+  String get layoutChoiceNew => 'Bố cục mới';
+
+  @override
+  String get layoutChoiceNewDescription =>
+      'Tất cả công cụ đều hiện trên các thanh cố định phía trên trang.';
+
+  @override
+  String get layoutChoiceUseNew => 'Dùng bố cục mới';
+
+  @override
+  String get layoutChoiceOld => 'Bố cục cũ';
+
+  @override
+  String get layoutChoiceOldDescription =>
+      'Mỗi lần chỉ hiện một nhóm công cụ trên các thanh nổi trên trang.';
+
+  @override
+  String get layoutChoiceUseOld => 'Dùng bố cục cũ';
+
+  @override
+  String layoutChoiceFooter(String setting) {
+    return 'Bạn có thể thay đổi lựa chọn này trong Cài đặt: $setting';
+  }
+
+  @override
   String get updateSkipVersion => 'Bỏ qua phiên bản này';
 
   @override

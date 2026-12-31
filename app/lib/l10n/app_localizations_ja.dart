@@ -11,6 +11,33 @@ class AppLocalizationsJa extends AppLocalizations {
   AppLocalizationsJa([String locale = 'ja']) : super(locale);
 
   @override
+  String get layoutChoiceTitle => 'ツールバーの配置を選択';
+
+  @override
+  String get layoutChoiceNew => '新しい配置';
+
+  @override
+  String get layoutChoiceNewDescription => 'ページ上部に固定されたバーにすべてのツールが表示されます。';
+
+  @override
+  String get layoutChoiceUseNew => '新しい配置を使う';
+
+  @override
+  String get layoutChoiceOld => '従来の配置';
+
+  @override
+  String get layoutChoiceOldDescription =>
+      'ページに重なるフローティングツールバーに、ツールが1グループずつ表示されます。';
+
+  @override
+  String get layoutChoiceUseOld => '従来の配置を使う';
+
+  @override
+  String layoutChoiceFooter(String setting) {
+    return '「設定」の「$setting」で変更できます。';
+  }
+
+  @override
   String get updateSkipVersion => 'このバージョンをスキップ';
 
   @override

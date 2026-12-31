@@ -1,5 +1,13 @@
 {
   "@@locale": "ja",
+  "layoutChoiceTitle": "ツールバーの配置を選択",
+  "layoutChoiceNew": "新しい配置",
+  "layoutChoiceNewDescription": "ページ上部に固定されたバーにすべてのツールが表示されます。",
+  "layoutChoiceUseNew": "新しい配置を使う",
+  "layoutChoiceOld": "従来の配置",
+  "layoutChoiceOldDescription": "ページに重なるフローティングツールバーに、ツールが1グループずつ表示されます。",
+  "layoutChoiceUseOld": "従来の配置を使う",
+  "layoutChoiceFooter": "「設定」の「{setting}」で変更できます。",
   "updateSkipVersion": "このバージョンをスキップ",
   "settingsUpdateSkipped": "このバージョンはスキップされています。今後このバージョンの通知は表示されませんが、ここからインストールできます。",
   "add": "追加",

@@ -11,6 +11,34 @@ class AppLocalizationsRu extends AppLocalizations {
   AppLocalizationsRu([String locale = 'ru']) : super(locale);
 
   @override
+  String get layoutChoiceTitle => 'Выберите расположение панелей инструментов';
+
+  @override
+  String get layoutChoiceNew => 'Новое расположение';
+
+  @override
+  String get layoutChoiceNewDescription =>
+      'Все инструменты видны на закреплённых панелях над страницей.';
+
+  @override
+  String get layoutChoiceUseNew => 'Использовать новое расположение';
+
+  @override
+  String get layoutChoiceOld => 'Прежнее расположение';
+
+  @override
+  String get layoutChoiceOldDescription =>
+      'На плавающих панелях поверх страницы видна одна группа инструментов за раз.';
+
+  @override
+  String get layoutChoiceUseOld => 'Использовать прежнее расположение';
+
+  @override
+  String layoutChoiceFooter(String setting) {
+    return 'Этот выбор можно изменить в разделе «Настройки»: $setting';
+  }
+
+  @override
   String get updateSkipVersion => 'Пропустить эту версию';
 
   @override

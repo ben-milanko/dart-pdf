@@ -11,6 +11,34 @@ class AppLocalizationsTh extends AppLocalizations {
   AppLocalizationsTh([String locale = 'th']) : super(locale);
 
   @override
+  String get layoutChoiceTitle => 'เลือกเค้าโครงแถบเครื่องมือ';
+
+  @override
+  String get layoutChoiceNew => 'เค้าโครงใหม่';
+
+  @override
+  String get layoutChoiceNewDescription =>
+      'เห็นเครื่องมือทั้งหมดในแถบที่ตรึงไว้เหนือหน้าเอกสาร';
+
+  @override
+  String get layoutChoiceUseNew => 'ใช้เค้าโครงใหม่';
+
+  @override
+  String get layoutChoiceOld => 'เค้าโครงเดิม';
+
+  @override
+  String get layoutChoiceOldDescription =>
+      'แสดงเครื่องมือทีละกลุ่มในแถบที่ลอยอยู่บนหน้าเอกสาร';
+
+  @override
+  String get layoutChoiceUseOld => 'ใช้เค้าโครงเดิม';
+
+  @override
+  String layoutChoiceFooter(String setting) {
+    return 'คุณเปลี่ยนตัวเลือกนี้ได้ในการตั้งค่า: $setting';
+  }
+
+  @override
   String get updateSkipVersion => 'ข้ามเวอร์ชันนี้';
 
   @override

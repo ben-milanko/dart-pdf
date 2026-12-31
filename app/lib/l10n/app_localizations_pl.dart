@@ -11,6 +11,34 @@ class AppLocalizationsPl extends AppLocalizations {
   AppLocalizationsPl([String locale = 'pl']) : super(locale);
 
   @override
+  String get layoutChoiceTitle => 'Wybierz układ pasków narzędzi';
+
+  @override
+  String get layoutChoiceNew => 'Nowy układ';
+
+  @override
+  String get layoutChoiceNewDescription =>
+      'Wszystkie narzędzia są widoczne na stałych paskach nad stroną.';
+
+  @override
+  String get layoutChoiceUseNew => 'Użyj nowego układu';
+
+  @override
+  String get layoutChoiceOld => 'Poprzedni układ';
+
+  @override
+  String get layoutChoiceOldDescription =>
+      'Na pływających paskach na stronie widać jedną grupę narzędzi naraz.';
+
+  @override
+  String get layoutChoiceUseOld => 'Użyj poprzedniego układu';
+
+  @override
+  String layoutChoiceFooter(String setting) {
+    return 'Możesz to zmienić w sekcji Ustawienia: $setting';
+  }
+
+  @override
   String get updateSkipVersion => 'Pomiń tę wersję';
 
   @override

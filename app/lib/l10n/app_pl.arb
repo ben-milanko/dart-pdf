@@ -1,5 +1,13 @@
 {
   "@@locale": "pl",
+  "layoutChoiceTitle": "Wybierz układ pasków narzędzi",
+  "layoutChoiceNew": "Nowy układ",
+  "layoutChoiceNewDescription": "Wszystkie narzędzia są widoczne na stałych paskach nad stroną.",
+  "layoutChoiceUseNew": "Użyj nowego układu",
+  "layoutChoiceOld": "Poprzedni układ",
+  "layoutChoiceOldDescription": "Na pływających paskach na stronie widać jedną grupę narzędzi naraz.",
+  "layoutChoiceUseOld": "Użyj poprzedniego układu",
+  "layoutChoiceFooter": "Możesz to zmienić w sekcji Ustawienia: {setting}",
   "updateSkipVersion": "Pomiń tę wersję",
   "settingsUpdateSkipped": "Ta wersja została pominięta. Nie otrzymasz już o niej powiadomień, ale nadal możesz ją tutaj zainstalować.",
   "add": "Dodaj",

@@ -11,6 +11,34 @@ class AppLocalizationsId extends AppLocalizations {
   AppLocalizationsId([String locale = 'id']) : super(locale);
 
   @override
+  String get layoutChoiceTitle => 'Pilih tata letak toolbar';
+
+  @override
+  String get layoutChoiceNew => 'Tata letak baru';
+
+  @override
+  String get layoutChoiceNewDescription =>
+      'Semua alat terlihat di toolbar yang terpasang tetap di atas halaman.';
+
+  @override
+  String get layoutChoiceUseNew => 'Gunakan tata letak baru';
+
+  @override
+  String get layoutChoiceOld => 'Tata letak lama';
+
+  @override
+  String get layoutChoiceOldDescription =>
+      'Satu grup alat ditampilkan bergantian di toolbar yang mengambang di atas halaman.';
+
+  @override
+  String get layoutChoiceUseOld => 'Gunakan tata letak lama';
+
+  @override
+  String layoutChoiceFooter(String setting) {
+    return 'Anda dapat mengubahnya di Pengaturan: $setting';
+  }
+
+  @override
   String get updateSkipVersion => 'Lewati versi ini';
 
   @override

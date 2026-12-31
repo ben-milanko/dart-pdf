@@ -1,5 +1,13 @@
 {
   "@@locale": "de",
+  "layoutChoiceTitle": "Anordnung der Symbolleisten wählen",
+  "layoutChoiceNew": "Neue Anordnung",
+  "layoutChoiceNewDescription": "Alle Werkzeuge sind in festen Leisten oberhalb der Seite sichtbar.",
+  "layoutChoiceUseNew": "Neue Anordnung verwenden",
+  "layoutChoiceOld": "Bisherige Anordnung",
+  "layoutChoiceOldDescription": "Jeweils eine Werkzeuggruppe in schwebenden Leisten über der Seite.",
+  "layoutChoiceUseOld": "Bisherige Anordnung verwenden",
+  "layoutChoiceFooter": "Unter Einstellungen können Sie dies ändern: {setting}",
   "updateSkipVersion": "Diese Version überspringen",
   "settingsUpdateSkipped": "Diese Version wird übersprungen. Du erhältst keine weiteren Benachrichtigungen dazu, kannst sie aber hier weiterhin installieren.",
   "add": "Hinzufügen",

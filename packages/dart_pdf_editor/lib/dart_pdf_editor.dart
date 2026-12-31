@@ -24,7 +24,7 @@ export 'src/design/editor_presenter.dart'
         pdfPresentColor,
         pdfPresentDialog;
 export 'src/design/editor_theme.dart'
-    show PdfEditorThemeData, pdfShellCompactWidth;
+    show PdfEditorThemeData, pdfCompactWidthOf, pdfShellCompactWidth;
 export 'src/design/fold.dart';
 export 'src/design/pdf_icon.dart' show PdfIcon;
 export 'src/design/keyboard_dismiss.dart';

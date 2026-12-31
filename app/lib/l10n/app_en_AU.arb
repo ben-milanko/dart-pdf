@@ -1,5 +1,13 @@
 {
   "@@locale": "en_AU",
+  "layoutChoiceTitle": "Choose a toolbar layout",
+  "layoutChoiceNew": "New layout",
+  "layoutChoiceNewDescription": "Every tool in view, in bars fixed above the page.",
+  "layoutChoiceUseNew": "Use new layout",
+  "layoutChoiceOld": "Old layout",
+  "layoutChoiceOldDescription": "One set of tools at a time, in bars that float over the page.",
+  "layoutChoiceUseOld": "Use old layout",
+  "layoutChoiceFooter": "You can change this in Settings: {setting}",
   "updateSkipVersion": "Skip this version",
   "settingsUpdateSkipped": "This version is skipped. You won’t be notified about it again, but you can still install it here.",
   "add": "Add",

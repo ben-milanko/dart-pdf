@@ -11,6 +11,34 @@ class AppLocalizationsHi extends AppLocalizations {
   AppLocalizationsHi([String locale = 'hi']) : super(locale);
 
   @override
+  String get layoutChoiceTitle => 'टूलबार का लेआउट चुनें';
+
+  @override
+  String get layoutChoiceNew => 'नया लेआउट';
+
+  @override
+  String get layoutChoiceNewDescription =>
+      'सभी टूल पेज के ऊपर स्थिर टूलबार में दिखते हैं।';
+
+  @override
+  String get layoutChoiceUseNew => 'नया लेआउट इस्तेमाल करें';
+
+  @override
+  String get layoutChoiceOld => 'पुराना लेआउट';
+
+  @override
+  String get layoutChoiceOldDescription =>
+      'पेज पर तैरते टूलबार में एक बार में टूल का एक समूह दिखता है।';
+
+  @override
+  String get layoutChoiceUseOld => 'पुराना लेआउट इस्तेमाल करें';
+
+  @override
+  String layoutChoiceFooter(String setting) {
+    return 'आप इसे सेटिंग्स में बदल सकते हैं: $setting';
+  }
+
+  @override
   String get updateSkipVersion => 'इस संस्करण को छोड़ें';
 
   @override

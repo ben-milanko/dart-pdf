@@ -1,5 +1,13 @@
 {
   "@@locale": "tr",
+  "layoutChoiceTitle": "Araç çubuğu düzenini seçin",
+  "layoutChoiceNew": "Yeni düzen",
+  "layoutChoiceNewDescription": "Tüm araçlar sayfanın üstüne sabitlenmiş çubuklarda görünür.",
+  "layoutChoiceUseNew": "Yeni düzeni kullan",
+  "layoutChoiceOld": "Eski düzen",
+  "layoutChoiceOldDescription": "Sayfa üzerinde yüzen çubuklarda her seferinde bir araç grubu görünür.",
+  "layoutChoiceUseOld": "Eski düzeni kullan",
+  "layoutChoiceFooter": "Bunu Ayarlar bölümünden değiştirebilirsiniz: {setting}",
   "updateSkipVersion": "Bu sürümü atla",
   "settingsUpdateSkipped": "Bu sürüm atlandı. Bu sürüm hakkında tekrar bildirim almayacaksınız, ancak yine de buradan yükleyebilirsiniz.",
   "add": "Ekle",

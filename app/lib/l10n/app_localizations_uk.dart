@@ -11,6 +11,34 @@ class AppLocalizationsUk extends AppLocalizations {
   AppLocalizationsUk([String locale = 'uk']) : super(locale);
 
   @override
+  String get layoutChoiceTitle => 'Виберіть розташування панелей інструментів';
+
+  @override
+  String get layoutChoiceNew => 'Нове розташування';
+
+  @override
+  String get layoutChoiceNewDescription =>
+      'Усі інструменти видно на закріплених панелях над сторінкою.';
+
+  @override
+  String get layoutChoiceUseNew => 'Використовувати нове розташування';
+
+  @override
+  String get layoutChoiceOld => 'Попереднє розташування';
+
+  @override
+  String get layoutChoiceOldDescription =>
+      'На рухомих панелях поверх сторінки видно по одній групі інструментів.';
+
+  @override
+  String get layoutChoiceUseOld => 'Використовувати попереднє розташування';
+
+  @override
+  String layoutChoiceFooter(String setting) {
+    return 'Це можна змінити в розділі «Налаштування»: $setting';
+  }
+
+  @override
   String get updateSkipVersion => 'Пропустити цю версію';
 
   @override

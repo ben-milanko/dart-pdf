@@ -1,5 +1,13 @@
 {
   "@@locale": "zh_Hant",
+  "layoutChoiceTitle": "選擇工具列配置",
+  "layoutChoiceNew": "新配置",
+  "layoutChoiceNewDescription": "所有工具都顯示在頁面上方的固定工具列中。",
+  "layoutChoiceUseNew": "使用新配置",
+  "layoutChoiceOld": "舊配置",
+  "layoutChoiceOldDescription": "工具列浮動在頁面上，每次顯示一組工具。",
+  "layoutChoiceUseOld": "使用舊配置",
+  "layoutChoiceFooter": "你可以在「設定」中更改此選項：{setting}",
   "updateSkipVersion": "略過此版本",
   "settingsUpdateSkipped": "已略過此版本。你不會再收到此版本的通知，但仍可在此安裝。",
   "add": "新增",

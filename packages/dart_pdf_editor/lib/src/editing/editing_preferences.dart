@@ -253,7 +253,8 @@ class PdfEditingPreferences extends ChangeNotifier
   PdfPanelDock _annotationSidebarDock = PdfPanelDock.right;
   PdfPanelDock _propertiesPanelDock = PdfPanelDock.right;
   PdfPanelDock _annotationLibraryPanelDock = PdfPanelDock.right;
-  PdfPanelDock _toolbarDock = PdfPanelDock.top;
+  PdfPanelDock _fixedToolbarDock = PdfPanelDock.top;
+  PdfPanelDock _floatingToolbarDock = PdfPanelDock.bottom;
   // Docked (solid bands along the window edges, the default) or floating
   // (cards over the page).
   bool _toolbarFloating = false;
@@ -582,7 +583,11 @@ class PdfEditingPreferences extends ChangeNotifier
           store, 'annotationLibraryPanelDock', _annotationLibraryPanelDock);
       _propertiesPanelDock =
           _readDock(store, 'propertiesPanelDock', _propertiesPanelDock);
-      _toolbarDock = _readDock(store, 'toolbarDock', _toolbarDock);
+      // Floating predates fixed bands and keeps the original key.
+      _floatingToolbarDock =
+          _readDock(store, 'toolbarDock', _floatingToolbarDock);
+      _fixedToolbarDock =
+          _readDock(store, 'fixedToolbarDock', _fixedToolbarDock);
       _toolbarFloating =
           store.getBool('${_prefix}toolbarFloating') ?? _toolbarFloating;
       _toolbarPackTightly =
@@ -2105,16 +2110,23 @@ class PdfEditingPreferences extends ChangeNotifier
     _setDock('annotationLibraryPanelDock', value);
   }
 
-  /// Which edge the main editing toolbar is docked to (or, with
-  /// [toolbarFloating], floats along). Defaults to the top. Persisted so a
-  /// dragged toolbar returns to the same edge in later sessions. Compact
-  /// layouts still use their fixed bottom bar regardless of this preference.
-  PdfPanelDock get toolbarDock => _toolbarDock;
+  /// The main toolbar edge for the current layout. Fixed bands start at
+  /// the top and floating cards at the bottom. Compact layouts ignore it.
+  PdfPanelDock get toolbarDock => toolbarDockFor(floating: toolbarFloating);
+
+  /// Reads either layout's edge without switching layouts, e.g. for previews.
+  PdfPanelDock toolbarDockFor({required bool floating}) =>
+      floating ? _floatingToolbarDock : _fixedToolbarDock;
 
   set toolbarDock(PdfPanelDock value) {
-    if (value == _toolbarDock) return;
-    _toolbarDock = value;
-    _setDock('toolbarDock', value);
+    if (value == toolbarDock) return;
+    if (toolbarFloating) {
+      _floatingToolbarDock = value;
+      _setDock('toolbarDock', value);
+    } else {
+      _fixedToolbarDock = value;
+      _setDock('fixedToolbarDock', value);
+    }
   }
 
   Map<PdfEditToolGroup, PdfPanelDock> get _strips =>
@@ -2185,9 +2197,22 @@ class PdfEditingPreferences extends ChangeNotifier
 
   set toolbarFloating(bool value) {
     if (value == _toolbarFloating) return;
-    _toolbarFloating = value;
-    _write((s) => s.setBool('${_prefix}toolbarFloating', value));
-    notifyListeners();
+    unawaited(saveToolbarLayout(floating: value));
+  }
+
+  /// Applies a layout immediately and reports whether storage acknowledged
+  /// the choice. Saves even the current default when explicitly chosen.
+  Future<bool> saveToolbarLayout({required bool floating}) async {
+    _modified = true;
+    final changed = _toolbarFloating != floating;
+    _toolbarFloating = floating;
+    if (changed) notifyListeners();
+    try {
+      return await _store?.setBool('${_prefix}toolbarFloating', floating) ??
+          false;
+    } catch (_) {
+      return false;
+    }
   }
 
   /// Whether the docked toolbars pack **first-fit**: each toolbar goes into
@@ -2279,14 +2304,15 @@ class PdfEditingPreferences extends ChangeNotifier
     notifyListeners();
   }
 
-  /// Docks the toolbars again with the main toolbar on the top edge, returns
-  /// every tool bar to it, and puts the style controls back in their default
-  /// place.
+  /// Returns to fixed bands and resets both layouts, including the main
+  /// toolbar edges (fixed at the top, floating at the bottom), tool strips
+  /// and style controls.
   void resetToolbarLayout() {
     toolbarFloating = false;
     toolbarPackTightly = false;
     toolbarMainInHeader = false;
-    toolbarDock = PdfPanelDock.top;
+    _fixedToolbarDock = PdfPanelDock.top;
+    _floatingToolbarDock = PdfPanelDock.bottom;
     // both modes' arrangements: reset means the stock layout either way
     _styleBarDock = null;
     _floatingStyleBarDock = null;
@@ -2297,6 +2323,10 @@ class PdfEditingPreferences extends ChangeNotifier
     _floatingToolStripOrder = const [];
     _toolbarShowNames = false;
     _write((s) async {
+      await Future.wait([
+        s.remove('${_prefix}toolbarDock'),
+        s.remove('${_prefix}fixedToolbarDock'),
+      ]);
       await s.remove('${_prefix}toolStripOrder');
       await s.remove('${_prefix}floatingToolStripOrder');
       await s.remove('${_prefix}toolbarShowNames');

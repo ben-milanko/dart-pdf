@@ -767,9 +767,8 @@ class PdfEditingToolbar extends StatefulWidget {
 
   /// Whether the bars show their grips - drag one to another edge or onto
   /// another toolbar, click it for the placement menu. A host hides them
-  /// outside a "customize toolbars" mode so the bars are just their tools
-  /// (see [PdfEditingPreferences.toolbarCustomizing]). True (the default)
-  /// always shows them.
+  /// outside customization (see [PdfEditingPreferences.toolbarCustomizing]).
+  /// The floating main bar keeps its leading grip whenever [onDock] is set.
   final bool showGrips;
 
   /// Ends the customize mode: when set and [showGrips] is on, the main
@@ -2664,11 +2663,11 @@ class _PdfEditingToolbarState extends State<PdfEditingToolbar> {
     List<(String label, bool checked, VoidCallback onSelected)> extra =
         const [],
     double dimension = 32,
+    bool alwaysVisible = false,
     Object? id,
     String? name,
   }) {
-    // outside the customize mode the bars are just their tools
-    if (!widget.showGrips) return const SizedBox.shrink();
+    if (!widget.showGrips && !alwaysVisible) return const SizedBox.shrink();
     // read now: the builder runs after [_onEdge] has moved on
     final axis = _stripAxis;
     return Builder(
@@ -2892,6 +2891,7 @@ class _PdfEditingToolbarState extends State<PdfEditingToolbar> {
       if (onDock != null)
         _barGrip(
           key: const ValueKey('pdf-toolbar-move'),
+          alwaysVisible: widget.overlay,
           icon: Icons.build_outlined,
           // the main toolbar always has an edge; there is no null choice
           onDock: (dock) {
@@ -2911,7 +2911,8 @@ class _PdfEditingToolbarState extends State<PdfEditingToolbar> {
         ),
       for (final builder in widget.leading)
         builder(context, controller, viewerController),
-      if (widget.leading.isNotEmpty) _DockDivider(axis: axis),
+      if (widget.leading.isNotEmpty || (widget.overlay && onDock != null))
+        _DockDivider(axis: axis),
       if (widget.showUndoRedo) ...[
         IconButton(
           key: const ValueKey('pdf-undo'),

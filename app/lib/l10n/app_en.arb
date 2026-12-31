@@ -1,5 +1,42 @@
 {
   "@@locale": "en",
+  "layoutChoiceTitle": "Choose a toolbar layout",
+  "@layoutChoiceTitle": {
+    "description": "Toolbar layout chooser. Choose a toolbar layout"
+  },
+  "layoutChoiceNew": "New layout",
+  "@layoutChoiceNew": {
+    "description": "Toolbar layout chooser. New layout"
+  },
+  "layoutChoiceNewDescription": "Every tool in view, in bars fixed above the page.",
+  "@layoutChoiceNewDescription": {
+    "description": "Toolbar layout chooser. Every tool in view, in bars fixed above the page."
+  },
+  "layoutChoiceUseNew": "Use new layout",
+  "@layoutChoiceUseNew": {
+    "description": "Toolbar layout chooser. Use new layout"
+  },
+  "layoutChoiceOld": "Old layout",
+  "@layoutChoiceOld": {
+    "description": "Toolbar layout chooser. Old layout"
+  },
+  "layoutChoiceOldDescription": "One set of tools at a time, in bars that float over the page.",
+  "@layoutChoiceOldDescription": {
+    "description": "Toolbar layout chooser. One set of tools at a time, in bars that float over the page."
+  },
+  "layoutChoiceUseOld": "Use old layout",
+  "@layoutChoiceUseOld": {
+    "description": "Toolbar layout chooser. Use old layout"
+  },
+  "layoutChoiceFooter": "You can change this in Settings: {setting}",
+  "@layoutChoiceFooter": {
+    "description": "Toolbar layout chooser. You can change this in Settings: {setting}",
+    "placeholders": {
+      "setting": {
+        "type": "String"
+      }
+    }
+  },
   "updateSkipVersion": "Skip this version",
   "settingsUpdateSkipped": "This version is skipped. You won’t be notified about it again, but you can still install it here.",
   "@updateSkipVersion": {
