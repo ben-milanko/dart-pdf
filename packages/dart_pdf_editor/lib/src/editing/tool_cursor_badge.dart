@@ -28,6 +28,9 @@ class PdfToolCursorBadgeRegion extends StatelessWidget {
   static const _gap = 8.0;
 
   void _track(BuildContext context, PointerEvent event) {
+    // A pointer-down hit-test path can outlive the viewer. Ignore late
+    // events before looking up its size or writing its disposed notifier.
+    if (!context.mounted) return;
     if (!active || event.kind != PointerDeviceKind.mouse) {
       position.value = null;
       return;
@@ -55,7 +58,9 @@ class PdfToolCursorBadgeRegion extends StatelessWidget {
       onPointerDown: (event) => _track(context, event),
       onPointerMove: (event) => _track(context, event),
       onPointerUp: (event) => _track(context, event),
-      onPointerCancel: (_) => position.value = null,
+      onPointerCancel: (_) {
+        if (context.mounted) position.value = null;
+      },
       child: Stack(
         fit: StackFit.passthrough,
         children: [
