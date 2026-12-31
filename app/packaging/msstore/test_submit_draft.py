@@ -119,7 +119,11 @@ class DraftTests(unittest.TestCase):
             if self.put_error:
                 raise self.put_error
             self.body = json.loads(request.data)
-            api.english(self.draft).update(api.english(self.body))
+            saved = deepcopy(api.english(self.body))
+            for index, image in enumerate(saved.get('images', [])):
+                if image['fileStatus'] == 'PendingUpload' and 'id' not in image:
+                    image.update(id=str(index + 100), description=None)
+            api.english(self.draft).update(saved)
             self.mutate()
         if method == 'POST' and self.timeout:
             raise TimeoutError(SAS + TOKEN)
@@ -284,11 +288,62 @@ class DraftTests(unittest.TestCase):
         self.assertEqual(self.blob.calls, ['GET'])
         self.assertTrue(all(method == 'GET' for method, _ in self.calls))
 
+    def test_reordered_pictures_reported_without_repeating_put(self):
+        def reorder():
+            rows = api.english(self.draft)['images']
+            rows.reverse()
+            for image in rows:
+                image.update(fileName=image['fileName'].replace('/', '\\'), description='')
+        self.mutate = reorder
+        self.assertIn('Screenshot order differs', self.dispatch('save-pictures'))
+        text = self.dispatch('save-pictures')
+        self.assertIn('Screenshot order differs', text)
+        self.assertIn('already saved', text)
+        self.assertTrue(all(method == 'GET' for method, _ in self.calls))
+
+    def test_store_can_drop_deleted_screenshot_immediately(self):
+        api.english(self.draft)['images'] = [
+            dict(imageType='Screenshot', fileName='old.png', fileStatus='Uploaded', id='old'),
+            dict(imageType='Logo', fileName='logo.png', fileStatus='Uploaded', id='logo')]
+        def remove():
+            rows = api.english(self.draft)['images']
+            rows.pop(0)
+            rows[0].pop('id')
+            rows[0]['description'] = ''
+        self.mutate = remove
+        self.assertIn('Saved pictures verified', self.dispatch('save-pictures'))
+        self.assertIn('already saved', self.dispatch('save-pictures'))
+
+    def test_other_listing_images_keep_ids_and_normalize_paths(self):
+        listing = self.draft['listings']['fr-fr']
+        logo = dict(fileName='fr-fr/logo.png', imageType='Logo', fileStatus='Uploaded', id='logo')
+        listing['platformOverrides'] = {'Desktop': {'images': [logo]}}
+        def normalize():
+            logo.update(fileName=r'fr-fr\logo.png', description=None)
+        self.mutate = normalize
+        self.assertIn('Saved pictures verified', self.dispatch('save-pictures'))
+
     def test_picture_save_readback_rejects_drift(self):
-        for mutate in (lambda: api.english(self.draft)['images'].reverse(),
-                       lambda: self.draft['applicationPackages'][1].update(id='789')):
-            self.mutate = mutate
-            self.assertIn('Failed during read back', self.dispatch('save-pictures', success=False))
+        def rows():
+            return api.english(self.draft)['images']
+
+        api.english(self.draft)['images'] = [
+            dict(imageType='Logo', fileName='logo.png', fileStatus='Uploaded', id='logo')]
+        self.draft['listings']['fr-fr']['baseListing']['images'] = deepcopy(rows())
+        original = deepcopy(self.draft)
+        for reason, mutate in {
+            'missing': lambda: rows().pop(),
+            'extra': lambda: rows().append(rows()[-1].copy()),
+            'description': lambda: rows()[-1].update(description='unexpected'),
+            'logo': lambda: rows()[0].update(fileName='changed.png'),
+            'logo id': lambda: rows()[0].update(id='changed'),
+            'French logo id': lambda: self.draft['listings']['fr-fr']['baseListing']['images'][0].update(id='other'),
+            'package': lambda: self.draft['applicationPackages'][1].update(id='789'),
+        }.items():
+            with self.subTest(reason=reason):
+                self.draft = deepcopy(original)
+                self.mutate = mutate
+                self.assertIn('Failed during read back', self.dispatch('save-pictures', success=False))
 
     def test_submit_checks_all_pending_images(self):
         self.draft['listings']['fr-fr']['platformOverrides'] = {'Desktop': {'images': [

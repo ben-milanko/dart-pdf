@@ -157,10 +157,16 @@ def validate(draft, sid, version):
             'Staged package version differs from the release.')
 
 
+def listing_bases(draft):
+    for language, listing in draft['listings'].items():
+        yield (language, None), listing['baseListing']
+        for platform, base in (listing.get('platformOverrides') or {}).items():
+            yield (language, platform), base
+
+
 def images(draft):
-    for listing in draft['listings'].values():
-        for base in [listing['baseListing'], *(listing.get('platformOverrides') or {}).values()]:
-            yield from base.get('images') or []
+    for _, base in listing_bases(draft):
+        yield from base.get('images') or []
 
 
 def pending_images(draft):
@@ -304,6 +310,68 @@ def inspect_zip(draft, report, *, checking=False):
         report('Staged ZIP readable', True, 'matches draft', True)
 
 
+def image_key(image):
+    description = image.get('description')
+    return (image['fileName'].replace('\\', '/'), image['imageType'], image['fileStatus'],
+            '' if description is None else description)
+
+
+def same_image(left, right):
+    return image_key(left) == image_key(right) and (
+        left.get('id') is None or right.get('id') is None or left['id'] == right['id'])
+
+
+def pictures_match(expected, actual, report):
+    # The Store assigns IDs and may return the new screenshots in display order.
+    def split(rows):
+        pending, existing = [], []
+        for image in rows:
+            key = image_key(image)
+            if key[1:3] == ('Screenshot', 'PendingUpload'):
+                pending.append(image)
+            else:
+                existing.append(image)
+        return pending, existing
+
+    wanted, old = split(expected)
+    found, saved = split(actual)
+    # Each requested path is unique. Check counts too so duplicates cannot hide.
+    by_key = {image_key(image): image for image in found}
+    if len(wanted) != len(found) or len(by_key) != len(found):
+        return False
+    for image in wanted:
+        match = by_key.get(image_key(image))
+        if match is None or not same_image(image, match):
+            return False
+    # A deletion may already have taken effect. Keep all other rows in order.
+    index = 0
+    for image in old:
+        if index < len(saved) and same_image(image, saved[index]):
+            index += 1
+        elif (image['imageType'], image['fileStatus']) != ('Screenshot', 'PendingDelete'):
+            return False
+    if index != len(saved):
+        return False
+    if list(map(image_key, wanted)) != list(by_key):
+        report('Screenshot order differs from filename order. Shoppers may see a different order.')
+    return True
+
+
+def verify_images(body, actual, report):
+    # Remove only verified arrays from the subsequent whole-draft comparison.
+    bases = dict(listing_bases(actual))
+    for key, base in listing_bases(body):
+        if 'images' not in base or key not in bases or 'images' not in bases[key]:
+            continue
+        expected, saved = base.pop('images'), bases[key].pop('images')
+        if key == ('en-us', None):
+            require(pictures_match(expected, saved or [], report), 'Saved pictures did not match.')
+        elif expected != saved:
+            require(expected is not None and saved is not None and len(expected) == len(saved)
+                    and all(same_image(a, b) for a, b in zip(expected, saved)),
+                    'Other listing images changed during save.')
+
+
 def stage_pictures(body, url, report):
     report.phase = 'validate pictures'
     paths = sorted(PICTURES.glob('*.png'))
@@ -315,14 +383,19 @@ def stage_pictures(body, url, report):
     base = english(body)
     previous = base.get('images') or []
     replacement = []
+    existing = {}
     for image in previous:
         if image['imageType'] == 'Screenshot':
-            if image['fileStatus'] == 'PendingUpload' and image['fileName'] in files:
+            if image['fileStatus'] == 'PendingUpload' and image_key(image)[0] in files:
+                existing[image_key(image)[0]] = image
                 continue
             image = dict(image, fileStatus='PendingDelete')
         replacement.append(image)
-    replacement.extend(dict(fileName=name, imageType='Screenshot', fileStatus='PendingUpload')
-                       for name in files)
+    for name in files:
+        row = dict(fileName=name, imageType='Screenshot', fileStatus='PendingUpload')
+        if existing.get(name, {}).get('id') is not None:
+            row['id'] = existing[name]['id']
+        replacement.append(row)
     report.phase = 'read staged ZIP'
     with tempfile.TemporaryFile() as file:
         etag = download(url, file)
@@ -348,7 +421,7 @@ def stage_pictures(body, url, report):
                 download(url, saved)
                 require(hashes(saved) == current | pictures, 'Uploaded ZIP verification failed.')
     report('Package and picture hashes verified.')
-    return previous != replacement
+    return not pictures_match(replacement, previous, report)
 
 
 class Store:
@@ -483,6 +556,8 @@ def run(version, sid, action, confirm, report):
             require(normalized(english(saved).get(field)) == normalized(value),
                     f'Saved {label} did not match.')
             english(actual)[field] = value
+        else:
+            verify_images(body, actual, report)
         for obj in (body, actual):
             del obj['applicationPackages']
         changed = changed_fields(body, actual)
