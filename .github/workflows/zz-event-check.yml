@@ -20,11 +20,20 @@ jobs:
       - shell: pwsh
         run: |
           $ErrorActionPreference = 'Continue'
+          reg query "HKLM\SOFTWARE\Microsoft\Windows\Windows Error Reporting"
+          reg query "HKLM\SYSTEM\CurrentControlSet\Control\Windows" /v ErrorMode
+          Get-Service WerSvc | Format-List Name,Status,StartType
+          Get-WinEvent -ListProvider 'Application Error' | Format-List Name
+          reg add "HKLM\SOFTWARE\Microsoft\Windows\Windows Error Reporting" /v Disabled /t REG_DWORD /d 0 /f
+          reg add "HKLM\SOFTWARE\Microsoft\Windows\Windows Error Reporting" /v DontShowUI /t REG_DWORD /d 1 /f
+          Set-Service WerSvc -StartupType Manual; Start-Service WerSvc; Get-Service WerSvc
+          Add-Type -Namespace W -Name K -MemberDefinition '[DllImport("kernel32.dll")] public static extern uint SetErrorMode(uint m); [DllImport("kernel32.dll")] public static extern uint GetErrorMode();'
+          'error mode ' + [W.K]::GetErrorMode(); [void][W.K]::SetErrorMode(0)
           Set-Content "$env:RUNNER_TEMP\x.pdf" ("%PDF" + "x" * 200)
           & "$env:RUNNER_TEMP\dart_pdf_editor_app.exe" fastfail "$env:RUNNER_TEMP\n.txt" "$env:RUNNER_TEMP\x.pdf"
           & "$env:RUNNER_TEMP\dart_pdf_editor_app.exe" abort "$env:RUNNER_TEMP\n2.txt" "$env:RUNNER_TEMP\x.pdf"
           Start-Sleep 12
-          Get-WinEvent -FilterHashtable @{LogName='Application'; Id=1000,1001} -MaxEvents 4 | ForEach-Object { $_.ToXml(); '---' }
+          Get-WinEvent -FilterHashtable @{LogName='Application'; StartTime=(Get-Date).AddMinutes(-2)} -MaxEvents 4 | ForEach-Object { $_.ToXml(); '---' }
           & "$env:RUNNER_TEMP\probe.exe"
           $now = [DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds()
           'native:'
