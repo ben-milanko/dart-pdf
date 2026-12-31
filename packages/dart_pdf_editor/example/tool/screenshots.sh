@@ -109,6 +109,12 @@ capture() {
   proc="$(target_proc "$target")"
   out="$OUT_ROOT/$target"
   log "[$target] driving $shot_platform on '$device_id' → doc/screenshots/$target/$shot_dir/"
+  if [[ "$target" == app && "$shot_platform" == macos && "${SHOT_MAC_SURFACE:-0}" == 1 ]]; then
+    ( cd "$dir" &&
+      "${FLUTTER_CMD[@]}" build macos --debug --no-pub -t "$entry" &&
+      "${DART_CMD[@]}" tool/capture_macos_screenshots.dart "$out/$shot_dir" )
+    return
+  fi
   # Path unique to this build, so the macOS crop targets our running instance
   # by pid even if an installed copy of the same-named app is also open.
   local app_hint="$dir/build/macos/Build/Products"

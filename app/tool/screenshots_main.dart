@@ -18,6 +18,7 @@
 
 import 'dart:async';
 import 'dart:io';
+import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:dart_pdf_editor/dart_pdf_editor.dart';
@@ -44,10 +45,22 @@ import 'screenshots_documents.dart';
 /// host time to capture. Overridable: `--dart-define=SHOT_HOLD_MS=4000`.
 const _holdMs = int.fromEnvironment('SHOT_HOLD_MS', defaultValue: 2600);
 final _captureKey = GlobalKey();
-final _signalDir = !kIsWeb && Platform.isWindows
-    ? Platform.environment['DARTPDF_SHOT_SIGNAL_DIR']
-    : null;
-const _windowsSize = Size(1440, 1040);
+final _signalDir = _desktopSignalDir();
+
+String? _desktopSignalDir() {
+  if (kIsWeb || !(Platform.isWindows || Platform.isMacOS)) return null;
+  final path = Platform.environment['DARTPDF_SHOT_SIGNAL_DIR'];
+  if (Platform.isMacOS && path == 'auto') {
+    // Let the sandbox choose a writable location and tell the host where
+    // to exchange signals and collect the PNGs.
+    final dir = Directory.systemTemp.createTempSync('dartpdf-shots-');
+    stdout.writeln('@@SHOT_DIR@@ ${dir.path}');
+    return dir.path;
+  }
+  return path;
+}
+
+const _desktopSize = Size(1440, 1040);
 const _captureRatio = 2.0;
 
 Future<void> main() async {
@@ -63,7 +76,7 @@ Future<void> main() async {
   runDartPdfApp(const AppScreenshots());
 }
 
-// Windows CI acknowledges each native capture before the app changes scene.
+// Desktop CI acknowledges each native capture before the app changes scene.
 // Other platforms retain the existing stdout-marker/hold-time protocol.
 Future<void> _holdScene(String name) async {
   final signalDir = _signalDir;
@@ -80,9 +93,8 @@ Future<void> _holdScene(String name) async {
     }
     await Future<void>.delayed(const Duration(milliseconds: 100));
   }
-  // Hosted Windows runners have no capturable desktop monitor. Capture the
-  // real app's render surface on that Windows engine instead. No simulated
-  // platform, test binding, reconstructed UI, or foreign OS frame is involved.
+  // Read the native engine's app surface before the preview scale. This
+  // excludes window chrome and works even without a capturable monitor.
   await WidgetsBinding.instance.endOfFrame;
   await Future<void>.delayed(const Duration(seconds: 3));
   final boundary =
@@ -90,7 +102,9 @@ Future<void> _holdScene(String name) async {
   final image = await boundary.toImage(pixelRatio: _captureRatio);
   try {
     final png = (await image.toByteData(format: ui.ImageByteFormat.png))!;
-    final output = Platform.environment['DARTPDF_SHOT_OUTPUT_DIR']!;
+    final output = Platform.isMacOS
+        ? signalDir
+        : Platform.environment['DARTPDF_SHOT_OUTPUT_DIR']!;
     await File('$output/$name.png').writeAsBytes(
       png.buffer.asUint8List(png.offsetInBytes, png.lengthInBytes),
       flush: true,
@@ -293,6 +307,12 @@ class _AppScreenshotsState extends State<AppScreenshots> {
       }
       await _settle();
       await scene.arrange?.call(_session);
+      if (scene.viewMode == PdfViewMode.pages) {
+        // Tool selection can change the ribbon height. Wait for the final
+        // viewport before fitting, including on the already-open first tab.
+        await _settle();
+        await _fitFirstPage();
+      }
       await _settle(heavy: true);
       debugPrint('@@SHOT@@ ${scene.name}');
       await _holdScene(scene.name);
@@ -300,8 +320,31 @@ class _AppScreenshotsState extends State<AppScreenshots> {
     debugPrint('@@SHOT_DONE@@');
   }
 
+  Future<void> _fitFirstPage() async {
+    final editor = _editor;
+    final viewer = editor.viewerController!;
+    final page = editor.controller!.pageAt(0).cropBox;
+    Size? viewport;
+    void visit(Element element) {
+      final widget = element.widget;
+      if (widget is PdfViewer && widget.controller == viewer) {
+        viewport = element.size;
+      } else if (viewport == null) {
+        element.visitChildren(visit);
+      }
+    }
+
+    context.visitChildElements(visit);
+    final size = viewport ?? (throw StateError('no viewer on screen'));
+    viewer
+        .setZoom(math.min(size.width / page.width, size.height / page.height));
+    // Zoom preserves the previous focal point until the next layout.
+    await WidgetsBinding.instance.endOfFrame;
+    viewer.jumpToNormalized(0);
+  }
+
   bool get _isWide {
-    final size = _signalDir != null ? _windowsSize : MediaQuery.sizeOf(context);
+    final size = _signalDir != null ? _desktopSize : MediaQuery.sizeOf(context);
     return size.width > size.height;
   }
 
@@ -341,7 +384,7 @@ class _AppScreenshotsState extends State<AppScreenshots> {
           darkTheme: editorTheme(Brightness.dark),
           themeMode: materialThemeMode(_prefs.themePreference),
           home: EditorScreen(
-            key: ValueKey(_scene.name),
+            key: ObjectKey(_document.bytes),
             prefs: _prefs,
             initialDocument: _document,
             ownsApplicationSession: false,
@@ -357,10 +400,10 @@ class _AppScreenshotsState extends State<AppScreenshots> {
       child: RepaintBoundary(
         key: _captureKey,
         child: SizedBox.fromSize(
-          size: _windowsSize,
+          size: _desktopSize,
           child: MediaQuery(
             data: MediaQuery.of(context).copyWith(
-              size: _windowsSize,
+              size: _desktopSize,
               devicePixelRatio: _captureRatio,
               padding: EdgeInsets.zero,
               viewPadding: EdgeInsets.zero,
