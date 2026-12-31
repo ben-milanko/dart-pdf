@@ -910,6 +910,19 @@ class _PdfEditingToolbarState extends State<PdfEditingToolbar> {
 
   _ToolChoice get _activeToolChoice => _commands.activeTool;
 
+  /// Only `viewerController.hasSelection` is read during toolbar builds;
+  /// forwarding that boolean avoids rebuilding the entire toolbar on every
+  /// page-boundary crossing during scroll.
+  late final ValueNotifier<bool> _hasViewerSelection;
+
+  @override
+  void initState() {
+    super.initState();
+    _hasViewerSelection =
+        ValueNotifier<bool>(widget.viewerController.hasSelection);
+    widget.viewerController.addListener(_onViewerControllerChanged);
+  }
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
@@ -919,16 +932,30 @@ class _PdfEditingToolbarState extends State<PdfEditingToolbar> {
   @override
   void didUpdateWidget(PdfEditingToolbar oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (!identical(oldWidget.viewerController, widget.viewerController)) {
+      oldWidget.viewerController.removeListener(_onViewerControllerChanged);
+      widget.viewerController.addListener(_onViewerControllerChanged);
+      _hasViewerSelection.value = widget.viewerController.hasSelection;
+    }
     _bindCommands();
   }
 
   @override
   void dispose() {
+    widget.viewerController.removeListener(_onViewerControllerChanged);
+    _hasViewerSelection.dispose();
     _sharedCommands?.removeListener(_onCommandsChanged);
     _ownCommands
       ?..removeListener(_onCommandsChanged)
       ..dispose();
     super.dispose();
+  }
+
+  void _onViewerControllerChanged() {
+    final hasSelection = widget.viewerController.hasSelection;
+    if (_hasViewerSelection.value != hasSelection) {
+      _hasViewerSelection.value = hasSelection;
+    }
   }
 
   void _bindCommands() {
@@ -1761,7 +1788,7 @@ class _PdfEditingToolbarState extends State<PdfEditingToolbar> {
         child: Theme(
           data: _denseTheme(Theme.of(context)),
           child: ListenableBuilder(
-            listenable: Listenable.merge([controller, viewerController]),
+            listenable: Listenable.merge([controller, _hasViewerSelection]),
             builder: (context, _) =>
                 _onEdge(PdfPanelDock.top, () => _bare(() => _dock(context))),
           ),
@@ -1777,7 +1804,7 @@ class _PdfEditingToolbarState extends State<PdfEditingToolbar> {
       final docked = Material(
         type: MaterialType.transparency,
         child: ListenableBuilder(
-          listenable: Listenable.merge([controller, viewerController]),
+          listenable: Listenable.merge([controller, _hasViewerSelection]),
           builder: (context, _) => _buildDocked(context),
         ),
       );
@@ -1800,7 +1827,7 @@ class _PdfEditingToolbarState extends State<PdfEditingToolbar> {
       child: Material(
         type: MaterialType.transparency,
         child: ListenableBuilder(
-          listenable: Listenable.merge([controller, viewerController]),
+          listenable: Listenable.merge([controller, _hasViewerSelection]),
           builder: (context, _) => LayoutBuilder(
             builder: (context, constraints) {
               final compact = widget.compact ??
@@ -2910,7 +2937,11 @@ class _PdfEditingToolbarState extends State<PdfEditingToolbar> {
           dimension: 40,
         ),
       for (final builder in widget.leading)
-        builder(context, controller, viewerController),
+        ListenableBuilder(
+          listenable: viewerController,
+          builder: (context, _) =>
+              builder(context, controller, viewerController),
+        ),
       if (widget.leading.isNotEmpty || (widget.overlay && onDock != null))
         _DockDivider(axis: axis),
       if (widget.showUndoRedo) ...[
@@ -2971,7 +3002,11 @@ class _PdfEditingToolbarState extends State<PdfEditingToolbar> {
       if (widget.trailing.isNotEmpty) ...[
         _DockDivider(axis: axis),
         for (final builder in widget.trailing)
-          builder(context, controller, viewerController),
+          ListenableBuilder(
+            listenable: viewerController,
+            builder: (context, _) =>
+                builder(context, controller, viewerController),
+          ),
       ],
       if (widget.showGrips && widget.onDoneCustomizing != null) ...[
         _DockDivider(axis: axis),
@@ -4760,7 +4795,7 @@ class _PdfEditingToolbarState extends State<PdfEditingToolbar> {
         scrollControlled: true,
         builder: (sheetContext) => StatefulBuilder(
           builder: (sheetContext, setSheetState) => ListenableBuilder(
-            listenable: Listenable.merge([controller, viewerController]),
+            listenable: Listenable.merge([controller, _hasViewerSelection]),
             builder: (context, _) {
               final group = groups.firstWhere((g) => g.id == tabId,
                   orElse: () => groups.first);

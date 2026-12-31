@@ -2542,7 +2542,37 @@ class _PdfViewerState extends State<PdfViewer>
   // text selection: (pageIndex, offset into that page's text)
   (int, int)? _selAnchor;
   (int, int)? _selFocus;
-  MouseCursor _hoverCursor = MouseCursor.defer;
+  final ValueNotifier<MouseCursor> _hoverCursor =
+      ValueNotifier<MouseCursor>(MouseCursor.defer);
+
+  PdfEditingInteractionHost? _interactionHostCache;
+  VoidCallback? _interactionHostPlainTap;
+
+  PdfEditingInteractionHost get _interactionHost {
+    final cached = _interactionHostCache;
+    if (cached != null && _interactionHostPlainTap == widget.onPlainTap) {
+      return cached;
+    }
+    _interactionHostPlainTap = widget.onPlainTap;
+    return _interactionHostCache = PdfEditingInteractionHost(
+      panViewport: _touchGrabPanBy,
+      endViewportPan: _flingViewport,
+      edgeAutoScroll: _edgeAutoScrollDelta,
+      showAnnotationMenu: _showSelectionMenu,
+      showFormFieldMenu: _showFormFieldMenu,
+      requestContextMenu: _requestContextMenu,
+      resolvePagePoint: _resolvePagePointGlobal,
+      moveDragPreview: _onMoveDragPreview,
+      textEditClosed: _reclaimFocusAfterTextEdit,
+      pageTextAt: _pageTextAtGlobal,
+      beginTextSelection: _beginToolTextSelection,
+      updateTextSelection: _updateToolTextSelection,
+      endTextSelection: _endToolTextSelection,
+      clearTextSelection: _clearToolTextSelection,
+      activateLinkAt: _activateLinkAtGlobal,
+      plainTap: widget.onPlainTap,
+    );
+  }
 
   /// Ctrl/Cmd held: wheel events bypass the list's scrolling and zoom the
   /// InteractiveViewer instead (the standard ctrl+wheel zoom).
@@ -4489,6 +4519,7 @@ class _PdfViewerState extends State<PdfViewer>
     _touchFlinger.dispose();
     _hBounceController.dispose();
     _focusNode.dispose();
+    _hoverCursor.dispose();
     _onScreenSpan.dispose();
     super.dispose();
   }
@@ -6362,8 +6393,14 @@ class _PdfViewerState extends State<PdfViewer>
       // text. Match the editing controller's selection hit test: visible
       // /QuadPoints are authoritative, with /Rect as the fallback for every
       // other annotation type (and malformed markups without quads).
-      final quadHit = _textMarkupQuadHit(annotation, x, y);
-      final hit = quadHit ?? annotation.rect.contains(x, y);
+      final rect = annotation.rect;
+      final bool hit;
+      if (_isTextMarkupSubtype(annotation.subtype)) {
+        if (!_rectContainsPadded(rect, x, y, 2.0)) continue;
+        hit = _textMarkupQuadHit(annotation, x, y) ?? rect.contains(x, y);
+      } else {
+        hit = rect.contains(x, y);
+      }
       if (hit) {
         return (
           pageIndex: i,
@@ -6376,6 +6413,24 @@ class _PdfViewerState extends State<PdfViewer>
     return null;
   }
 
+  static bool _isTextMarkupSubtype(String subtype) =>
+      subtype == 'Highlight' ||
+      subtype == 'Underline' ||
+      subtype == 'StrikeOut' ||
+      subtype == 'Squiggly';
+
+  static bool _rectContainsPadded(
+      PdfRect rect, double x, double y, double pad) {
+    final minX = rect.left < rect.right ? rect.left : rect.right;
+    final maxX = rect.left < rect.right ? rect.right : rect.left;
+    final minY = rect.bottom < rect.top ? rect.bottom : rect.top;
+    final maxY = rect.bottom < rect.top ? rect.top : rect.bottom;
+    return x >= minX - pad &&
+        x <= maxX + pad &&
+        y >= minY - pad &&
+        y <= maxY + pad;
+  }
+
   /// Whether ([x], [y]) lands on a usable text-markup `/QuadPoints` group.
   ///
   /// Unlike [PdfAnnotationBehavior.markupQuads], hit testing must accept the
@@ -6385,11 +6440,11 @@ class _PdfViewerState extends State<PdfViewer>
   /// Returns null only when no usable quad exists, which is the sole case in
   /// which the caller should fall back to `/Rect`.
   bool? _textMarkupQuadHit(PdfAnnotation annotation, double x, double y) {
-    if (annotation.subtype != 'Highlight' &&
-        annotation.subtype != 'Underline' &&
-        annotation.subtype != 'StrikeOut' &&
-        annotation.subtype != 'Squiggly') {
+    if (!_isTextMarkupSubtype(annotation.subtype)) {
       return null;
+    }
+    if (!_rectContainsPadded(annotation.rect, x, y, 2.0)) {
+      return false;
     }
     final cos = annotation.document.cos;
     final raw = cos.resolve(annotation.dict['QuadPoints']);
@@ -7219,7 +7274,7 @@ class _PdfViewerState extends State<PdfViewer>
         cursor = grabCursor;
       }
     }
-    if (cursor != _hoverCursor) setState(() => _hoverCursor = cursor);
+    if (cursor != _hoverCursor.value) _hoverCursor.value = cursor;
     _trackHoveredNote(event.localPosition,
         at: resolvedAt, atResolved: atResolved);
   }
@@ -7245,12 +7300,19 @@ class _PdfViewerState extends State<PdfViewer>
       if (annotation.isReply ||
           annotation.isStateAnnotation ||
           annotation.subtype == 'Popup' ||
-          hidden.contains(annotation.subtype) ||
-          // a commented highlight's runs, not the gaps its /Rect spans
-          !(_textMarkupQuadHit(annotation, x, y) ??
-              annotation.rect.contains(x, y))) {
+          hidden.contains(annotation.subtype)) {
         continue;
       }
+      final rect = annotation.rect;
+      final bool hit;
+      if (_isTextMarkupSubtype(annotation.subtype)) {
+        if (!_rectContainsPadded(rect, x, y, 2.0)) continue;
+        // a commented highlight's runs, not the gaps its /Rect spans
+        hit = _textMarkupQuadHit(annotation, x, y) ?? rect.contains(x, y);
+      } else {
+        hit = rect.contains(x, y);
+      }
+      if (!hit) continue;
       return pdfIsNotePopupTarget(annotation)
           ? (page: i, note: annotation)
           : null;
@@ -7799,8 +7861,8 @@ class _PdfViewerState extends State<PdfViewer>
     // slop - the cursor answers the click the way a native hand tool does
     if (event.buttons == kPrimaryMouseButton &&
         widget.editing?.isHandMode == true &&
-        _hoverCursor == grabCursor) {
-      setState(() => _hoverCursor = grabbingCursor);
+        _hoverCursor.value == grabCursor) {
+      _hoverCursor.value = grabbingCursor;
     }
   }
 
@@ -7812,8 +7874,8 @@ class _PdfViewerState extends State<PdfViewer>
   /// clicks, starving buttons in page overlays.
   void _onPointerUp(PointerUpEvent event) {
     // a press that never became a grab-pan opens the hand again
-    if (!_grabPanning && _hoverCursor == grabbingCursor) {
-      setState(() => _hoverCursor = grabCursor);
+    if (!_grabPanning && _hoverCursor.value == grabbingCursor) {
+      _hoverCursor.value = grabCursor;
     }
     // Hand mode keeps this: a double-click still selects a word, even
     // though a plain drag grabs the document
@@ -7921,7 +7983,7 @@ class _PdfViewerState extends State<PdfViewer>
       // double-click-drag) selects words.
       _grabPanning = true;
       _work.beginMotion();
-      setState(() => _hoverCursor = grabbingCursor);
+      _hoverCursor.value = grabbingCursor;
       _controller._setSelection('');
       return;
     }
@@ -7966,7 +8028,7 @@ class _PdfViewerState extends State<PdfViewer>
       // instead (mouse drags don't reach the list's scrollable)
       _grabPanning = true;
       _work.beginMotion();
-      setState(() => _hoverCursor = grabbingCursor);
+      _hoverCursor.value = grabbingCursor;
       _controller._setSelection('');
       return;
     }
@@ -8076,7 +8138,7 @@ class _PdfViewerState extends State<PdfViewer>
     }
     _grabPanning = false;
     _work.endMotionSoon();
-    setState(() => _hoverCursor = grabCursor);
+    _hoverCursor.value = grabCursor;
   }
 
   /// Word granularity: spans from the anchor word through the word
@@ -9466,24 +9528,7 @@ class _PdfViewerState extends State<PdfViewer>
             contextMenuEnabled: widget.contextMenuEnabled,
             showSelectionChip: widget.showSelectionChip,
             showInlineTextStyleChip: widget.showInlineTextStyleChip,
-            interactionHost: PdfEditingInteractionHost(
-              panViewport: _touchGrabPanBy,
-              endViewportPan: _flingViewport,
-              edgeAutoScroll: _edgeAutoScrollDelta,
-              showAnnotationMenu: _showSelectionMenu,
-              showFormFieldMenu: _showFormFieldMenu,
-              requestContextMenu: _requestContextMenu,
-              resolvePagePoint: _resolvePagePointGlobal,
-              moveDragPreview: _onMoveDragPreview,
-              textEditClosed: _reclaimFocusAfterTextEdit,
-              pageTextAt: _pageTextAtGlobal,
-              beginTextSelection: _beginToolTextSelection,
-              updateTextSelection: _updateToolTextSelection,
-              endTextSelection: _endToolTextSelection,
-              clearTextSelection: _clearToolTextSelection,
-              activateLinkAt: _activateLinkAtGlobal,
-              plainTap: widget.onPlainTap,
-            ),
+            interactionHost: _interactionHost,
             interactionSession: widget.interactionSession,
             crossPageGhost: _crossPageGhostFor(index),
             transformScale: _transformScale,
@@ -9762,19 +9807,23 @@ class _PdfViewerState extends State<PdfViewer>
                         // selection drags: scroll wheels and touch scrolling go to
                         // the list (its drag recognizers win the arena for touch);
                         // mouse drags fall through to this detector
-                        child: MouseRegion(
-                          cursor: _hoverCursor,
-                          onEnter: _enterCursorBadge,
-                          onHover: _onHover,
-                          onExit: (_) {
-                            _clearCursorBadge();
-                            _noteShowTimer?.cancel();
-                            _pendingNote = null;
-                            _scheduleNoteHide();
-                            if (_hoverCursor != MouseCursor.defer) {
-                              setState(() => _hoverCursor = MouseCursor.defer);
-                            }
-                          },
+                        child: ValueListenableBuilder<MouseCursor>(
+                          valueListenable: _hoverCursor,
+                          builder: (context, cursor, child) => MouseRegion(
+                            cursor: cursor,
+                            onEnter: _enterCursorBadge,
+                            onHover: _onHover,
+                            onExit: (_) {
+                              _clearCursorBadge();
+                              _noteShowTimer?.cancel();
+                              _pendingNote = null;
+                              _scheduleNoteHide();
+                              if (_hoverCursor.value != MouseCursor.defer) {
+                                _hoverCursor.value = MouseCursor.defer;
+                              }
+                            },
+                            child: child,
+                          ),
                           child: Listener(
                             onPointerDown: _onPointerDown,
                             onPointerMove: _trackTouchVelocity,
@@ -10139,6 +10188,8 @@ class _AnnotationAppearanceLayer extends StatefulWidget {
     required this.focusDistance,
     required this.rotation,
     required this.pageEpoch,
+    required this.scale,
+    required this.settleGeneration,
     required this.active,
     required this.renderScheduler,
     required this.onReady,
@@ -10152,6 +10203,8 @@ class _AnnotationAppearanceLayer extends StatefulWidget {
   final int focusDistance;
   final int rotation;
   final int pageEpoch;
+  final double scale;
+  final int settleGeneration;
 
   /// Annotation subtypes this layer leaves unpainted (see
   /// [PdfViewer.hiddenAnnotationSubtypes]).
@@ -10177,6 +10230,7 @@ class _AnnotationAppearanceLayer extends StatefulWidget {
 class _AnnotationAppearanceLayerState extends State<_AnnotationAppearanceLayer>
     implements PdfLiveRasterHolder {
   var _generation = 0;
+  var _renderPending = false;
   final Object _scheduleToken = Object();
   List<ui.Picture> _pictures = const [];
   Size? _picturePageSize;
@@ -10459,6 +10513,9 @@ class _AnnotationAppearanceLayerState extends State<_AnnotationAppearanceLayer>
   /// overlaps. The bounds cover the flat ones, in page units.
   ({List<ui.Picture> flat, List<ui.Picture> direct, Rect bounds})
       _splitForFlatten(Size pageSize) {
+    if (_pictures.length - _readsBackdrop.length < _minFlattenedPictures) {
+      return (flat: const [], direct: _pictures, bounds: Rect.zero);
+    }
     final geometry = PdfPageGeometry(
       cropBox: widget.page.cropBox,
       rotation: widget.rotation,
@@ -10471,6 +10528,9 @@ class _AnnotationAppearanceLayerState extends State<_AnnotationAppearanceLayer>
     final direct = <ui.Picture>[];
     final directRects = <PdfRect>[];
     for (var i = 0; i < _pictures.length; i++) {
+      if (flat.length + (_pictures.length - i) < _minFlattenedPictures) {
+        return (flat: const [], direct: _pictures, bounds: Rect.zero);
+      }
       final key = _pictureKeys[i];
       final rect = key.$2;
       final view = geometry.toViewRect(rect);
@@ -10515,8 +10575,13 @@ class _AnnotationAppearanceLayerState extends State<_AnnotationAppearanceLayer>
     }
     if (!widget.active) {
       _dropFlat();
-    } else if (_flattenTimer == null) {
-      // A relayout at another size, or the page scrolling into view.
+    } else if (_flattenTimer == null &&
+        ((!oldWidget.active && widget.active) ||
+            (!oldWidget.onScreen && widget.onScreen) ||
+            oldWidget.settleGeneration != widget.settleGeneration ||
+            oldWidget.scale != widget.scale ||
+            !identical(oldWidget.transformScale, widget.transformScale))) {
+      // A relayout at another size, or the page scrolling into view / settling.
       _scheduleFlatten();
     }
     final schedulerChanged =
@@ -10554,10 +10619,12 @@ class _AnnotationAppearanceLayerState extends State<_AnnotationAppearanceLayer>
       _render(keepCurrent: true);
     } else if (oldWidget.active && !widget.active) {
       _generation++;
+      _renderPending = false;
       widget.renderScheduler.cancel(_scheduleToken);
       widget.renderScheduler.clearAppearanceWork(_scheduleToken);
     } else if (oldWidget.focusDistance != widget.focusDistance &&
-        widget.active) {
+        widget.active &&
+        _renderPending) {
       // Refresh a pending request so the newly-current page moves to the head
       // of the shared annotation queue.
       _render(keepCurrent: true);
@@ -10567,6 +10634,7 @@ class _AnnotationAppearanceLayerState extends State<_AnnotationAppearanceLayer>
   @override
   void dispose() {
     _generation++;
+    _renderPending = false;
     widget.renderScheduler.cancel(_scheduleToken);
     widget.renderScheduler.clearAppearanceWork(_scheduleToken);
     widget.transformScale.removeListener(_scheduleFlatten);
@@ -10654,9 +10722,11 @@ class _AnnotationAppearanceLayerState extends State<_AnnotationAppearanceLayer>
     widget.renderScheduler.cancel(_scheduleToken);
     if (!keepCurrent) _disposePictures();
     if (!widget.active) {
+      _renderPending = false;
       widget.renderScheduler.clearAppearanceWork(_scheduleToken);
       return;
     }
+    _renderPending = true;
     // Owed from the moment the pass is queued, before the page's annotation
     // array is even resolved - see [PdfPageRenderScheduler.appearanceWorkPending].
     widget.renderScheduler.reportAppearanceWork(_scheduleToken);
@@ -10674,6 +10744,7 @@ class _AnnotationAppearanceLayerState extends State<_AnnotationAppearanceLayer>
       focusDistance: widget.focusDistance,
     );
     if (!permitted || !mounted || generation != _generation || !widget.active) {
+      if (generation == _generation) _renderPending = false;
       return;
     }
 
@@ -10779,6 +10850,7 @@ class _AnnotationAppearanceLayerState extends State<_AnnotationAppearanceLayer>
             !mounted ||
             generation != _generation ||
             !widget.active) {
+          if (generation == _generation) _renderPending = false;
           return;
         }
         grant.reset();
@@ -10794,6 +10866,7 @@ class _AnnotationAppearanceLayerState extends State<_AnnotationAppearanceLayer>
         final pictures =
             rendered is Future<List<ui.Picture>> ? await rendered : rendered;
         if (!mounted || generation != _generation || !widget.active) {
+          if (generation == _generation) _renderPending = false;
           _disposePictureList(pictures);
           return;
         }
@@ -10845,6 +10918,7 @@ class _AnnotationAppearanceLayerState extends State<_AnnotationAppearanceLayer>
     });
     _flushRetired();
     if (ready) {
+      _renderPending = false;
       _scheduleFlatten();
       _notifyReady(generation);
     }
@@ -11339,63 +11413,70 @@ class _PdfViewerPageState extends State<_PdfViewerPage> {
             ? editing ?? (widget.interactiveForms ? formController : null)
             : null;
     return Stack(children: [
-      PdfPageView(
-        page: widget.page,
-        tileCacheNamespace: widget.tileCacheNamespace,
-        viewportFraction: widget.visibleRegion,
-        rotation: widget.effectiveRotation,
-        scale: widget.scale,
-        // Keep one fit-size backing image and sharpen only the visible slice
-        // above it. A whole-page zoom raster spends most of its pixels beyond
-        // the viewport and is the main difference from PDFium's tiled path.
-        baseRasterScale: 1,
-        settleGeneration: widget.settleGeneration,
-        pageEpoch: widget.pageEpoch,
-        contentStamp: widget.contentStamp,
-        destructiveStamp: widget.destructiveStamp,
-        renderPriority: widget.renderPriority,
-        focusDistance: widget.focusDistance,
-        onScreen: _onScreen || widget.forceForeground,
-        // A programmatic jump can build its destination before the deferred
-        // visible-span measurement catches up. The explicit focus is already
-        // authoritative in that frame; otherwise the page records at the
-        // adaptive cap, then immediately re-records at foreground quality.
-        qualityVisible: _qualityVisible || widget.forceForeground,
-        qualityPageCount: _qualityPageCount +
-            (widget.forceForeground && !_qualityVisible ? 1 : 0),
-        pageColor: widget.pageColor,
-        showAnnotations: widget.pageImagesShowAnnotations,
-        hiddenAnnotationSubtypes: widget.hiddenAnnotationSubtypes,
-        trustContentStamp: widget.trustContentStamp,
-        onRasterReady: _onRasterReady,
-        renderScheduler: widget.renderScheduler,
-        previewCache: widget.previewCache,
-        renderWorker: widget.renderWorker,
-        performance: widget.performance,
-        tileRasterBackend: widget.tileRasterBackend,
-        workerImagePixelRatioCap: widget.performance?.tuning.imagePixelRatioCap,
-        // the live matrix scale lets dense strip-routed pages bin their
-        // settle's strip plan speculatively while the gesture quiesces; the
-        // full matrix additionally lets deep-zoom pans speculate their next
-        // translated region-detail patch
-        transformScale: widget.transformScale,
-        transformChanges: widget.transformChanges,
-        previewIndex: widget.index,
+      RepaintBoundary(
+        child: PdfPageView(
+          page: widget.page,
+          tileCacheNamespace: widget.tileCacheNamespace,
+          viewportFraction: widget.visibleRegion,
+          rotation: widget.effectiveRotation,
+          scale: widget.scale,
+          // Keep one fit-size backing image and sharpen only the visible slice
+          // above it. A whole-page zoom raster spends most of its pixels beyond
+          // the viewport and is the main difference from PDFium's tiled path.
+          baseRasterScale: 1,
+          settleGeneration: widget.settleGeneration,
+          pageEpoch: widget.pageEpoch,
+          contentStamp: widget.contentStamp,
+          destructiveStamp: widget.destructiveStamp,
+          renderPriority: widget.renderPriority,
+          focusDistance: widget.focusDistance,
+          onScreen: _onScreen || widget.forceForeground,
+          // A programmatic jump can build its destination before the deferred
+          // visible-span measurement catches up. The explicit focus is already
+          // authoritative in that frame; otherwise the page records at the
+          // adaptive cap, then immediately re-records at foreground quality.
+          qualityVisible: _qualityVisible || widget.forceForeground,
+          qualityPageCount: _qualityPageCount +
+              (widget.forceForeground && !_qualityVisible ? 1 : 0),
+          pageColor: widget.pageColor,
+          showAnnotations: widget.pageImagesShowAnnotations,
+          hiddenAnnotationSubtypes: widget.hiddenAnnotationSubtypes,
+          trustContentStamp: widget.trustContentStamp,
+          onRasterReady: _onRasterReady,
+          renderScheduler: widget.renderScheduler,
+          previewCache: widget.previewCache,
+          renderWorker: widget.renderWorker,
+          performance: widget.performance,
+          tileRasterBackend: widget.tileRasterBackend,
+          workerImagePixelRatioCap:
+              widget.performance?.tuning.imagePixelRatioCap,
+          // the live matrix scale lets dense strip-routed pages bin their
+          // settle's strip plan speculatively while the gesture quiesces; the
+          // full matrix additionally lets deep-zoom pans speculate their next
+          // translated region-detail patch
+          transformScale: widget.transformScale,
+          transformChanges: widget.transformChanges,
+          previewIndex: widget.index,
+        ),
       ),
       if (annotationLayerController != null)
         Positioned.fill(
-          child: _AnnotationAppearanceLayer(
-            page: widget.page,
-            pageIndex: widget.index,
-            focusDistance: widget.focusDistance,
-            rotation: widget.effectiveRotation,
-            pageEpoch: widget.pageEpoch,
-            active: widget.focusDistance <= 1 || widget.forceForeground,
-            renderScheduler: widget.renderScheduler,
-            onReady: _onAnnotationLayerReady,
-            onScreen: _onScreen || widget.forceForeground,
-            transformScale: widget.transformScale,
-            hiddenSubtypes: widget.hiddenAnnotationSubtypes,
+          child: RepaintBoundary(
+            child: _AnnotationAppearanceLayer(
+              page: widget.page,
+              pageIndex: widget.index,
+              focusDistance: widget.focusDistance,
+              rotation: widget.effectiveRotation,
+              pageEpoch: widget.pageEpoch,
+              scale: widget.scale,
+              settleGeneration: widget.settleGeneration,
+              active: widget.focusDistance <= 1 || widget.forceForeground,
+              renderScheduler: widget.renderScheduler,
+              onReady: _onAnnotationLayerReady,
+              onScreen: _onScreen || widget.forceForeground,
+              transformScale: widget.transformScale,
+              hiddenSubtypes: widget.hiddenAnnotationSubtypes,
+            ),
           ),
         ),
       // the field highlight sits under text highlights and overlays:

@@ -570,7 +570,92 @@ typedef _AlignmentTarget = ({
   double from,
   double to,
   int role,
+  int order,
 });
+
+/// Precomputed sorted alignment targets for the active drag, split by axis
+/// and role (centres vs. edges) so each pointer move binary-searches within
+/// snap tolerance instead of scanning every annotation on the page.
+class _AlignmentTargetCache {
+  _AlignmentTargetCache({
+    required this.revisionId,
+    required this.pageIndex,
+    required this.cropBox,
+    required this.rotation,
+    required this.viewSize,
+    required this.selectedSlots,
+    required this.verticalCenters,
+    required this.verticalEdges,
+    required this.horizontalCenters,
+    required this.horizontalEdges,
+  });
+
+  final int revisionId;
+  final int pageIndex;
+  final PdfRect cropBox;
+  final int rotation;
+  final Size viewSize;
+  final List<int> selectedSlots;
+  final List<_AlignmentTarget> verticalCenters;
+  final List<_AlignmentTarget> verticalEdges;
+  final List<_AlignmentTarget> horizontalCenters;
+  final List<_AlignmentTarget> horizontalEdges;
+
+  bool matches({
+    required int revisionId,
+    required int pageIndex,
+    required PdfPageGeometry geometry,
+    required List<int> selectedSlots,
+  }) =>
+      this.revisionId == revisionId &&
+      this.pageIndex == pageIndex &&
+      cropBox == geometry.cropBox &&
+      rotation == geometry.rotation &&
+      viewSize == geometry.viewSize &&
+      listEquals(this.selectedSlots, selectedSlots);
+}
+
+/// Bounded LRU cache of laid-out [TextPainter]s for [_PageRulerPainter],
+/// properly disposing evicted and remaining painters on teardown.
+class _RulerLabelCache {
+  static const int maxEntries = 128;
+
+  final Map<(String, Color, double), TextPainter> _entries = {};
+
+  TextPainter obtain(String label, Color color, double fontSize) {
+    final key = (label, color, fontSize);
+    final existing = _entries.remove(key);
+    if (existing != null) {
+      _entries[key] = existing;
+      return existing;
+    }
+    final painter = TextPainter(
+      text: TextSpan(
+        text: label,
+        style: TextStyle(
+          color: color,
+          fontSize: fontSize,
+          height: 1,
+        ),
+      ),
+      textDirection: TextDirection.ltr,
+      maxLines: 1,
+    )..layout();
+    _entries[key] = painter;
+    while (_entries.length > maxEntries) {
+      final oldestKey = _entries.keys.first;
+      _entries.remove(oldestKey)?.dispose();
+    }
+    return painter;
+  }
+
+  void dispose() {
+    for (final painter in _entries.values) {
+      painter.dispose();
+    }
+    _entries.clear();
+  }
+}
 
 /// Which sides of the selection a resize handle moves: -1 left/top edge,
 /// +1 right/bottom edge, 0 leaves that axis alone. (View space, y down.)
@@ -740,9 +825,24 @@ class _EditingPageOverlayState extends State<EditingPageOverlay>
     _cursorRepaint.value++;
   }
 
+  bool get _wantsCursorGuides {
+    final prefs = _controller.preferences;
+    return prefs.showVerticalCursorGuide ||
+        prefs.showHorizontalCursorGuide ||
+        prefs.showPageRulers;
+  }
+
   /// Records a mouse position for the cursor guides and keeps
   /// [_retrackGuide] armed while the mouse is over this page.
   void _trackGuide(Offset local, Offset global) {
+    if (!_wantsCursorGuides) {
+      _guideGlobal = null;
+      if (_guideCursor != null) {
+        _guideCursor = null;
+        _bumpCursor();
+      }
+      return;
+    }
     _guideGlobal = global;
     if (_guideCursor != local) {
       _guideCursor = local;
@@ -758,6 +858,11 @@ class _EditingPageOverlayState extends State<EditingPageOverlay>
 
   void _retrackGuide(Duration _) {
     _guideRetrackArmed = false;
+    if (!_wantsCursorGuides) {
+      _guideGlobal = null;
+      _guideCursor = null;
+      return;
+    }
     final global = _guideGlobal;
     if (!mounted || global == null) return;
     final box = context.findRenderObject();
@@ -1137,7 +1242,10 @@ class _EditingPageOverlayState extends State<EditingPageOverlay>
     }
   }
 
-  MouseCursor _cursor = MouseCursor.defer;
+  final ValueNotifier<MouseCursor> _cursor =
+      ValueNotifier<MouseCursor>(MouseCursor.defer);
+  final _RulerLabelCache _rulerLabels = _RulerLabelCache();
+  _AlignmentTargetCache? _alignmentTargetCache;
 
   late PdfEditingInteractionSession _interaction;
   late bool _ownsInteraction;
@@ -1284,6 +1392,9 @@ class _EditingPageOverlayState extends State<EditingPageOverlay>
         oldWidget.geometry.rotation != widget.geometry.rotation ||
         oldWidget.geometry.cropBox != widget.geometry.cropBox) {
       _clearSavedAnnotationPicture();
+      _alignmentTargetCache = null;
+    } else if (oldWidget.geometry.viewSize != widget.geometry.viewSize) {
+      _alignmentTargetCache = null;
     }
     if (!identical(oldWidget.interactionSession, widget.interactionSession)) {
       if (_interaction.isActive) _interaction.cancel();
@@ -1413,60 +1524,146 @@ class _EditingPageOverlayState extends State<EditingPageOverlay>
     return bounds;
   }
 
-  /// Edges and centres on this page that a dragged annotation can meet.
+  static int _compareAlignmentTargets(_AlignmentTarget a, _AlignmentTarget b) {
+    final pos = a.position.compareTo(b.position);
+    return pos != 0 ? pos : a.order.compareTo(b.order);
+  }
+
+  static int _lowerBoundTargets(List<_AlignmentTarget> list, double minPos) {
+    var low = 0;
+    var high = list.length;
+    while (low < high) {
+      final mid = (low + high) >> 1;
+      if (list[mid].position < minPos) {
+        low = mid + 1;
+      } else {
+        high = mid;
+      }
+    }
+    return low;
+  }
+
+  /// Edges and centres on this page that a dragged annotation can meet,
+  /// precomputed once per drag and sorted for binary search.
   /// Hidden annotations and the current selection are omitted. The page's
   /// outside edges and centre are always candidates, which makes centering a
   /// box possible even on an otherwise empty page.
-  List<_AlignmentTarget> _alignmentTargetsFor(Axis axis) {
+  _AlignmentTargetCache _ensureAlignmentTargets() {
+    final selectedSlots = <int>[
+      for (final slot in _controller.selectedAnnotationSlots)
+        if (slot.$1 == widget.pageIndex) slot.$2,
+    ];
+    final revisionId = _controller.revisionId;
+    final cached = _alignmentTargetCache;
+    if (cached != null &&
+        cached.matches(
+          revisionId: revisionId,
+          pageIndex: widget.pageIndex,
+          geometry: _geometry,
+          selectedSlots: selectedSlots,
+        )) {
+      return cached;
+    }
     final pageSize = _geometry.viewSize;
-    final targets = <_AlignmentTarget>[];
+    final verticalCenters = <_AlignmentTarget>[];
+    final verticalEdges = <_AlignmentTarget>[];
+    final horizontalCenters = <_AlignmentTarget>[];
+    final horizontalEdges = <_AlignmentTarget>[];
+    var vOrder = 0;
+    var hOrder = 0;
+
     void addRect(Rect rect) {
       if (rect.isEmpty || !rect.isFinite) return;
-      if (axis == Axis.vertical) {
-        for (final (x, role) in [
-          (rect.center.dx, 0),
-          (rect.left, -1),
-          (rect.right, 1),
-        ]) {
-          targets
-              .add((position: x, from: rect.top, to: rect.bottom, role: role));
-        }
-      } else {
-        for (final (y, role) in [
-          (rect.center.dy, 0),
-          (rect.top, -1),
-          (rect.bottom, 1),
-        ]) {
-          targets
-              .add((position: y, from: rect.left, to: rect.right, role: role));
-        }
-      }
+      verticalCenters.add((
+        position: rect.center.dx,
+        from: rect.top,
+        to: rect.bottom,
+        role: 0,
+        order: vOrder++,
+      ));
+      verticalEdges.add((
+        position: rect.left,
+        from: rect.top,
+        to: rect.bottom,
+        role: -1,
+        order: vOrder++,
+      ));
+      verticalEdges.add((
+        position: rect.right,
+        from: rect.top,
+        to: rect.bottom,
+        role: 1,
+        order: vOrder++,
+      ));
+      horizontalCenters.add((
+        position: rect.center.dy,
+        from: rect.left,
+        to: rect.right,
+        role: 0,
+        order: hOrder++,
+      ));
+      horizontalEdges.add((
+        position: rect.top,
+        from: rect.left,
+        to: rect.right,
+        role: -1,
+        order: hOrder++,
+      ));
+      horizontalEdges.add((
+        position: rect.bottom,
+        from: rect.left,
+        to: rect.right,
+        role: 1,
+        order: hOrder++,
+      ));
     }
 
     // The page frame is a full-span target, so a page-centre snap draws a
     // reassuring page-height/width line instead of a tiny unexplained mark.
-    if (axis == Axis.vertical) {
-      for (final (x, role) in [
-        (pageSize.width / 2, 0),
-        (0.0, -1),
-        (pageSize.width, 1),
-      ]) {
-        targets.add((position: x, from: 0, to: pageSize.height, role: role));
-      }
-    } else {
-      for (final (y, role) in [
-        (pageSize.height / 2, 0),
-        (0.0, -1),
-        (pageSize.height, 1),
-      ]) {
-        targets.add((position: y, from: 0, to: pageSize.width, role: role));
-      }
-    }
+    verticalCenters.add((
+      position: pageSize.width / 2,
+      from: 0,
+      to: pageSize.height,
+      role: 0,
+      order: vOrder++,
+    ));
+    verticalEdges.add((
+      position: 0.0,
+      from: 0,
+      to: pageSize.height,
+      role: -1,
+      order: vOrder++,
+    ));
+    verticalEdges.add((
+      position: pageSize.width,
+      from: 0,
+      to: pageSize.height,
+      role: 1,
+      order: vOrder++,
+    ));
+    horizontalCenters.add((
+      position: pageSize.height / 2,
+      from: 0,
+      to: pageSize.width,
+      role: 0,
+      order: hOrder++,
+    ));
+    horizontalEdges.add((
+      position: 0.0,
+      from: 0,
+      to: pageSize.width,
+      role: -1,
+      order: hOrder++,
+    ));
+    horizontalEdges.add((
+      position: pageSize.height,
+      from: 0,
+      to: pageSize.width,
+      role: 1,
+      order: hOrder++,
+    ));
 
-    final selected = <int>{
-      for (final slot in _controller.selectedAnnotationSlots)
-        if (slot.$1 == widget.pageIndex) slot.$2,
-    };
+    final selected = selectedSlots.toSet();
     final annotations = _controller.pageAt(widget.pageIndex).annotations;
     for (var i = 0; i < annotations.length; i++) {
       if (selected.contains(i)) continue;
@@ -1480,7 +1677,22 @@ class _EditingPageOverlayState extends State<EditingPageOverlay>
       }
       addRect(_geometry.toViewRect(annotation.calloutBox ?? annotation.rect));
     }
-    return targets;
+    verticalCenters.sort(_compareAlignmentTargets);
+    verticalEdges.sort(_compareAlignmentTargets);
+    horizontalCenters.sort(_compareAlignmentTargets);
+    horizontalEdges.sort(_compareAlignmentTargets);
+    return _alignmentTargetCache = _AlignmentTargetCache(
+      revisionId: revisionId,
+      pageIndex: widget.pageIndex,
+      cropBox: _geometry.cropBox,
+      rotation: _geometry.rotation,
+      viewSize: pageSize,
+      selectedSlots: selectedSlots,
+      verticalCenters: verticalCenters,
+      verticalEdges: verticalEdges,
+      horizontalCenters: horizontalCenters,
+      horizontalEdges: horizontalEdges,
+    );
   }
 
   /// Finds the closest x and y alignment independently. The returned delta
@@ -1499,19 +1711,28 @@ class _EditingPageOverlayState extends State<EditingPageOverlay>
       return (dx: null, dy: null, guides: const []);
     }
     final tolerance = _alignmentTolerance * _chromeScale;
+    final targets = _ensureAlignmentTargets();
 
     ({double delta, _AlignmentTarget target})? best(
       Axis axis,
       List<(double, int)> anchors,
-      List<_AlignmentTarget> targets,
+      List<_AlignmentTarget> centers,
+      List<_AlignmentTarget> edges,
     ) {
-      ({double delta, _AlignmentTarget target})? winner;
-      for (final target in targets) {
-        for (final (anchor, role) in anchors) {
-          // Centres meet centres. Outside edges may meet either outside edge
-          // (aligned or touching), but never an unrelated centre line.
-          if (role == 0 ? target.role != 0 : target.role == 0) continue;
+      ({double delta, _AlignmentTarget target, int anchorIndex})? winner;
+      final maxRadius = tolerance * 1.5 + precisionErrorTolerance;
+      for (var a = 0; a < anchors.length; a++) {
+        final (anchor, role) = anchors[a];
+        // Centres meet centres. Outside edges may meet either outside edge
+        // (aligned or touching), but never an unrelated centre line.
+        final list = role == 0 ? centers : edges;
+        final start = _lowerBoundTargets(list, anchor - maxRadius);
+        final maxPos = anchor + maxRadius;
+        for (var i = start; i < list.length; i++) {
+          final target = list[i];
+          if (target.position > maxPos) break;
           final delta = target.position - anchor;
+          final absDelta = delta.abs();
           // Once caught, release a little farther out than the acquire
           // radius. That small hysteresis stops a slow drag flickering on and
           // off the line when pointer samples straddle the threshold.
@@ -1519,14 +1740,24 @@ class _EditingPageOverlayState extends State<EditingPageOverlay>
               guide.axis == axis &&
               (guide.position - target.position).abs() <
                   precisionErrorTolerance);
-          if (delta.abs() > tolerance * (held ? 1.5 : 1)) continue;
-          if (winner == null ||
-              delta.abs() < winner.delta.abs() - precisionErrorTolerance) {
-            winner = (delta: delta, target: target);
+          if (absDelta > tolerance * (held ? 1.5 : 1)) continue;
+          if (winner == null) {
+            winner = (delta: delta, target: target, anchorIndex: a);
+          } else {
+            final winnerAbs = winner.delta.abs();
+            if (absDelta < winnerAbs - precisionErrorTolerance ||
+                ((absDelta - winnerAbs).abs() <= precisionErrorTolerance &&
+                    (target.order < winner.target.order ||
+                        (target.order == winner.target.order &&
+                            a < winner.anchorIndex)))) {
+              winner = (delta: delta, target: target, anchorIndex: a);
+            }
           }
         }
       }
-      return winner;
+      return winner == null
+          ? null
+          : (delta: winner.delta, target: winner.target);
     }
 
     final x = vertical
@@ -1538,7 +1769,8 @@ class _EditingPageOverlayState extends State<EditingPageOverlay>
                   (moving.left, -1),
                   (moving.right, 1),
                 ],
-            _alignmentTargetsFor(Axis.vertical))
+            targets.verticalCenters,
+            targets.verticalEdges)
         : null;
     final y = horizontal
         ? best(
@@ -1549,7 +1781,8 @@ class _EditingPageOverlayState extends State<EditingPageOverlay>
                   (moving.top, -1),
                   (moving.bottom, 1),
                 ],
-            _alignmentTargetsFor(Axis.horizontal))
+            targets.horizontalCenters,
+            targets.horizontalEdges)
         : null;
     final padding = 5 * _chromeScale;
     return (
@@ -3118,6 +3351,9 @@ class _EditingPageOverlayState extends State<EditingPageOverlay>
     _flashController.dispose();
     _activeStrokeRepaint.dispose();
     _cursorRepaint.dispose();
+    _cursor.dispose();
+    _rulerLabels.dispose();
+    _alignmentTargetCache = null;
     _autoScrollTicker.dispose();
     // The drag that auto-scrolled never reaches its end: close the viewer's
     // pan after this frame so the render hold comes down without mutating
@@ -3177,6 +3413,7 @@ class _EditingPageOverlayState extends State<EditingPageOverlay>
   }
 
   void _onControllerChanged() {
+    _alignmentTargetCache = null;
     final previousTool = _observedTool;
     _observedTool = _tool;
     if (previousTool == PdfEditTool.signatureBox &&
@@ -4192,13 +4429,12 @@ class _EditingPageOverlayState extends State<EditingPageOverlay>
                   _rotatePoint(position, chrome.$1.center, -resting));
       if (handle != null) {
         _beginInteraction(PdfEditingInteractionIntent.resize, details.kind);
+        _alignmentTargetCache = null;
+        _cursor.value = _resizeCursorFor(handle, resting);
         setState(() {
           _drag = PdfResizeDrag(
               handle, resting == 0 ? selected : chrome!.$1, position,
               angle: resting, minSize: _minSizeView * _chromeScale);
-          // hold the matching resize cursor through the drag (hover stops
-          // firing once the pointer is down)
-          _cursor = _resizeCursorFor(handle, resting);
         });
         // lift the box off the page for a re-wrapping (free-text) resize:
         // render the page without it so the preview floats over the real
@@ -4210,11 +4446,11 @@ class _EditingPageOverlayState extends State<EditingPageOverlay>
       }
       if (chrome != null && _hitsRotateHandle(chrome.$1, resting, position)) {
         _beginInteraction(PdfEditingInteractionIntent.rotate, details.kind);
+        _cursor.value = SystemMouseCursors.none;
         setState(() {
           _drag = PdfRotateDrag(position, selected.center, resting: resting);
           // keep the painted rotation glyph riding the pointer mid-drag
           _rotateCursor = position;
-          _cursor = SystemMouseCursors.none;
         });
         return;
       }
@@ -4222,11 +4458,12 @@ class _EditingPageOverlayState extends State<EditingPageOverlay>
     // dragging any selected annotation moves the whole selection
     if (_selectionBodyContains(position)) {
       _beginInteraction(PdfEditingInteractionIntent.move, details.kind);
+      _alignmentTargetCache = null;
+      _cursor.value = SystemMouseCursors.move; // 4-arrow while dragging
       setState(() {
         _drag = PdfMoveDrag(position,
             wholeCallout: _grabsSelectedCloud(position),
             clickSlop: _dragClickSlop);
-        _cursor = SystemMouseCursors.move; // 4-arrow while dragging
       });
       return;
     }
@@ -4235,11 +4472,12 @@ class _EditingPageOverlayState extends State<EditingPageOverlay>
       // grab an unselected annotation: select it and move it in one drag
       _controller.selectAnnotationAt(widget.pageIndex, x, y);
       _beginInteraction(PdfEditingInteractionIntent.move, details.kind);
+      _alignmentTargetCache = null;
+      _cursor.value = SystemMouseCursors.move;
       setState(() {
         _drag = PdfMoveDrag(position,
             wholeCallout: _grabsSelectedCloud(position),
             clickSlop: _dragClickSlop);
-        _cursor = SystemMouseCursors.move;
       });
       return;
     }
@@ -4586,6 +4824,9 @@ class _EditingPageOverlayState extends State<EditingPageOverlay>
       _resizeCleanPicture = null; // ownership transferred; don't dispose it
       _resizeCleanFor = null;
     }
+    _alignmentTargetCache = null;
+    // drop any drag cursor; the next hover recomputes it
+    _cursor.value = MouseCursor.defer;
     setState(() {
       _activeStroke = null;
       _activeStrokePressures = null;
@@ -4597,8 +4838,6 @@ class _EditingPageOverlayState extends State<EditingPageOverlay>
       _rotateCursor = null;
       _viewportPanning = false;
       _signatureDrag = false;
-      // drop any drag cursor; the next hover recomputes it
-      _cursor = MouseCursor.defer;
     });
     _stopAutoScroll();
     // the in-flight lift is done; the afterimage covers the commit gap
@@ -5729,10 +5968,9 @@ class _EditingPageOverlayState extends State<EditingPageOverlay>
       retracted = true;
     }
     if (retracted) _bumpCursor();
-    // the system cursor lives on the MouseRegion, so a *kind* change is the
-    // one hover outcome that still needs a rebuild - it changes at tool and
-    // zone boundaries, not per event
-    if (cursor != _cursor) setState(() => _cursor = cursor);
+    // the system cursor lives in its own ValueListenableBuilder<MouseCursor>
+    // around MouseRegion, so cursor changes never rebuild EditingPageOverlay.
+    if (cursor != _cursor.value) _cursor.value = cursor;
   }
 
   /// The floating action row beside a touch/stylus selection - the
@@ -6597,48 +6835,52 @@ class _EditingPageOverlayState extends State<EditingPageOverlay>
                 (_polyTool || _hybridPolyTool || _tool == PdfEditTool.form)
             ? _onDoubleTap
             : null,
-        child: MouseRegion(
-          cursor: _cursor,
-          // the mouse arriving over this page is the cue to build its
-          // sampling raster - by the time the pointer stops moving the first
-          // preview is ready
-          onEnter: (event) {
-            if (picking) unawaited(_ensureSampler());
-            // a scroll that carries the page under a still mouse sends an
-            // enter but no hover - pick the guides up here
-            if (event.kind != PointerDeviceKind.touch) {
-              _trackGuide(event.localPosition, event.position);
-            }
-          },
-          onHover: _onHover,
-          onExit: (_) {
-            _guideGlobal = null;
-            if (_pickPosition == null &&
-                _guideCursor == null &&
-                (_signaturePreview == null || _signatureDrag) &&
-                (_eraserCursor == null || _erasePath.isNotEmpty) &&
-                _penCursor == null &&
-                _countCursor == null &&
-                _stampPreview == null &&
-                _savedAnnotationPreview == null &&
-                (_rotateCursor == null || _rotateStartAngle != null) &&
-                _polyHover == null) {
-              return;
-            }
-            setState(() {
-              _pickPosition = null;
-              _pickPreview = null;
-              _guideCursor = null;
-              if (!_signatureDrag) _signaturePreview = null;
-              if (_erasePath.isEmpty) _eraserCursor = null;
-              _penCursor = null;
-              _countCursor = null;
-              _stampPreview = null;
-              _savedAnnotationPreview = null;
-              if (_rotateStartAngle == null) _rotateCursor = null;
-              _polyHover = null;
-            });
-          },
+        child: ValueListenableBuilder<MouseCursor>(
+          valueListenable: _cursor,
+          builder: (context, cursor, child) => MouseRegion(
+            cursor: cursor,
+            // the mouse arriving over this page is the cue to build its
+            // sampling raster - by the time the pointer stops moving the first
+            // preview is ready
+            onEnter: (event) {
+              if (_controller.isPickingColor) unawaited(_ensureSampler());
+              // a scroll that carries the page under a still mouse sends an
+              // enter but no hover - pick the guides up here
+              if (event.kind != PointerDeviceKind.touch) {
+                _trackGuide(event.localPosition, event.position);
+              }
+            },
+            onHover: _onHover,
+            onExit: (_) {
+              _guideGlobal = null;
+              if (_pickPosition == null &&
+                  _guideCursor == null &&
+                  (_signaturePreview == null || _signatureDrag) &&
+                  (_eraserCursor == null || _erasePath.isNotEmpty) &&
+                  _penCursor == null &&
+                  _countCursor == null &&
+                  _stampPreview == null &&
+                  _savedAnnotationPreview == null &&
+                  (_rotateCursor == null || _rotateStartAngle != null) &&
+                  _polyHover == null) {
+                return;
+              }
+              setState(() {
+                _pickPosition = null;
+                _pickPreview = null;
+                _guideCursor = null;
+                if (!_signatureDrag) _signaturePreview = null;
+                if (_erasePath.isEmpty) _eraserCursor = null;
+                _penCursor = null;
+                _countCursor = null;
+                _stampPreview = null;
+                _savedAnnotationPreview = null;
+                if (_rotateStartAngle == null) _rotateCursor = null;
+                _polyHover = null;
+              });
+            },
+            child: child,
+          ),
           // touch and stylus long-press opens the context menu (the
           // recognizer claims only when the press point has a menu to
           // offer, so text selection and slow drags keep their gestures)
@@ -6671,154 +6913,157 @@ class _EditingPageOverlayState extends State<EditingPageOverlay>
                   ),
                 ),
               Positioned.fill(
-                child: CustomPaint(
-                  painter: _EditingPreviewPainter(
-                    theme: PdfViewerTheme.of(context),
-                    chromeScale: _chromeScale,
-                    tool: _tool,
-                    color: _controller.color,
-                    inkOpacity: _controller.preferences.opacity
-                        .clamp(0.0, 1.0)
-                        .toDouble(),
-                    strokeWidth:
-                        _controller.preferences.strokeWidth * _geometry.scale,
-                    lineScale: _controller.preferences.lineScale,
-                    geometry: _geometry,
-                    // the in-progress stroke is NOT here - it rides its own
-                    // RepaintBoundary layer below so each appended point is a
-                    // repaint, not a rebuild of this whole painter
-                    strokes: _controller.strokesOn(widget.pageIndex),
-                    pressures: _controller.strokePressuresOn(widget.pageIndex),
-                    // a callout placement drag previews only its leader
-                    // (calloutLeaders), never a rubber-band box
-                    dragRect: _dragStart != null &&
-                            _dragCurrent != null &&
-                            !_calloutTool
-                        ? Rect.fromPoints(_dragStart!, _dragCurrent!)
-                        : null,
-                    dragLine: _dragStart != null &&
-                            _dragCurrent != null &&
-                            _lineDragTool
-                        ? (_dragStart!, _dragCurrent!)
-                        : null,
-                    calloutLeaders: _calloutLeaderPreview(),
-                    calloutBox: _calloutBoxPreview(),
-                    dragPath: polyPreview,
-                    dragPathFill: (_tool == PdfEditTool.polygon ||
-                                _tool == PdfEditTool.cloudPolygon) &&
-                            _controller.preferences.shapeFillColor != null
-                        ? _controller.preferences.shapeFillColor!.withValues(
-                            alpha:
-                                _controller.preferences.opacity.clamp(0.0, 1.0))
-                        : null,
-                    dashed: _controller.dashedStroke,
-                    livePath: vertexPreview,
-                    // while cropping, the crop overlay's frame is the only
-                    // chrome: no selection box, tint, handles or rotate knob
-                    selectionRect: cropping
-                        ? null
-                        : _resizeHandle != null
-                            ? _resizeRect
-                            : _selectedNodesOnly
-                                ? null
-                                : chrome?.$1.shift(moveDelta),
-                    extraSelectionRects: extraSelected,
-                    marqueeRect:
-                        _marqueeStart != null && _marqueeCurrent != null
-                            ? Rect.fromPoints(_marqueeStart!, _marqueeCurrent!)
-                            : null,
-                    ghost: wrapResize == null &&
-                            shapeResize == null &&
-                            tableResize == null
-                        ? _ghost
-                        : null,
-                    shapeResize: shapeResize,
-                    ghostFrom: _resizeHandle != null && _resizeAngle != 0
-                        ? _resizeFrom
-                        : selected,
-                    ghostTo: _resizeHandle != null
-                        ? _resizeRect
-                        : selected?.shift(moveDelta),
-                    dragging: dragging,
-                    rotation: restingRotation + (rotating ? _rotateDelta : 0),
-                    ghostRotation: rotating ? _rotateDelta : 0,
-                    ghostLocalAngle: _resizeHandle != null ? _resizeAngle : 0,
-                    ghostFlipX: _resizeHandle != null && _resizeFlipX,
-                    ghostFlipY: _resizeHandle != null && _resizeFlipY,
-                    // free-text resize lift: hide the original box's
-                    // footprint with the page rendered without it (or an
-                    // opaque-paper wash until that lands). After the commit
-                    // the same lift carries on (kept alive as
-                    // [_afterTextClean]) so a transparent box's afterimage
-                    // shows page content behind it, not an opaque flash.
-                    resizeClean:
-                        reflowResize ? _resizeCleanPicture : _afterTextClean,
-                    resizeHideRect:
-                        reflowResize ? _resizeFrom : _afterTextHideRect,
-                    resizeHideAngle:
-                        reflowResize ? _resizeAngle : _afterTextHideAngle,
-                    resizeHideWash: Color.alphaBlend(
-                        widget.pageColor, const Color(0xFFFFFFFF)),
-                    extraInk: extraInk,
-                    fadeRects: [
-                      ..._eraseRects.values,
-                      ...?_afterEraseRects,
-                    ],
-                    fadeInk: [
-                      ..._eraseFade.values,
-                      ...?_afterEraseFade,
-                    ],
-                    fadeColor: widget.pageColor.withValues(alpha: 0.72),
-                    // the pointer-tracking cursors (eraser ring, pen dot,
-                    // count/stamp/signature previews, rotate glyph) are NOT
-                    // here - they ride the _HoverCursorPainter layer below,
-                    // repainted from _cursorRepaint so a mouse-move never
-                    // rebuilds this painter's snapshot arguments (#403)
-                    afterGhost: afterGhost,
-                    afterShape: _afterShape,
-                    afterStamp: _afterStamp,
-                    afterPath: _afterPath,
-                    showHandles: selected != null &&
-                        !cropping &&
-                        _controller.canResizeSelected &&
-                        !_selectedLineFamily &&
-                        _moveStart == null,
-                    selectionOutline: !_selectedCalloutNodesOnly,
-                    showRotateHandle: selected != null &&
-                        !cropping &&
-                        !_selectedNodesOnly &&
-                        !_selectedCalloutNodesOnly &&
-                        _controller.canRotateSelected &&
-                        (_controller.selectedAnnotationSlots.length == 1 ||
-                            _controller.selectedIsSingleGroup) &&
-                        _moveStart == null,
-                    vertexHandles:
-                        _moveStart == null ? vertexHandles : const <Offset>[],
-                    vertexHandleKinds: _selectedCalloutNodesOnly
-                        ? _selectedReshapeHandles
-                        : null,
-                    elementRect: _selectedElementViewRect,
-                    elementWordRect: _selectedElementWordViewRect,
-                    elementClean: _elementMoveOffset != null
-                        ? _elementClean
-                        : _afterElementClean,
-                    elementOnly: _elementMoveOffset != null
-                        ? _elementOnly
-                        : _afterElementOnly,
-                    elementLiftFrom: _elementMoveOffset != null
-                        ? _selectedElementRestRect
-                        : _afterElementFrom,
-                    elementLiftOffset:
-                        _elementMoveOffset ?? _afterElementOffset,
-                    elementLiftSettled: _elementMoveOffset == null,
-                    flashRect:
-                        _flashController.isAnimating && _flashRect != null
-                            ? _geometry.toViewRect(_flashRect!)
-                            : null,
-                    flashProgress: _flashController.value,
-                    redactionRects: _redactionViewRects,
+                child: RepaintBoundary(
+                  child: CustomPaint(
+                    painter: _EditingPreviewPainter(
+                      theme: PdfViewerTheme.of(context),
+                      chromeScale: _chromeScale,
+                      tool: _tool,
+                      color: _controller.color,
+                      inkOpacity: _controller.preferences.opacity
+                          .clamp(0.0, 1.0)
+                          .toDouble(),
+                      strokeWidth:
+                          _controller.preferences.strokeWidth * _geometry.scale,
+                      lineScale: _controller.preferences.lineScale,
+                      geometry: _geometry,
+                      // the in-progress stroke is NOT here - it rides its own
+                      // RepaintBoundary layer below so each appended point is a
+                      // repaint, not a rebuild of this whole painter
+                      strokes: _controller.strokesOn(widget.pageIndex),
+                      pressures:
+                          _controller.strokePressuresOn(widget.pageIndex),
+                      // a callout placement drag previews only its leader
+                      // (calloutLeaders), never a rubber-band box
+                      dragRect: _dragStart != null &&
+                              _dragCurrent != null &&
+                              !_calloutTool
+                          ? Rect.fromPoints(_dragStart!, _dragCurrent!)
+                          : null,
+                      dragLine: _dragStart != null &&
+                              _dragCurrent != null &&
+                              _lineDragTool
+                          ? (_dragStart!, _dragCurrent!)
+                          : null,
+                      calloutLeaders: _calloutLeaderPreview(),
+                      calloutBox: _calloutBoxPreview(),
+                      dragPath: polyPreview,
+                      dragPathFill: (_tool == PdfEditTool.polygon ||
+                                  _tool == PdfEditTool.cloudPolygon) &&
+                              _controller.preferences.shapeFillColor != null
+                          ? _controller.preferences.shapeFillColor!.withValues(
+                              alpha: _controller.preferences.opacity
+                                  .clamp(0.0, 1.0))
+                          : null,
+                      dashed: _controller.dashedStroke,
+                      livePath: vertexPreview,
+                      // while cropping, the crop overlay's frame is the only
+                      // chrome: no selection box, tint, handles or rotate knob
+                      selectionRect: cropping
+                          ? null
+                          : _resizeHandle != null
+                              ? _resizeRect
+                              : _selectedNodesOnly
+                                  ? null
+                                  : chrome?.$1.shift(moveDelta),
+                      extraSelectionRects: extraSelected,
+                      marqueeRect: _marqueeStart != null &&
+                              _marqueeCurrent != null
+                          ? Rect.fromPoints(_marqueeStart!, _marqueeCurrent!)
+                          : null,
+                      ghost: wrapResize == null &&
+                              shapeResize == null &&
+                              tableResize == null
+                          ? _ghost
+                          : null,
+                      shapeResize: shapeResize,
+                      ghostFrom: _resizeHandle != null && _resizeAngle != 0
+                          ? _resizeFrom
+                          : selected,
+                      ghostTo: _resizeHandle != null
+                          ? _resizeRect
+                          : selected?.shift(moveDelta),
+                      dragging: dragging,
+                      rotation: restingRotation + (rotating ? _rotateDelta : 0),
+                      ghostRotation: rotating ? _rotateDelta : 0,
+                      ghostLocalAngle: _resizeHandle != null ? _resizeAngle : 0,
+                      ghostFlipX: _resizeHandle != null && _resizeFlipX,
+                      ghostFlipY: _resizeHandle != null && _resizeFlipY,
+                      // free-text resize lift: hide the original box's
+                      // footprint with the page rendered without it (or an
+                      // opaque-paper wash until that lands). After the commit
+                      // the same lift carries on (kept alive as
+                      // [_afterTextClean]) so a transparent box's afterimage
+                      // shows page content behind it, not an opaque flash.
+                      resizeClean:
+                          reflowResize ? _resizeCleanPicture : _afterTextClean,
+                      resizeHideRect:
+                          reflowResize ? _resizeFrom : _afterTextHideRect,
+                      resizeHideAngle:
+                          reflowResize ? _resizeAngle : _afterTextHideAngle,
+                      resizeHideWash: Color.alphaBlend(
+                          widget.pageColor, const Color(0xFFFFFFFF)),
+                      extraInk: extraInk,
+                      fadeRects: [
+                        ..._eraseRects.values,
+                        ...?_afterEraseRects,
+                      ],
+                      fadeInk: [
+                        ..._eraseFade.values,
+                        ...?_afterEraseFade,
+                      ],
+                      fadeColor: widget.pageColor.withValues(alpha: 0.72),
+                      // the pointer-tracking cursors (eraser ring, pen dot,
+                      // count/stamp/signature previews, rotate glyph) are NOT
+                      // here - they ride the _HoverCursorPainter layer below,
+                      // repainted from _cursorRepaint so a mouse-move never
+                      // rebuilds this painter's snapshot arguments (#403)
+                      afterGhost: afterGhost,
+                      afterShape: _afterShape,
+                      afterStamp: _afterStamp,
+                      afterPath: _afterPath,
+                      showHandles: selected != null &&
+                          !cropping &&
+                          _controller.canResizeSelected &&
+                          !_selectedLineFamily &&
+                          _moveStart == null,
+                      selectionOutline: !_selectedCalloutNodesOnly,
+                      showRotateHandle: selected != null &&
+                          !cropping &&
+                          !_selectedNodesOnly &&
+                          !_selectedCalloutNodesOnly &&
+                          _controller.canRotateSelected &&
+                          (_controller.selectedAnnotationSlots.length == 1 ||
+                              _controller.selectedIsSingleGroup) &&
+                          _moveStart == null,
+                      vertexHandles:
+                          _moveStart == null ? vertexHandles : const <Offset>[],
+                      vertexHandleKinds: _selectedCalloutNodesOnly
+                          ? _selectedReshapeHandles
+                          : null,
+                      elementRect: _selectedElementViewRect,
+                      elementWordRect: _selectedElementWordViewRect,
+                      elementClean: _elementMoveOffset != null
+                          ? _elementClean
+                          : _afterElementClean,
+                      elementOnly: _elementMoveOffset != null
+                          ? _elementOnly
+                          : _afterElementOnly,
+                      elementLiftFrom: _elementMoveOffset != null
+                          ? _selectedElementRestRect
+                          : _afterElementFrom,
+                      elementLiftOffset:
+                          _elementMoveOffset ?? _afterElementOffset,
+                      elementLiftSettled: _elementMoveOffset == null,
+                      flashRect:
+                          _flashController.isAnimating && _flashRect != null
+                              ? _geometry.toViewRect(_flashRect!)
+                              : null,
+                      flashProgress: _flashController.value,
+                      redactionRects: _redactionViewRects,
+                    ),
+                    size: Size.infinite,
                   ),
-                  size: Size.infinite,
                 ),
               ),
               if (_controller.preferences.smartAlignmentGuides &&
@@ -6940,33 +7185,33 @@ class _EditingPageOverlayState extends State<EditingPageOverlay>
               // sampled. Its offset from the pointer scales with it, and it
               // anchors at the top-left so the counter-scale doesn't drag it
               // away from the cursor.
-              Positioned.fill(
-                child: IgnorePointer(
-                  child: ValueListenableBuilder<int>(
-                    valueListenable: _cursorRepaint,
-                    builder: (context, _, __) {
-                      final preview =
-                          _controller.isPickingColor ? _pickPosition : null;
-                      if (preview == null) return const SizedBox.shrink();
-                      final scale = _chromeScale;
-                      return Stack(children: [
-                        Positioned(
-                          left: preview.dx + 14 * scale,
-                          top: preview.dy - 38 * scale,
-                          child: Transform.scale(
-                            scale: scale,
-                            alignment: Alignment.topLeft,
-                            child: _EyedropperChip(
-                              key: const ValueKey('pdf-eyedropper-chip'),
-                              color: _pickPreview,
+              if (picking)
+                Positioned.fill(
+                  child: IgnorePointer(
+                    child: ValueListenableBuilder<int>(
+                      valueListenable: _cursorRepaint,
+                      builder: (context, _, __) {
+                        final preview = _pickPosition;
+                        if (preview == null) return const SizedBox.shrink();
+                        final scale = _chromeScale;
+                        return Stack(children: [
+                          Positioned(
+                            left: preview.dx + 14 * scale,
+                            top: preview.dy - 38 * scale,
+                            child: Transform.scale(
+                              scale: scale,
+                              alignment: Alignment.topLeft,
+                              child: _EyedropperChip(
+                                key: const ValueKey('pdf-eyedropper-chip'),
+                                color: _pickPreview,
+                              ),
                             ),
                           ),
-                        ),
-                      ]);
-                    },
+                        ]);
+                      },
+                    ),
                   ),
                 ),
-              ),
               if (_textEditRect != null)
                 Positioned.fromRect(
                   rect: _textEditRect!.inflate(2),
@@ -7586,18 +7831,11 @@ class _PageRulerPainter extends CustomPainter {
   }
 
   void _paintLabel(Canvas canvas, String label, Offset at, double fontSize) {
-    final painter = TextPainter(
-      text: TextSpan(
-        text: label,
-        style: TextStyle(
-          color: textColor.withValues(alpha: 0.82),
-          fontSize: fontSize,
-          height: 1,
-        ),
-      ),
-      textDirection: TextDirection.ltr,
-      maxLines: 1,
-    )..layout();
+    final painter = _state._rulerLabels.obtain(
+      label,
+      textColor.withValues(alpha: 0.82),
+      fontSize,
+    );
     painter.paint(canvas, at);
   }
 
