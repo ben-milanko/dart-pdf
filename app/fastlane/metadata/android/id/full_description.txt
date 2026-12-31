@@ -2,7 +2,7 @@ DartPDF adalah editor PDF yang berjalan sepenuhnya di perangkat Anda.
 
 Buka PDF apa pun untuk memberinya anotasi, mengisi formulir, menandatanganinya, meredaksi konten, mengatur ulang halaman, atau mengedit teks dan gambar pada halaman. Perubahan disimpan kembali ke berkas asli.
 
-Tidak ada yang diunggah. Tanpa akun, tanpa sinkronisasi, dan tanpa iklan.
+DartPDF tidak pernah mengunggah dokumen Anda. Tanpa akun, tanpa sinkronisasi, dan tanpa iklan.
 
 Fitur:
 
