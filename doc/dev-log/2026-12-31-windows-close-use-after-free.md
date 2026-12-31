@@ -20,9 +20,10 @@ For `WM_NCDESTROY` the guard supplies the result of `DefWindowProcW` and
 reports the message handled, so the handler returns immediately. All other
 messages pass through. The legacy single-window runner is unchanged.
 
-Separately, the message host, platform channels and engine now go out of
-scope in that order before the runner releases its single-instance handle
-and uninitializes COM. This also covers failed startup.
+When the message loop ends or startup fails, the runner closes the
+single-instance mutex handle immediately so a relaunch can skip the
+five-second search for a message window. The message host, platform
+channels and engine then go out of scope in that order before COM shuts down.
 
 ## Reproduce and verify
 

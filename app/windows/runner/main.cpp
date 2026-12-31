@@ -296,8 +296,10 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
         }
         exit_code = EXIT_SUCCESS;
       }
+      // Release the mutex before teardown so a relaunch won't spend five
+      // seconds looking for a message window that can no longer respond.
+      if (single_instance != nullptr) ::CloseHandle(single_instance);
     }
-    if (single_instance != nullptr) ::CloseHandle(single_instance);
     ::CoUninitialize();
     return exit_code;
   }
