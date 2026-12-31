@@ -88,8 +88,12 @@ Future<void> showCommandPalette(
 @visibleForTesting
 int? scoreCommand(String label, String query) {
   if (query.isEmpty) return 0;
-  final l = label.toLowerCase();
-  final q = query.toLowerCase();
+  // Search both English spellings regardless of the active English locale
+  // (e.g. "colour processing" against the US English "Color processing").
+  String normalize(String value) =>
+      value.toLowerCase().replaceAll('colour', 'color');
+  final l = normalize(label);
+  final q = normalize(query);
   if (l == q) return 1000;
   if (l.startsWith(q)) return 900 - l.length;
   final wordStart = RegExp('(^|[^a-z0-9])${RegExp.escape(q)}').firstMatch(l);

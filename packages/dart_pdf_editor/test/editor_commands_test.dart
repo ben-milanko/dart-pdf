@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:dart_pdf_editor/dart_pdf_editor.dart';
 import 'package:pdf_test_fixtures/pdf_test_fixtures.dart';
+import 'package:pdf_document/pdf_document.dart' show PdfRect;
 import 'package:shared_preferences/shared_preferences.dart';
 
 // PdfEditorCommands: the toolbar's intents as one object - tool arming with
@@ -488,6 +489,7 @@ void main() {
             'tool-select',
             'tool-rectangle',
             'markup-highlight',
+            for (final action in PdfStockToolAction.values) action.id,
             'panel-search',
             'panel-pages',
             'panel-bookmarks',
@@ -558,12 +560,101 @@ void main() {
       for (final gone in [
         'tool-rectangle',
         'markup-highlight',
+        'tool-color-processing',
+        'tool-insert-table',
+        'tool-measurement-scale',
+        'tool-takeoff-totals',
+        'tool-flatten',
+        'tool-flatten-form',
+        'tool-apply-redactions',
+        'tool-find-to-redact',
+        'tool-draw-signature',
+        'tool-manage-signatures',
+        'tool-manage-stamps',
         'panel-bookmarks',
         'view-reflow',
         'save',
       ]) {
         expect(ids, isNot(contains(gone)), reason: gone);
       }
+    });
+
+    testWidgets('stock actions observe availability and feature toggles',
+        (tester) async {
+      await pump(
+          tester,
+          PdfEditorView(
+            bytes: buildMultiPagePdf(1),
+            features: const PdfEditorFeatures(
+                colorProcessing: false,
+                flatten: false,
+                undoRedo: false,
+                search: false),
+          ));
+      final context = tester.element(find.byType(PdfViewer));
+      final commands = PdfEditorCommands.of(context);
+      final byId = {for (final c in commands.catalog(context)) c.id: c};
+      expect(
+          byId.keys,
+          containsAll([
+            'tool-insert-table',
+            'tool-takeoff-totals',
+            'tool-measurement-scale',
+            'tool-hand'
+          ]));
+      for (final id in [
+        'tool-color-processing',
+        'tool-flatten',
+        'tool-flatten-form',
+        'tool-undo',
+        'tool-redo',
+        'tool-find-to-redact'
+      ]) {
+        expect(byId, isNot(contains(id)), reason: id);
+      }
+      expect(byId['tool-apply-redactions']!.enabled.value, isFalse);
+      await byId['tool-apply-redactions']!.invoke(context);
+      await tester.pump();
+      expect(find.byKey(const ValueKey('pdf-redaction-confirm')), findsNothing);
+      await byId['tool-hand']!.invoke(context);
+      expect(commands.controller.isHandMode, isTrue);
+    });
+
+    testWidgets('a gated toolbar exposes no stock actions', (tester) async {
+      await pump(
+          tester,
+          PdfEditorView(
+              bytes: buildMultiPagePdf(1),
+              features: const PdfEditorFeatures(toolbar: false)));
+      final context = tester.element(find.byType(PdfViewer));
+      final ids =
+          PdfEditorCommands.of(context).catalog(context).map((c) => c.id);
+      expect(ids, isNot(contains('tool-color-processing')));
+      expect(ids, isNot(contains('tool-apply-redactions')));
+      expect(ids, isNot(contains('tool-flatten')));
+    });
+
+    testWidgets(
+        'catalog redactions use the stock confirmation and cancel safely',
+        (tester) async {
+      await pump(tester, PdfEditorView(bytes: buildMultiPagePdf(1)));
+      final context = tester.element(find.byType(PdfViewer));
+      final commands = PdfEditorCommands.of(context);
+      final apply = commands
+          .catalog(context)
+          .firstWhere((c) => c.id == 'tool-apply-redactions');
+      expect(apply.enabled.value, isFalse);
+      commands.controller.addRedaction(0, const PdfRect(60, 715, 200, 748));
+      await tester.pump();
+      expect(apply.enabled.value, isTrue);
+      final done = apply.invoke(context);
+      await tester.pumpAndSettle();
+      expect(
+          find.byKey(const ValueKey('pdf-redaction-confirm')), findsOneWidget);
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
+      await done;
+      expect(commands.controller.hasRedactionMarks, isTrue);
     });
 
     testWidgets('a catalog measure command asks for the scale first',

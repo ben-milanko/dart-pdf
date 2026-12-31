@@ -957,6 +957,10 @@ class _PdfEditorViewState extends State<PdfEditorView> {
                 if (tool != PdfEditTool.image) tool,
             }
       ..toolShortcuts = shortcuts
+      ..textPrompt = widget.textPrompt
+      ..imagePicker = widget.imagePicker
+      ..onExportStamps = widget.onExportCustomStamps
+      ..onImportStamps = widget.onImportCustomStamps
       ..onSave = widget.onSave == null ? null : _save
       ..saveEnabled = widget.onSave == null ? null : _saveEnabled
       ..onSaveAs = widget.onSaveAs == null ? null : _saveAs;
@@ -1975,9 +1979,7 @@ class _PdfEditorViewState extends State<PdfEditorView> {
                         !prefs.showAnnotationLibraryPanel
                     : null,
                 onFindToRedact: features.search && features.searchResultsPanel
-                    ? () => prefs
-                      ..searchRedactExpanded = true
-                      ..showSearchResultsPanel = true
+                    ? _commands.findToRedact
                     : null,
                 palette: widget.palette,
                 tools: availableTools,
