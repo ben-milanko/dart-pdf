@@ -48,22 +48,54 @@ void main() {
         findsNothing);
   });
 
+  test('secondary icon accent is an independent SDK theme token', () {
+    const primary = Color(0xFF14672D);
+    const accent = Color(0xFF1F91BD);
+    const changed = Color(0xFFEB3470);
+    const original =
+        PdfEditorThemeData(primary: primary, iconSecondaryAccent: accent);
+    const next = PdfEditorThemeData(iconSecondaryAccent: changed);
+    expect(original.merge(next).primary, primary);
+    expect(original.merge(next).iconSecondaryAccent, changed);
+    expect(
+        original.merge(const PdfEditorThemeData()).iconSecondaryAccent, accent);
+    expect(original.copyWith(iconSecondaryAccent: changed).iconSecondaryAccent,
+        changed);
+    expect(original, isNot(original.copyWith(iconSecondaryAccent: changed)));
+    expect(
+        original,
+        const PdfEditorThemeData(
+            primary: primary, iconSecondaryAccent: accent));
+    expect(
+        original.hashCode,
+        const PdfEditorThemeData(primary: primary, iconSecondaryAccent: accent)
+            .hashCode);
+    expect(PdfEditorThemeData.lerp(original, next, 0.5).iconSecondaryAccent,
+        Color.lerp(accent, changed, 0.5));
+    expect(PdfEditorThemeData.fallback.iconSecondaryAccent, isNull);
+  });
+
   testWidgets('vector ink follows the live theme and keeps semantic accents',
       (tester) async {
     final key = GlobalKey();
     Future<Set<int>> paintColors(ColorScheme scheme,
         {IconData icon = Icons.rectangle_outlined,
         Color? color,
+        Color? secondaryAccent,
         double opacity = 1}) async {
       await tester.pumpWidget(MaterialApp(
         theme: ThemeData(colorScheme: scheme),
-        home: Center(
-          child: RepaintBoundary(
-            key: key,
-            child: IconTheme(
-              data: IconThemeData(
-                  color: const Color(0xFF222222), opacity: opacity),
-              child: PdfIcon(icon, size: 64, color: color),
+        home: PdfEditorScope(
+          presenter: const PdfEditorPresenter(),
+          theme: PdfEditorThemeData(iconSecondaryAccent: secondaryAccent),
+          child: Center(
+            child: RepaintBoundary(
+              key: key,
+              child: IconTheme(
+                data: IconThemeData(
+                    color: const Color(0xFF222222), opacity: opacity),
+                child: PdfIcon(icon, size: 64, color: color),
+              ),
             ),
           ),
         ),
@@ -97,7 +129,8 @@ void main() {
     );
     final first = await paintColors(scheme);
     expect(first, contains(scheme.primary.toARGB32()));
-    expect(first, contains(scheme.tertiary.toARGB32()));
+    expect(first, contains(0xFFE07A00));
+    expect(first, isNot(contains(scheme.tertiary.toARGB32())));
 
     final next = scheme.copyWith(
       primary: const Color(0xFF58249B),
@@ -105,19 +138,49 @@ void main() {
     );
     final second = await paintColors(next);
     expect(second, contains(next.primary.toARGB32()));
-    expect(second, contains(next.tertiary.toARGB32()));
+    expect(second, contains(0xFFE07A00));
+    expect(second, isNot(contains(next.tertiary.toARGB32())));
     expect(second, isNot(contains(scheme.primary.toARGB32())));
-    final destructive = await paintColors(next, icon: Icons.cloud_outlined);
+    final dark = ColorScheme.fromSeed(
+      seedColor: Colors.purple,
+      brightness: Brightness.dark,
+    ).copyWith(tertiary: const Color(0xFF253B70));
+    final darkColors = await paintColors(dark);
+    expect(darkColors, contains(dark.primary.toARGB32()));
+    expect(darkColors, contains(0xFFFFB454));
+    expect(darkColors, isNot(contains(0xFFE07A00)));
+    expect(darkColors, isNot(contains(dark.tertiary.toARGB32())));
+    // The SDK token is independent of the primary and the host tertiary.
+    const custom = Color(0xFF1F91BD);
+    final customColors = await paintColors(next, secondaryAccent: custom);
+    expect(customColors, contains(next.primary.toARGB32()));
+    expect(customColors, contains(custom.toARGB32()));
+    expect(customColors, isNot(contains(0xFFE07A00)));
+    const changed = Color(0xFFF353A2);
+    final changedColors = await paintColors(next, secondaryAccent: changed);
+    expect(changedColors, contains(next.primary.toARGB32()));
+    expect(changedColors, contains(changed.toARGB32()));
+    expect(changedColors, isNot(contains(custom.toARGB32())));
+    final darkCustom = await paintColors(dark, secondaryAccent: custom);
+    expect(darkCustom, contains(dark.primary.toARGB32()));
+    expect(darkCustom, contains(custom.toARGB32()));
+    expect(darkCustom, isNot(contains(0xFFFFB454)));
+    final reset = await paintColors(next);
+    expect(reset, contains(0xFFE07A00));
+    expect(reset, isNot(contains(custom.toARGB32())));
+    final destructive = await paintColors(next,
+        icon: Icons.cloud_outlined, secondaryAccent: custom);
     expect(destructive, contains(next.error.toARGB32()));
 
-    final solid = await paintColors(next, color: next.onPrimary);
+    final solid =
+        await paintColors(next, color: next.onPrimary, secondaryAccent: custom);
     expect(solid, {next.onPrimary.toARGB32()});
     const swatch = Color(0xFF18B365);
-    final swatchColors =
-        await paintColors(next, icon: Icons.palette_outlined, color: swatch);
+    final swatchColors = await paintColors(next,
+        icon: Icons.palette_outlined, color: swatch, secondaryAccent: custom);
     expect(swatchColors, {swatch.toARGB32()});
-    final textColors =
-        await paintColors(next, icon: Icons.format_color_text, color: swatch);
+    final textColors = await paintColors(next,
+        icon: Icons.format_color_text, color: swatch, secondaryAccent: custom);
     expect(textColors, {swatch.toARGB32()});
     final disabled =
         await paintColors(next, icon: Icons.horizontal_rule, opacity: 0.2);

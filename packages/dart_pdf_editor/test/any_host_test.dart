@@ -82,6 +82,22 @@ void main() {
 
   for (final host in PdfTestHost.values) {
     group('under ${host.name}', () {
+      testWidgets('SDK secondary icon accent reaches the editor chrome',
+          (tester) async {
+        const accent = Color(0xFF1F91BD);
+        await pumpPdfHost(
+            tester,
+            PdfEditorView(
+                bytes: buildMultiPagePdf(1),
+                theme: const PdfEditorThemeData(iconSecondaryAccent: accent)),
+            host: host);
+        await tester.pumpAndSettle();
+        expect(
+            PdfEditorThemeData.of(pdfEditorContext(tester)).iconSecondaryAccent,
+            accent);
+        expectNoHostErrors(tester);
+      });
+
       testWidgets('PdfViewer opens and scrolls', (tester) async {
         final editing = PdfEditingController(buildMultiPagePdf(3));
         final viewer = PdfViewerController();
