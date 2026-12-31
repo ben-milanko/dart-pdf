@@ -12,11 +12,11 @@ features connect to the internet, and this policy lists them.**
 
 **We receive nothing from the app unless you choose to send it.** DartPDF
 has no analytics of its own, no advertising, and no accounts. The only thing
-the app can send us is a crash note from Windows, and only when you choose
-Send. Two optional features send data to other organisations: signing with
-your email sends your email address to Sigstore, and scanning on Android
-sends Google technical data about your device and the scanner. All three are
-described below.
+the app can send us is a crash note, and only when you choose Send. Two
+optional features send data to other organisations: signing with your email
+sends your email address to Sigstore, and scanning on Android sends Google
+technical data about your device and the scanner. All three are described
+below.
 
 ## Your documents and OCR
 
@@ -53,8 +53,8 @@ internet request, the service that answers can see your IP address.
 - **Text recognition (OCR).** On first use, the installed apps ask before
   downloading the recognition model from GitHub. The web version loads the
   model from its own site and the software that runs it from jsDelivr.
-- **Crash notes on Windows.** Sent to our server only when you choose Send.
-  See the section below.
+- **Crash notes.** Sent to our server only when you choose Send. See the
+  section below.
 - **Scanning on Android.** The scanner is Google ML Kit. Your scans are
   processed on your device. Google
   [receives](https://developers.google.com/ml-kit/terms) your device model
@@ -64,17 +64,18 @@ internet request, the service that answers can see your IP address.
   may load fonts and components from Google. The DartPDF website loads its
   fonts from Google. PDFs you open stay in your browser.
 
-## Crash notes on Windows
+## Crash notes
 
-If DartPDF crashes on Windows, it saves a short note on your device. The
-next time you open DartPDF, it shows you the whole note and asks whether to
-send it. If you choose Don't send, the note is deleted.
+The next time you open DartPDF after a crash, it puts together a short note
+on your device, shows you all of it, and asks whether to send it. If you
+choose Don't send, the note is deleted. The web version does the same after
+an unexpected error.
 
-The note says which version of DartPDF you have and where you got it, your
-Windows version, your graphics card and its driver version, and where in the
-code DartPDF stopped, including the names of the program files involved. It
-has no document names or text, no account or device identifier, and no copy
-of the app's memory.
+The note says which version of DartPDF you have and where you got it, the
+version of your operating system or browser, your graphics chip and its
+driver version if DartPDF can tell, and where in the code it stopped,
+including the names of the program files involved. It has no document names
+or text, no account or device identifier, and no copy of the app's memory.
 
 A note you send goes to a server we run on Google Cloud in the United
 States. We don't record your IP address. We add the note to a running total

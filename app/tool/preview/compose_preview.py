@@ -54,7 +54,7 @@ CAPTIONS = {
     "fill": ("Fill in forms", "Type straight into the fields."),
     "organize": ("Rearrange pages", "Drag pages into the order you want."),
     "sign": ("Sign with your finger", "Draw it once, then place it anywhere."),
-    "done": ("Private by design", "No account, no ads, no uploads."),
+    "done": ("Private by design", "No account, no ads, no PDF uploads."),
 }
 
 # The store screenshots' gradient (tool/compose_marketing.dart).

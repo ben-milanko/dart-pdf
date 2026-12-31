@@ -28,7 +28,7 @@ truth for re-submissions.
 **Subtitle** (≤30): `Sign, Annotate, Fill & Redact` _(29)_
 
 **Promotional text** (≤170, editable without review):
-`Free, with no subscription and no ads. A PDF editor that runs entirely on your device: mark up, fill in forms, sign, redact, and rearrange pages. No account, no uploads.` _(169)_
+`Free, with no subscription and no ads. A PDF editor that runs on your device: mark up, fill in forms, sign, redact, and rearrange pages. No account, no document uploads.` _(169)_
 
 **Keywords** (≤100, comma-separated, no spaces):
 `ocr,editor,signature,sign,redact,markup,highlight,note,stamp,form,merge,reader,viewer,password,scan` _(99)_
@@ -40,7 +40,7 @@ DartPDF is a PDF editor that runs entirely on your device.
 
 Open any PDF to mark it up, fill in forms, sign it, redact content, rearrange pages, or edit the text and images on the page. Changes save back to the original file.
 
-Nothing is uploaded. There's no account, no sync, and no ads.
+DartPDF never uploads your documents. There's no account, no sync, and no ads.
 
 Features:
 
@@ -81,7 +81,7 @@ DartPDF is a PDF editor that runs entirely on your device.
 
 Open any PDF to mark it up, fill in forms, sign it, redact content, rearrange pages, or edit the text and images on the page. Changes save back to the original file.
 
-Nothing is uploaded. There's no account, no sync, and no ads.
+DartPDF never uploads your documents. There's no account, no sync, and no ads.
 
 Features:
 
@@ -112,9 +112,8 @@ Windows-specific short description:
 - **Product name:** `DartPDF: Edit PDF Documents` (the App Store name).
   Reserve this name in Partner Center before selecting it for the listing.
 - **Short description:** `Fill and sign PDF forms. Edit, annotate and redact on your Windows PC, without uploading your files.`
-- **Description:** the shared introduction and eleven features above. Use
-  `DartPDF never uploads your documents. There's no account, no sync, and no ads.`
-  for the privacy paragraph. Finish with `Runs on Windows 10 and Windows 11. Opens PDFs
+- **Description:** the shared introduction, privacy wording, and eleven
+  features above, followed by: `Runs on Windows 10 and Windows 11. Opens PDFs
   from File Explorer, or drag-and-drop. Light and dark themes.`
 - **Product features:** all eleven features from the shared description.
 - **Keywords:** `PDF editor`, `PDF annotation`, `fill PDF forms`,
