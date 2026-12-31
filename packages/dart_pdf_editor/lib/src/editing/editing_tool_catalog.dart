@@ -212,6 +212,69 @@ const pdfToolGroups = <PdfToolGroup>[
       ]),
 ];
 
+/// Stock actions that live next to the armable tools in the dock or its
+/// associated settings. They have no [PdfEditTool] because invoking one
+/// opens a dialog, changes navigation, or acts directly on the document.
+/// Expose their real names/icons to command palettes too.
+enum PdfStockToolAction {
+  hand('tool-hand', PdfEditToolGroup.select, Icons.pan_tool_alt),
+  undo('tool-undo', null, Icons.undo),
+  redo('tool-redo', null, Icons.redo),
+  insertTable(
+      'tool-insert-table', PdfEditToolGroup.insert, Icons.table_chart_outlined),
+  drawSignature(
+      'tool-draw-signature', PdfEditToolGroup.insert, Icons.restart_alt),
+  manageSignatures('tool-manage-signatures', PdfEditToolGroup.insert,
+      Icons.library_books_outlined),
+  manageStamps('tool-manage-stamps', PdfEditToolGroup.insert, Icons.approval),
+  measurementScale(
+      'tool-measurement-scale', PdfEditToolGroup.measure, Icons.square_foot),
+  takeoffTotals(
+      'tool-takeoff-totals', PdfEditToolGroup.measure, Icons.functions),
+  colorProcessing(
+      'tool-color-processing', PdfEditToolGroup.edit, Icons.palette_outlined),
+  flatten('tool-flatten', PdfEditToolGroup.edit, Icons.layers_outlined),
+  flattenForm(
+      'tool-flatten-form', PdfEditToolGroup.edit, Icons.layers_clear_outlined),
+  findToRedact(
+      'tool-find-to-redact', PdfEditToolGroup.edit, Icons.manage_search),
+  applyRedactions('tool-apply-redactions', PdfEditToolGroup.edit, Icons.check);
+
+  const PdfStockToolAction(this.id, this.group, this.icon);
+
+  final String id;
+  final PdfEditToolGroup? group;
+  final IconData icon;
+
+  String label(BuildContext context) {
+    final l = pdfL10n(context);
+    return switch (this) {
+      hand => l.tbNameHand,
+      undo => l.undo,
+      redo => l.redo,
+      insertTable => l.table,
+      drawSignature => l.tbDrawNewSignature,
+      manageSignatures => l.signatureLibraryManage,
+      manageStamps => l.tbManageStamps,
+      measurementScale => l.tbScale,
+      takeoffTotals => l.tbTakeoffTotals,
+      colorProcessing => l.colorProcessingTitle,
+      flatten => l.tbFlattenLabel,
+      flattenForm => l.tbFlattenForm,
+      findToRedact => l.tbFindToRedact,
+      applyRedactions => l.tbApplyRedactionsTooltip,
+    };
+  }
+
+  String tooltip(BuildContext context) => switch (this) {
+        colorProcessing => pdfL10n(context).tbColorProcessingTooltip,
+        flatten => pdfL10n(context).tbFlattenAnnotationsTooltip,
+        flattenForm => pdfL10n(context).tbFlattenFormBakeValues,
+        measurementScale => pdfL10n(context).measCalibrateScale,
+        _ => label(context),
+      };
+}
+
 /// Every catalogue entry, flattened, paired with the group it belongs to -
 /// what a command palette or a shortcut sheet enumerates.
 ///

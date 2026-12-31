@@ -126,12 +126,25 @@ void main() {
         find.byKey(const ValueKey('command-palette-field')), 'print');
     await tester.pumpAndSettle();
     expect(find.text('Ctrl+P'), findsNothing);
-    // A disabled command still explains why it is unavailable.
-    expect(find.text('Needs an open document'), findsOneWidget);
+    // Other document commands can also match the search. Check that Print
+    // itself stays disabled and explains why across keyboard changes.
+    final printRow = find.byKey(const ValueKey('palette-result-menu-print'));
+    void expectDisabledPrint() {
+      expect(printRow, findsOneWidget);
+      expect(tester.widget<InkWell>(printRow).onTap, isNull);
+      expect(
+          find.descendant(
+              of: printRow, matching: find.text('Needs an open document')),
+          findsOneWidget);
+    }
+
+    expectDisabledPrint();
     await notify(tester, true);
     expect(find.textContaining('↑'), findsOneWidget);
+    expectDisabledPrint();
     await notify(tester, false);
     expect(find.textContaining('↑'), findsNothing);
+    expectDisabledPrint();
   });
 
   testWidgets('tooltips and open mobile Settings follow keyboard availability',

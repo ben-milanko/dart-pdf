@@ -4942,7 +4942,10 @@ class _EditorScreenState extends State<EditorScreen>
         final blocked = tool && _readOnly;
         commands.add(AppCommand(
           id: command.id,
-          searchTerms: searchTerms(command.id),
+          searchTerms: [
+            ...searchTerms(command.id),
+            if (command.tooltip != null) command.tooltipOf(context),
+          ],
           label: command.label(context),
           icon: command.icon,
           source: switch (command.category) {
@@ -4973,6 +4976,22 @@ class _EditorScreenState extends State<EditorScreen>
           icon: entry.icon,
           source: l.paletteSourceTool(group.label(context)),
           shortcut: tool == null ? null : pdfEditToolShortcutLabel(tool),
+          enabled: false,
+          disabledReason: l.paletteNeedsDocument,
+          run: () {},
+        ));
+      }
+      for (final action in PdfStockToolAction.values) {
+        final group = pdfToolGroups
+            .where((group) => group.kind == action.group)
+            .firstOrNull;
+        commands.add(AppCommand(
+          id: action.id,
+          label: action.label(context),
+          searchTerms: [action.tooltip(context), ...searchTerms(action.id)],
+          icon: action.icon,
+          source:
+              l.paletteSourceTool(group?.label(context) ?? l.paletteSourceMenu),
           enabled: false,
           disabledReason: l.paletteNeedsDocument,
           run: () {},

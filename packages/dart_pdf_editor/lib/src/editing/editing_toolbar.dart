@@ -23,9 +23,7 @@ import 'annotation_presentation.dart';
 import 'digital_signature_removal.dart';
 import 'editing_annotation_library.dart';
 import 'editing_color_pick.dart';
-import 'editing_color_processing.dart';
 import 'editing_controller.dart';
-import 'editing_table.dart';
 import 'text_edit_session.dart';
 import 'editor_commands.dart';
 import 'editing_tool_catalog.dart';
@@ -37,9 +35,7 @@ import 'editing_panel.dart';
 import 'editing_value_field.dart';
 import 'first_fit_wrap.dart';
 import 'editing_preferences.dart';
-import 'editing_takeoff.dart';
 import 'line_style.dart';
-import 'editing_signature.dart';
 import 'editing_stamps.dart';
 import 'editing_tool_behavior.dart';
 import 'text_prompt.dart';
@@ -978,16 +974,10 @@ class _PdfEditingToolbarState extends State<PdfEditingToolbar> {
   }
 
   bool get _showColorProcessingAction =>
-      widget.showColorProcessing &&
-      (widget.tools == null ||
-          widget.tools!.any((tool) => switch (tool) {
-                PdfEditTool.content ||
-                PdfEditTool.form ||
-                PdfEditTool.redact ||
-                PdfEditTool.snapshot =>
-                  true,
-                _ => false,
-              }));
+      PdfEditorCommands.allowsColorProcessing(
+        widget.tools,
+        showColorProcessing: widget.showColorProcessing,
+      );
 
   /// The dock groups, in order. Filtered by [PdfEditingToolbar.groups],
   /// [PdfEditingToolbar.tools] and [PdfEditingToolbar.showMarkup] before
@@ -1187,64 +1177,7 @@ class _PdfEditingToolbarState extends State<PdfEditingToolbar> {
       _commands.drawSignature(context);
 
   Future<void> _manageSignatures(BuildContext context) =>
-      showPdfSignatureLibrary(
-        context,
-        signatures: controller.savedSignatures,
-        activeId: controller.activeSavedSignature?.id,
-        onAdd: (context) async {
-          final drawing = await _captureSignature(context);
-          return drawing == null ? null : controller.addSavedSignature(drawing);
-        },
-        onRename: (context, signature) async {
-          final name = await widget.textPrompt(
-            context,
-            title: pdfL10n(context).signatureLibraryRenameTitle,
-            initial: signature.name,
-            multiline: false,
-          );
-          if (name == null ||
-              !controller.renameSavedSignature(signature, name)) {
-            return null;
-          }
-          return controller.savedSignatures
-              .firstWhere((entry) => entry.id == signature.id);
-        },
-        onRedraw: (context, signature) async {
-          final drawing = await _captureSignature(
-            context,
-            initial: signature.signature,
-          );
-          if (drawing == null ||
-              !controller.redrawSavedSignature(signature, drawing)) {
-            return null;
-          }
-          return controller.savedSignatures
-              .firstWhere((entry) => entry.id == signature.id);
-        },
-        onSelect: controller.selectSavedSignature,
-        onDelete: controller.removeSavedSignature,
-      );
-
-  Future<PdfInkSignature?> _captureSignature(
-    BuildContext context, {
-    PdfInkSignature? initial,
-  }) =>
-      PdfEditorPresenter.of(context).signature(
-        context,
-        PdfSignatureRequest(
-          initialColor: initial == null
-              ? controller.color
-              : Color(0xFF000000 | initial.color),
-          initialStrokeWidth:
-              initial?.strokeWidth ?? controller.preferences.strokeWidth,
-          pickColor: (context, color) => pickEditingColor(
-            context,
-            controller,
-            initial: color,
-            fromPage: false,
-          ),
-        ),
-      );
+      _commands.manageSignatures(context, renamePrompt: widget.textPrompt);
 
   Future<void> _manageAnnotationLibrary(BuildContext context) async {
     final toggle = widget.onAnnotationLibraryPressed;
@@ -1264,12 +1197,11 @@ class _PdfEditingToolbarState extends State<PdfEditingToolbar> {
 
   void _armStampToolForMenu() => _commands.armStampTool();
 
-  Future<void> _manageStamps(BuildContext context) => showPdfStampPicker(
+  Future<void> _manageStamps(BuildContext context) => _commands.manageStamps(
         context,
-        controller: controller,
-        imagePicker: widget.imagePicker,
-        onExportStamps: widget.onExportCustomStamps,
-        onImportStamps: widget.onImportCustomStamps,
+        pickImage: widget.imagePicker,
+        exportStamps: widget.onExportCustomStamps,
+        importStamps: widget.onImportCustomStamps,
       );
 
   Future<void> _editElementText(BuildContext context) async {
@@ -1792,57 +1724,11 @@ class _PdfEditingToolbarState extends State<PdfEditingToolbar> {
         },
       );
 
-  void _flattenToast(BuildContext context, String message,
-          {required bool undoable}) =>
-      _commands.showUndoNotice(context, message, undoable: undoable);
+  Future<void> _showColorProcessing(BuildContext context) =>
+      _commands.showColorProcessing(context);
 
-  Future<void> _showColorProcessing(BuildContext context) async {
-    final count = await showPdfColorProcessingDialog(
-      context,
-      controller: controller,
-      preferences: controller.preferences,
-    );
-    if (count == null || !context.mounted) return;
-    PdfEditorPresenter.of(context).notice(
-        context,
-        PdfEditorNotice(pdfL10n(context).tbColorsReplaced(count),
-            kind: PdfNoticeKind.success));
-  }
-
-  Future<void> _applyRedactions(BuildContext context) async {
-    final asImages = ValueNotifier(false);
-    final confirmed = await PdfEditorPresenter.of(context).confirm(
-      context,
-      PdfConfirmRequest(
-        key: const ValueKey('pdf-redaction-confirm'),
-        confirmKey: const ValueKey('pdf-redaction-confirm-apply'),
-        title: pdfL10n(context).tbApplyRedactionsTitle,
-        message: pdfL10n(context).tbApplyRedactionsMessage,
-        confirmLabel: pdfL10n(context).apply,
-        destructive: true,
-        option: PdfConfirmOption(
-          key: const ValueKey('pdf-redaction-as-images'),
-          label: pdfL10n(context).tbRedactAsImages,
-          detail: pdfL10n(context).tbRedactAsImagesDetail,
-          value: asImages,
-        ),
-      ),
-    );
-    final images = asImages.value;
-    asImages.dispose();
-    if (!confirmed || !context.mounted) return;
-    final burned = images
-        ? await controller.applyRedactionsAsImages()
-        : controller.applyRedactions();
-    if (!context.mounted) return;
-    _flattenToast(
-      context,
-      burned
-          ? pdfL10n(context).tbRedactionsApplied
-          : pdfL10n(context).tbNoRedactionsToApply,
-      undoable: false,
-    );
-  }
+  Future<void> _applyRedactions(BuildContext context) =>
+      _commands.applyRedactions(context);
 
   Future<void> _editSelectedText(BuildContext context) async {
     final annotation = controller.selectedAnnotation;
@@ -3234,9 +3120,7 @@ class _PdfEditingToolbarState extends State<PdfEditingToolbar> {
           key: const ValueKey('pdf-insert-table'),
           icon: const PdfIcon(Icons.table_chart_outlined),
           tooltip: pdfL10n(context).table,
-          onPressed: () => showPdfTableEditor(context,
-              controller: controller,
-              pageIndex: viewerController.currentPage)));
+          onPressed: () => _commands.insertTable(context)));
     }
     if (group.kind == PdfEditToolGroup.edit && _showColorProcessingAction) {
       toolButtons.add(_LabeledToolButton(
@@ -4115,18 +3999,8 @@ class _PdfEditingToolbarState extends State<PdfEditingToolbar> {
     );
   }
 
-  void _showTakeoffPanel(BuildContext context) {
-    PdfEditorPresenter.of(context).sheet<void>(
-      context,
-      PdfSheetRequest<void>(
-        builder: (context) => SafeArea(
-          child: SingleChildScrollView(
-            child: PdfTakeoffPanel(controller: controller),
-          ),
-        ),
-      ),
-    );
-  }
+  void _showTakeoffPanel(BuildContext context) =>
+      _commands.showTakeoffTotals(context);
 
   /// The tune popup trigger (and nothing else), or empty when
   /// [PdfEditingToolbar.showStyle] is off or [fields] carries nothing
@@ -5099,9 +4973,7 @@ class _PdfEditingToolbarState extends State<PdfEditingToolbar> {
               onTap: () {
                 Navigator.of(context).pop();
                 if (mounted) {
-                  showPdfTableEditor(this.context,
-                      controller: controller,
-                      pageIndex: viewerController.currentPage);
+                  _commands.insertTable(this.context);
                 }
               }),
         if (group.kind == PdfEditToolGroup.measure)
