@@ -40,6 +40,8 @@ import 'editing/editing_menu.dart';
 import 'editing/editing_overlay.dart';
 import 'editing/editing_mode.dart' show PdfHandMode, PdfReaderMode;
 import 'editing/editing_table.dart';
+import 'editing/editing_tool_catalog.dart' show pdfToolGroups;
+import 'editing/tool_cursor_badge.dart';
 import 'editing/browser_paste.dart';
 import 'editing/paste_routing.dart';
 import 'editing/editing_reach.dart';
@@ -2545,6 +2547,8 @@ class _PdfViewerState extends State<PdfViewer>
   /// Ctrl/Cmd held: wheel events bypass the list's scrolling and zoom the
   /// InteractiveViewer instead (the standard ctrl+wheel zoom).
   bool _zoomModifierDown = false;
+  bool _shiftModifierDown = false;
+  final _cursorBadgePosition = ValueNotifier<Offset?>(null);
 
   // double-click-and-drag selects by whole words. The double-tap
   // recognizer rejects as soon as the pointer moves, so the drag arrives
@@ -2701,7 +2705,10 @@ class _PdfViewerState extends State<PdfViewer>
     // stopped rendering - and resumes without waiting for a scroll settle that
     // may never come (the last queued page simply finished).
     _renderScheduler.activity.addListener(_onRenderSchedulerActivity);
-    HardwareKeyboard.instance.addHandler(_onKeyEvent);
+    final keyboard = HardwareKeyboard.instance;
+    _zoomModifierDown = keyboard.isControlPressed || keyboard.isMetaPressed;
+    _shiftModifierDown = keyboard.isShiftPressed;
+    keyboard.addHandler(_onKeyEvent);
     // on the web the browser's native context menu pops on right-click and
     // pre-empts the viewer's own annotation/text menus - suppress it while
     // a viewer is mounted (ref-counted so multiple viewers cooperate)
@@ -2710,9 +2717,8 @@ class _PdfViewerState extends State<PdfViewer>
     // the tracked state would stick. Losing focus clears it.
     _lifecycle = AppLifecycleListener(onInactive: () {
       _stopTemporaryPan();
-      if (_zoomModifierDown && mounted) {
-        setState(() => _zoomModifierDown = false);
-      }
+      _clearCursorBadge();
+      _clearBadgeModifiers();
     });
     WidgetsBinding.instance.addObserver(this); // for didHaveMemoryPressure
     // Background preview prerender starts once the first frame (and the
@@ -2832,6 +2838,8 @@ class _PdfViewerState extends State<PdfViewer>
     if (event.viewId == View.of(context).viewId &&
         event.state == ui.ViewFocusState.unfocused) {
       _stopTemporaryPan();
+      _clearCursorBadge();
+      _clearBadgeModifiers();
     }
   }
 
@@ -2905,10 +2913,72 @@ class _PdfViewerState extends State<PdfViewer>
     }
     final down = HardwareKeyboard.instance.isControlPressed ||
         HardwareKeyboard.instance.isMetaPressed;
-    if (down != _zoomModifierDown && mounted) {
-      setState(() => _zoomModifierDown = down);
+    final shift = HardwareKeyboard.instance.isShiftPressed;
+    if ((down != _zoomModifierDown || shift != _shiftModifierDown) && mounted) {
+      setState(() {
+        _zoomModifierDown = down;
+        _shiftModifierDown = shift;
+      });
     }
     return false; // observe only, never consume
+  }
+
+  void _clearCursorBadge() {
+    if (mounted) _cursorBadgePosition.value = null;
+  }
+
+  void _enterCursorBadge(PointerEnterEvent event) {
+    if (!widget.active || event.kind != PointerDeviceKind.mouse) return;
+    final box = _zoomViewportKey.currentContext?.findRenderObject();
+    if (box is RenderBox && box.hasSize && box.attached) {
+      final at = box.globalToLocal(event.position);
+      if ((Offset.zero & box.size).contains(at)) {
+        _cursorBadgePosition.value = at;
+      }
+    }
+  }
+
+  void _clearBadgeModifiers() {
+    if (mounted && (_zoomModifierDown || _shiftModifierDown)) {
+      setState(() {
+        _zoomModifierDown = false;
+        _shiftModifierDown = false;
+      });
+    }
+  }
+
+  /// A screen-space hint for the existing interaction, not a new tool or
+  /// shortcut. Ctrl/Cmd always enables wheel zoom; Shift enables a marquee
+  /// or additive selection only where the editing mode permits it. Shift
+  /// during drawing still constrains the active tool, so keep that badge.
+  IconData? _toolCursorIcon(PdfEditingController? editing) {
+    if (!widget.active || editing?.isEditingText == true) return null;
+    if (_spacePan || (_temporaryPanPointer != null && !_temporaryPanStopped)) {
+      return Icons.pan_tool_alt;
+    }
+    if (_zoomModifierDown) return Icons.zoom_in;
+    if (editing == null) return null;
+    if (editing.isPickingColor) return Icons.colorize;
+    if (editing.isCroppingImage) return Icons.crop;
+    if (editing.activeSavedAnnotation != null) {
+      return Icons.collections_bookmark_outlined;
+    }
+    if (editing.isHandMode) return Icons.pan_tool_alt;
+    if (_shiftModifierDown &&
+        editing.markupTool == null &&
+        (editing.tool == null || editing.selectsAnnotations)) {
+      return Icons.near_me;
+    }
+    for (final group in pdfToolGroups) {
+      for (final entry in group.tools) {
+        if ((entry.tool != null && entry.tool == editing.tool) ||
+            (entry.markup != null && entry.markup == editing.markupTool)) {
+          return entry.icon;
+        }
+      }
+    }
+    if (editing.selectsAnnotations) return Icons.near_me;
+    return null;
   }
 
   /// Wheel events: the viewer owns zooming, not InteractiveViewer (whose
@@ -3961,7 +4031,10 @@ class _PdfViewerState extends State<PdfViewer>
     }
     // the viewer was paused (e.g. the full-area page grid overlaid it) and is
     // foreground again - release the render hold and resume the prerender
-    if (oldWidget.active != widget.active) _work.activeChanged();
+    if (oldWidget.active != widget.active) {
+      if (!widget.active) _clearCursorBadge();
+      _work.activeChanged();
+    }
     if (!identical(oldWidget.tileRasterBackend, widget.tileRasterBackend) &&
         oldWidget.active == widget.active) {
       _work.tileBackendChanged();
@@ -4390,6 +4463,7 @@ class _PdfViewerState extends State<PdfViewer>
     _noteShowTimer?.cancel();
     _noteHideTimer?.cancel();
     _noteHoverTick.dispose();
+    _cursorBadgePosition.dispose();
     _scrollSettleTimer?.cancel();
     _work.dispose();
     // when the host recreates the viewer element (e.g. a panel appearing
@@ -9222,6 +9296,13 @@ class _PdfViewerState extends State<PdfViewer>
       : Positioned(
           left: 0, right: PdfScrollbar.hitExtent, bottom: 0, child: bar);
 
+  Widget _badgeRegion(Widget child) => PdfToolCursorBadgeRegion(
+        icon: _toolCursorIcon(widget.editing),
+        active: widget.active,
+        position: _cursorBadgePosition,
+        child: child,
+      );
+
   /// A context below the [PdfEditorScope] this viewer installs - what its
   /// own menus, prompts and notices open from, so they (and the prompts
   /// their dialogs open) ask [PdfViewer.presenter].
@@ -9580,7 +9661,7 @@ class _PdfViewerState extends State<PdfViewer>
               // zoomed out past fit-width
               color: canvasColor,
               child: Stack(key: _noteLayerKey, children: [
-                PdfTemporaryPanRegion(
+                _badgeRegion(PdfTemporaryPanRegion(
                   wantsPan: _wantsTemporaryPan,
                   cursor: _temporaryPanPointer != null && !_temporaryPanStopped
                       ? grabbingCursor
@@ -9683,8 +9764,10 @@ class _PdfViewerState extends State<PdfViewer>
                         // mouse drags fall through to this detector
                         child: MouseRegion(
                           cursor: _hoverCursor,
+                          onEnter: _enterCursorBadge,
                           onHover: _onHover,
                           onExit: (_) {
+                            _clearCursorBadge();
                             _noteShowTimer?.cancel();
                             _pendingNote = null;
                             _scheduleNoteHide();
@@ -9827,7 +9910,7 @@ class _PdfViewerState extends State<PdfViewer>
                       ),
                     ),
                   ),
-                ),
+                )),
                 // outside the zoom transform, so they keep their place and
                 // size at any zoom. The main bar rides the scroll axis (the
                 // layout axis); the cross bar appears only while zoomed in

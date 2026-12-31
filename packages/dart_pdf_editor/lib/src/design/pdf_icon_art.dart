@@ -214,6 +214,12 @@ final Map<IconData, _Drawing> _art = {
       ..circle(13, 14, 11, _blue)
       ..line([21, 22, 29, 30], _blue, 3.5);
   },
+  Icons.zoom_in: (p) {
+    p
+      ..circle(13, 13, 10, _blue)
+      ..line([20, 20, 29, 29], _blue, 3.5)
+      ..plus(13, 13, 5, _ink);
+  },
   Icons.info_outline: (p) {
     p
       ..circle(16, 16, 12, _blue)
