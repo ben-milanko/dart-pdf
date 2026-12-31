@@ -373,6 +373,10 @@ void main() {
             of: find.byType(Dialog), matching: find.byType(Scrollable)));
         expect(scroll.position.maxScrollExtent, 0, reason: '$size');
         expect(find.byType(FilledButton).hitTestable(), findsNWidgets(2));
+        final drawings = find.byType(LayoutDrawing);
+        expect(tester.getTopLeft(drawings.first).dy,
+            tester.getTopLeft(drawings.last).dy,
+            reason: "$size");
       }
     });
   }

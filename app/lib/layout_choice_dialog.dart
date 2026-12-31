@@ -94,11 +94,13 @@ class _Choices extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     if (beside)
-                      Row(children: [
-                        Expanded(flex: 2, child: drawing),
-                        const SizedBox(width: 10),
-                        Expanded(flex: 3, child: description),
-                      ])
+                      Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Expanded(flex: 2, child: drawing),
+                            const SizedBox(width: 10),
+                            Expanded(flex: 3, child: description),
+                          ])
                     else ...[
                       drawing,
                       const SizedBox(height: 12),
