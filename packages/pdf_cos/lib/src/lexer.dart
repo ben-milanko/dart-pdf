@@ -415,8 +415,262 @@ class CosLexer {
       p++;
     }
     position = p;
-    return _token(reuse, CosTokenType.name, start,
-        String.fromCharCodes(data, nameStart, p));
+    return _token(
+        reuse, CosTokenType.name, start, _internCommonName(data, nameStart, p));
+  }
+
+  @pragma('vm:prefer-inline')
+  static bool _matchName(Uint8List data, int start, String s) {
+    for (var i = 1; i < s.length; i++) {
+      if (data[start + i] != s.codeUnitAt(i)) return false;
+    }
+    return true;
+  }
+
+  /// Fast static interner for the most common PDF dictionary keys and name
+  /// values, avoiding per-token string allocation during object/dictionary
+  /// parsing.
+  static String _internCommonName(Uint8List data, int start, int end) {
+    final n = end - start;
+    if (n == 0) return '';
+    final first = data[start];
+    if (n == 1) {
+      return switch (first) {
+        0x41 => 'A',
+        0x42 => 'B',
+        0x43 => 'C',
+        0x44 => 'D',
+        0x46 => 'F',
+        0x47 => 'G',
+        0x48 => 'H',
+        0x49 => 'I',
+        0x4B => 'K',
+        0x4C => 'L',
+        0x4D => 'M',
+        0x4E => 'N',
+        0x4F => 'O',
+        0x50 => 'P',
+        0x51 => 'Q',
+        0x52 => 'R',
+        0x53 => 'S',
+        0x54 => 'T',
+        0x55 => 'U',
+        0x56 => 'V',
+        0x57 => 'W',
+        0x58 => 'X',
+        _ => String.fromCharCode(first),
+      };
+    }
+    switch ((n << 8) | first) {
+      case 0x0241: // 2, 'A'
+        if (data[start + 1] == 0x50) return 'AP';
+        if (data[start + 1] == 0x53) return 'AS';
+      case 0x0242: // 2, 'B'
+        if (data[start + 1] == 0x4D) return 'BM';
+      case 0x0243: // 2, 'C'
+        if (data[start + 1] == 0x41) return 'CA';
+        if (data[start + 1] == 0x53) return 'CS';
+      case 0x0263: // 2, 'c'
+        if (data[start + 1] == 0x61) return 'ca';
+      case 0x0244: // 2, 'D'
+        if (data[start + 1] == 0x57) return 'DW';
+      case 0x0249: // 2, 'I'
+        if (data[start + 1] == 0x44) return 'ID';
+        if (data[start + 1] == 0x4D) return 'IM';
+      case 0x024C: // 2, 'L'
+        if (data[start + 1] == 0x57) return 'LW';
+      case 0x024D: // 2, 'M'
+        if (data[start + 1] == 0x4B) return 'MK';
+      case 0x024F: // 2, 'O'
+        if (data[start + 1] == 0x43) return 'OC';
+        if (data[start + 1] == 0x50) return 'OP';
+      case 0x026F: // 2, 'o'
+        if (data[start + 1] == 0x70) return 'op';
+      case 0x0254: // 2, 'T'
+        if (data[start + 1] == 0x52) return 'TR';
+      case 0x0342: // 3, 'B'
+        if (_matchName(data, start, 'BPC')) return 'BPC';
+      case 0x034F: // 3, 'O'
+        if (_matchName(data, start, 'OPM')) return 'OPM';
+      case 0x0352: // 3, 'R'
+        if (_matchName(data, start, 'RGB')) return 'RGB';
+      case 0x0442: // 4, 'B'
+        if (_matchName(data, start, 'BBox')) return 'BBox';
+      case 0x0443: // 4, 'C'
+        if (_matchName(data, start, 'CMYK')) return 'CMYK';
+      case 0x0446: // 4, 'F'
+        if (_matchName(data, start, 'Font')) return 'Font';
+        if (_matchName(data, start, 'Form')) return 'Form';
+      case 0x0449: // 4, 'I'
+        if (_matchName(data, start, 'Info')) return 'Info';
+      case 0x044B: // 4, 'K'
+        if (_matchName(data, start, 'Kids')) return 'Kids';
+      case 0x044C: // 4, 'L'
+        if (_matchName(data, start, 'Link')) return 'Link';
+        if (_matchName(data, start, 'Line')) return 'Line';
+      case 0x044D: // 4, 'M'
+        if (_matchName(data, start, 'Mask')) return 'Mask';
+      case 0x044E: // 4, 'N'
+        if (_matchName(data, start, 'Name')) return 'Name';
+        if (_matchName(data, start, 'None')) return 'None';
+      case 0x0450: // 4, 'P'
+        if (_matchName(data, start, 'Page')) return 'Page';
+        if (_matchName(data, start, 'Prev')) return 'Prev';
+      case 0x0452: // 4, 'R'
+        if (_matchName(data, start, 'Rect')) return 'Rect';
+        if (_matchName(data, start, 'Root')) return 'Root';
+      case 0x0453: // 4, 'S'
+        if (_matchName(data, start, 'Size')) return 'Size';
+      case 0x0454: // 4, 'T'
+        if (_matchName(data, start, 'Type')) return 'Type';
+      case 0x0458: // 4, 'X'
+        if (_matchName(data, start, 'XRef')) return 'XRef';
+      case 0x0541: // 5, 'A'
+        if (_matchName(data, start, 'Annot')) return 'Annot';
+      case 0x0543: // 5, 'C'
+        if (_matchName(data, start, 'Count')) return 'Count';
+      case 0x0546: // 5, 'F'
+        if (_matchName(data, start, 'First')) return 'First';
+        if (_matchName(data, start, 'Flags')) return 'Flags';
+      case 0x0547: // 5, 'G'
+        if (_matchName(data, start, 'Group')) return 'Group';
+      case 0x0549: // 5, 'I'
+        if (_matchName(data, start, 'Image')) return 'Image';
+        if (_matchName(data, start, 'Index')) return 'Index';
+      case 0x0550: // 5, 'P'
+        if (_matchName(data, start, 'Pages')) return 'Pages';
+      case 0x0553: // 5, 'S'
+        if (_matchName(data, start, 'SMask')) return 'SMask';
+      case 0x0554: // 5, 'T'
+        if (_matchName(data, start, 'Type0')) return 'Type0';
+        if (_matchName(data, start, 'Type1')) return 'Type1';
+        if (_matchName(data, start, 'Type3')) return 'Type3';
+      case 0x0557: // 5, 'W'
+        if (_matchName(data, start, 'Width')) return 'Width';
+      case 0x0641: // 6, 'A'
+        if (_matchName(data, start, 'Annots')) return 'Annots';
+        if (_matchName(data, start, 'ArtBox')) return 'ArtBox';
+        if (_matchName(data, start, 'Ascent')) return 'Ascent';
+      case 0x0642: // 6, 'B'
+        if (_matchName(data, start, 'Border')) return 'Border';
+        if (_matchName(data, start, 'Bounds')) return 'Bounds';
+      case 0x0644: // 6, 'D'
+        if (_matchName(data, start, 'Decode')) return 'Decode';
+        if (_matchName(data, start, 'Domain')) return 'Domain';
+      case 0x0646: // 6, 'F'
+        if (_matchName(data, start, 'Filter')) return 'Filter';
+      case 0x0648: // 6, 'H'
+        if (_matchName(data, start, 'Height')) return 'Height';
+      case 0x064C: // 6, 'L'
+        if (_matchName(data, start, 'Length')) return 'Length';
+      case 0x064D: // 6, 'M'
+        if (_matchName(data, start, 'Matrix')) return 'Matrix';
+      case 0x064E: // 6, 'N'
+        if (_matchName(data, start, 'Normal')) return 'Normal';
+      case 0x064F: // 6, 'O'
+        if (_matchName(data, start, 'ObjStm')) return 'ObjStm';
+      case 0x0650: // 6, 'P'
+        if (_matchName(data, start, 'Parent')) return 'Parent';
+      case 0x0652: // 6, 'R'
+        if (_matchName(data, start, 'Rotate')) return 'Rotate';
+      case 0x0657: // 6, 'W'
+        if (_matchName(data, start, 'Widths')) return 'Widths';
+        if (_matchName(data, start, 'Widget')) return 'Widget';
+      case 0x0743: // 7, 'C'
+        if (_matchName(data, start, 'Catalog')) return 'Catalog';
+        if (_matchName(data, start, 'CropBox')) return 'CropBox';
+      case 0x0744: // 7, 'D'
+        if (_matchName(data, start, 'Descent')) return 'Descent';
+      case 0x0750: // 7, 'P'
+        if (_matchName(data, start, 'Pattern')) return 'Pattern';
+      case 0x0753: // 7, 'S'
+        if (_matchName(data, start, 'Subtype')) return 'Subtype';
+        if (_matchName(data, start, 'Shading')) return 'Shading';
+      case 0x0754: // 7, 'T'
+        if (_matchName(data, start, 'TrimBox')) return 'TrimBox';
+      case 0x0758: // 7, 'X'
+        if (_matchName(data, start, 'XObject')) return 'XObject';
+      case 0x0842: // 8, 'B'
+        if (_matchName(data, start, 'BaseFont')) return 'BaseFont';
+        if (_matchName(data, start, 'BleedBox')) return 'BleedBox';
+      case 0x0843: // 8, 'C'
+        if (_matchName(data, start, 'Contents')) return 'Contents';
+      case 0x0845: // 8, 'E'
+        if (_matchName(data, start, 'Encoding')) return 'Encoding';
+      case 0x0846: // 8, 'F'
+        if (_matchName(data, start, 'FontBBox')) return 'FontBBox';
+        if (_matchName(data, start, 'FontFile')) return 'FontFile';
+        if (_matchName(data, start, 'FontName')) return 'FontName';
+      case 0x0849: // 8, 'I'
+        if (_matchName(data, start, 'ICCBased')) return 'ICCBased';
+      case 0x084D: // 8, 'M'
+        if (_matchName(data, start, 'MediaBox')) return 'MediaBox';
+        if (_matchName(data, start, 'Metadata')) return 'Metadata';
+      case 0x084F: // 8, 'O'
+        if (_matchName(data, start, 'Outlines')) return 'Outlines';
+      case 0x0854: // 8, 'T'
+        if (_matchName(data, start, 'TrueType')) return 'TrueType';
+      case 0x0944: // 9, 'D'
+        if (_matchName(data, start, 'DCTDecode')) return 'DCTDecode';
+        if (_matchName(data, start, 'DeviceRGB')) return 'DeviceRGB';
+      case 0x0945: // 9, 'E'
+        if (_matchName(data, start, 'ExtGState')) return 'ExtGState';
+      case 0x0946: // 9, 'F'
+        if (_matchName(data, start, 'FirstChar')) return 'FirstChar';
+        if (_matchName(data, start, 'FontFile2')) return 'FontFile2';
+        if (_matchName(data, start, 'FontFile3')) return 'FontFile3';
+      case 0x0952: // 9, 'R'
+        if (_matchName(data, start, 'Resources')) return 'Resources';
+      case 0x0954: // 9, 'T'
+        if (_matchName(data, start, 'ToUnicode')) return 'ToUnicode';
+      case 0x0A43: // 10, 'C'
+        if (_matchName(data, start, 'ColorSpace')) return 'ColorSpace';
+      case 0x0A44: // 10, 'D'
+        if (_matchName(data, start, 'DeviceCMYK')) return 'DeviceCMYK';
+        if (_matchName(data, start, 'DeviceGray')) return 'DeviceGray';
+      case 0x0A46: // 10, 'F'
+        if (_matchName(data, start, 'FontMatrix')) return 'FontMatrix';
+      case 0x0A49: // 10, 'I'
+        if (_matchName(data, start, 'Identity-H')) return 'Identity-H';
+      case 0x0A50: // 10, 'P'
+        if (_matchName(data, start, 'Properties')) return 'Properties';
+      case 0x0A53: // 10, 'S'
+        if (_matchName(data, start, 'Separation')) return 'Separation';
+      case 0x0B43: // 11, 'C'
+        if (_matchName(data, start, 'CIDToGIDMap')) return 'CIDToGIDMap';
+      case 0x0B44: // 11, 'D'
+        if (_matchName(data, start, 'DecodeParms')) return 'DecodeParms';
+      case 0x0B46: // 11, 'F'
+        if (_matchName(data, start, 'FlateDecode')) return 'FlateDecode';
+      case 0x0B49: // 11, 'I'
+        if (_matchName(data, start, 'Interpolate')) return 'Interpolate';
+      case 0x0C43: // 12, 'C'
+        if (_matchName(data, start, 'CIDFontType2')) return 'CIDFontType2';
+        if (_matchName(data, start, 'CIDFontType0')) return 'CIDFontType0';
+      case 0x0C46: // 12, 'F'
+        if (_matchName(data, start, 'FunctionType')) return 'FunctionType';
+      case 0x0C4F: // 12, 'O'
+        if (_matchName(data, start, 'OCProperties')) return 'OCProperties';
+      case 0x0C54: // 12, 'T'
+        if (_matchName(data, start, 'Transparency')) return 'Transparency';
+      case 0x0E46: // 14, 'F'
+        if (_matchName(data, start, 'FontDescriptor')) return 'FontDescriptor';
+      case 0x0F44: // 15, 'D'
+        if (_matchName(data, start, 'DescendantFonts'))
+          return 'DescendantFonts';
+      case 0x0F57: // 15, 'W'
+        if (_matchName(data, start, 'WinAnsiEncoding'))
+          return 'WinAnsiEncoding';
+      case 0x1042: // 16, 'B'
+        if (_matchName(data, start, 'BitsPerComponent')) {
+          return 'BitsPerComponent';
+        }
+      case 0x1053: // 16, 'S'
+        if (_matchName(data, start, 'StandardEncoding')) {
+          return 'StandardEncoding';
+        }
+    }
+    return String.fromCharCodes(data, start, end);
   }
 
   CosToken _nameWithEscapes(int start, int nameStart, CosTokenBuffer? reuse) {

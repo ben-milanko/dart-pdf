@@ -190,7 +190,30 @@ class PdfPageElements {
     final stack = <(PdfMatrix, _TextState)>[];
     var text = _TextState();
     var pathStart = -1;
-    var pathPoints = <(double, double)>[];
+    var pathMinX = double.infinity;
+    var pathMinY = double.infinity;
+    var pathMaxX = double.negativeInfinity;
+    var pathMaxY = double.negativeInfinity;
+    var pathHasPoints = false;
+
+    void addPathPoint(double x, double y) {
+      final px = ctm.a * x + ctm.c * y + ctm.e;
+      final py = ctm.b * x + ctm.d * y + ctm.f;
+      pathHasPoints = true;
+      if (px < pathMinX) pathMinX = px;
+      if (px > pathMaxX) pathMaxX = px;
+      if (py < pathMinY) pathMinY = py;
+      if (py > pathMaxY) pathMaxY = py;
+    }
+
+    void resetPath() {
+      pathStart = -1;
+      pathMinX = double.infinity;
+      pathMinY = double.infinity;
+      pathMaxX = double.negativeInfinity;
+      pathMaxY = double.negativeInfinity;
+      pathHasPoints = false;
+    }
 
     void addElement(PdfElementKind kind, int start, int end,
         {String? shown,
@@ -263,7 +286,7 @@ class PdfPageElements {
 
     for (var i = 0; i < operations.length; i++) {
       final op = operations[i];
-      final operands = op.operands;
+      final nums = op.numberOperands;
       switch (op.operator) {
         case 'q':
           stack.add((ctm, text.copyParameters()));
@@ -277,41 +300,73 @@ class PdfPageElements {
               ..lineMatrix = text.lineMatrix;
           }
         case 'cm':
-          if (operands.length >= 6) {
-            ctm = PdfMatrix(
-              number(operands[0]),
-              number(operands[1]),
-              number(operands[2]),
-              number(operands[3]),
-              number(operands[4]),
-              number(operands[5]),
-            ).concat(ctm);
+          if (nums != null) {
+            if (nums.length >= 6) {
+              ctm = ctm.preConcatValues(
+                nums[0].toDouble(),
+                nums[1].toDouble(),
+                nums[2].toDouble(),
+                nums[3].toDouble(),
+                nums[4].toDouble(),
+                nums[5].toDouble(),
+              );
+            }
+          } else {
+            final operands = op.operands;
+            if (operands.length >= 6) {
+              ctm = ctm.preConcatValues(
+                number(operands[0]),
+                number(operands[1]),
+                number(operands[2]),
+                number(operands[3]),
+                number(operands[4]),
+                number(operands[5]),
+              );
+            }
           }
 
         // path construction
         case 'm' || 'l':
           if (pathStart < 0) pathStart = i;
-          if (operands.length >= 2) {
-            pathPoints.add((number(operands[0]), number(operands[1])));
+          if (nums != null) {
+            if (nums.length >= 2) {
+              addPathPoint(nums[0].toDouble(), nums[1].toDouble());
+            }
+          } else {
+            final operands = op.operands;
+            if (operands.length >= 2) {
+              addPathPoint(number(operands[0]), number(operands[1]));
+            }
           }
-        case 'c':
+        case 'c' || 'v' || 'y':
           if (pathStart < 0) pathStart = i;
-          for (var j = 0; j + 1 < operands.length; j += 2) {
-            pathPoints.add((number(operands[j]), number(operands[j + 1])));
-          }
-        case 'v' || 'y':
-          if (pathStart < 0) pathStart = i;
-          for (var j = 0; j + 1 < operands.length; j += 2) {
-            pathPoints.add((number(operands[j]), number(operands[j + 1])));
+          if (nums != null) {
+            for (var j = 0; j + 1 < nums.length; j += 2) {
+              addPathPoint(nums[j].toDouble(), nums[j + 1].toDouble());
+            }
+          } else {
+            final operands = op.operands;
+            for (var j = 0; j + 1 < operands.length; j += 2) {
+              addPathPoint(number(operands[j]), number(operands[j + 1]));
+            }
           }
         case 're':
           if (pathStart < 0) pathStart = i;
-          if (operands.length >= 4) {
-            final x = number(operands[0]), y = number(operands[1]);
-            final w = number(operands[2]), h = number(operands[3]);
-            pathPoints
-              ..add((x, y))
-              ..add((x + w, y + h));
+          if (nums != null) {
+            if (nums.length >= 4) {
+              final x = nums[0].toDouble(), y = nums[1].toDouble();
+              final w = nums[2].toDouble(), h = nums[3].toDouble();
+              addPathPoint(x, y);
+              addPathPoint(x + w, y + h);
+            }
+          } else {
+            final operands = op.operands;
+            if (operands.length >= 4) {
+              final x = number(operands[0]), y = number(operands[1]);
+              final w = number(operands[2]), h = number(operands[3]);
+              addPathPoint(x, y);
+              addPathPoint(x + w, y + h);
+            }
           }
         case 'h':
           if (pathStart < 0) pathStart = i;
@@ -321,66 +376,128 @@ class PdfPageElements {
         case 'S' || 's' || 'f' || 'F' || 'f*' || 'B' || 'B*' || 'b' || 'b*':
           if (pathStart >= 0) {
             addElement(PdfElementKind.path, pathStart, i + 1,
-                bounds: boundsOfPoints([
-                  for (final (x, y) in pathPoints) ctm.apply(x, y),
-                ]));
+                bounds: pathHasPoints
+                    ? PdfRect(pathMinX, pathMinY, pathMaxX, pathMaxY)
+                    : null);
           }
-          pathStart = -1;
-          pathPoints = [];
+          resetPath();
         case 'n':
           // a no-op paint: with W it defines a clip (kept as state),
           // without it the path simply vanishes - either way no element
-          pathStart = -1;
-          pathPoints = [];
+          resetPath();
 
         // text
         case 'BT':
           text.setMatrix(PdfMatrix.identity);
         case 'Tf':
+          final operands = op.operands;
           if (operands.length >= 2) {
             text.size = number(operands[1]);
             text.fontName =
                 operands[0] is CosName ? (operands[0] as CosName).value : null;
           }
         case 'Tc':
-          if (operands.isNotEmpty) text.charSpacing = number(operands[0]);
+          if (nums != null) {
+            if (nums.isNotEmpty) text.charSpacing = nums[0].toDouble();
+          } else {
+            final operands = op.operands;
+            if (operands.isNotEmpty) text.charSpacing = number(operands[0]);
+          }
         case 'Tw':
-          if (operands.isNotEmpty) text.wordSpacing = number(operands[0]);
+          if (nums != null) {
+            if (nums.isNotEmpty) text.wordSpacing = nums[0].toDouble();
+          } else {
+            final operands = op.operands;
+            if (operands.isNotEmpty) text.wordSpacing = number(operands[0]);
+          }
         case 'Tz':
-          if (operands.isNotEmpty) {
-            text.horizontalScale = number(operands[0]) / 100;
+          if (nums != null) {
+            if (nums.isNotEmpty)
+              text.horizontalScale = nums[0].toDouble() / 100;
+          } else {
+            final operands = op.operands;
+            if (operands.isNotEmpty) {
+              text.horizontalScale = number(operands[0]) / 100;
+            }
           }
         case 'Tr':
-          if (operands.isNotEmpty) {
-            text.renderMode = number(operands[0]).toInt();
+          if (nums != null) {
+            if (nums.isNotEmpty) text.renderMode = nums[0].toInt();
+          } else {
+            final operands = op.operands;
+            if (operands.isNotEmpty) {
+              text.renderMode = number(operands[0]).toInt();
+            }
           }
         case 'Ts':
-          if (operands.isNotEmpty) text.rise = number(operands[0]);
+          if (nums != null) {
+            if (nums.isNotEmpty) text.rise = nums[0].toDouble();
+          } else {
+            final operands = op.operands;
+            if (operands.isNotEmpty) text.rise = number(operands[0]);
+          }
         case 'TL':
-          if (operands.isNotEmpty) text.leading = number(operands[0]);
+          if (nums != null) {
+            if (nums.isNotEmpty) text.leading = nums[0].toDouble();
+          } else {
+            final operands = op.operands;
+            if (operands.isNotEmpty) text.leading = number(operands[0]);
+          }
         case 'Td':
-          if (operands.length >= 2) {
-            text.newline(number(operands[0]), number(operands[1]));
+          if (nums != null) {
+            if (nums.length >= 2) {
+              text.newline(nums[0].toDouble(), nums[1].toDouble());
+            }
+          } else {
+            final operands = op.operands;
+            if (operands.length >= 2) {
+              text.newline(number(operands[0]), number(operands[1]));
+            }
           }
         case 'TD':
-          if (operands.length >= 2) {
-            text.leading = -number(operands[1]);
-            text.newline(number(operands[0]), number(operands[1]));
+          if (nums != null) {
+            if (nums.length >= 2) {
+              final ty = nums[1].toDouble();
+              text.leading = -ty;
+              text.newline(nums[0].toDouble(), ty);
+            }
+          } else {
+            final operands = op.operands;
+            if (operands.length >= 2) {
+              final ty = number(operands[1]);
+              text.leading = -ty;
+              text.newline(number(operands[0]), ty);
+            }
           }
         case 'Tm':
-          if (operands.length >= 6) {
-            text.setMatrix(PdfMatrix(
-              number(operands[0]),
-              number(operands[1]),
-              number(operands[2]),
-              number(operands[3]),
-              number(operands[4]),
-              number(operands[5]),
-            ));
+          if (nums != null) {
+            if (nums.length >= 6) {
+              text.setMatrix(PdfMatrix(
+                nums[0].toDouble(),
+                nums[1].toDouble(),
+                nums[2].toDouble(),
+                nums[3].toDouble(),
+                nums[4].toDouble(),
+                nums[5].toDouble(),
+              ));
+            }
+          } else {
+            final operands = op.operands;
+            if (operands.length >= 6) {
+              text.setMatrix(PdfMatrix(
+                number(operands[0]),
+                number(operands[1]),
+                number(operands[2]),
+                number(operands[3]),
+                number(operands[4]),
+                number(operands[5]),
+              ));
+            }
           }
         case 'T*':
           text.newline(0, -text.leading);
         case 'Tj' || "'" || '"' || 'TJ':
+          final operands = op.operands;
           // captured before the operator's own line move: repositioning the
           // run has to seed the text matrix *ahead* of that move
           final entryLine = text.lineMatrix;
@@ -485,6 +602,7 @@ class PdfPageElements {
 
         // XObjects, inline images, shading
         case 'Do':
+          final operands = op.operands;
           final name = operands.isNotEmpty && operands[0] is CosName
               ? (operands[0] as CosName).value
               : null;
@@ -518,6 +636,7 @@ class PdfPageElements {
                     : null);
           }
         case 'BI':
+          final operands = op.operands;
           final dict = operands.isNotEmpty && operands[0] is CosDictionary
               ? operands[0] as CosDictionary
               : null;
@@ -667,12 +786,12 @@ class _TextState {
   }
 
   void newline(double tx, double ty) {
-    lineMatrix = PdfMatrix.translation(tx, ty).concat(lineMatrix);
+    lineMatrix = lineMatrix.preTranslated(tx, ty);
     matrix = lineMatrix;
   }
 
   void advance(double width) {
-    matrix = PdfMatrix.translation(width, 0).concat(matrix);
+    matrix = matrix.preTranslated(width, 0);
   }
 }
 

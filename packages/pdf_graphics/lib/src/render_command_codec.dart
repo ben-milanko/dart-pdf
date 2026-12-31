@@ -2310,7 +2310,7 @@ class PdfStreamingCommandWriter
     if (_frames.length != 1) {
       throw StateError('snapshot inside a soft mask');
     }
-    final out = Uint8List.fromList(Uint8List.sublistView(_w._buf, 0, _w._len));
+    final out = _w._buf.sublist(0, _w._len);
     // Big-endian, as [_Writer.u32].
     ByteData.sublistView(out).setUint32(_frames.first.countAt, commandCount);
     return out;
@@ -2690,21 +2690,35 @@ class _Writer {
     }
   }
 
+  static final bool _isLittleEndian = Endian.host == Endian.little;
+
   void f64List(List<double> xs) {
-    u32(xs.length);
-    _ensure(xs.length * 8);
+    final n = xs.length;
+    u32(n);
+    if (n == 0) return;
+    final byteLen = n * 8;
+    _ensure(byteLen);
     if (xs is Float64List) {
+      if (_isLittleEndian && n >= 4) {
+        _buf.setRange(
+          _len,
+          _len + byteLen,
+          xs.buffer.asUint8List(xs.offsetInBytes, byteLen),
+        );
+        _len += byteLen;
+        return;
+      }
       // Indexed: a for-in over a typed list boxes every element it yields on
       // the VM - and per-character offsets and tiled-cell origins arrive as
       // Float64List.
-      for (var i = 0; i < xs.length; i++) {
+      for (var i = 0; i < n; i++) {
         _view.setFloat64(_len, xs[i], Endian.little);
         _len += 8;
       }
       return;
     }
-    for (final x in xs) {
-      _view.setFloat64(_len, x, Endian.little);
+    for (var i = 0; i < n; i++) {
+      _view.setFloat64(_len, xs[i], Endian.little);
       _len += 8;
     }
   }
@@ -2722,7 +2736,7 @@ class _Writer {
   /// up to 2x and would otherwise pin that slack across the isolate transfer).
   /// The writer is spent afterwards: its buffer goes to the next one.
   Uint8List takeBytes() {
-    final out = Uint8List.fromList(Uint8List.sublistView(_buf, 0, _len));
+    final out = _buf.sublist(0, _len);
     _release();
     return out;
   }
@@ -2789,11 +2803,12 @@ class _Reader {
   /// copying them only adds UI-thread latency and a second large allocation.
   Uint8List bytes({bool allowLargeView = false}) {
     final n = u32();
-    final slice = Uint8List.sublistView(_bytes, _o, _o + n);
-    final out =
-        allowLargeView && n >= (1 << 20) ? slice : Uint8List.fromList(slice);
-    _o += n;
-    return out;
+    final start = _o;
+    final end = start + n;
+    _o = end;
+    return allowLargeView && n >= (1 << 20)
+        ? Uint8List.sublistView(_bytes, start, end)
+        : _bytes.sublist(start, end);
   }
 
   double f64() {
@@ -2806,9 +2821,20 @@ class _Reader {
 
   String str() {
     final n = u32();
-    final s = utf8.decode(Uint8List.sublistView(_bytes, _o, _o + n));
-    _o += n;
-    return s;
+    if (n == 0) return '';
+    final start = _o;
+    final end = start + n;
+    _o = end;
+    final bytes = _bytes;
+    var ascii = true;
+    for (var i = start; i < end; i++) {
+      if (bytes[i] >= 0x80) {
+        ascii = false;
+        break;
+      }
+    }
+    if (ascii) return String.fromCharCodes(bytes, start, end);
+    return utf8.decode(Uint8List.sublistView(bytes, start, end));
   }
 
   /// [strOpt] for a glyph's own text ([PdfGlyphPlacement.text]), which is
@@ -2837,9 +2863,18 @@ class _Reader {
   /// [_Writer.f64List]'s layout read into an unboxed list.
   Float64List f64Array() => f64s(u32());
 
+  static final bool _isLittleEndian = Endian.host == Endian.little;
+
   /// [n] float64 values, unboxed - [f64List] boxes each one on the VM.
   Float64List f64s(int n) {
     final out = Float64List(n);
+    if (n == 0) return out;
+    final byteLen = n * 8;
+    if (_isLittleEndian && n >= 4) {
+      out.buffer.asUint8List(0, byteLen).setRange(0, byteLen, _bytes, _o);
+      _o += byteLen;
+      return out;
+    }
     for (var i = 0; i < n; i++) {
       out[i] = _data.getFloat64(_o, Endian.little);
       _o += 8;

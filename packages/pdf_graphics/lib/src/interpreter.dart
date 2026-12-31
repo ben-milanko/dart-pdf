@@ -22,6 +22,7 @@ import 'recording_device.dart';
 import 'render_command.dart';
 import 'shading.dart';
 import 'translating_device.dart';
+import 'unit_clamp.dart';
 
 /// What an image draw resolves to once overprint has been applied: the stream
 /// the device should draw, and the colour a stencil paints through its mask
@@ -48,8 +49,8 @@ class _GraphicsState {
         strokeSpace = colorContext == null
             ? PdfColorSpace.deviceGray
             : _deviceGraySpace(colorContext),
-        fillOperands = null,
-        strokeOperands = null,
+        fillComponents = null,
+        strokeComponents = null,
         fillPattern = null,
         fillPatternComponents = const [],
         font = null,
@@ -82,8 +83,8 @@ class _GraphicsState {
         stroke = other.stroke,
         fillSpace = other.fillSpace,
         strokeSpace = other.strokeSpace,
-        fillOperands = other.fillOperands,
-        strokeOperands = other.strokeOperands,
+        fillComponents = other.fillComponents,
+        strokeComponents = other.strokeComponents,
         fillPattern = other.fillPattern,
         fillPatternComponents = other.fillPatternComponents,
         softMask = other.softMask,
@@ -123,8 +124,8 @@ class _GraphicsState {
   /// the source colour in graphics state; eager conversion at `sc` time made
   /// `60 0 0 sc /Perceptual ri ... f` use the preceding intent (GWG221).
   /// Null for device shorthand colours and patterns, which need no refresh.
-  List<CosObject>? fillOperands;
-  List<CosObject>? strokeOperands;
+  List<double>? fillComponents;
+  List<double>? strokeComponents;
 
   /// The active fill pattern (stream for tiling, dictionary for shading)
   /// when the fill space is /Pattern, plus the underlying color components
@@ -164,6 +165,57 @@ class _GraphicsState {
   PdfInkColorants? strokeInk;
   PdfInkColorants? fillBlendInk;
   PdfInkColorants? strokeBlendInk;
+
+  /// Copies every field from [other] in place (used by [_statePool] to reuse
+  /// `_GraphicsState` instances across `q`/`Q` without heap allocations).
+  void copyFrom(_GraphicsState other) {
+    ctm = other.ctm;
+    fillColor = other.fillColor;
+    strokeColor = other.strokeColor;
+    fillAlpha = other.fillAlpha;
+    strokeAlpha = other.strokeAlpha;
+    stroke = other.stroke;
+    fillSpace = other.fillSpace;
+    strokeSpace = other.strokeSpace;
+    fillComponents = other.fillComponents;
+    strokeComponents = other.strokeComponents;
+    fillPattern = other.fillPattern;
+    fillPatternComponents = other.fillPatternComponents;
+    softMask = other.softMask;
+    blendMode = other.blendMode;
+    font = other.font;
+    fontDict = other.fontDict;
+    fontSize = other.fontSize;
+    charSpacing = other.charSpacing;
+    wordSpacing = other.wordSpacing;
+    horizontalScale = other.horizontalScale;
+    leading = other.leading;
+    rise = other.rise;
+    renderMode = other.renderMode;
+    fillOverprint = other.fillOverprint;
+    strokeOverprint = other.strokeOverprint;
+    overprintMode = other.overprintMode;
+    renderingIntent = other.renderingIntent;
+    fillInk = other.fillInk;
+    strokeInk = other.strokeInk;
+    fillBlendInk = other.fillBlendInk;
+    strokeBlendInk = other.strokeBlendInk;
+  }
+
+  /// Releases object references before returning this instance to [_statePool].
+  void clearReferences() {
+    fillComponents = null;
+    strokeComponents = null;
+    fillPattern = null;
+    fillPatternComponents = const [];
+    softMask = null;
+    font = null;
+    fontDict = null;
+    fillInk = null;
+    strokeInk = null;
+    fillBlendInk = null;
+    strokeBlendInk = null;
+  }
 }
 
 /// Initial DeviceGray bound to the document output condition. Named device
@@ -529,17 +581,46 @@ class PdfInterpreter {
 
   late _GraphicsState _state;
   final List<_GraphicsState> _stateStack = [];
+  final List<_GraphicsState> _statePool = [];
+  static const int _maxPooledStates = 64;
+
+  _GraphicsState _acquireStateFrom(_GraphicsState source) {
+    if (_statePool.isNotEmpty) {
+      return _statePool.removeLast()..copyFrom(source);
+    }
+    return _GraphicsState.from(source);
+  }
+
+  void _releaseState(_GraphicsState state) {
+    if (_statePool.length < _maxPooledStates) {
+      state.clearReferences();
+      _statePool.add(state);
+    }
+  }
+
   // Last scaled stroke emitted by [_paint], keyed by immutable (ctm, stroke)
   // identity to avoid repeated sqrt + copyWith + dashArray allocation on CAD.
   PdfMatrix? _lastStrokeCtm;
   PdfStroke? _lastStroke;
   PdfStroke? _lastScaledStroke;
+  // Last DeviceCMYK -> sRGB conversion cached on scalars so repeated `k`/`K`
+  // or `sc`/`scn` with identical CMYK values skips the polynomial / ICC lookup
+  // and keeps PdfColor identity hot.
+  double _lastCmykC = double.nan;
+  double _lastCmykM = 0;
+  double _lastCmykY = 0;
+  double _lastCmykK = 0;
+  PdfColor _lastCmykColor = PdfColor.black;
   // Parsed content operations keyed by stream identity, so a form XObject,
   // annotation appearance, soft-mask group, tiling pattern, or Type3 CharProc
   // drawn more than once in a render (including the image-collect pass plus the
   // paint pass) is filter-decoded and parsed once. Per-interpreter, so it never
   // outlives a render; stream identity changes when an edit rewrites content.
+  // Large (> 16 KB) or single-use form streams are streamed via `_runCursor`
+  // instead of materializing a giant `List<ContentOperation>`.
   final Map<CosStream, List<ContentOperation>> _opsCache = {};
+  final Set<CosStream> _seenForms = Set.identity();
+  static const int _maxCachedFormBytes = 16 * 1024;
 
   /// Memoises parsed ICC profiles across `cs`/`CS` selections so a colour
   /// space chosen repeatedly parses its profile only once.
@@ -1494,28 +1575,38 @@ class PdfInterpreter {
     return PdfPath(segments);
   }
 
-  /// Filter-decodes and parses [stream]'s content operations, cached by stream
-  /// identity ([_opsCache]). Returns null when the stream cannot be decoded.
-  /// The returned list is read-only (shared across draws) - callers pass it to
-  /// [_run], which never mutates it.
-  List<ContentOperation>? _parsedOps(CosStream stream) {
-    final cached = _opsCache[stream];
-    if (cached != null) return cached;
-    final Uint8List content;
+  /// Decodes [stream]'s content bytes, or returns null when decoding fails.
+  Uint8List? _decodeFormBytes(CosStream stream) {
     try {
-      content = cos.decodeStreamData(stream);
+      return cos.decodeStreamData(stream);
     } on Exception {
       return null;
     }
-    return _opsCache[stream] = ContentStreamParser.parse(content);
+  }
+
+  /// Runs a form/appearance/mask content stream whose bytes are [content].
+  ///
+  /// Streams large (> 16 KB) or first-use streams directly through [_runCursor]
+  /// (avoiding `List<ContentOperation>` materialization on CAD sheets wrapped
+  /// in `/Fm0 Do`); populates [_opsCache] only for small repeated streams.
+  void _runFormContent(CosStream stream, Uint8List content,
+      CosDictionary resources, int formDepth) {
+    if (content.length > _maxCachedFormBytes || _seenForms.add(stream)) {
+      _runCursor(ContentStreamParser.cursor(content), resources, formDepth);
+      return;
+    }
+    final ops = _opsCache[stream] = ContentStreamParser.parse(content);
+    _run(ops, resources, formDepth);
   }
 
   /// Renders one appearance form: the /BBox corners go through /Matrix,
   /// their bounding box is fitted onto the annotation's /Rect, and the
   /// content runs clipped to the BBox (the algorithm in §12.5.5).
   void _drawAppearance(CosStream form, PdfRect rect) {
-    final ops = _parsedOps(form);
-    if (ops == null) return;
+    final cachedOps = _opsCache[form];
+    final Uint8List? content =
+        cachedOps == null ? _decodeFormBytes(form) : null;
+    if (cachedOps == null && content == null) return;
     final dict = form.dictionary;
     final matrixObj = cos.resolve(dict['Matrix']);
     final matrix = matrixObj is CosArray && matrixObj.length >= 6
@@ -1555,16 +1646,18 @@ class PdfInterpreter {
       _state = _GraphicsState(_colorContext)..ctm = ctm;
       if (bbox.length >= 4) _clipToBox(bbox);
       final resources = cos.resolve(dict['Resources']);
-      _run(
-        ops,
-        resources is CosDictionary ? resources : CosDictionary(),
-        _currentFormDepth + 1,
-      );
+      final formResources =
+          resources is CosDictionary ? resources : CosDictionary();
+      if (cachedOps != null) {
+        _run(cachedOps, formResources, _currentFormDepth + 1);
+      } else {
+        _runFormContent(form, content!, formResources, _currentFormDepth + 1);
+      }
       final mask = _state.softMask;
       if (mask != null) _finalizeSoftMask(mask);
     } finally {
       while (_stateStack.length > savedStackDepth) {
-        _stateStack.removeLast();
+        _releaseState(_stateStack.removeLast());
       }
       _unwindVisibility(savedVisibilityDepth);
       while (_mcidStack.length > savedVisibilityDepth) {
@@ -1793,19 +1886,13 @@ class PdfInterpreter {
         _setLineWidth(_z(n[0]));
       case 0x4a: // J
         if (count < 1) return false;
-        if (!_textOnly) {
-          _state.stroke = _state.stroke.copyWith(cap: _z(n[0]).toInt());
-        }
+        _setLineCap(_z(n[0]).toInt());
       case 0x6a: // j
         if (count < 1) return false;
-        if (!_textOnly) {
-          _state.stroke = _state.stroke.copyWith(join: _z(n[0]).toInt());
-        }
+        _setLineJoin(_z(n[0]).toInt());
       case 0x4d: // M
         if (count < 1) return false;
-        if (!_textOnly) {
-          _state.stroke = _state.stroke.copyWith(miterLimit: _z(n[0]));
-        }
+        _setMiterLimit(_z(n[0]));
 
       // --- color ---
       case 0x67: // g
@@ -1847,6 +1934,17 @@ class PdfInterpreter {
         if (count < 4) return false;
         if (!_type3ColorLocked && !_textOnly) {
           _setCmykStroke(_z(n[0]), _z(n[1]), _z(n[2]), _z(n[3]));
+        }
+      case 0x6373 || 0x6e6373: // sc scn
+        if (!_type3ColorLocked) {
+          _state.fillPattern = null;
+          if (!_scanImages && !_textOnly) {
+            _setNumericScnFill(n, count);
+          }
+        }
+      case 0x4353 || 0x4e4353: // SC SCN
+        if (!_type3ColorLocked && !_scanImages && !_textOnly) {
+          _setNumericScnStroke(n, count);
         }
 
       // --- text state and positioning ---
@@ -1906,22 +2004,21 @@ class PdfInterpreter {
   static double _z(double v) => _isWeb ? v + 0.0 : v;
 
   void _execOp(ContentOperation op, CosDictionary resources, int formDepth) {
-    if (_hairlineCount > 0 && !_keepsHairlineRun(op.operator)) {
+    final operator = op.operator;
+    if (_hairlineCount > 0 && !_keepsHairlineRun(operator)) {
       _flushHairlines();
     }
     final numbers = op.numberOperands;
     if (numbers != null) {
       // The incremental parser leaves number-only instructions unboxed. Keep
-      // the dominant CAD path on primitive numbers all the way into path
-      // construction: this avoids millions of short-lived CosReal objects and
-      // their repeated runtime type checks. Programmatically-created
-      // ContentOperations retain the general COS-object switch below.
-      switch (op.operator) {
-        case 'm':
-          _moveTo(_number(numbers, 0), _number(numbers, 1));
-          return;
+      // the dominant CAD & text numeric ops on primitive numbers without
+      // touching `op.operands` (which materializes CosInteger/CosReal objects).
+      switch (operator) {
         case 'l':
           _lineTo(_number(numbers, 0), _number(numbers, 1));
+          return;
+        case 'm':
+          _moveTo(_number(numbers, 0), _number(numbers, 1));
           return;
         case 'c':
           _curveTo(
@@ -1932,6 +2029,10 @@ class PdfInterpreter {
             _number(numbers, 4),
             _number(numbers, 5),
           );
+          return;
+        case 're':
+          _re(_number(numbers, 0), _number(numbers, 1), _number(numbers, 2),
+              _number(numbers, 3));
           return;
         case 'v':
           _curveTo(
@@ -1947,10 +2048,6 @@ class PdfInterpreter {
           final x2 = _number(numbers, 2), y2 = _number(numbers, 3);
           _curveTo(_number(numbers, 0), _number(numbers, 1), x2, y2, x2, y2);
           return;
-        case 're':
-          _re(_number(numbers, 0), _number(numbers, 1), _number(numbers, 2),
-              _number(numbers, 3));
-          return;
         case 'cm':
           _cm(
             _number(numbers, 0),
@@ -1961,21 +2058,182 @@ class PdfInterpreter {
             _number(numbers, 5),
           );
           return;
+        case 'w':
+          _setLineWidth(_z(_number(numbers, 0)));
+          return;
+        case 'J':
+          _setLineCap(_z(_number(numbers, 0)).toInt());
+          return;
+        case 'j':
+          _setLineJoin(_z(_number(numbers, 0)).toInt());
+          return;
+        case 'M':
+          _setMiterLimit(_z(_number(numbers, 0)));
+          return;
+        case 'g':
+          if (!_type3ColorLocked) {
+            if (_textOnly) {
+              _state.fillPattern = null;
+            } else {
+              _setGrayFill(_z(_number(numbers, 0)));
+            }
+          }
+          return;
+        case 'G':
+          if (!_type3ColorLocked && !_textOnly) {
+            _setGrayStroke(_z(_number(numbers, 0)));
+          }
+          return;
+        case 'rg':
+          if (!_type3ColorLocked) {
+            if (_textOnly) {
+              _state.fillPattern = null;
+            } else {
+              _setRgbFill(_z(_number(numbers, 0)), _z(_number(numbers, 1)),
+                  _z(_number(numbers, 2)));
+            }
+          }
+          return;
+        case 'RG':
+          if (!_type3ColorLocked && !_textOnly) {
+            _setRgbStroke(_z(_number(numbers, 0)), _z(_number(numbers, 1)),
+                _z(_number(numbers, 2)));
+          }
+          return;
+        case 'k':
+          if (!_type3ColorLocked) {
+            if (_textOnly) {
+              _state.fillPattern = null;
+            } else {
+              _setCmykFill(_z(_number(numbers, 0)), _z(_number(numbers, 1)),
+                  _z(_number(numbers, 2)), _z(_number(numbers, 3)));
+            }
+          }
+          return;
+        case 'K':
+          if (!_type3ColorLocked && !_textOnly) {
+            _setCmykStroke(_z(_number(numbers, 0)), _z(_number(numbers, 1)),
+                _z(_number(numbers, 2)), _z(_number(numbers, 3)));
+          }
+          return;
+        case 'sc' || 'scn':
+          if (!_type3ColorLocked) {
+            _state.fillPattern = null;
+            if (!_scanImages && !_textOnly) {
+              _setNumericScnFill(numbers, numbers.length);
+            }
+          }
+          return;
+        case 'SC' || 'SCN':
+          if (!_type3ColorLocked && !_scanImages && !_textOnly) {
+            _setNumericScnStroke(numbers, numbers.length);
+          }
+          return;
+        case 'Td':
+          _textLineMove(_z(_number(numbers, 0)), _z(_number(numbers, 1)));
+          return;
+        case 'TD':
+          _textLineMoveSettingLeading(
+              _z(_number(numbers, 0)), _z(_number(numbers, 1)));
+          return;
+        case 'Tm':
+          _setTextMatrix(
+            _z(_number(numbers, 0)),
+            _z(_number(numbers, 1)),
+            _z(_number(numbers, 2)),
+            _z(_number(numbers, 3)),
+            _z(_number(numbers, 4)),
+            _z(_number(numbers, 5)),
+          );
+          return;
+        case 'TL':
+          _setLeading(_z(_number(numbers, 0)));
+          return;
+        case 'Tc':
+          _setCharSpacing(_z(_number(numbers, 0)));
+          return;
+        case 'Tw':
+          _setWordSpacing(_z(_number(numbers, 0)));
+          return;
+        case 'Tz':
+          _setHorizontalScaling(_z(_number(numbers, 0)));
+          return;
+        case 'Ts':
+          _setTextRise(_z(_number(numbers, 0)));
+          return;
+        case 'Tr':
+          _state.renderMode = _z(_number(numbers, 0)).toInt();
+          return;
       }
+    }
+    // Zero-operand operators dispatched before touching `op.operands` (also
+    // avoids materializing stray numeric operands if any preceded them).
+    switch (operator) {
+      case 'S':
+        _paint(stroke: true);
+        return;
+      case 'f' || 'F':
+        _paint(fill: PdfFillRule.nonzero);
+        return;
+      case 'h':
+        _closePath();
+        return;
+      case 'q':
+        _saveState();
+        return;
+      case 'Q':
+        _restoreState();
+        return;
+      case 'n':
+        _paint();
+        return;
+      case 's':
+        _closePath();
+        _paint(stroke: true);
+        return;
+      case 'f*':
+        _paint(fill: PdfFillRule.evenOdd);
+        return;
+      case 'B':
+        _paint(fill: PdfFillRule.nonzero, stroke: true);
+        return;
+      case 'B*':
+        _paint(fill: PdfFillRule.evenOdd, stroke: true);
+        return;
+      case 'b':
+        _closePath();
+        _paint(fill: PdfFillRule.nonzero, stroke: true);
+        return;
+      case 'b*':
+        _closePath();
+        _paint(fill: PdfFillRule.evenOdd, stroke: true);
+        return;
+      case 'W':
+        _pendingClip = PdfFillRule.nonzero;
+        return;
+      case 'W*':
+        _pendingClip = PdfFillRule.evenOdd;
+        return;
+      case 'BT':
+        _beginText();
+        return;
+      case 'ET':
+        _endText();
+        return;
+      case 'T*':
+        _textLineMove(0, -_state.leading);
+        return;
     }
     final o = op.operands;
     // A `d1` Type3 glyph forbids colour operators (§9.6.5): the glyph paints
     // in the text colour that invoked it. The flag is false on every ordinary
     // page, so this is one short-circuited branch on the hot path.
-    if (_type3ColorLocked && _isColorOp(op.operator)) return;
-    switch (op.operator) {
+    if (_type3ColorLocked && _isColorOp(operator)) return;
+    switch (operator) {
       // Ordering here is deliberate and load-bearing: Dart lowers this
       // String switch to a linear chain of comparisons, not a jump table
       // (measured: one hot case moved ~36 positions later cost 5.9x).
-      // Vector-dense pages are overwhelmingly path ops - l, m and S are 75%
-      // of all operations on the CAD probe - so the path/painting group
-      // leads and the rarer state/text groups follow (#401).
-      // --- path construction ---
+      // --- path construction (programmatic ContentOperation fallback) ---
       case 'm':
         _moveTo(_num(o, 0), _num(o, 1));
       case 'l':
@@ -1989,54 +2247,21 @@ class PdfInterpreter {
       case 'y':
         _curveTo(_num(o, 0), _num(o, 1), _num(o, 2), _num(o, 3), _num(o, 2),
             _num(o, 3));
-      case 'h':
-        _closePath();
       case 're':
         _re(_num(o, 0), _num(o, 1), _num(o, 2), _num(o, 3));
 
-      // --- path painting ---
-      case 'S':
-        _paint(stroke: true);
-      case 's':
-        _closePath();
-        _paint(stroke: true);
-      case 'f' || 'F':
-        _paint(fill: PdfFillRule.nonzero);
-      case 'f*':
-        _paint(fill: PdfFillRule.evenOdd);
-      case 'B':
-        _paint(fill: PdfFillRule.nonzero, stroke: true);
-      case 'B*':
-        _paint(fill: PdfFillRule.evenOdd, stroke: true);
-      case 'b':
-        _closePath();
-        _paint(fill: PdfFillRule.nonzero, stroke: true);
-      case 'b*':
-        _closePath();
-        _paint(fill: PdfFillRule.evenOdd, stroke: true);
-      case 'n':
-        _paint();
-      case 'W':
-        _pendingClip = PdfFillRule.nonzero;
-      case 'W*':
-        _pendingClip = PdfFillRule.evenOdd;
-
       // --- graphics state ---
-      case 'q':
-        _saveState();
-      case 'Q':
-        _restoreState();
       case 'cm':
         _cm(_num(o, 0), _num(o, 1), _num(o, 2), _num(o, 3), _num(o, 4),
             _num(o, 5));
       case 'w':
         _setLineWidth(_num(o, 0));
       case 'J':
-        _state.stroke = _state.stroke.copyWith(cap: _num(o, 0).toInt());
+        _setLineCap(_num(o, 0).toInt());
       case 'j':
-        _state.stroke = _state.stroke.copyWith(join: _num(o, 0).toInt());
+        _setLineJoin(_num(o, 0).toInt());
       case 'M':
-        _state.stroke = _state.stroke.copyWith(miterLimit: _num(o, 0));
+        _setMiterLimit(_num(o, 0));
       case 'd':
         _state.stroke = _state.stroke.copyWith(
           dashArray: o.isNotEmpty && o[0] is CosArray
@@ -2097,14 +2322,14 @@ class PdfInterpreter {
         // colorant reading (a stale one would overprint the wrong channels).
         _state.fillInk = null;
         _state.fillBlendInk = null;
-        _state.fillOperands = null;
+        _state.fillComponents = null;
         _state.fillSpace = PdfColorSpace.parse(cos, o.isEmpty ? null : o[0],
             resources: resources, iccCache: _iccCache);
       case 'CS':
         if (_scanImages || _textOnly) break;
         _state.strokeInk = null;
         _state.strokeBlendInk = null;
-        _state.strokeOperands = null;
+        _state.strokeComponents = null;
         _state.strokeSpace = PdfColorSpace.parse(cos, o.isEmpty ? null : o[0],
             resources: resources, iccCache: _iccCache);
       case 'sc' || 'scn':
@@ -2113,7 +2338,7 @@ class PdfInterpreter {
         // text). The resolved fill colour is skipped in both modes.
         _state.fillPattern = null;
         if (o.isNotEmpty && o.last is CosName) {
-          _state.fillOperands = null;
+          _state.fillComponents = null;
           _state.fillPattern =
               _resource(resources, 'Pattern', o.last as CosName);
           _state.fillPatternComponents = [
@@ -2123,21 +2348,24 @@ class PdfInterpreter {
           _state.fillInk = null;
           _state.fillBlendInk = null;
         } else if (!_scanImages && !_textOnly) {
-          _state.fillOperands = List<CosObject>.unmodifiable(o);
-          _state.fillColor = _resolveScn(_state.fillSpace, o, _state.fillColor);
+          final values = _extractNumbers(o);
+          _state.fillComponents = values;
+          _state.fillColor =
+              _resolveScnValues(_state.fillSpace, values, _state.fillColor);
           _state.fillInk = _overprint == null
               ? null
-              : _resolveInk(_state.fillSpace, o, _state.fillInk);
+              : _resolveInkValues(_state.fillSpace, values, _state.fillInk);
           _state.fillBlendInk = _overprint == null
               ? null
-              : _resolveBlendInk(_state.fillSpace, o, _state.fillBlendInk);
+              : _resolveBlendInkValues(
+                  _state.fillSpace, values, _state.fillBlendInk);
         }
       case 'SC' || 'SCN':
         if (_textOnly) break;
         // Stroke colour never affects which images are drawn.
         if (_scanImages) break;
         if (o.isNotEmpty && o.last is CosName) {
-          _state.strokeOperands = null;
+          _state.strokeComponents = null;
           // stroke patterns: approximate with the pattern's average color
           final color = _patternAverageColor(
               _resource(resources, 'Pattern', o.last as CosName));
@@ -2145,22 +2373,20 @@ class PdfInterpreter {
           _state.strokeInk = null;
           _state.strokeBlendInk = null;
         } else {
-          _state.strokeOperands = List<CosObject>.unmodifiable(o);
+          final values = _extractNumbers(o);
+          _state.strokeComponents = values;
           _state.strokeColor =
-              _resolveScn(_state.strokeSpace, o, _state.strokeColor);
+              _resolveScnValues(_state.strokeSpace, values, _state.strokeColor);
           _state.strokeInk = _overprint == null
               ? null
-              : _resolveInk(_state.strokeSpace, o, _state.strokeInk);
+              : _resolveInkValues(_state.strokeSpace, values, _state.strokeInk);
           _state.strokeBlendInk = _overprint == null
               ? null
-              : _resolveBlendInk(_state.strokeSpace, o, _state.strokeBlendInk);
+              : _resolveBlendInkValues(
+                  _state.strokeSpace, values, _state.strokeBlendInk);
         }
 
       // --- text ---
-      case 'BT':
-        _beginText();
-      case 'ET':
-        _endText();
       case 'Tf':
         _setFont(resources, o);
       case 'Td':
@@ -2170,8 +2396,6 @@ class PdfInterpreter {
       case 'Tm':
         _setTextMatrix(_num(o, 0), _num(o, 1), _num(o, 2), _num(o, 3),
             _num(o, 4), _num(o, 5));
-      case 'T*':
-        _textLineMove(0, -_state.leading);
       case 'TL':
         _setLeading(_num(o, 0));
       case 'Tc':
@@ -2262,7 +2486,7 @@ class PdfInterpreter {
 
   /// `q`: pushes the graphics state.
   void _saveState() {
-    _stateStack.add(_GraphicsState.from(_state));
+    _stateStack.add(_acquireStateFrom(_state));
     _overprint?.save();
     device.save();
   }
@@ -2271,16 +2495,18 @@ class PdfInterpreter {
   void _restoreState() {
     if (_stateStack.isEmpty) return;
     final restored = _stateStack.removeLast();
-    final mask = _state.softMask;
+    final current = _state;
+    final mask = current.softMask;
     if (mask != null && !identical(mask, restored.softMask)) {
       _finalizeSoftMask(mask);
     }
-    if (_state.blendMode != restored.blendMode) {
+    if (current.blendMode != restored.blendMode) {
       device.setBlendMode(restored.blendMode);
     }
     _deliverOverprint(restored.fillOverprint, restored.strokeOverprint,
         restored.overprintMode);
     _state = restored;
+    _releaseState(current);
     _overprint?.restore();
     device.restore();
   }
@@ -2297,81 +2523,363 @@ class PdfInterpreter {
 
   /// `cm`: concatenates a matrix onto the CTM.
   void _cm(double a, double b, double c, double d, double e, double f) {
-    _state.ctm = PdfMatrix(a, b, c, d, e, f).concat(_state.ctm);
+    _state.ctm = _state.ctm.preConcatValues(a, b, c, d, e, f);
   }
 
   /// `w`
   void _setLineWidth(double width) {
-    if (!_textOnly) _state.stroke = _state.stroke.copyWith(width: width);
+    if (_textOnly || width == _state.stroke.width) return;
+    _state.stroke = _state.stroke.copyWith(width: width);
+  }
+
+  /// `J`
+  void _setLineCap(int cap) {
+    if (_textOnly || cap == _state.stroke.cap) return;
+    _state.stroke = _state.stroke.copyWith(cap: cap);
+  }
+
+  /// `j`
+  void _setLineJoin(int join) {
+    if (_textOnly || join == _state.stroke.join) return;
+    _state.stroke = _state.stroke.copyWith(join: join);
+  }
+
+  /// `M`
+  void _setMiterLimit(double miterLimit) {
+    if (_textOnly || miterLimit == _state.stroke.miterLimit) return;
+    _state.stroke = _state.stroke.copyWith(miterLimit: miterLimit);
+  }
+
+  PdfColor _cachedDeviceCmyk(double c, double m, double y, double k) {
+    if (c == _lastCmykC &&
+        m == _lastCmykM &&
+        y == _lastCmykY &&
+        k == _lastCmykK) {
+      return _lastCmykColor;
+    }
+    final color =
+        _colorContext.deviceCmyk(c, m, y, k, intent: _state.renderingIntent);
+    _lastCmykC = c;
+    _lastCmykM = m;
+    _lastCmykY = y;
+    _lastCmykK = k;
+    _lastCmykColor = color;
+    return color;
   }
 
   void _setGrayFill(double gray) {
-    _state.fillOperands = null;
+    _state.fillComponents = null;
     _state.fillSpace = _deviceGraySpace;
-    _state.fillColor = _paintingLuminosityMask
+    _state.fillPattern = null;
+    if (!_paintingLuminosityMask && _colorContext.outputProfile == null) {
+      final level = clampUnit(gray);
+      final cur = _state.fillColor;
+      if (cur.red != level || cur.green != level || cur.blue != level) {
+        _state.fillColor = PdfColor.gray(level);
+      }
+      _state.fillInk = _overprint == null ? null : _grayInk(gray);
+      _state.fillBlendInk = _state.fillInk;
+      return;
+    }
+    final color = _paintingLuminosityMask
         ? PdfColor.gray(gray)
         : _colorContext.deviceGray(gray, intent: _state.renderingIntent);
+    final cur = _state.fillColor;
+    if (cur.red != color.red ||
+        cur.green != color.green ||
+        cur.blue != color.blue) {
+      _state.fillColor = color;
+    }
     _state.fillInk = _overprint == null ? null : _grayInk(gray);
     _state.fillBlendInk = _state.fillInk;
-    _state.fillPattern = null;
   }
 
   void _setGrayStroke(double gray) {
-    _state.strokeOperands = null;
+    _state.strokeComponents = null;
     _state.strokeSpace = _deviceGraySpace;
-    _state.strokeColor = _paintingLuminosityMask
+    if (!_paintingLuminosityMask && _colorContext.outputProfile == null) {
+      final level = clampUnit(gray);
+      final cur = _state.strokeColor;
+      if (cur.red != level || cur.green != level || cur.blue != level) {
+        _state.strokeColor = PdfColor.gray(level);
+      }
+      _state.strokeInk = _overprint == null ? null : _grayInk(gray);
+      _state.strokeBlendInk = _state.strokeInk;
+      return;
+    }
+    final color = _paintingLuminosityMask
         ? PdfColor.gray(gray)
         : _colorContext.deviceGray(gray, intent: _state.renderingIntent);
+    final cur = _state.strokeColor;
+    if (cur.red != color.red ||
+        cur.green != color.green ||
+        cur.blue != color.blue) {
+      _state.strokeColor = color;
+    }
     _state.strokeInk = _overprint == null ? null : _grayInk(gray);
     _state.strokeBlendInk = _state.strokeInk;
   }
 
   void _setRgbFill(double r, double g, double b) {
-    _state.fillOperands = null;
+    _state.fillComponents = null;
     _state.fillSpace = _deviceRgbSpace;
-    final color = PdfColor(r, g, b);
-    _state.fillColor = _paintingLuminosityMask
-        ? _maskColorFromValues([r, g, b], color)
-        : color;
     _state.fillInk = null;
     _state.fillBlendInk = null;
     _state.fillPattern = null;
+    if (!_paintingLuminosityMask) {
+      final cur = _state.fillColor;
+      if (cur.red != r || cur.green != g || cur.blue != b) {
+        _state.fillColor = PdfColor(r, g, b);
+      }
+      return;
+    }
+    final color = PdfColor(r, g, b);
+    _state.fillColor = _maskColorFromValues([r, g, b], color);
   }
 
   void _setRgbStroke(double r, double g, double b) {
-    _state.strokeOperands = null;
+    _state.strokeComponents = null;
     _state.strokeSpace = _deviceRgbSpace;
-    final color = PdfColor(r, g, b);
-    _state.strokeColor = _paintingLuminosityMask
-        ? _maskColorFromValues([r, g, b], color)
-        : color;
     _state.strokeInk = null;
     _state.strokeBlendInk = null;
+    if (!_paintingLuminosityMask) {
+      final cur = _state.strokeColor;
+      if (cur.red != r || cur.green != g || cur.blue != b) {
+        _state.strokeColor = PdfColor(r, g, b);
+      }
+      return;
+    }
+    final color = PdfColor(r, g, b);
+    _state.strokeColor = _maskColorFromValues([r, g, b], color);
   }
 
   void _setCmykFill(double c, double m, double y, double k) {
-    _state.fillOperands = null;
+    _state.fillComponents = null;
     _state.fillSpace = _deviceCmykSpace;
-    final color =
-        _colorContext.deviceCmyk(c, m, y, k, intent: _state.renderingIntent);
-    _state.fillColor = _paintingLuminosityMask
-        ? _maskColorFromValues([c, m, y, k], color)
-        : color;
+    _state.fillPattern = null;
+    final color = _cachedDeviceCmyk(c, m, y, k);
+    if (_paintingLuminosityMask) {
+      _state.fillColor = _maskColorFromValues([c, m, y, k], color);
+    } else {
+      final cur = _state.fillColor;
+      if (cur.red != color.red ||
+          cur.green != color.green ||
+          cur.blue != color.blue) {
+        _state.fillColor = color;
+      }
+    }
     _state.fillInk = _overprint == null ? null : _cmykInk(c, m, y, k);
     _state.fillBlendInk = _state.fillInk;
-    _state.fillPattern = null;
   }
 
   void _setCmykStroke(double c, double m, double y, double k) {
-    _state.strokeOperands = null;
+    _state.strokeComponents = null;
     _state.strokeSpace = _deviceCmykSpace;
-    final color =
-        _colorContext.deviceCmyk(c, m, y, k, intent: _state.renderingIntent);
-    _state.strokeColor = _paintingLuminosityMask
-        ? _maskColorFromValues([c, m, y, k], color)
-        : color;
+    final color = _cachedDeviceCmyk(c, m, y, k);
+    if (_paintingLuminosityMask) {
+      _state.strokeColor = _maskColorFromValues([c, m, y, k], color);
+    } else {
+      final cur = _state.strokeColor;
+      if (cur.red != color.red ||
+          cur.green != color.green ||
+          cur.blue != color.blue) {
+        _state.strokeColor = color;
+      }
+    }
     _state.strokeInk = _overprint == null ? null : _cmykInk(c, m, y, k);
     _state.strokeBlendInk = _state.strokeInk;
+  }
+
+  void _setNumericScnFill(List<num> n, int count) {
+    final space = _state.fillSpace;
+    if (!_paintingLuminosityMask) {
+      if ((identical(space, _deviceRgbSpace) || space.family == 'DeviceRGB') &&
+          count == 3) {
+        _state.fillComponents = null;
+        _state.fillInk = null;
+        _state.fillBlendInk = null;
+        final r = clampUnit(_z(n[0].toDouble()));
+        final g = clampUnit(_z(n[1].toDouble()));
+        final b = clampUnit(_z(n[2].toDouble()));
+        final cur = _state.fillColor;
+        if (cur.red != r || cur.green != g || cur.blue != b) {
+          _state.fillColor = PdfColor(r, g, b);
+        }
+        return;
+      }
+      if ((identical(space, _deviceGraySpace) ||
+              space.family == 'DeviceGray') &&
+          count == 1) {
+        _state.fillComponents = null;
+        final level = clampUnit(_z(n[0].toDouble()));
+        if (_colorContext.outputProfile == null) {
+          final cur = _state.fillColor;
+          if (cur.red != level || cur.green != level || cur.blue != level) {
+            _state.fillColor = PdfColor.gray(level);
+          }
+        } else {
+          final color =
+              _colorContext.deviceGray(level, intent: _state.renderingIntent);
+          final cur = _state.fillColor;
+          if (cur.red != color.red ||
+              cur.green != color.green ||
+              cur.blue != color.blue) {
+            _state.fillColor = color;
+          }
+        }
+        _state.fillInk =
+            _overprint == null ? null : PdfInkColorants.deviceGray(level);
+        _state.fillBlendInk = _state.fillInk;
+        return;
+      }
+      if ((identical(space, _deviceCmykSpace) ||
+              space.family == 'DeviceCMYK') &&
+          count == 4) {
+        _state.fillComponents = null;
+        final c = clampUnit(_z(n[0].toDouble()));
+        final m = clampUnit(_z(n[1].toDouble()));
+        final y = clampUnit(_z(n[2].toDouble()));
+        final k = clampUnit(_z(n[3].toDouble()));
+        final color = _cachedDeviceCmyk(c, m, y, k);
+        final cur = _state.fillColor;
+        if (cur.red != color.red ||
+            cur.green != color.green ||
+            cur.blue != color.blue) {
+          _state.fillColor = color;
+        }
+        _state.fillInk =
+            _overprint == null ? null : PdfInkColorants.deviceCmyk(c, m, y, k);
+        _state.fillBlendInk = _state.fillInk;
+        return;
+      }
+      if (_overprint == null) {
+        final prev = _state.fillComponents;
+        if (prev != null && prev.length == count) {
+          var same = true;
+          for (var i = 0; i < count; i++) {
+            if (prev[i] != _z(n[i].toDouble())) {
+              same = false;
+              break;
+            }
+          }
+          if (same) return;
+        }
+      }
+    }
+    final values = Float64List(count);
+    for (var i = 0; i < count; i++) {
+      values[i] = _z(n[i].toDouble());
+    }
+    _state.fillComponents = values;
+    final color = _resolveScnValues(space, values, _state.fillColor);
+    final cur = _state.fillColor;
+    if (cur.red != color.red ||
+        cur.green != color.green ||
+        cur.blue != color.blue) {
+      _state.fillColor = color;
+    }
+    _state.fillInk = _overprint == null
+        ? null
+        : _resolveInkValues(space, values, _state.fillInk);
+    _state.fillBlendInk = _overprint == null
+        ? null
+        : _resolveBlendInkValues(space, values, _state.fillBlendInk);
+  }
+
+  void _setNumericScnStroke(List<num> n, int count) {
+    final space = _state.strokeSpace;
+    if (!_paintingLuminosityMask) {
+      if ((identical(space, _deviceRgbSpace) || space.family == 'DeviceRGB') &&
+          count == 3) {
+        _state.strokeComponents = null;
+        _state.strokeInk = null;
+        _state.strokeBlendInk = null;
+        final r = clampUnit(_z(n[0].toDouble()));
+        final g = clampUnit(_z(n[1].toDouble()));
+        final b = clampUnit(_z(n[2].toDouble()));
+        final cur = _state.strokeColor;
+        if (cur.red != r || cur.green != g || cur.blue != b) {
+          _state.strokeColor = PdfColor(r, g, b);
+        }
+        return;
+      }
+      if ((identical(space, _deviceGraySpace) ||
+              space.family == 'DeviceGray') &&
+          count == 1) {
+        _state.strokeComponents = null;
+        final level = clampUnit(_z(n[0].toDouble()));
+        if (_colorContext.outputProfile == null) {
+          final cur = _state.strokeColor;
+          if (cur.red != level || cur.green != level || cur.blue != level) {
+            _state.strokeColor = PdfColor.gray(level);
+          }
+        } else {
+          final color =
+              _colorContext.deviceGray(level, intent: _state.renderingIntent);
+          final cur = _state.strokeColor;
+          if (cur.red != color.red ||
+              cur.green != color.green ||
+              cur.blue != color.blue) {
+            _state.strokeColor = color;
+          }
+        }
+        _state.strokeInk =
+            _overprint == null ? null : PdfInkColorants.deviceGray(level);
+        _state.strokeBlendInk = _state.strokeInk;
+        return;
+      }
+      if ((identical(space, _deviceCmykSpace) ||
+              space.family == 'DeviceCMYK') &&
+          count == 4) {
+        _state.strokeComponents = null;
+        final c = clampUnit(_z(n[0].toDouble()));
+        final m = clampUnit(_z(n[1].toDouble()));
+        final y = clampUnit(_z(n[2].toDouble()));
+        final k = clampUnit(_z(n[3].toDouble()));
+        final color = _cachedDeviceCmyk(c, m, y, k);
+        final cur = _state.strokeColor;
+        if (cur.red != color.red ||
+            cur.green != color.green ||
+            cur.blue != color.blue) {
+          _state.strokeColor = color;
+        }
+        _state.strokeInk =
+            _overprint == null ? null : PdfInkColorants.deviceCmyk(c, m, y, k);
+        _state.strokeBlendInk = _state.strokeInk;
+        return;
+      }
+      if (_overprint == null) {
+        final prev = _state.strokeComponents;
+        if (prev != null && prev.length == count) {
+          var same = true;
+          for (var i = 0; i < count; i++) {
+            if (prev[i] != _z(n[i].toDouble())) {
+              same = false;
+              break;
+            }
+          }
+          if (same) return;
+        }
+      }
+    }
+    final values = Float64List(count);
+    for (var i = 0; i < count; i++) {
+      values[i] = _z(n[i].toDouble());
+    }
+    _state.strokeComponents = values;
+    final color = _resolveScnValues(space, values, _state.strokeColor);
+    final cur = _state.strokeColor;
+    if (cur.red != color.red ||
+        cur.green != color.green ||
+        cur.blue != color.blue) {
+      _state.strokeColor = color;
+    }
+    _state.strokeInk = _overprint == null
+        ? null
+        : _resolveInkValues(space, values, _state.strokeInk);
+    _state.strokeBlendInk = _overprint == null
+        ? null
+        : _resolveBlendInkValues(space, values, _state.strokeBlendInk);
   }
 
   void _beginText() {
@@ -3024,7 +3532,10 @@ class PdfInterpreter {
     }
     final lw = cos.resolve(gs['LW']);
     if (lw is CosInteger || lw is CosReal) {
-      _state.stroke = _state.stroke.copyWith(width: _numOf(lw));
+      final width = _numOf(lw);
+      if (width != _state.stroke.width) {
+        _state.stroke = _state.stroke.copyWith(width: width);
+      }
     }
     _applyBlendMode(cos.resolve(gs['BM']));
     _applyOverprint(gs);
@@ -3168,8 +3679,10 @@ class PdfInterpreter {
   /// coordinate space captured when the mask was set.
   void _runSoftMaskForm(_ActiveSoftMask mask) {
     if (_currentFormDepth >= _maxFormDepth) return;
-    final ops = _parsedOps(mask.form);
-    if (ops == null) return;
+    final cachedOps = _opsCache[mask.form];
+    final Uint8List? content =
+        cachedOps == null ? _decodeFormBytes(mask.form) : null;
+    if (cachedOps == null && content == null) return;
     _overprint?.beginMaskCapture();
     final savedState = _state;
     final savedStackDepth = _stateStack.length;
@@ -3188,16 +3701,19 @@ class PdfInterpreter {
         _clipToBox([for (var i = 0; i < 4; i++) _numOf(cos.resolve(bbox[i]))]);
       }
       final resources = cos.resolve(mask.form.dictionary['Resources']);
-      _run(
-        ops,
-        resources is CosDictionary ? resources : CosDictionary(),
-        _currentFormDepth + 1,
-      );
+      final formResources =
+          resources is CosDictionary ? resources : CosDictionary();
+      if (cachedOps != null) {
+        _run(cachedOps, formResources, _currentFormDepth + 1);
+      } else {
+        _runFormContent(
+            mask.form, content!, formResources, _currentFormDepth + 1);
+      }
       final nested = _state.softMask;
       if (nested != null) _finalizeSoftMask(nested);
     } finally {
       while (_stateStack.length > savedStackDepth) {
-        _stateStack.removeLast();
+        _releaseState(_stateStack.removeLast());
       }
       _restoreDeviceBlend(savedState);
       _state = savedState;
@@ -3933,7 +4449,7 @@ class PdfInterpreter {
     } finally {
       _type3ColorLocked = savedColorLocked;
       while (_stateStack.length > savedStackDepth) {
-        _stateStack.removeLast();
+        _releaseState(_stateStack.removeLast());
       }
       // A blend mode a CharProc set (via its own gs) is not on the canvas save
       // stack, so device.restore() below won't undo it - re-sync it like the
@@ -4331,7 +4847,7 @@ class PdfInterpreter {
     } finally {
       _activeTilingPatterns.remove(pattern);
       while (_stateStack.length > savedStackDepth) {
-        _stateStack.removeLast();
+        _releaseState(_stateStack.removeLast());
       }
       _restoreDeviceBlend(savedState);
       _state = savedState;
@@ -4597,7 +5113,7 @@ class PdfInterpreter {
             ) ??
             false);
 
-    _stateStack.add(_GraphicsState.from(_state));
+    _stateStack.add(_acquireStateFrom(_state));
     _overprint?.save();
     device.save();
     final deviceGroupLayer = groupLayer && !colorantPrecomposited;
@@ -4631,16 +5147,20 @@ class PdfInterpreter {
         _clipToBox(bboxValues);
       }
       final innerResources = cos.resolve(xobject.dictionary['Resources']);
-      final ops = _parsedOps(xobject);
-      if (ops == null) return;
-      _run(
-        ops,
-        innerResources is CosDictionary ? innerResources : resources,
-        formDepth + 1,
-      );
+      final formResources =
+          innerResources is CosDictionary ? innerResources : resources;
+      final cachedOps = _opsCache[xobject];
+      if (cachedOps != null) {
+        _run(cachedOps, formResources, formDepth + 1);
+      } else {
+        final content = _decodeFormBytes(xobject);
+        if (content == null) return;
+        _runFormContent(xobject, content, formResources, formDepth + 1);
+      }
     } finally {
       // masks opened inside the form must close before its device.restore
-      final mask = _state.softMask;
+      final current = _state;
+      final mask = current.softMask;
       if (mask != null && !identical(mask, outerMask)) {
         _finalizeSoftMask(mask);
       }
@@ -4651,6 +5171,7 @@ class PdfInterpreter {
       final restored = _stateStack.removeLast();
       _restoreDeviceBlend(restored);
       _state = restored;
+      _releaseState(current);
       _overprint?.restore();
       device.restore();
     }
@@ -4780,20 +5301,21 @@ class PdfInterpreter {
           y.clamp(0.0, 1.0).toDouble(),
           k.clamp(0.0, 1.0).toDouble());
 
+  static List<double> _extractNumbers(List<CosObject> operands) => [
+        for (final item in operands)
+          if (item is CosInteger || item is CosReal) _numOf(item),
+      ];
+
   /// Colorant reading of bare `sc`/`scn` operands through [space], or null
   /// when the space has none.
   ///
-  /// Stays in lockstep with [_resolveScn], including its leniency: content
-  /// that issues `0.9 0.1 0.9 0 sc` without a matching `cs` (GWG011 does) is
-  /// read as DeviceCMYK by operand count for the colour, so the colorants must
-  /// come from the same reading - otherwise the paint looks colorant-less and
-  /// an overprint over it falls back to the approximation.
-  static PdfInkColorants? _resolveInk(
-      PdfColorSpace space, List<CosObject> operands, PdfInkColorants? current) {
-    final values = [
-      for (final item in operands)
-        if (item is CosInteger || item is CosReal) _numOf(item),
-    ];
+  /// Stays in lockstep with [_resolveScnValues], including its leniency:
+  /// content that issues `0.9 0.1 0.9 0 sc` without a matching `cs` (GWG011
+  /// does) is read as DeviceCMYK by operand count for the colour, so the
+  /// colorants must come from the same reading - otherwise the paint looks
+  /// colorant-less and an overprint over it falls back to the approximation.
+  static PdfInkColorants? _resolveInkValues(
+      PdfColorSpace space, List<double> values, PdfInkColorants? current) {
     if (space.channels > 0 && values.length == space.channels) {
       return space.inkColorants(values);
     }
@@ -4817,38 +5339,36 @@ class PdfInterpreter {
   /// retain their numeric source values and are converted with the intent in
   /// force when the eventual paint occurs (§10.3 and §11.7.5.3).
   void _refreshColorsForIntent() {
-    final fill = _state.fillOperands;
+    final fill = _state.fillComponents;
     if (fill != null && _state.fillPattern == null) {
-      _state.fillColor = _resolveScn(_state.fillSpace, fill, _state.fillColor);
+      _state.fillColor =
+          _resolveScnValues(_state.fillSpace, fill, _state.fillColor);
       _state.fillInk = _overprint == null
           ? null
-          : _resolveInk(_state.fillSpace, fill, _state.fillInk);
+          : _resolveInkValues(_state.fillSpace, fill, _state.fillInk);
       _state.fillBlendInk = _overprint == null
           ? null
-          : _resolveBlendInk(_state.fillSpace, fill, _state.fillBlendInk);
+          : _resolveBlendInkValues(_state.fillSpace, fill, _state.fillBlendInk);
     }
-    final stroke = _state.strokeOperands;
+    final stroke = _state.strokeComponents;
     if (stroke != null) {
       _state.strokeColor =
-          _resolveScn(_state.strokeSpace, stroke, _state.strokeColor);
+          _resolveScnValues(_state.strokeSpace, stroke, _state.strokeColor);
       _state.strokeInk = _overprint == null
           ? null
-          : _resolveInk(_state.strokeSpace, stroke, _state.strokeInk);
+          : _resolveInkValues(_state.strokeSpace, stroke, _state.strokeInk);
       _state.strokeBlendInk = _overprint == null
           ? null
-          : _resolveBlendInk(_state.strokeSpace, stroke, _state.strokeBlendInk);
+          : _resolveBlendInkValues(
+              _state.strokeSpace, stroke, _state.strokeBlendInk);
     }
   }
 
-  /// Transparency-blending-space counterpart of [_resolveInk]. ICCBased
+  /// Transparency-blending-space counterpart of [_resolveInkValues]. ICCBased
   /// colours can have a destination-process reading here without becoming
   /// overprinting source inks.
-  PdfInkColorants? _resolveBlendInk(
-      PdfColorSpace space, List<CosObject> operands, PdfInkColorants? current) {
-    final values = [
-      for (final item in operands)
-        if (item is CosInteger || item is CosReal) _numOf(item),
-    ];
+  PdfInkColorants? _resolveBlendInkValues(
+      PdfColorSpace space, List<double> values, PdfInkColorants? current) {
     if (space.channels > 0 && values.length == space.channels) {
       return space.blendColorants(values, intent: _state.renderingIntent);
     }
@@ -4869,12 +5389,8 @@ class PdfInterpreter {
   /// converts them; a mismatch (or a Pattern space with no colorants) falls
   /// back to a device reading by count, keeping [current] for anything
   /// unsupported - matching the historical leniency on malformed content.
-  PdfColor _resolveScn(
-      PdfColorSpace space, List<CosObject> operands, PdfColor current) {
-    final values = [
-      for (final item in operands)
-        if (item is CosInteger || item is CosReal) _numOf(item),
-    ];
+  PdfColor _resolveScnValues(
+      PdfColorSpace space, List<double> values, PdfColor current) {
     if (space.channels > 0 && values.length == space.channels) {
       final color = space.toSrgbIntent(values, _state.renderingIntent);
       return _maskColorFromValues(values, color);

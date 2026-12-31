@@ -2,9 +2,9 @@ import 'dart:typed_data';
 
 import 'exceptions.dart';
 import 'filters/filters.dart';
+import 'lexer.dart';
 import 'objects.dart';
 import 'parser.dart';
-import 'token.dart';
 
 enum CosXrefEntryType { free, inUse, compressed }
 
@@ -121,7 +121,7 @@ class CosXrefReader {
   /// is not a real section (an xref-recovered document's 0), which therefore
   /// cannot vouch for any section the old bytes hold.
   CosXrefChain walkFrom(int startXref, {int? stopAt, int? floor}) {
-    final entries = <int, CosXrefEntry>{};
+    Map<int, CosXrefEntry>? entries;
     var trailer = CosDictionary();
     var parsedSection = false;
     final stopOffset = stopAt == null ? null : stopAt + shift;
@@ -143,12 +143,13 @@ class CosXrefReader {
       // The first section reached is the newest; take its map directly instead
       // of copying every entry into an empty map.
       if (!parsedSection) {
-        entries.addAll(section.entries);
+        entries = section.entries;
         trailer = section.trailer;
         parsedSection = true;
       } else {
+        final target = entries!;
         section.entries.forEach((key, value) {
-          entries[key] ??= value;
+          target[key] ??= value;
         });
       }
       final hybrid = section.trailer['XRefStm'];
@@ -156,7 +157,7 @@ class CosXrefReader {
       final prev = section.trailer['Prev'];
       if (prev is CosInteger) pending.add(prev.value + shift);
     }
-    return CosXrefChain(entries, trailer, startXref,
+    return CosXrefChain(entries ?? <int, CosXrefEntry>{}, trailer, startXref,
         parsedSection: parsedSection);
   }
 
@@ -174,25 +175,94 @@ class CosXrefReader {
   }
 
   static CosXrefSection _parseTable(CosParser parser) {
-    parser.expectKeyword('xref');
+    final xrefToken = parser.expectKeyword('xref');
+    final data = parser.bytes;
+    final len = data.length;
+    var p = xrefToken.offset + 4; // past 'xref'
     final entries = <int, CosXrefEntry>{};
-    while (parser.peekToken().type == CosTokenType.integer) {
-      final start = parser.expectInteger();
-      final count = parser.expectInteger();
+
+    int skipWs(int pos) {
+      while (pos < len) {
+        final b = data[pos];
+        if (CosLexer.isWhitespace(b)) {
+          pos++;
+        } else if (b == 0x25 /* % */) {
+          pos++;
+          while (pos < len && data[pos] != 0x0A && data[pos] != 0x0D) {
+            pos++;
+          }
+        } else {
+          break;
+        }
+      }
+      return pos;
+    }
+
+    int readInt() {
+      p = skipWs(p);
+      final start = p;
+      if (p >= len) {
+        throw CosParseException('expected integer, found eof', start);
+      }
+      var negative = false;
+      final firstByte = data[p];
+      if (firstByte == 0x2D /* - */) {
+        negative = true;
+        p++;
+      } else if (firstByte == 0x2B /* + */) {
+        p++;
+      }
+      var value = 0;
+      var digits = 0;
+      while (p < len) {
+        final d = data[p] - 0x30;
+        if (d < 0 || d > 9) break;
+        if (digits < 18) value = value * 10 + d;
+        digits++;
+        p++;
+      }
+      if (digits == 0 || (p < len && CosLexer.isRegular(data[p]))) {
+        throw CosParseException('expected integer', start);
+      }
+      if (digits <= 18) return negative ? -value : value;
+      final parsed = int.tryParse(String.fromCharCodes(data, start, p));
+      if (parsed == null) {
+        throw CosParseException('expected integer', start);
+      }
+      return parsed;
+    }
+
+    while (true) {
+      p = skipWs(p);
+      if (p >= len) break;
+      final b = data[p];
+      if (!((b >= 0x30 && b <= 0x39) || b == 0x2B || b == 0x2D)) break;
+      final start = readInt();
+      final count = readInt();
       for (var i = 0; i < count; i++) {
-        final first = parser.expectInteger();
-        final second = parser.expectInteger();
-        final kind = parser.nextToken();
+        final first = readInt();
+        final second = readInt();
+        p = skipWs(p);
+        final kindOffset = p;
+        if (p >= len) {
+          throw CosParseException('invalid xref entry type', kindOffset);
+        }
+        final kindByte = data[p++];
+        if (p < len && CosLexer.isRegular(data[p])) {
+          throw CosParseException('invalid xref entry type', kindOffset);
+        }
         final objectNumber = start + i;
-        if (kind.isKeyword('n')) {
+        if (kindByte == 0x6E /* n */) {
           entries[objectNumber] ??= CosXrefEntry.inUse(first, second);
-        } else if (kind.isKeyword('f')) {
+        } else if (kindByte == 0x66 /* f */) {
           entries[objectNumber] ??= const CosXrefEntry.free();
         } else {
-          throw CosParseException('invalid xref entry type', kind.offset);
+          throw CosParseException('invalid xref entry type', kindOffset);
         }
       }
     }
+
+    parser.seek(p);
     parser.expectKeyword('trailer');
     final trailer = parser.parseObject();
     if (trailer is! CosDictionary) {

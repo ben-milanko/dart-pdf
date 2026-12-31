@@ -121,7 +121,8 @@ class CosDocument {
   // [_decodedItemCap] is never cached (large image/soft-mask planes are decoded
   // a bounded number of times and cached as pixels elsewhere), and the total is
   // capped at [_decodedCacheBudget].
-  final Map<_DecodedKey, Uint8List> _decodedCache = {};
+  final Map<CosStream, Uint8List> _decodedFullCache = Map.identity();
+  final Map<_DecodedKey, Uint8List> _decodedFilteredCache = {};
   int _decodedCacheBytes = 0;
 
   /// Largest decoded result the cache will hold, in bytes. Bigger results
@@ -144,7 +145,8 @@ class CosDocument {
   /// again, to the same bytes.
   int trimDecodedStreamCache() {
     final freed = _decodedCacheBytes;
-    _decodedCache.clear();
+    _decodedFullCache.clear();
+    _decodedFilteredCache.clear();
     _decodedCacheBytes = 0;
     return freed;
   }
@@ -1146,19 +1148,29 @@ class CosDocument {
   /// owning object's key before the filters run. See [decodeStream] for
   /// [stopBeforeFilter].
   Uint8List decodeStreamData(CosStream stream, {String? stopBeforeFilter}) {
-    final lent = _lentStreams;
-    if (lent != null && stopBeforeFilter == null) {
-      final decoded = lent[stream];
-      if (decoded != null) return decoded;
+    if (stopBeforeFilter == null) {
+      final lent = _lentStreams;
+      if (lent != null) {
+        final decoded = lent[stream];
+        if (decoded != null) return decoded;
+      }
+      final hit = _decodedFullCache.remove(stream);
+      if (hit != null) {
+        _decodedFullCache[stream] = hit; // reinsert as most-recently-used
+        return hit;
+      }
+      final decoded = _decodeStreamUncached(stream, null);
+      _cacheDecodedFull(stream, decoded);
+      return decoded;
     }
     final key = _DecodedKey(stream, stopBeforeFilter);
-    final hit = _decodedCache.remove(key);
+    final hit = _decodedFilteredCache.remove(key);
     if (hit != null) {
-      _decodedCache[key] = hit; // reinsert as most-recently-used
+      _decodedFilteredCache[key] = hit; // reinsert as most-recently-used
       return hit;
     }
     final decoded = _decodeStreamUncached(stream, stopBeforeFilter);
-    _cacheDecoded(key, decoded);
+    _cacheDecodedFiltered(key, decoded);
     return decoded;
   }
 
@@ -1202,11 +1214,15 @@ class CosDocument {
     String? stopBeforeFilter,
     bool allowOversize = false,
   }) {
-    _cacheDecoded(
-      _DecodedKey(stream, stopBeforeFilter),
-      decoded,
-      allowOversize: allowOversize,
-    );
+    if (stopBeforeFilter == null) {
+      _cacheDecodedFull(stream, decoded, allowOversize: allowOversize);
+    } else {
+      _cacheDecodedFiltered(
+        _DecodedKey(stream, stopBeforeFilter),
+        decoded,
+        allowOversize: allowOversize,
+      );
+    }
   }
 
   /// The decrypt-then-filter-decode work behind [decodeStreamData], without the
@@ -1236,8 +1252,7 @@ class CosDocument {
   /// rest of the document lifetime, so removing the seed here avoids keeping
   /// the same potentially-large buffer in both caches.
   Uint8List _decodeObjectStreamData(CosStream stream) {
-    final key = _DecodedKey(stream, null);
-    final seeded = _decodedCache.remove(key);
+    final seeded = _decodedFullCache.remove(stream);
     if (seeded != null) {
       _decodedCacheBytes -= seeded.length;
       return seeded;
@@ -1245,9 +1260,35 @@ class CosDocument {
     return _decodeStreamUncached(stream, null);
   }
 
-  /// Stores [decoded] under [key] when it is small enough to cache, evicting
-  /// least-recently-used entries until the total is back within budget.
-  void _cacheDecoded(
+  /// Stores a full-decode entry (when `stopBeforeFilter == null`) when small
+  /// enough to cache, evicting least-recently-used entries until back within
+  /// budget.
+  void _cacheDecodedFull(
+    CosStream stream,
+    Uint8List decoded, {
+    bool allowOversize = false,
+  }) {
+    if (!allowOversize && decoded.length > decodedStreamCacheItemCapBytes) {
+      return;
+    }
+    final replaced = _decodedFullCache.remove(stream);
+    if (replaced != null) _decodedCacheBytes -= replaced.length;
+    _decodedFullCache[stream] = decoded;
+    _decodedCacheBytes += decoded.length;
+    while (_decodedCacheBytes > decodedStreamCacheBudgetBytes &&
+        _decodedFullCache.length + _decodedFilteredCache.length > 1) {
+      if (_decodedFullCache.length > 1 || _decodedFilteredCache.isEmpty) {
+        final oldest = _decodedFullCache.keys.first;
+        _decodedCacheBytes -= _decodedFullCache.remove(oldest)!.length;
+      } else {
+        final oldest = _decodedFilteredCache.keys.first;
+        _decodedCacheBytes -= _decodedFilteredCache.remove(oldest)!.length;
+      }
+    }
+  }
+
+  /// Stores a `stopBeforeFilter`-qualified entry when small enough to cache.
+  void _cacheDecodedFiltered(
     _DecodedKey key,
     Uint8List decoded, {
     bool allowOversize = false,
@@ -1255,14 +1296,19 @@ class CosDocument {
     if (!allowOversize && decoded.length > decodedStreamCacheItemCapBytes) {
       return;
     }
-    final replaced = _decodedCache.remove(key);
+    final replaced = _decodedFilteredCache.remove(key);
     if (replaced != null) _decodedCacheBytes -= replaced.length;
-    _decodedCache[key] = decoded;
+    _decodedFilteredCache[key] = decoded;
     _decodedCacheBytes += decoded.length;
     while (_decodedCacheBytes > decodedStreamCacheBudgetBytes &&
-        _decodedCache.length > 1) {
-      final oldest = _decodedCache.keys.first;
-      _decodedCacheBytes -= _decodedCache.remove(oldest)!.length;
+        _decodedFullCache.length + _decodedFilteredCache.length > 1) {
+      if (_decodedFilteredCache.length > 1 || _decodedFullCache.isEmpty) {
+        final oldest = _decodedFilteredCache.keys.first;
+        _decodedCacheBytes -= _decodedFilteredCache.remove(oldest)!.length;
+      } else {
+        final oldest = _decodedFullCache.keys.first;
+        _decodedCacheBytes -= _decodedFullCache.remove(oldest)!.length;
+      }
     }
   }
 
