@@ -1,6 +1,7 @@
 #include <flutter/dart_project.h>
 #include <flutter/flutter_engine.h>
 #include <flutter/flutter_view_controller.h>
+#include <flutter_windows.h>
 #include <windows.h>
 
 #include <string.h>
@@ -16,6 +17,7 @@
 #include "long_paths.h"
 #include "platform_channels.h"
 #include "utils.h"
+#include "window_destroy_guard.h"
 #include "../../native/windowing_bootstrap.h"
 
 namespace {
@@ -274,27 +276,30 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
   project.set_dart_entrypoint_arguments(std::move(command_line_arguments));
 
   if (experimental_windowing) {
-    auto engine = std::make_shared<flutter::FlutterEngine>(project);
-    RegisterPlugins(engine.get());
-    DartPdfPlatformChannels platform_channels(
-        pdf_arguments, []() { return ActiveProcessWindow(); });
-    platform_channels.Register(engine->messenger());
-    WindowingMessageHost message_host(&platform_channels);
-    if (!message_host.Create(instance) || !engine->Run()) {
-      if (single_instance != nullptr) ::CloseHandle(single_instance);
-      ::CoUninitialize();
-      return EXIT_FAILURE;
+    int exit_code = EXIT_FAILURE;
+    {
+      // Destroy the message host, channels and engine while COM is still live.
+      auto engine = std::make_shared<flutter::FlutterEngine>(project);
+      RegisterPlugins(engine.get());
+      FlutterDesktopPluginRegistrarRegisterTopLevelWindowProcDelegate(
+          engine->GetRegistrarForPlugin("DartPdfWindowDestroyGuard"),
+          dart_pdf::WindowDestroyGuard, nullptr);
+      DartPdfPlatformChannels platform_channels(
+          pdf_arguments, []() { return ActiveProcessWindow(); });
+      platform_channels.Register(engine->messenger());
+      WindowingMessageHost message_host(&platform_channels);
+      if (message_host.Create(instance) && engine->Run()) {
+        ::MSG msg;
+        while (::GetMessage(&msg, nullptr, 0, 0)) {
+          ::TranslateMessage(&msg);
+          ::DispatchMessage(&msg);
+        }
+        exit_code = EXIT_SUCCESS;
+      }
     }
-
-    ::MSG msg;
-    while (::GetMessage(&msg, nullptr, 0, 0)) {
-      ::TranslateMessage(&msg);
-      ::DispatchMessage(&msg);
-    }
-
     if (single_instance != nullptr) ::CloseHandle(single_instance);
     ::CoUninitialize();
-    return EXIT_SUCCESS;
+    return exit_code;
   }
 
   FlutterWindow window(project, pdf_arguments);
