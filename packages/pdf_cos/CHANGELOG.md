@@ -1,5 +1,9 @@
 # Changelog
 
+## 16.8.0
+
+- Update custom implementations of `CcittDecoder`, `CosDocument` and `CosSerializer` for new instance members. See the [16.8.0 migration guide](https://github.com/ben-milanko/dart-pdf/blob/main/doc/MIGRATING-16.8.0.md).
+
 ## 16.7.1
 
 - Align with the DartPDF 16.7.1 SDK release.

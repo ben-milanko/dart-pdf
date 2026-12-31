@@ -1,0 +1,3 @@
+DartPDF 16.8.0
+
+Align two versions of a drawing and step through the changes. Sort, filter and export markups in a new list. Drag toolbars to any edge, right-click to customise them, and choose an accent colour for the new icons. Existing users can choose fixed or floating toolbars. On phones, all tool groups appear in one grid. The command palette includes common edits. Detailed drawings render faster, thin lines keep their weight as you zoom, and a crash when closing a window is fixed.

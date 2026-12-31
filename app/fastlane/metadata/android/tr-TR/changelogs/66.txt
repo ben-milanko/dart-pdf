@@ -1,0 +1,3 @@
+DartPDF 16.8.0
+
+İki çizim sürümünü hizalayıp değişiklikleri sırayla inceleyin. Yeni listede işaretlemeleri sıralayın, filtreleyin ve dışa aktarın. Çubukları kenara sürükleyin, sağ tıklayıp özelleştirin ve yeni simgelerin vurgu rengini seçin. Mevcut kullanıcılar sabitlenmiş veya yüzen araç çubuklarını seçebilir. Telefonda tüm araç grupları tek ızgarada. Temel düzenleme komutları palette. Çizimler daha hızlı açılıyor, ince çizgiler ölçekleniyor. Pencere kapatılırken oluşan çökme giderildi.

@@ -1,0 +1,3 @@
+DartPDF 16.8.0
+
+Alinea dos versiones de un dibujo y recorre los cambios. Ordena, filtra y exporta las marcas en la nueva tabla. Arrastra las barras al borde, ajústalas con clic derecho y elige el color de acento de los nuevos iconos. Si ya usas DartPDF, elige barras fijas o flotantes. En el móvil, una cuadrícula para todos los grupos. La paleta incluye comandos de edición comunes. Los planos se ven antes y las líneas finas se ajustan al zoom. Corregimos un fallo al cerrar una ventana.

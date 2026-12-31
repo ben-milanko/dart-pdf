@@ -1,3 +1,5 @@
-DartPDF 16.7.1
+DartPDF 16.8.0
 
-Richten Sie zwei Versionen einer Zeichnung aneinander aus, sehen Sie, was hinzugefügt, entfernt oder geändert wurde, und gehen Sie die Änderungen einzeln durch. In der neuen Markierungsliste können Sie alle Markierungen sortieren, filtern und exportieren. Detaillierte Zeichnungen sind schneller, und die Lesereihenfolge rechtsbündiger Formularwerte stimmt wieder. Behoben: Markierungen wurden am Seitenrand abgeschnitten oder nach dem Zoomen unscharf.
+Zwei Zeichnungsversionen ausrichten und Änderungen durchgehen. Die neue Liste lässt Sie Markierungen sortieren, filtern und exportieren. Leisten an den Rand ziehen, per Rechtsklick anpassen und die Akzentfarbe neuer Symbole wählen. Wenn Sie DartPDF bereits nutzen, wählen Sie beim Öffnen dieser Version zwischen den neuen festen und den alten schwebenden Leisten. Unter Einstellungen können Sie dies ändern. Am Handy stehen alle Werkzeuggruppen in einem Raster. Die Befehlspalette bietet gängige Bearbeitungsfunktionen. Komplexe Pläne erscheinen schneller, feine Linien skalieren beim Zoomen. Absturz beim Schließen eines Fensters behoben.
+
+Nach einem Absturz zeigt DartPDF Ihnen gegebenenfalls einen kurzen Bericht in voller Länge und sendet ihn nur mit Ihrer Zustimmung.

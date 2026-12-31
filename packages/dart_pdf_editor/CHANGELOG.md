@@ -1,5 +1,19 @@
 # Changelog
 
+## 16.8.0
+
+- Custom localizations need 80 new strings. Handle `PdfDiffStyle.layers` and `PdfDockablePanel.markups` in exhaustive switches. See the [16.8.0 migration guide](https://github.com/ben-milanko/dart-pdf/blob/main/doc/MIGRATING-16.8.0.md).
+- Dock and customise toolbars from their grips or context menus. Save docked and floating layouts separately.
+- Keep the main toolbar's edge separately for fixed and floating toolbars; floating starts at the bottom again and always shows its grip. Add `PdfEditingPreferences.toolbarDockFor` and `saveToolbarLayout`, and export `pdfCompactWidthOf`.
+- Pair tools or wrap groups as the window narrows. Show all tool groups in one grid on phones.
+- Let the header and toolbars follow finger movement when entering or leaving full screen on phones.
+- Add two-tone `PdfIcon` artwork and set the secondary accent independently with `PdfEditorThemeData.iconSecondaryAccent`.
+- Show the active tool and modifiers beside the pointer and ignore late pointer events after viewer disposal.
+- Expose standard editing actions to command palettes through the same commands as the toolbar.
+- Scale thin CAD strokes with zoom while keeping zero-width hairlines one device pixel wide.
+- Activate the next form field on the first click when leaving a text field.
+- Fall back to DejaVu Sans from `dart_pdf_editor_assets` for ZapfDingbats and Symbol so checkbox ticks render without system symbol fonts, including in the web worker.
+
 ## 16.7.1
 
 - Keep markups whole past the page edge and sharp after a zoom, on pages with 64 or more markups.
