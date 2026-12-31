@@ -240,12 +240,15 @@ test('Linux accepts only the reporting app’s main executable', () => {
   assert.equal(parseNote(pdf.replace('dart_pdf_editor_app', 'dartcad')), null);
 });
 
-test('Java frames reject document filenames for both apps', () => {
+test('Java frames allow common method names and reject filename suffixes for both apps', () => {
   for (const app of ['DartPDF', 'DartCAD']) {
     const input = sample(cases[7]).replace('DartPDF', app);
     assert.ok(parseNote(input));
-    for (const ext of ['pdf', 'dwg', 'dxf', 'dgn', 'step', 'stp', 'iges', 'igs',
-      'sat', 'sab', 'smt', 'smb', 'stl', 'obj', 'ply', 'svg', 'DwG']) {
+    for (const method of ['step', 'obj', 'sat', 'ply', 'svg']) {
+      assert.ok(parseNote(input + '\ncom.example.Runner.' + method + ':12'), method);
+    }
+    for (const ext of ['pdf', 'dwg', 'dxf', 'dgn', 'stp', 'iges', 'igs',
+      'sab', 'smt', 'smb', 'stl', 'DwG']) {
       assert.equal(parseNote(input + '\nSample.' + ext + ':12'), null, ext);
     }
   }

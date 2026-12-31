@@ -48,7 +48,7 @@ function validStack(app, system, code, frames) {
   }
   if (system === 'Android' && javaClass.test(code)) {
     // A document filename followed by a line number also fits the Java alphabet.
-    const file = /\.(?:pdf|dwg|dxf|dgn|step|stp|iges|igs|sat|sab|smt|smb|stl|obj|ply|svg):/i;
+    const file = /\.(?:pdf|dwg|dxf|dgn|stp|iges|igs|sab|smt|smb|stl):/i;
     return frames.every(f => !file.test(f) && /^[A-Za-z0-9_$.<>]{3,120}:\d{1,6}$/.test(f));
   }
   const validCode = system === 'Windows' ? /^[a-f0-9]{8}$/.test(code) : signal.test(code);
