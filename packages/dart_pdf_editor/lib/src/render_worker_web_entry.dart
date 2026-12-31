@@ -3202,6 +3202,14 @@ Map<String, _WorkerSubstituteFace> _workerSubstituteFaces(
     if (command is! PdfDrawTextCommand) continue;
     final run = command.run;
     if (run.invisible || run.text.isEmpty) continue;
+    if (pdfSymbolFamily(run.fontName) != null) {
+      faces['DejaVu Sans'] = (
+        family: 'DejaVu Sans',
+        format: 'truetype',
+        face: (file: 'DejaVuSans.ttf', weight: 400, italic: false),
+      );
+      continue;
+    }
     final substitute = pdfBundledSubstituteFor(run.fontName, serif: run.serif);
     final bold = pdfSubstituteIsBold(run.fontName);
     final italic = pdfSubstituteIsItalic(run.fontName);
