@@ -13,7 +13,7 @@ or continues through Windows reporting.
 
 Fail-fast exits can skip the filter. With no file, a worker looks for the
 latest Application Error 1000 for the GUI executable since the last check.
-It projects only EventData positions 1, 2, 4, 7 and 8. The version and build
+It copies only EventData positions 1, 2, 4, 7 and 8. The version and build
 come from the event. Windows and graphics information describe the next
 launch and may have changed. The first check only establishes a time boundary.
 

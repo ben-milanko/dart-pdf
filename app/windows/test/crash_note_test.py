@@ -1,4 +1,5 @@
 """Exercise actual unhandled faults in a disposable Windows process."""
+import ctypes
 import getpass
 import re
 import subprocess
@@ -54,24 +55,6 @@ def sample():
     assert not from_event(["another.exe", *args[1:]])
 
 
-def verify_absent(start):
-    # Independent service-side match. Never format the message or read paths.
-    command = """
-    $ErrorActionPreference = 'Stop'
-    $filter = @{LogName='Application'; ProviderName='Application Error';
-                Id=1000; Data='dart_pdf_editor_app.exe';
-                StartTime=[DateTimeOffset]::FromUnixTimeMilliseconds(START).LocalDateTime}
-    try {
-      $found = Get-WinEvent -FilterHashtable $filter -MaxEvents 1
-      if ($found) { throw 'Event 1000 present but native lookup failed' }
-    } catch {
-      if ($_.FullyQualifiedErrorId -notlike 'NoMatchingEventsFound*') { throw }
-    }
-    """
-    subprocess.run(["pwsh", "-NoProfile", "-Command", command.replace("START", str(start))],
-                   check=True, timeout=30)
-
-
 def now():
     return time.time_ns() // 1_000_000
 
@@ -95,12 +78,7 @@ def run(root, mode, codes):
             if fields:
                 break
             time.sleep(0.5)
-        if not fields and mode != "destroy":
-            verify_absent(start)
-            print(mode, "no event 1000 returned, using XML sample")
-            sample()
-            return
-        assert fields, "DestroyWindow produced neither filter note nor event 1000"
+        assert fields, mode + " produced neither a filter note nor event 1000"
         body = from_event(fields.decode("ascii").splitlines())
         via = "event 1000"
     match = GRAMMAR.fullmatch(body)
@@ -118,6 +96,10 @@ def run(root, mode, codes):
 
 if __name__ == "__main__":
     EXE = Path(sys.argv[1]).resolve()
+    sample()
+    # CI shells start children with crash reporting suppressed, and then
+    # Windows writes no event 1000. An app started from the desktop has it on.
+    ctypes.windll.kernel32.SetErrorMode(0)
     with tempfile.TemporaryDirectory(prefix="ExampleUser-") as folder:
         # Run first so no earlier access violation can satisfy the fallback.
         run(Path(folder), "destroy", {0xC000041D, 0xC0000005})

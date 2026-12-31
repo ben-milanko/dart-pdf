@@ -1,5 +1,5 @@
-/// Windows Application Error event 1000. The native query projects only
-/// EventData positions 1, 2, 4, 7 and 8 before handing anything to Dart.
+/// Windows Application Error event 1000. The native query copies only
+/// EventData positions 1, 2, 4, 7 and 8 to hand to Dart.
 String? windowsEventNote(List<String> fields, String source, String system) {
   if (fields.length != 5 ||
       fields.first.toLowerCase() != 'dart_pdf_editor_app.exe') {
