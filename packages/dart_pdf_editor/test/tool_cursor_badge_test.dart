@@ -18,12 +18,14 @@ void main() {
   }
 
   Future<(PdfEditingController, PdfViewerController)> editor(
-      WidgetTester tester) async {
+      WidgetTester tester,
+      {ThemeData? theme}) async {
     final editing = PdfEditingController(buildMultiPagePdf(1));
     final viewer = PdfViewerController();
     addTearDown(editing.dispose);
     addTearDown(viewer.dispose);
     await tester.pumpWidget(MaterialApp(
+      theme: theme,
       home: Scaffold(
         body: Center(
           child: SizedBox(
@@ -200,6 +202,28 @@ void main() {
       debugOnRebuildDirtyWidget = null;
     }
   });
+
+  for (final brightness in Brightness.values) {
+    testWidgets('badge chrome follows the $brightness host scheme',
+        (tester) async {
+      final theme = ThemeData(
+          colorScheme: ColorScheme.fromSeed(
+        seedColor: const Color(0xFF0E817A),
+        brightness: brightness,
+      ));
+      final (editing, _) = await editor(tester, theme: theme);
+      editing.tool = PdfEditTool.rectangle;
+      await tester.pump();
+      await hover(tester, tester.getCenter(find.byType(PdfViewer)));
+      expectBadge(Icons.rectangle_outlined);
+      final chrome =
+          tester.widget<Container>(badge).decoration! as BoxDecoration;
+      final scheme = Theme.of(tester.element(badge)).colorScheme;
+      expect(scheme.brightness, brightness);
+      expect(chrome.color, scheme.surfaceContainerHigh);
+      expect(chrome.border, Border.all(color: scheme.outline));
+    });
+  }
 
   testWidgets('window inactivity clears a stationary badge', (tester) async {
     final (editing, _) = await editor(tester);

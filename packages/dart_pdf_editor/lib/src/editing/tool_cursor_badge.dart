@@ -1,5 +1,5 @@
 import 'package:flutter/gestures.dart';
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter/widgets.dart';
 
 import '../design/pdf_icon.dart';
 
@@ -14,12 +14,16 @@ class PdfToolCursorBadgeRegion extends StatelessWidget {
     required this.icon,
     required this.active,
     required this.position,
+    required this.backgroundColor,
+    required this.borderColor,
     required this.child,
   });
 
   final IconData? icon;
   final bool active;
   final ValueNotifier<Offset?> position;
+  final Color backgroundColor;
+  final Color borderColor;
   final Widget child;
 
   static const _extent = 22.0;
@@ -74,7 +78,6 @@ class PdfToolCursorBadgeRegion extends StatelessWidget {
                           !(Offset.zero & size).contains(at)) {
                         return const SizedBox.shrink();
                       }
-                      final scheme = Theme.of(context).colorScheme;
                       return Stack(children: [
                         Positioned(
                           left: _place(at.dx, size.width),
@@ -85,8 +88,8 @@ class PdfToolCursorBadgeRegion extends StatelessWidget {
                               width: _extent,
                               height: _extent,
                               decoration: BoxDecoration(
-                                color: scheme.surfaceContainerHigh,
-                                border: Border.all(color: scheme.outline),
+                                color: backgroundColor,
+                                border: Border.all(color: borderColor),
                                 borderRadius: BorderRadius.circular(5),
                               ),
                               child: PdfIcon(icon, size: 16),
