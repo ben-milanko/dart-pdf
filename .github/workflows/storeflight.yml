@@ -679,7 +679,7 @@ jobs:
         if: inputs.resume_run_id != ''
         shell: bash
         run: |
-          echo "::error::Reconcile the existing Windows draft in Partner Center; resuming a previous plan can bypass What's New verification."
+          echo "::error::Run check in Submit Windows Store draft instead; resuming a previous plan can bypass What's New verification."
           exit 1
       - uses: subosito/flutter-action@v2
         env:
