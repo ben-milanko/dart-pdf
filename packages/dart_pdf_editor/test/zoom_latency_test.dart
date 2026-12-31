@@ -60,7 +60,7 @@ const _maxDimension = 8192.0;
 
 const _defaultFiles = [
   'Flutter_CTO_Report_2024_by_LeanCode.pdf', // office: report, text + images
-  'INVOICE-1000664832.pdf', // office: invoice, text-heavy
+  'office-invoice.pdf', // office: invoice, text-heavy
   // CAD: the known dense-vector stress case; page 4 is its heaviest sheet
   // (~677k content operators - page 0 is a light title sheet).
   'ly9-far-cad.pdf#4',

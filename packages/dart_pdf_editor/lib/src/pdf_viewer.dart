@@ -9516,7 +9516,7 @@ class _PdfViewerState extends State<PdfViewer>
         // additionally makes maxScrollExtent the exact total: the stock
         // sliver still ESTIMATES it from the built children's average, which
         // oscillates on mixed-size documents and made the scrollbar thumb
-        // jump (AMT-SP-101: 93k↔162k px between frames).
+        // jump (291 pages: 93k↔162k px between frames).
         itemExtentBuilder: (index, dimensions) =>
             index >= _slotCount ? null : _scrollExtentOf(index),
         itemCount: _slotCount,

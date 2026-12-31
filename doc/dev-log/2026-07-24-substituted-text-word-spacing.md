@@ -2,8 +2,8 @@
 
 ## Symptom
 
-A real-world PDF (ARTC ESC-21-03, the "Busbar Voltage Leak to Earth
-Measurements" tables in §3.5.1/§3.6.1) rendered its numeric table cells as
+A real-world PDF (a maintenance form with tables of electrical
+measurements) rendered its numeric table cells as
 enormous, distorted digits - the leakage-volts columns ballooned to several
 times their size and overlapped, while the resistance column and body text
 were fine. Every font on the page is a **non-embedded** standard TrueType

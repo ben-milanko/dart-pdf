@@ -53,8 +53,7 @@ needs a package already uploaded by step 6. Partner Center is at
 
 - [ ] **1. Register a developer account.** Free as of 2026 for both individual and
       company accounts (the old $19/$99 fees were dropped). An *organization*
-      account shows the org as the seller name, the same trade-off RES already
-      carries on Apple/Play.
+      account shows the org as the seller name, as on the other stores.
 - [ ] **2. Reserve the app name `DartPDF`.** This is the step the API cannot do,
       and it mints the identity values the MSIX must carry.
 - [ ] **3. Register an Azure AD application, associate it with the Partner Center
