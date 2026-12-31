@@ -4316,7 +4316,9 @@ Future<ui.Image?> rasterizeThumbnail({
           pageIndex,
           reason,
           () => PdfPageRenderer.pictureFromCommands(page, commands,
-              pageColor: pageColor, maxImagePixelRatio: ratio));
+              pageColor: pageColor,
+              maxImagePixelRatio: ratio,
+              devicePixelRatio: ratio));
       final replayMs = sw.elapsedMicroseconds / 1000.0;
       sw.reset();
       try {

@@ -57,6 +57,7 @@ class CanvasPdfDevice
     this.canvas, {
     this.images = const {},
     this.pixelRatio = 1,
+    this.fixedScale = true,
     this.pathCache,
     this.cullBounds,
   });
@@ -85,6 +86,25 @@ class CanvasPdfDevice
   /// widths are meaningful page-space measurements rather than "as thin as the
   /// device can draw" - the annotation appearance picture (#660).
   final double pixelRatio;
+
+  /// Whether this recording is destined for one known output scale
+  /// ([pixelRatio]).
+  ///
+  /// When true (default), [strokeWidthFor] decides once per stroke whether to
+  /// emit a zero-width hairline (`width * pixelRatio < 1`) or the true page
+  /// width — one single draw call, zero overhead.
+  ///
+  /// When false (a scale-free `ui.Picture` recorded without a target scale and
+  /// replayed at arbitrary zoom ratios), an opaque idempotent stroke in the
+  /// `[thinStrokeTrueWidthMin, 1)` recorded-pixel band keeps its true width and
+  /// gains a hairline overlay so it both stays >= 1 device pixel zoomed out and
+  /// grows with zoom when magnified.
+  final bool fixedScale;
+
+  /// Narrowest sub-pixel stroke, in recorded device pixels (page units at
+  /// [pixelRatio] 1), that keeps its true width under a hairline overlay when
+  /// [fixedScale] is false. Anything thinner stays a plain hairline.
+  static double thinStrokeTrueWidthMin = 0.25;
 
   /// Stroke width to paint, never thinner than one device pixel.
   ///
@@ -174,6 +194,11 @@ class CanvasPdfDevice
   /// Em size, in device pixels, at and above which no darkening applies -
   /// display sizes resolve their own stems and must stay exact.
   static double glyphStemDarkeningMaxEm = 28;
+
+  /// Whether any global text-painting flag makes output depend on [pixelRatio]
+  /// beyond stroke widths and thin-rect fills.
+  static bool get hasScaleDependentTextOptions =>
+      glyphStemDarkening || batchEmbeddedTextOutlines;
 
   /// The second composite's alpha for a glyph run whose em measures
   /// [emPageUnits] in page units, or 0 when the run must stay exact.
@@ -396,6 +421,11 @@ class CanvasPdfDevice
   PdfStroke? _strokeStyle;
   double _strokeAlpha = -1;
   BlendMode? _strokeBlend;
+
+  /// The one-device-pixel overlay for the stroke paint last returned by
+  /// [_solidStrokePaint], or null when that stroke needs none (always null when
+  /// [fixedScale] is true).
+  Paint? _strokeHairlinePaint;
   Paint? _thinRectPaint;
   PdfColor? _thinRectColor;
   BlendMode? _thinRectBlend;
@@ -536,14 +566,17 @@ class CanvasPdfDevice
     // from this device's [images] at record time; the transcript cache
     // replaces image-bearing commands wholesale on re-decode, so the cached
     // picture can never hold a stale image.)
-    var picture = _tiledCellPictures[command.cellCommands];
+    final cache = _tiledCellPictures[command.cellCommands] ??= {};
+    final cacheKey = (pixelRatio, fixedScale);
+    var picture = cache[cacheKey];
     if (picture == null) {
       final recorder = ui.PictureRecorder();
       final cell = CanvasPdfDevice(Canvas(recorder),
-          images: images, pixelRatio: pixelRatio);
+          images: images, pixelRatio: pixelRatio, fixedScale: fixedScale);
       replayCommands(command.cellCommands, cell);
       picture = recorder.endRecording();
-      _tiledCellPictures[command.cellCommands] = picture;
+      if (cache.length >= 4) cache.remove(cache.keys.first);
+      cache[cacheKey] = picture;
     }
     final visible = _tileCullWindow(command);
     for (var t = 0; t < command.originsX.length; t++) {
@@ -579,7 +612,13 @@ class CanvasPdfDevice
     if (!debugMergeTiledCells || count < _minMergedTiles) return false;
     final cell = mergeTiledCell(
       command,
-      paintedWidth: strokeWidthFor,
+      paintedWidth: fixedScale
+          ? strokeWidthFor
+          : (width) => pixelRatio > 0 &&
+                  width * pixelRatio >= thinStrokeTrueWidthMin &&
+                  width * pixelRatio < 1
+              ? width
+              : strokeWidthFor(width),
       needsFloor: (fill) =>
           pixelRatio > 0 &&
           fill.alpha >= 1 &&
@@ -609,6 +648,7 @@ class CanvasPdfDevice
       final paint = stroke == null
           ? _solidFillPaint(layer.color, layer.alpha)
           : _solidStrokePaint(layer.color, stroke, layer.alpha);
+      final hairline = stroke == null ? null : _strokeHairlinePaint;
       final segments = layer.segments;
       if (segments != null) {
         _drawLinePairs(repeatHairlines(segments, command, cell.columns), paint);
@@ -623,6 +663,7 @@ class CanvasPdfDevice
           merged.addPath(unit, Offset(originsX[t], originsY[t]));
         }
         canvas.drawPath(merged, paint);
+        if (hairline != null) canvas.drawPath(merged, hairline);
       }
     }
     return true;
@@ -667,7 +708,8 @@ class CanvasPdfDevice
   /// exactly as long as the transcript retaining the list does - transcripts
   /// are already budgeted by the retained-record caches, and a cell picture
   /// (a handful of ops) is negligible next to its command list.
-  static final Expando<ui.Picture> _tiledCellPictures = Expando();
+  static final Expando<Map<(double, bool), ui.Picture>> _tiledCellPictures =
+      Expando();
 
   @override
   void beginGroup(double alpha, {bool knockout = false}) {
@@ -1013,8 +1055,10 @@ class CanvasPdfDevice
       if (cursor.moveNext() && cursor.verb == PdfPathVerb.moveTo) {
         final x = cursor.x1, y = cursor.y1;
         if (cursor.moveNext() && cursor.verb == PdfPathVerb.lineTo) {
-          canvas.drawLine(Offset(x, y), Offset(cursor.x1, cursor.y1),
-              _solidStrokePaint(color, stroke, alpha));
+          final from = Offset(x, y), to = Offset(cursor.x1, cursor.y1);
+          canvas.drawLine(from, to, _solidStrokePaint(color, stroke, alpha));
+          final hairline = _strokeHairlinePaint;
+          if (hairline != null) canvas.drawLine(from, to, hairline);
           return;
         }
       }
@@ -1022,7 +1066,8 @@ class CanvasPdfDevice
     if (debugDrawSimpleLines &&
         path.segmentCount > 2 &&
         stroke.dashArray.isEmpty &&
-        strokeWidthFor(stroke.width) == 0) {
+        strokeWidthFor(stroke.width) == 0 &&
+        !_thinStrokeOverlay(stroke.width, alpha, _strokeElementBlend)) {
       final points = _hairlineSegments(path);
       if (points != null) {
         final cull = cullBounds;
@@ -1057,6 +1102,8 @@ class CanvasPdfDevice
       uiPath,
       _solidStrokePaint(color, stroke, alpha),
     );
+    final hairline = _strokeHairlinePaint;
+    if (hairline != null) canvas.drawPath(uiPath, hairline);
   }
 
   /// Kill switch for [_strokeDashedLines]: off, every dashed stroke is cut by
@@ -1082,17 +1129,21 @@ class CanvasPdfDevice
         visible: visible);
     if (dashes == null) return false;
     final paint = _solidStrokePaint(color, stroke, alpha);
+    final hairline = _strokeHairlinePaint;
     // Point pairs save building a native path, but Skia paints them without
     // caps when they are hairlines - a dash-dot line would lose its dots - and
     // one by one, so a translucent line would show where it crosses itself.
-    if (dashes.joined == null &&
+    if (hairline == null &&
+        dashes.joined == null &&
         paint.strokeWidth == 0 &&
         paint.strokeCap == StrokeCap.butt &&
         alpha >= 1 &&
         paint.blendMode == BlendMode.srcOver) {
       if (dashes.pairs.isNotEmpty) _drawLinePairs(dashes.pairs, paint);
     } else {
-      canvas.drawPath(dashes.toPath(), paint);
+      final dashPath = dashes.toPath();
+      canvas.drawPath(dashPath, paint);
+      if (hairline != null) canvas.drawPath(dashPath, hairline);
     }
     return true;
   }
@@ -1222,21 +1273,57 @@ class CanvasPdfDevice
       ..blendMode = blend;
   }
 
+  /// Whether a stroke [width] page units wide is floored by a hairline
+  /// overlay rather than replaced by one.
+  ///
+  /// Only active when [fixedScale] is false (a single scale-free `ui.Picture`
+  /// recorded without a known target ratio). Fixed-scale recordings know their
+  /// exact [pixelRatio] and decide in one draw via [strokeWidthFor].
+  bool _thinStrokeOverlay(double width, double alpha, BlendMode blend) =>
+      !fixedScale &&
+      pixelRatio > 0 &&
+      width * pixelRatio >= thinStrokeTrueWidthMin &&
+      width * pixelRatio < 1 &&
+      alpha >= 1 &&
+      (blend == BlendMode.srcOver ||
+          blend == BlendMode.src ||
+          blend == BlendMode.darken);
+
+  Paint _buildStrokePaint(PdfColor color, PdfStroke stroke, double alpha,
+      BlendMode blend, double width) {
+    return Paint()
+      ..style = PaintingStyle.stroke
+      ..color = _toColor(color, alpha)
+      ..strokeWidth = width
+      ..strokeCap = strokeCapFor(stroke.cap, width)
+      ..strokeJoin = switch (stroke.join) {
+        1 => StrokeJoin.round,
+        2 => StrokeJoin.bevel,
+        _ => StrokeJoin.miter,
+      }
+      ..strokeMiterLimit = stroke.miterLimit
+      ..blendMode = blend;
+  }
+
+  Paint _newStrokePaint(
+      PdfColor color, PdfStroke stroke, double alpha, BlendMode blend) {
+    final overlay = _thinStrokeOverlay(stroke.width, alpha, blend);
+    _strokeHairlinePaint = overlay
+        ? (Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 0
+          ..strokeCap = strokeCapFor(stroke.cap, 0)
+          ..color = _toColor(color, alpha)
+          ..blendMode = blend)
+        : null;
+    return _buildStrokePaint(color, stroke, alpha, blend,
+        overlay ? stroke.width : strokeWidthFor(stroke.width));
+  }
+
   Paint _solidStrokePaint(PdfColor color, PdfStroke stroke, double alpha) {
     final blend = _strokeElementBlend;
     if (!debugReuseSolidPaints) {
-      return Paint()
-        ..style = PaintingStyle.stroke
-        ..color = _toColor(color, alpha)
-        ..strokeWidth = strokeWidthFor(stroke.width)
-        ..strokeCap = strokeCapFor(stroke.cap, strokeWidthFor(stroke.width))
-        ..strokeJoin = switch (stroke.join) {
-          1 => StrokeJoin.round,
-          2 => StrokeJoin.bevel,
-          _ => StrokeJoin.miter,
-        }
-        ..strokeMiterLimit = stroke.miterLimit
-        ..blendMode = blend;
+      return _newStrokePaint(color, stroke, alpha, blend);
     }
     final cached = _strokePaint;
     final style = _strokeStyle;
@@ -1255,18 +1342,7 @@ class CanvasPdfDevice
     _strokeStyle = stroke;
     _strokeAlpha = alpha;
     _strokeBlend = blend;
-    return _strokePaint = Paint()
-      ..style = PaintingStyle.stroke
-      ..color = _toColor(color, alpha)
-      ..strokeWidth = strokeWidthFor(stroke.width)
-      ..strokeCap = strokeCapFor(stroke.cap, strokeWidthFor(stroke.width))
-      ..strokeJoin = switch (stroke.join) {
-        1 => StrokeJoin.round,
-        2 => StrokeJoin.bevel,
-        _ => StrokeJoin.miter,
-      }
-      ..strokeMiterLimit = stroke.miterLimit
-      ..blendMode = blend;
+    return _strokePaint = _newStrokePaint(color, stroke, alpha, blend);
   }
 
   /// Rebuilds [source] as its dashed segments (§8.4.3.6). Zero-length

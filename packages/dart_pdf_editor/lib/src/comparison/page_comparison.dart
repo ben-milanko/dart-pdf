@@ -403,6 +403,7 @@ class _PageSide {
       page,
       PdfPageRenderPlan(pageColor: color),
       maxImagePixelRatio: ratio,
+      devicePixelRatio: ratio,
       pacedUntil: token,
     );
     final size = PdfPageRenderer.pageSize(page);

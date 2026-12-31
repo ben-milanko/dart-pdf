@@ -6507,6 +6507,7 @@ class PdfEditingController extends ChangeNotifier {
       pageAt(pageIndex),
       pageColor: pageColor,
       annotations: annotations,
+      devicePixelRatio: pixelRatio,
     );
     if (clip != null && clip.length >= 3) {
       final recorder = ui.PictureRecorder();
@@ -12029,6 +12030,7 @@ class PdfEditingController extends ChangeNotifier {
       pageColor: pageColor,
       annotations: false,
       rotation: page.rotation,
+      devicePixelRatio: pixelRatio,
     );
     ui.Image? image;
     try {

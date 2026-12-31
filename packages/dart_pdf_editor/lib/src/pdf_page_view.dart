@@ -852,9 +852,12 @@ class _PdfPageViewState extends State<PdfPageView>
   bool _slugPictureRejected = false;
 
   /// The ordinary completed page picture when it is presented without a
-  /// `toImage` flatten. This aliases the picture owned by [_picture] (or its
-  /// retained-scene handle) and therefore must never be disposed separately.
+  /// `toImage` flatten. Normally aliases the picture owned by [_picture] (or
+  /// its retained-scene handle), or [_ownedDirectPicture] when re-replayed for
+  /// a zoom scale whose stroke floor differs from [_picture]'s recording ratio.
   ui.Picture? _directPicture;
+  ui.Picture? _ownedDirectPicture;
+  double? _directPictureDevicePixelRatio;
   PdfPageRenderIntent? _directPictureIntent;
 
   /// The page retained as a replayable scene (commands + decoded images),
@@ -1654,7 +1657,10 @@ class _PdfPageViewState extends State<PdfPageView>
         picture.dispose();
       });
     }
+    _ownedDirectPicture?.dispose();
+    _ownedDirectPicture = null;
     _directPicture = null;
+    _directPictureDevicePixelRatio = null;
     _directPictureIntent = null;
     _picture = null;
     _slugPicture?.dispose();
@@ -2170,7 +2176,8 @@ class _PdfPageViewState extends State<PdfPageView>
     if (PdfPageView.directPicturePresentation &&
         _directPicture != null &&
         _intentIsCurrent(_directPictureIntent) &&
-        _renderedAtDisplayImageRatio()) {
+        _renderedAtDisplayImageRatio() &&
+        !_directPictureNeedsScaleReplay()) {
       return true;
     }
     final state = _imageState;
@@ -2194,6 +2201,21 @@ class _PdfPageViewState extends State<PdfPageView>
     }
     return true;
   }
+
+  /// Whether [_directPicture] was recorded at a `devicePixelRatio` whose stroke
+  /// or thin-fill floor differs from the current on-screen zoom ratio.
+  bool _directPictureNeedsScaleReplay() {
+    final scene = PdfPageView.retainedZoomReplay ? _scene : null;
+    final recorded = _directPictureDevicePixelRatio;
+    if (scene == null || recorded == null) return false;
+    return scene.devicePixelRatioChangesAppearance(
+        recorded, _desiredRatioAt(widget.scale));
+  }
+
+  /// Target `devicePixelRatio` for an initial 1:1 picture recording from a
+  /// retained scene so the first base raster (`rasterizeViaLayer`) and initial
+  /// direct presentation match [effective] without a second replay.
+  double _initialPictureDevicePixelRatio() => _effectiveRatio();
 
   /// The uncapped resolution at an explicit [scale], so speculation can price
   /// the scale a settle is ABOUT to apply.
@@ -3158,12 +3180,16 @@ class _PdfPageViewState extends State<PdfPageView>
       // Too dense or too fragmented to replay per zoom settle: take the 1:1
       // picture (it holds its own image refs) and drop the scene - the classic
       // cached-picture path serves this page's zooms.
-      final picture = scene.replay(pixelRatio: 1);
+      final picture = scene.replay(
+          pixelRatio: 1, devicePixelRatio: _initialPictureDevicePixelRatio());
       scene.dispose();
       stampLocalPhases();
       return (picture, null, false);
     }
-    final picture = scene.replay(pixelRatio: 1);
+    final picture = scene.replay(
+      pixelRatio: 1,
+      devicePixelRatio: _initialPictureDevicePixelRatio(),
+    );
     stampLocalPhases();
     return (picture, scene, false);
   }
@@ -3257,6 +3283,12 @@ class _PdfPageViewState extends State<PdfPageView>
     return pdfWorkerRasterProfile(scene.commands) != null;
   }
 
+  /// The `devicePixelRatio` [picture] (or the real picture it defers) was
+  /// recorded with.
+  static double _pictureDevicePixelRatioOf(ui.Picture picture) =>
+      _DeferredPicture.of(picture)?.devicePixelRatio ??
+      PdfRetainedScene.recordedDevicePixelRatioOf(picture);
+
   /// [picture], or the real one when [picture] is standing in for it. Every
   /// draw of [_picture] goes through this.
   static ui.Picture _drawable(ui.Picture picture) =>
@@ -3316,10 +3348,12 @@ class _PdfPageViewState extends State<PdfPageView>
     if (timing != null) CanvasPdfDevice.debugResetTextShape();
     final replayClock = timing == null ? null : (Stopwatch()..start());
     final pageIndex = widget.previewIndex;
+    final targetDpr = _initialPictureDevicePixelRatio();
     final picture = _deferPictureFor(scene)
-        ? _DeferredPicture(scene).standIn
+        ? _DeferredPicture(scene, devicePixelRatio: targetDpr).standIn
         : await scene.replayPaced(
             pixelRatio: 1,
+            devicePixelRatio: targetDpr,
             abandoned: () => _abandoned(pageIndex),
           );
     if (picture == null) {
@@ -3402,11 +3436,13 @@ class _PdfPageViewState extends State<PdfPageView>
       return;
     }
 
+    final ratio = _vectorFirstRatio();
     final picture = await PdfPageRenderer.pictureFromCommandsWithPlan(
       widget.page,
       commands,
       _renderPlan,
       includeImages: false,
+      devicePixelRatio: ratio,
     );
     if (_superseded(generation, pageIndex) || _renderPaused || _image != null) {
       picture.dispose();
@@ -3414,7 +3450,6 @@ class _PdfPageViewState extends State<PdfPageView>
     }
     // _vectorFirstRatio is already bounded by _previewMaxPixels, so a large
     // sheet cannot turn this into an expensive fill.
-    final ratio = _vectorFirstRatio();
     final image = await PdfPageRenderer.rasterize(
       picture,
       PdfPageRenderer.pageSize(widget.page, rotation: widget.rotation),
@@ -3480,11 +3515,13 @@ class _PdfPageViewState extends State<PdfPageView>
       return;
     }
     final uiClock = Stopwatch()..start();
+    final vectorRatio = _vectorFirstRatio();
     final picture = await PdfPageRenderer.pictureFromCommandsWithPlan(
       widget.page,
       commands,
       _renderPlan,
       includeImages: false,
+      devicePixelRatio: vectorRatio,
     );
     // Re-check after each await: the full raster or a slug may have landed, the
     // page may have been recycled, or a newer partial may already be applied.
@@ -3500,7 +3537,7 @@ class _PdfPageViewState extends State<PdfPageView>
     final image = await PdfPageRenderer.rasterize(
       picture,
       PdfPageRenderer.pageSize(widget.page, rotation: widget.rotation),
-      _vectorFirstRatio(),
+      vectorRatio,
     );
     picture.dispose();
     if (!mounted ||
@@ -3678,10 +3715,12 @@ class _PdfPageViewState extends State<PdfPageView>
           scene.dispose();
           return null;
         }
+        final targetDpr = _initialPictureDevicePixelRatio();
         final picture = _deferPictureFor(scene)
-            ? _DeferredPicture(scene).standIn
+            ? _DeferredPicture(scene, devicePixelRatio: targetDpr).standIn
             : await scene.replayPaced(
                 pixelRatio: 1,
+                devicePixelRatio: targetDpr,
                 abandoned: () => _superseded(generation, pageIndex),
               );
         if (picture == null) {
@@ -3785,17 +3824,18 @@ class _PdfPageViewState extends State<PdfPageView>
       return paintReady;
     }
 
+    final vectorRatio = _vectorFirstRatio();
     final picture = await PdfPageRenderer.pictureFromCommandsWithPlan(
       widget.page,
       commands,
       _renderPlan,
       includeImages: false,
+      devicePixelRatio: vectorRatio,
     );
     if (_superseded(generation, pageIndex) || _renderPaused) {
       picture.dispose();
       return null;
     }
-    final vectorRatio = _vectorFirstRatio();
     final image = await PdfRasterProbe.measure(
       'vector-first-full',
       page: pageIndex,
@@ -4239,8 +4279,27 @@ class _PdfPageViewState extends State<PdfPageView>
         retainedScene.pathSegmentCount <=
             PdfPageView.directPicturePresentationMaxPathSegments;
     if (canPresentPictureDirectly) {
+      final desiredRatio = _desiredRatioAt(widget.scale);
+      final baseDpr = _pictureDevicePixelRatioOf(picture);
+      final ui.Picture directPicture;
+      final ui.Picture? newOwnedDirect;
+      if (retainedScene.devicePixelRatioChangesAppearance(
+          baseDpr, desiredRatio)) {
+        newOwnedDirect = retainedScene.replay(
+          pixelRatio: 1,
+          devicePixelRatio: desiredRatio,
+        );
+        directPicture = newOwnedDirect;
+      } else {
+        newOwnedDirect = null;
+        directPicture = _drawable(picture);
+      }
       setState(() {
-        _directPicture = _drawable(picture);
+        _ownedDirectPicture?.dispose();
+        _ownedDirectPicture = newOwnedDirect;
+        _directPicture = directPicture;
+        _directPictureDevicePixelRatio =
+            newOwnedDirect != null ? desiredRatio : baseDpr;
         _directPictureIntent = _renderIntent(widget);
         _image?.dispose();
         _image = null;
@@ -4252,7 +4311,7 @@ class _PdfPageViewState extends State<PdfPageView>
       final detailReady = await _updateDetail();
       if (!detailReady ||
           _superseded(generation, pageIndex) ||
-          !identical(_directPicture, picture)) {
+          !identical(_directPicture, directPicture)) {
         return;
       }
       // Readiness means pixels have reached a frame, not merely that setState
@@ -4260,14 +4319,17 @@ class _PdfPageViewState extends State<PdfPageView>
       // clock honest and lets editing afterimages clear on the right frame.
       await SchedulerBinding.instance.endOfFrame;
       if (!_superseded(generation, pageIndex) &&
-          identical(_directPicture, picture)) {
+          identical(_directPicture, directPicture)) {
         _notifyRasterReady();
       }
       return;
     }
     if (_directPicture != null) {
       setState(() {
+        _ownedDirectPicture?.dispose();
+        _ownedDirectPicture = null;
         _directPicture = null;
+        _directPictureDevicePixelRatio = null;
         _directPictureIntent = null;
         _rasteredRatio = null;
       });
@@ -4334,19 +4396,14 @@ class _PdfPageViewState extends State<PdfPageView>
           !stripScene &&
           !_sceneIsTileOnly(scene) &&
           _imageState == null &&
-          !_pictureHasImageDraws) {
+          !_pictureHasImageDraws &&
+          !scene.devicePixelRatioChangesAppearance(
+              _pictureDevicePixelRatioOf(picture), effective)) {
         // The first full base raster of a flat-replay scene. [picture] is the
-        // scene's own 1:1 replay (built with it, or restored with it), so
-        // scaling it through a layer gives the same pixels as replaying the
-        // transcript again - which is what scene.rasterize does: a second
-        // full walk in this same UI task, on a 5k-20k-command page that is
-        // too dense to present directly and not dense enough for strips.
-        // Later zoom settles keep the flat replay. "No full base yet" is
-        // `_imageState`, not `_image`: the vector-first route parks an
-        // image-free raster in `_image` without recording state. Image-bearing
-        // pages (which are the ones that route serves) stay on the flat replay
-        // until an on-device Impeller check shows the layer path draws their
-        // images as fast.
+        // scene's own 1:1 replay recorded at [effective]'s devicePixelRatio (or
+        // at a ratio with identical stroke/thin-fill thresholds), so scaling it
+        // through a layer gives the exact same pixels as scene.rasterize without
+        // a second walk of the transcript.
         rasterize = () => PdfPageRenderer.rasterizeViaLayer(
               _drawable(picture),
               scene.pageSize,
@@ -4671,18 +4728,21 @@ class _PdfPageViewState extends State<PdfPageView>
         _noteDetail('superseded', _detailRejection(generation));
         return false;
       }
+      final useCachedPicture = cachedPicture != null &&
+          !heldScene.devicePixelRatioChangesAppearance(
+              _pictureDevicePixelRatioOf(cachedPicture), ratio);
       final retainedImage = await PdfRasterProbe.measure(
-        cachedPicture == null ? 'detail-retained' : 'detail-cached-picture',
+        useCachedPicture ? 'detail-cached-picture' : 'detail-retained',
         page: widget.previewIndex,
         ratio: ratio,
         region: (width: region.width, height: region.height),
         rasterize: () => _workerRasterOr(
           region,
           ratio,
-          () => cachedPicture == null
-              ? heldScene.rasterizeRegion(region, pixelRatio: ratio)
-              : PdfPageRenderer.rasterizeRegion(
-                  _drawable(cachedPicture), region, ratio),
+          () => useCachedPicture
+              ? PdfPageRenderer.rasterizeRegion(
+                  _drawable(cachedPicture), region, ratio)
+              : heldScene.rasterizeRegion(region, pixelRatio: ratio),
           superseded: () => !_acceptsForegroundDetail(generation),
         ),
       );
@@ -6483,6 +6543,7 @@ class _PdfPageViewState extends State<PdfPageView>
       commands,
       _renderPlan,
       maxImagePixelRatio: ratio,
+      devicePixelRatio: ratio,
     );
     if (!_acceptsForegroundDetail(generation)) {
       picture.dispose();
@@ -6846,7 +6907,7 @@ class _PdfPageViewState extends State<PdfPageView>
 
 /// A full-page picture that is only recorded if something draws it.
 class _DeferredPicture {
-  _DeferredPicture(this._scene) {
+  _DeferredPicture(this._scene, {this.devicePixelRatio = 1}) {
     _byStandIn[standIn] = this;
   }
 
@@ -6857,6 +6918,7 @@ class _DeferredPicture {
   static _DeferredPicture? of(ui.Picture picture) => _byStandIn[picture];
 
   final PdfRetainedScene _scene;
+  final double devicePixelRatio;
 
   /// The empty picture handed out in its place.
   final ui.Picture standIn = () {
@@ -6866,7 +6928,8 @@ class _DeferredPicture {
   }();
 
   ui.Picture? _picture;
-  ui.Picture get picture => _picture ??= _scene.replay(pixelRatio: 1);
+  ui.Picture get picture => _picture ??=
+      _scene.replay(pixelRatio: 1, devicePixelRatio: devicePixelRatio);
 
   void dispose() => _picture?.dispose();
 }

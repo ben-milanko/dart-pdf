@@ -566,7 +566,8 @@ class StripPdfDevice extends StripBinningDevice {
     totalAtlasDecodeMicros += atlasDecodeMicros;
 
     sw.reset();
-    final fallback = CanvasPdfDevice(canvas, images: images);
+    final fallback =
+        CanvasPdfDevice(canvas, images: images, pixelRatio: pixelRatio);
     for (final entry in _tape) {
       if (entry is StripBatch) {
         _drawBatch(program, entry);

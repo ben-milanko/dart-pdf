@@ -15,6 +15,7 @@ library;
 
 import 'dart:async';
 import 'dart:math' as math;
+import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart' show visibleForTesting;
@@ -745,22 +746,69 @@ class PdfRetainedScene {
     }
   }
 
+  /// Records the `devicePixelRatio` each `replay` / `replayPaced` picture was
+  /// built for so callers adopting a shared picture (e.g. from the preview
+  /// cache) can check whether it matches a new raster scale.
+  static final Expando<double> _recordedDevicePixelRatios =
+      Expando<double>('recordedDevicePixelRatios');
+
+  /// The `devicePixelRatio` [picture] was recorded at via [replay] or
+  /// [replayPaced], or 1 when unknown.
+  static double recordedDevicePixelRatioOf(ui.Picture picture) =>
+      _recordedDevicePixelRatios[picture] ?? 1;
+
+  late final _ScaleSensitivity _scaleSensitivity =
+      _ScaleSensitivity.fromCommands(commands);
+
+  /// Whether replaying this scene with `CanvasPdfDevice(pixelRatio: toRatio)`
+  /// can differ from a replay recorded with `CanvasPdfDevice(pixelRatio: fromRatio)`.
+  ///
+  /// Fast O(1) when [fromRatio] == [toRatio]. Otherwise checks lazily collected
+  /// distinct stroke widths and thin-rect fill thicknesses against the
+  /// one-device-pixel floor thresholds.
+  bool devicePixelRatioChangesAppearance(double fromRatio, double toRatio) {
+    if (fromRatio == toRatio) return false;
+    if (fromRatio <= 0 || toRatio <= 0) return true;
+    if (CanvasPdfDevice.hasScaleDependentTextOptions) return true;
+    final sensitivity = _scaleSensitivity;
+    final lo = 1 / math.max(fromRatio, toRatio);
+    final hi = 1 / math.min(fromRatio, toRatio);
+    final widths = sensitivity.strokeWidths;
+    for (var i = 0; i < widths.length; i++) {
+      final w = widths[i];
+      if (w >= hi) break;
+      if (w >= lo) return true;
+    }
+    final thinLo = lo * pdfThinRectFillMaxThickness;
+    final thinHi = hi * pdfThinRectFillMaxThickness;
+    final thinRects = sensitivity.thinRectThicknesses;
+    for (var i = 0; i < thinRects.length; i++) {
+      final t = thinRects[i];
+      if (t > thinHi) break;
+      if (t > thinLo) return true;
+    }
+    return false;
+  }
+
   /// Replays the retained commands into a fresh picture with [pixelRatio]
   /// baked into the canvas transform, so `picture.toImage(width * ratio,
   /// height * ratio)` rasterizes it 1:1. Synchronous: no interpretation, no
   /// decoding - only canvas calls.
   ///
-  /// Unlike re-rasterizing a cached picture, the replay re-issues every draw
-  /// into a flat picture at the new transform - which Impeller rasterizes
-  /// significantly faster than a nested `drawPicture` at a new scale. The
-  /// output is pixel-identical to the cached-picture path (asserted
-  /// byte-for-byte in retained_scene_test.dart).
-  ui.Picture replay({required double pixelRatio}) {
+  /// [devicePixelRatio] controls [CanvasPdfDevice.pixelRatio] (the stroke and
+  /// thin-fill device-pixel floor). Defaults to [pixelRatio]; callers recording
+  /// a 1:1 page-space picture (`pixelRatio: 1`) that will be scaled by a layer
+  /// or painter at `effective` pass `devicePixelRatio: effective` so its strokes
+  /// match `rasterize(pixelRatio: effective)` byte-for-byte with one draw each.
+  ui.Picture replay({required double pixelRatio, double? devicePixelRatio}) {
     assert(!_disposed, 'replay after dispose');
+    final dpr = devicePixelRatio ?? pixelRatio;
     final recorder = ui.PictureRecorder();
     final canvas = Canvas(recorder)..scale(pixelRatio);
-    _replayOnto(canvas);
-    return recorder.endRecording();
+    _replayOnto(canvas, devicePixelRatio: dpr);
+    final picture = recorder.endRecording();
+    _recordedDevicePixelRatios[picture] = dpr;
+    return picture;
   }
 
   /// Scenes with fewer commands than this replay in one go.
@@ -778,10 +826,12 @@ class PdfRetainedScene {
   /// the scene was disposed during a pause.
   Future<ui.Picture?> replayPaced({
     required double pixelRatio,
+    double? devicePixelRatio,
     bool Function()? abandoned,
   }) async {
+    final dpr = devicePixelRatio ?? pixelRatio;
     if (!pacedReplay || commands.length < _pacedReplayMinCommands) {
-      return replay(pixelRatio: pixelRatio);
+      return replay(pixelRatio: pixelRatio, devicePixelRatio: dpr);
     }
     assert(!_disposed, 'replay after dispose');
     final recorder = ui.PictureRecorder();
@@ -790,6 +840,7 @@ class PdfRetainedScene {
     final device = CanvasPdfDevice(
       canvas,
       images: _images,
+      pixelRatio: dpr,
       pathCache: _pathCache ??= PdfCanvasPathCache(),
     );
     debugLastRegionReplayWasSelective = false;
@@ -810,7 +861,9 @@ class PdfRetainedScene {
         clock.reset();
       }
     }
-    return recorder.endRecording();
+    final picture = recorder.endRecording();
+    _recordedDevicePixelRatios[picture] = dpr;
+    return picture;
   }
 
   /// Whether [replayPaced] pauses. False is the A/B baseline.
@@ -826,7 +879,12 @@ class PdfRetainedScene {
     final canvas = Canvas(recorder)
       ..scale(pixelRatio)
       ..translate(-region.left, -region.top);
-    _replayOnto(canvas, rasterRegion: region, regionPixelRatio: pixelRatio);
+    _replayOnto(
+      canvas,
+      rasterRegion: region,
+      regionPixelRatio: pixelRatio,
+      devicePixelRatio: pixelRatio,
+    );
     return recorder.endRecording();
   }
 
@@ -888,6 +946,7 @@ class PdfRetainedScene {
     Canvas canvas, {
     Rect? rasterRegion,
     double regionPixelRatio = 1,
+    double devicePixelRatio = 1,
   }) {
     PdfPageRenderer.preparePageCanvas(canvas, page, plan);
     final pageRegion =
@@ -905,6 +964,7 @@ class PdfRetainedScene {
     final device = CanvasPdfDevice(
       canvas,
       images: _images,
+      pixelRatio: devicePixelRatio,
       pathCache: _pathCache ??= PdfCanvasPathCache(),
       cullBounds: cullBounds,
     );
@@ -1304,5 +1364,64 @@ class PdfRetainedScene {
     for (final image in _images.values) {
       disposePdfDecodedImage(image);
     }
+  }
+}
+
+/// Lazily computed summary of scale-dependent draw thresholds in a retained
+/// command transcript (`strokeWidthFor` and `_floorThinRectFill`). Enables
+/// O(distinct widths) checks of whether a 1:1 picture recorded for one
+/// `devicePixelRatio` produces identical pixels at another.
+class _ScaleSensitivity {
+  const _ScaleSensitivity(this.strokeWidths, this.thinRectThicknesses);
+
+  final Float64List strokeWidths;
+  final Float64List thinRectThicknesses;
+
+  static _ScaleSensitivity fromCommands(List<PdfRenderCommand> commands) {
+    final widths = <double>{};
+    final thinRects = <double>{};
+
+    void walk(List<PdfRenderCommand> list) {
+      for (final command in list) {
+        switch (command) {
+          case PdfStrokePathCommand(:final stroke):
+            if (stroke.width > 0) widths.add(stroke.width);
+          case PdfDrawTextCommand(:final run):
+            if (run.strokeColor != null && run.strokeWidth > 0) {
+              widths.add(run.strokeWidth);
+            }
+          case PdfFillPathCommand(:final path, :final alpha):
+            if (alpha >= 1) {
+              final rects = pdfPathAxisAlignedRects(path, maxRects: 64);
+              if (rects != null) {
+                var maxShort = 0.0;
+                var anyRule = false;
+                for (var i = 0; i < rects.length; i += 4) {
+                  final w = rects[i + 2] - rects[i];
+                  final h = rects[i + 3] - rects[i + 1];
+                  final short = w < h ? w : h;
+                  if (short > maxShort) maxShort = short;
+                  if (pdfRectIsRule(w, h)) anyRule = true;
+                }
+                if (anyRule && maxShort > 0) thinRects.add(maxShort);
+              }
+            }
+          case PdfDrawTiledCellCommand(:final cellCommands):
+            walk(cellCommands);
+          case PdfEndSoftMaskedCommand(:final maskCommands):
+            walk(maskCommands);
+          default:
+            break;
+        }
+      }
+    }
+
+    walk(commands);
+    final sortedWidths = widths.toList()..sort();
+    final sortedThinRects = thinRects.toList()..sort();
+    return _ScaleSensitivity(
+      Float64List.fromList(sortedWidths),
+      Float64List.fromList(sortedThinRects),
+    );
   }
 }
