@@ -393,7 +393,9 @@ child: ...)`, which takes any widget.
 
 ### 1. Tokens
 
-`PdfEditorThemeData` holds the editor's design tokens - status colours
+`PdfEditorThemeData` holds the editor's design tokens - the primary chrome
+colour (`primary`), the independent two-tone icon detail accent
+(`iconSecondaryAccent`), status colours
 (`success`, `warning`, `danger`, `info`), the small section-label style, the
 compact-layout width (`compactWidth`, 700 by default - `pdfShellCompactWidth`)
 and how far notices float above the toolbar (`toastLift`) - plus the canvas
@@ -408,6 +410,8 @@ any design system.
 PdfEditorView(
   bytes: bytes,
   theme: const PdfEditorThemeData(
+    primary: Color(0xFF00695C),
+    iconSecondaryAccent: Color(0xFFFFB454),
     danger: Color(0xFFB00020),
     compactWidth: 600,
     viewer: PdfViewerThemeData(
@@ -417,6 +421,11 @@ PdfEditorView(
   ),
 );
 ```
+
+Leave `iconSecondaryAccent` unset to keep the original gold (light/dark
+adapted). Set it to any colour independently of `primary` to match your
+SDK integration's brand. This only changes the multi-colour icon artwork,
+not annotation colours, document content or explicit colour swatches.
 
 Or set them once for several editors with
 `PdfEditorScope(presenter: ..., theme: ..., child: ...)`, and read the

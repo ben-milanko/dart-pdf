@@ -6,6 +6,8 @@ import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 
+import 'editor_theme.dart';
+
 part 'pdf_icon_art.dart';
 
 /// Hand-drawn editor icon. Accepts the same identifiers as the command and
@@ -32,6 +34,9 @@ class PdfIcon extends Icon {
     if (draw == null) return super.build(context);
     final theme = IconTheme.of(context);
     final scheme = Theme.of(context).colorScheme;
+    final secondaryAccent = PdfEditorThemeData.of(context)
+            .iconSecondaryAccent ??
+        Color(scheme.brightness == Brightness.dark ? 0xFFFFB454 : 0xFFE07A00);
     final extent = size ?? theme.size ?? 24;
     final scaled = (applyTextScaling ?? theme.applyTextScaling ?? false)
         ? MediaQuery.textScalerOf(context).scale(extent)
@@ -54,7 +59,7 @@ class PdfIcon extends Icon {
           heightFactor: 1,
           child: CustomPaint(
             size: Size.square(scaled),
-            painter: _IconPainter(draw, scheme, foreground,
+            painter: _IconPainter(draw, scheme, secondaryAccent, foreground,
                 foreground.a * (theme.opacity ?? 1), mono, flip),
           )),
     );
@@ -64,10 +69,11 @@ class PdfIcon extends Icon {
 typedef _Drawing = void Function(_Pen);
 
 class _IconPainter extends CustomPainter {
-  const _IconPainter(this.draw, this.scheme, this.foreground, this.opacity,
-      this.monochrome, this.flip);
+  const _IconPainter(this.draw, this.scheme, this.secondaryAccent,
+      this.foreground, this.opacity, this.monochrome, this.flip);
   final _Drawing draw;
   final ColorScheme scheme;
+  final Color secondaryAccent;
   final Color foreground;
   final double opacity;
   final bool monochrome;
@@ -80,7 +86,7 @@ class _IconPainter extends CustomPainter {
     canvas.translate(
         (size.width + (flip ? side : -side)) / 2, (size.height - side) / 2);
     canvas.scale((flip ? -side : side) / 32, side / 32);
-    draw(_Pen(canvas, scheme, foreground, opacity, monochrome,
+    draw(_Pen(canvas, scheme, secondaryAccent, foreground, opacity, monochrome,
         small: side < 22));
     canvas.restore();
   }
@@ -89,6 +95,7 @@ class _IconPainter extends CustomPainter {
   bool shouldRepaint(_IconPainter old) =>
       old.draw != draw ||
       old.scheme != scheme ||
+      old.secondaryAccent != secondaryAccent ||
       old.foreground != foreground ||
       old.opacity != opacity ||
       old.monochrome != monochrome ||
@@ -120,7 +127,8 @@ enum _Ink {
 
 /// Draws icons on a grid of 32 by 32, with y down.
 class _Pen {
-  _Pen(this.canvas, this.scheme, this.foreground, this.opacity, this.monochrome,
+  _Pen(this.canvas, this.scheme, this.secondaryAccent, this.foreground,
+      this.opacity, this.monochrome,
       {required this.small});
 
   final Canvas canvas;
@@ -128,6 +136,7 @@ class _Pen {
   final double opacity;
   final bool monochrome;
   final ColorScheme scheme;
+  final Color secondaryAccent;
 
   /// For the design with less in it.
   final bool small;
@@ -137,15 +146,15 @@ class _Pen {
 
   Color color(_Ink ink) {
     if (monochrome) return foreground.withValues(alpha: opacity);
-    // Use the host's live palette, not a second hard-coded colour theme.
-    // Picks and destructive actions retain distinct semantic roles, while
+    // Follow the host's live primary and destructive colours. Picked points
+    // use the independent SDK secondary accent (gold by default);
     // faces use three shades of the primary colour for depth.
     final dark = scheme.brightness == Brightness.dark;
     final paintColor = switch (ink) {
       _Ink.ink => foreground,
       _Ink.soft => scheme.outline,
       _Ink.blue => scheme.primary,
-      _Ink.orange => scheme.tertiary,
+      _Ink.orange => secondaryAccent,
       _Ink.red => scheme.error,
       _Ink.top => Color.lerp(scheme.primary, Colors.white, dark ? 0.36 : 0.68)!,
       _Ink.left => Color.lerp(scheme.primary, Colors.white, dark ? 0.08 : 0.4)!,
