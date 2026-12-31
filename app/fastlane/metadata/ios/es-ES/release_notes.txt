@@ -1,5 +1,5 @@
 DartPDF 16.8.0
 
-Alinea dos versiones de un dibujo y recorre los cambios. Ordena, filtra y exporta las marcas en la nueva tabla. Arrastra las barras al borde, personalízalas con un clic derecho y elige el color de acento de los nuevos iconos. En el móvil, una cuadrícula reúne todos los grupos de herramientas. La paleta incluye los comandos de edición habituales. Los dibujos complejos se ven antes y las líneas finas mantienen su grosor al ampliar. Corregimos un fallo al cerrar una ventana.
+Alinea dos versiones de un dibujo y recorre los cambios. Ordena, filtra y exporta las marcas en la nueva tabla. Arrastra las barras al borde, personalízalas con un clic derecho y elige el color de acento de los nuevos iconos. Si ya usas DartPDF, al abrir esta versión elige entre las nuevas barras fijas y las antiguas barras flotantes. Puedes cambiarlo en Configuración. En el móvil, una cuadrícula reúne todos los grupos de herramientas. La paleta incluye los comandos de edición habituales. Los dibujos complejos se ven antes y las líneas finas mantienen su grosor al ampliar. Corregimos un fallo al cerrar una ventana.
 
 Tras un cierre inesperado, DartPDF puede mostrarte un informe breve completo y solo lo enviará si tú lo decides.

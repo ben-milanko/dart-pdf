@@ -1,5 +1,5 @@
 DartPDF 16.8.0
 
-Lijn twee versies van een tekening uit en doorloop de wijzigingen. Sorteer, filter en exporteer markeringen in de nieuwe lijst. Sleep werkbalken naar een rand, pas ze aan met de rechtermuisknop en kies een accentkleur voor de nieuwe pictogrammen. Op je telefoon staan alle groepen in één raster. Het opdrachtenpalet bevat de gangbare bewerkingen. Gedetailleerde tekeningen verschijnen sneller en dunne lijnen schalen mee. Een crash bij het sluiten van een venster is verholpen.
+Lijn twee versies van een tekening uit en doorloop de wijzigingen. Sorteer, filter en exporteer markeringen in de nieuwe lijst. Sleep werkbalken naar een rand, pas ze aan met de rechtermuisknop en kies een accentkleur voor de nieuwe pictogrammen. Gebruik je DartPDF al? Kies bij het openen van deze versie tussen de nieuwe vaste werkbalken en de oude zwevende werkbalken. Je kunt dit wijzigen in Instellingen. Op je telefoon staan alle groepen in één raster. Het opdrachtenpalet bevat de gangbare bewerkingen. Gedetailleerde tekeningen verschijnen sneller en dunne lijnen schalen mee. Een crash bij het sluiten van een venster is verholpen.
 
 Na een crash kan DartPDF je een kort verslag volledig laten zien en het alleen met jouw toestemming versturen.

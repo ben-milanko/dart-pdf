@@ -1,5 +1,5 @@
 DartPDF 16.8.0
 
-Alinhe duas versões de um desenho e percorra cada mudança. Na nova lista, ordene, filtre e exporte todas as marcações. Arraste as barras até a borda, personalize-as com o botão direito e escolha a cor de destaque dos novos ícones. No celular, todos os grupos de ferramentas ficam em uma grade. A paleta inclui os comandos de edição comuns. Desenhos detalhados aparecem mais rápido e linhas finas mantêm a espessura no zoom. Corrigimos uma falha ao fechar uma janela.
+Alinhe duas versões de um desenho e percorra cada mudança. Na nova lista, ordene, filtre e exporte todas as marcações. Arraste as barras até a borda, personalize-as com o botão direito e escolha a cor de destaque dos novos ícones. Se você já usa o DartPDF, ao abrir esta versão escolha entre as novas barras fixas e as antigas barras flutuantes. Você pode mudar isso em Configurações. No celular, todos os grupos de ferramentas ficam em uma grade. A paleta inclui os comandos de edição comuns. Desenhos detalhados aparecem mais rápido e linhas finas mantêm a espessura no zoom. Corrigimos uma falha ao fechar uma janela.
 
 Após uma falha, o DartPDF pode mostrar um breve relatório na íntegra e só o envia se você autorizar.

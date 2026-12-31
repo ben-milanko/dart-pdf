@@ -4,6 +4,7 @@
 
 - Custom localizations need 80 new strings. Handle `PdfDiffStyle.layers` and `PdfDockablePanel.markups` in exhaustive switches. See the [16.8.0 migration guide](https://github.com/ben-milanko/dart-pdf/blob/main/doc/MIGRATING-16.8.0.md).
 - Dock and customise toolbars from their grips or context menus. Save docked and floating layouts separately.
+- Keep the main toolbar's edge separately for fixed and floating toolbars; floating starts at the bottom again and always shows its grip. Add `PdfEditingPreferences.toolbarDockFor` and `saveToolbarLayout`, and export `pdfCompactWidthOf`.
 - Pair tools or wrap groups as the window narrows. Show all tool groups in one grid on phones.
 - Let the header and toolbars follow finger movement when entering or leaving full screen on phones.
 - Add two-tone `PdfIcon` artwork and set the secondary accent independently with `PdfEditorThemeData.iconSecondaryAccent`.

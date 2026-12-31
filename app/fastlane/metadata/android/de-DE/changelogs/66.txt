@@ -1,3 +1,3 @@
 DartPDF 16.8.0
 
-Zwei Zeichnungsversionen ausrichten und Änderungen durchgehen. Die neue Liste lässt Sie Markierungen sortieren, filtern und exportieren. Leisten an den Rand ziehen, per Rechtsklick anpassen und die Akzentfarbe neuer Symbole wählen. Am Handy stehen alle Werkzeuggruppen in einem Raster. Die Befehlspalette bietet gängige Bearbeitungsfunktionen. Komplexe Pläne erscheinen schneller, feine Linien skalieren beim Zoomen. Absturz beim Schließen eines Fensters behoben.
+Zwei Zeichnungsversionen ausrichten und Änderungen durchgehen. Markierungen in der neuen Liste sortieren, filtern und exportieren. Leisten an den Rand ziehen, per Rechtsklick anpassen und die Akzentfarbe neuer Symbole wählen. Bisherige Nutzer können feste oder schwebende Leisten wählen. Am Handy ein Raster für alle Gruppen. Befehlspalette mit gängigen Bearbeitungsbefehlen. Pläne erscheinen schneller, feine Linien skalieren mit. Absturz beim Schließen eines Fensters behoben.

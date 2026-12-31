@@ -1,5 +1,5 @@
 DartPDF 16.8.0
 
-Dopasuj dwie wersje rysunku i przejrzyj kolejno zmiany. Nowa lista znaczników pozwala je sortować, filtrować i eksportować. Przeciągaj paski do krawędzi, dostosuj je prawym przyciskiem myszy i wybierz kolor akcentu nowych ikon. Na telefonie wszystkie grupy narzędzi są w jednej siatce. Paleta poleceń obejmuje typowe funkcje edycji. Szczegółowe rysunki wyświetlają się szybciej, a cienkie linie skalują się przy zbliżeniu. Usunięto awarię przy zamykaniu okna.
+Dopasuj dwie wersje rysunku i przejrzyj kolejno zmiany. Nowa lista znaczników pozwala je sortować, filtrować i eksportować. Przeciągaj paski do krawędzi, dostosuj je prawym przyciskiem myszy i wybierz kolor akcentu nowych ikon. Jeśli już korzystasz z DartPDF, przy otwieraniu tej wersji wybierz nowe stałe paski narzędzi lub dotychczasowe pływające paski narzędzi. Możesz to zmienić w sekcji Ustawienia. Na telefonie wszystkie grupy narzędzi są w jednej siatce. Paleta poleceń obejmuje typowe funkcje edycji. Szczegółowe rysunki wyświetlają się szybciej, a cienkie linie skalują się przy zbliżeniu. Usunięto awarię przy zamykaniu okna.
 
 Po awarii DartPDF może wyświetlić cały krótki raport i wyśle go tylko za Twoją zgodą.

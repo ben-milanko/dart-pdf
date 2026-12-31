@@ -72,7 +72,10 @@ Regenerate mocks and run `dart analyze` on hand-written implementations.
 Dart's `implements` requires new concrete members too. For example,
 `implements PdfRenderWorker` needs `supportsRegionRaster` and
 `rasterizeRegion`. Return `false` and a future completing with `null` if
-unsupported. Subclasses inherit these defaults. In `pdf_cos`, check
+unsupported. If you implement `PdfEditingPreferences`, add
+`PdfPanelDock toolbarDockFor({required bool floating})` and
+`Future<bool> saveToolbarLayout({required bool floating})`.
+Subclasses inherit these implementations. In `pdf_cos`, check
 `CcittDecoder`, `CosDocument` and `CosSerializer` implementations against
 the [16.7 changes](../packages/pdf_cos/CHANGELOG.md#1670). Add
 `CosDocument.withDecodedStreams` and the serializer members `buffered`,
@@ -80,9 +83,15 @@ the [16.7 changes](../packages/pdf_cos/CHANGELOG.md#1670). Add
 
 ## Defaults to check
 
-- The desktop toolbar now starts at the top. Saved placements still win.
-  To restore the old placement, set `toolbarDock` to `PdfPanelDock.bottom`
-  after `PdfEditingPreferences.ready`.
+- On desktop, fixed toolbars are the default and start at the top. The
+  floating main toolbar starts at the bottom unless it has a saved edge.
+  The old `toolbarDock` storage key applies to floating toolbars only.
+  Fixed toolbars use `fixedToolbarDock`. After `PdfEditingPreferences.ready`,
+  select the layout with `toolbarFloating` before setting `toolbarDock`,
+  which now changes only the active layout. Resetting clears both edges.
+- With `PdfEditingToolbar.overlay` enabled and `onDock` supplied, the main
+  grip stays visible even when `showGrips` is false. Omit `onDock` to
+  disable moving the main toolbar and hide that grip.
 - `PdfComparisonView` now finds drawing changes progressively. Wait for
   `isPairingSettled` before retaining pair indices and check `isComplete`
   and `failedPairs` before reporting no differences. For text and structure
