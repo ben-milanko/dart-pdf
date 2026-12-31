@@ -74,7 +74,9 @@ class Blob:
 class DraftTests(unittest.TestCase):
     def setUp(self):
         self.version, self.notes = api.checked_notes(api.APP)
-        self.description = json.loads(api.LISTING.read_text(encoding='utf-8'))['description']
+        listing = json.loads(api.LISTING.read_text(encoding='utf-8'))
+        self.title = listing['productName']
+        self.description = listing['description']
         self.app = {'id': api.read.PRODUCT, 'pendingApplicationSubmission': {'id': '123'},
                     'lastPublishedApplicationSubmission': {'id': '122'}}
         self.draft = {
@@ -83,7 +85,7 @@ class DraftTests(unittest.TestCase):
             'packageDeliveryOptions': {'packageRollout': {'packageRolloutStatus': 'default',
                                                          'isPackageRollout': False}},
             'listings': {'en-us': {'baseListing': {'releaseNotes': self.notes, 'websiteUrl': '',
-                                                   'title': 'private-title'}},
+                                                   'title': self.title}},
                          'fr-fr': {'baseListing': {'releaseNotes': 'private-copy'}}},
             'applicationPackages': [
                 {'fileStatus': 'PendingUpload', 'fileName': 'dartpdf-windows-store.msixupload'},
@@ -160,14 +162,14 @@ class DraftTests(unittest.TestCase):
         text = self.dispatch(CONFIRM='')
         for expected in ('123 PendingCommit', 'previous.msix PendingDelete 1.0.0.0',
                          'dartpdf-windows-store.msixupload PendingUpload', 'en-us, fr-fr',
-                         'notes match True', 'Other changed fields pricing</pre>'):
+                         'en-us title matches True', 'notes match True', 'Other changed fields pricing</pre>'):
             self.assertIn(expected, text)
         self.assertEqual([m for m, _ in self.calls], ['GET'] * 3)
 
     def test_wrong_version_id_and_confirmation(self):
         self.dispatch(VERSION='invalid', success=False)
         self.assertFalse(self.calls)
-        for action in ('save-notes', 'save-description', 'save-pictures', 'submit'):
+        for action in ('save-title', 'save-notes', 'save-description', 'save-pictures', 'submit'):
             self.dispatch(action, success=False, CONFIRM='DARTPDF:wrong')
             self.assertFalse(self.calls)
         self.app['pendingApplicationSubmission']['id'] = '124'
@@ -180,7 +182,7 @@ class DraftTests(unittest.TestCase):
                             (first, {'version': 'invalid'}), (second, {'fileStatus': 'Uploaded'}),
                             (second, {'fileStatus': 'PendingUpload'}), (self.draft, {'status': 'Published'})]:
             with patch.dict(obj, change):
-                for action in ('check', 'save-notes', 'save-description', 'save-pictures', 'submit'):
+                for action in ('check', 'save-title', 'save-notes', 'save-description', 'save-pictures', 'submit'):
                     with self.subTest(change=change, action=action):
                         self.dispatch(action, success=False)
                         self.assertTrue(all(m == 'GET' for m, _ in self.calls))
@@ -368,6 +370,31 @@ class DraftTests(unittest.TestCase):
             self.assertIn('1 to 10', self.dispatch('save-pictures', success=False))
         self.assertFalse(self.blob.calls)
 
+    def test_missing_product_name(self):
+        for fields in ({}, {'productName': ''}, {'productName': '   '}):
+            with patch.object(api, 'LISTING') as listing:
+                listing.read_text.return_value = json.dumps(dict(description=self.description, **fields))
+                self.assertIn('Missing English productName.', self.dispatch(success=False))
+                self.assertFalse(self.calls)
+
+    def test_save_title_only_and_verify_readback(self):
+        api.english(self.draft)['title'] = 'private-title'
+        expected = api.writable(self.draft)
+        api.english(expected)['title'] = self.title
+        self.assertIn('Saved title verified.', self.dispatch('save-title'))
+        self.assertEqual(self.body, expected)
+        url = api.submission_url('123')
+        self.assertEqual(self.calls[3:], [('PUT', url), ('GET', url)])
+        self.mutate = lambda: api.english(self.draft).update(title='private-title')
+        self.assertIn('Saved title did not match.', self.dispatch('save-title', success=False))
+
+    def test_submit_requires_saved_title(self):
+        api.english(self.draft)['title'] = 'private-title'
+        text = self.dispatch('submit', success=False)
+        self.assertIn('en-us title matches False', text)
+        self.assertIn('Save and verify the English title before submission.', text)
+        self.assertTrue(all(m == 'GET' for m, _ in self.calls))
+
     def test_submit_requires_saved_notes(self):
         api.english(self.draft)['releaseNotes'] = 'old'
         self.dispatch('submit', success=False)
@@ -435,7 +462,7 @@ class DraftTests(unittest.TestCase):
         self.assertEqual(self.body, {
             'pricing': {'priceId': 'private-price'}, 'newSetting': {'keep': True},
             'packageDeliveryOptions': {'packageRollout': {'isPackageRollout': False}},
-            'listings': {'en-us': {'baseListing': {'releaseNotes': self.notes, 'title': 'private-title',
+            'listings': {'en-us': {'baseListing': {'releaseNotes': self.notes, 'title': self.title,
                                                    'description': 'Keep existing copy'}},
                          'fr-fr': {'baseListing': {'releaseNotes': 'private-copy'}}},
             'applicationPackages': [
@@ -504,6 +531,8 @@ class DraftTests(unittest.TestCase):
             self.assertEqual(text.count(f'Failed during status - HTTP {status}'), count)
             self.assertEqual(sum(m == 'POST' for m, _ in self.calls), 1)
             self.assertEqual(len(self.states), 21 - count)
+            for unused in self.states:
+                unused.close()
 
     def test_commit_timeout_polls_without_reposting(self):
         self.timeout = True

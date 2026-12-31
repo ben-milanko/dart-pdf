@@ -489,12 +489,15 @@ def commit(store, report):
 
 def run(version, sid, action, confirm, report):
     submission_url(sid)
-    require(action in ('check', 'save-notes', 'save-description', 'save-pictures', 'submit'), 'Invalid action.')
+    require(action in ('check', 'save-title', 'save-notes', 'save-description', 'save-pictures', 'submit'), 'Invalid action.')
     require(action == 'check' or confirm == f'DARTPDF:{version}.0:{sid}:{action}',
             'Confirmation does not match the requested write.')
     require(version, 'Missing version.')
     _, notes = checked_notes(APP, version)
-    description = json.loads(LISTING.read_text(encoding='utf-8'))['description']
+    listing = json.loads(LISTING.read_text(encoding='utf-8'))
+    title = listing.get('productName')
+    require(isinstance(title, str) and title.strip(), 'Missing English productName.')
+    description = listing['description']
     require(isinstance(description, str) and description.strip(), 'Missing English description.')
     report.phase = 'token'
     store = Store(sid)
@@ -516,6 +519,8 @@ def run(version, sid, action, confirm, report):
     for p in draft['applicationPackages']:
         report('Package', p['fileName'], p['fileStatus'], p.get('version') or '')
     report('Listing languages', ', '.join(sorted(draft['listings'])))
+    title_matches = normalized(english(draft).get('title')) == normalized(title)
+    report('en-us title matches', title_matches)
     notes_match = normalized(english(draft).get('releaseNotes')) == notes
     report('en-us notes match', notes_match)
     report_description(report, draft, description)
@@ -528,7 +533,8 @@ def run(version, sid, action, confirm, report):
     changed = changed_fields(before, after)
     report('Other changed fields', ', '.join(changed) or 'none')
     validate(draft, sid, version)
-    edits = {'save-notes': ('releaseNotes', notes, 'notes'),
+    edits = {'save-title': ('title', title, 'title'),
+             'save-notes': ('releaseNotes', notes, 'notes'),
              'save-description': ('description', description, 'description')}
     if action == 'check':
         counts = Counter((i['imageType'], i['fileStatus']) for i in images(draft))
@@ -569,6 +575,7 @@ def run(version, sid, action, confirm, report):
         validate(saved, sid, version)
         report(f'Saved {label} verified.')
     elif action == 'submit':
+        require(title_matches, 'Save and verify the English title before submission.')
         require(notes_match, 'Save and verify the English notes before submission.')
         if pending_images(draft):
             inspect_zip(draft, report)

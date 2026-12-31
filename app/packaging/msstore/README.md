@@ -161,12 +161,16 @@ path in its error.
    entries with the package and all pending image paths across languages
    and platform overrides. An unreadable or mismatched ZIP is reported in
    the summary even when the check job succeeds.
-3. Run `save-notes` with `confirm` set to
+3. Run `save-title` with `confirm` set to
+   `DARTPDF:<version>.0:<submission_id>:save-title`. Staging can replace the
+   English Store title with the short app name, so this restores the
+   `productName` from [the listing](listing/en-US.json).
+4. Run `save-notes` with `confirm` set to
    `DARTPDF:<version>.0:<submission_id>:save-notes`. This saves the English
    What's New text and reads back the draft to verify the change.
-   To apply the reviewed English description diff too, run `save-description`
+5. To apply the reviewed English description diff, run `save-description`
    with `DARTPDF:<version>.0:<submission_id>:save-description`. Otherwise skip it.
-4. Optionally run `save-pictures` with
+6. Optionally run `save-pictures` with
    `DARTPDF:<version>.0:<submission_id>:save-pictures`. This replaces only
    English desktop screenshots, in filename order, from
    [the Windows PNGs](../../../doc/marketing/app/windows) on protected
@@ -182,11 +186,11 @@ path in its error.
    still present. Run `check`, then retry `save-pictures` with the same
    files and draft. Matching extra pictures are reused, even if `check`
    reports a mismatch because the listing still lacks them.
-5. Run `check` again. Verify the package replacement, matching notes and
+7. Run `check` again. Verify the package replacement, matching title and notes, and
    expected image counts. When any image is pending upload, `submit`
    requires a readable ZIP matching the draft. Package-only submissions
    continue to work without blob read access.
-6. Run `submit` with `DARTPDF:<version>.0:<submission_id>:submit`. Review
+8. Run `submit` with `DARTPDF:<version>.0:<submission_id>:submit`. Review
    the reported status and any errors. If the result is unclear, check the
    [submission status](https://learn.microsoft.com/en-us/windows/uwp/monetize/get-status-for-an-app-submission)
    before considering another attempt. Verify the notes after publication.
