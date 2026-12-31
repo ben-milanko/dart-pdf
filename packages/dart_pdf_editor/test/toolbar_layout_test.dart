@@ -119,8 +119,11 @@ void main() {
     await a.ready;
     a.setToolStripDock(PdfEditToolGroup.shapes, PdfPanelDock.right);
     a.styleBarDock = PdfPanelDock.left;
+    a.toolbarDock = PdfPanelDock.right;
     // floating starts from its own (stock) arrangement: no stray palettes
     a.toolbarFloating = true;
+    expect(a.toolbarDock, PdfPanelDock.bottom);
+    a.toolbarDock = PdfPanelDock.left;
     expect(a.toolStripDocks, isEmpty);
     expect(a.styleBarDock, isNull);
     a.setToolStripDock(PdfEditToolGroup.markup, PdfPanelDock.left);
@@ -134,13 +137,23 @@ void main() {
     final b = PdfEditingPreferences();
     await b.ready;
     expect(b.toolStripDocks, {PdfEditToolGroup.shapes: PdfPanelDock.right});
+    expect(b.toolbarDock, PdfPanelDock.right);
     b.toolbarFloating = true;
+    expect(b.toolbarDock, PdfPanelDock.left);
     expect(b.toolStripDocks, {PdfEditToolGroup.markup: PdfPanelDock.left});
     expect(b.styleBarDock, PdfPanelDock.bottom);
     // reset clears both
     b.resetToolbarLayout();
+    expect(b.toolbarDock, PdfPanelDock.top);
     expect(b.toolStripDocks, isEmpty);
     b.toolbarFloating = true;
+    expect(b.toolbarDock, PdfPanelDock.bottom);
+    await pumpEventQueue();
+    final reset = PdfEditingPreferences();
+    await reset.ready;
+    expect(reset.toolbarDockFor(floating: true), PdfPanelDock.bottom);
+    expect(reset.toolbarDockFor(floating: false), PdfPanelDock.top);
+    reset.dispose();
     expect(b.toolStripDocks, isEmpty);
     expect(b.styleBarDock, isNull);
     a.dispose();
@@ -697,6 +710,23 @@ void main() {
     void floating(PdfEditingPreferences p) => p
       ..toolbarFloating = true
       ..toolbarDock = PdfPanelDock.bottom;
+
+    testWidgets('only the main grip stays visible outside customization',
+        (tester) async {
+      await pumpEditor(tester, configure: floating, customizing: false);
+      final grip = find.byKey(const ValueKey('pdf-toolbar-move'));
+      expect(
+          tester.getCenter(grip).dx,
+          lessThan(
+              tester.getCenter(find.byKey(const ValueKey('pdf-undo'))).dx));
+      await tapMouse(tester, find.byKey(const ValueKey('pdf-group-shapes')));
+      expect(grip, findsOneWidget);
+      expect(
+          find.byKey(const ValueKey('pdf-tool-bar-move-shapes')), findsNothing);
+      expect(find.byKey(const ValueKey('pdf-style-bar-move')), findsNothing);
+      expect(find.byKey(const ValueKey('pdf-toolbar-customize-done')),
+          findsNothing);
+    });
 
     testWidgets('a docked tool bar stays on its edge as a palette',
         (tester) async {

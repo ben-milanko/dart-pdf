@@ -11,6 +11,32 @@ class AppLocalizationsZh extends AppLocalizations {
   AppLocalizationsZh([String locale = 'zh']) : super(locale);
 
   @override
+  String get layoutChoiceTitle => '选择工具栏布局';
+
+  @override
+  String get layoutChoiceNew => '新布局';
+
+  @override
+  String get layoutChoiceNewDescription => '所有工具都显示在页面上方的固定工具栏中。';
+
+  @override
+  String get layoutChoiceUseNew => '使用新布局';
+
+  @override
+  String get layoutChoiceOld => '旧布局';
+
+  @override
+  String get layoutChoiceOldDescription => '工具栏浮动在页面上，每次显示一组工具。';
+
+  @override
+  String get layoutChoiceUseOld => '使用旧布局';
+
+  @override
+  String layoutChoiceFooter(String setting) {
+    return '你可以在“设置”中更改此选项：$setting';
+  }
+
+  @override
   String get updateSkipVersion => '跳过此版本';
 
   @override
@@ -1447,6 +1473,32 @@ class AppLocalizationsZh extends AppLocalizations {
 /// The translations for Chinese, using the Han script (`zh_Hant`).
 class AppLocalizationsZhHant extends AppLocalizationsZh {
   AppLocalizationsZhHant() : super('zh_Hant');
+
+  @override
+  String get layoutChoiceTitle => '選擇工具列配置';
+
+  @override
+  String get layoutChoiceNew => '新配置';
+
+  @override
+  String get layoutChoiceNewDescription => '所有工具都顯示在頁面上方的固定工具列中。';
+
+  @override
+  String get layoutChoiceUseNew => '使用新配置';
+
+  @override
+  String get layoutChoiceOld => '舊配置';
+
+  @override
+  String get layoutChoiceOldDescription => '工具列浮動在頁面上，每次顯示一組工具。';
+
+  @override
+  String get layoutChoiceUseOld => '使用舊配置';
+
+  @override
+  String layoutChoiceFooter(String setting) {
+    return '你可以在「設定」中更改此選項：$setting';
+  }
 
   @override
   String get updateSkipVersion => '略過此版本';

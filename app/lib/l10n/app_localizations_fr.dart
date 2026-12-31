@@ -11,6 +11,35 @@ class AppLocalizationsFr extends AppLocalizations {
   AppLocalizationsFr([String locale = 'fr']) : super(locale);
 
   @override
+  String get layoutChoiceTitle =>
+      'Choisissez la disposition des barres d’outils';
+
+  @override
+  String get layoutChoiceNew => 'Nouvelle disposition';
+
+  @override
+  String get layoutChoiceNewDescription =>
+      'Tous les outils sont visibles dans des barres fixes au-dessus de la page.';
+
+  @override
+  String get layoutChoiceUseNew => 'Utiliser la nouvelle disposition';
+
+  @override
+  String get layoutChoiceOld => 'Ancienne disposition';
+
+  @override
+  String get layoutChoiceOldDescription =>
+      'Un groupe d’outils à la fois dans des barres flottantes sur la page.';
+
+  @override
+  String get layoutChoiceUseOld => 'Utiliser l’ancienne disposition';
+
+  @override
+  String layoutChoiceFooter(String setting) {
+    return 'Vous pouvez modifier ce choix dans Paramètres : $setting';
+  }
+
+  @override
   String get updateSkipVersion => 'Ignorer cette version';
 
   @override

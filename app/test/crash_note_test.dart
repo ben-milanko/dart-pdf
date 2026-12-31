@@ -2,6 +2,9 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:dart_pdf_editor/dart_pdf_editor.dart'
+    show PdfEditingPreferences;
+import 'package:dart_pdf_editor_app/layout_choice.dart';
 import 'package:dart_pdf_editor_app/crash_note.dart';
 import 'package:dart_pdf_editor_app/crash_note_dialog.dart';
 import 'package:dart_pdf_editor_app/crash_note_io.dart';
@@ -323,6 +326,28 @@ void main() {
     await tester.pumpAndSettle();
     expect(device.requests, isEmpty);
   }
+
+  testWidgets('the toolbar decision precedes the crash question',
+      (tester) async {
+    SharedPreferences.setMockInitialValues({'crashNotes.checked': true});
+    final layout = await LayoutChoice.read();
+    final prefs = PdfEditingPreferences();
+    addTearDown(prefs.dispose);
+    final device = _Device();
+    await tester.pumpWidget(const MaterialApp(home: Scaffold()));
+    final context = tester.element(find.byType(Scaffold));
+    layout.attach(context, () => true);
+    final done = checkCrashNote(context, layout.afterRestore(prefs), (_) {},
+        notes: CrashNotes(device, device.post, url: url));
+    await tester.pumpAndSettle();
+    expect(find.text('Send'), findsNothing);
+    await tester.tap(find.text('Use new layout'));
+    await tester.pumpAndSettle();
+    expect(find.text('Use new layout'), findsNothing);
+    await tester.tap(find.text('Send'));
+    await tester.pumpAndSettle();
+    await done;
+  });
 
   testWidgets('wait for restore and an uncovered route before asking',
       (tester) async {

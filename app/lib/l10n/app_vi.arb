@@ -1,5 +1,13 @@
 {
   "@@locale": "vi",
+  "layoutChoiceTitle": "Chọn bố cục thanh công cụ",
+  "layoutChoiceNew": "Bố cục mới",
+  "layoutChoiceNewDescription": "Tất cả công cụ đều hiện trên các thanh cố định phía trên trang.",
+  "layoutChoiceUseNew": "Dùng bố cục mới",
+  "layoutChoiceOld": "Bố cục cũ",
+  "layoutChoiceOldDescription": "Mỗi lần chỉ hiện một nhóm công cụ trên các thanh nổi trên trang.",
+  "layoutChoiceUseOld": "Dùng bố cục cũ",
+  "layoutChoiceFooter": "Bạn có thể thay đổi lựa chọn này trong Cài đặt: {setting}",
   "updateSkipVersion": "Bỏ qua phiên bản này",
   "settingsUpdateSkipped": "Phiên bản này đã được bỏ qua. Bạn sẽ không nhận được thông báo về phiên bản này nữa, nhưng vẫn có thể cài đặt tại đây.",
   "add": "Thêm",

@@ -1,5 +1,13 @@
 {
   "@@locale": "fr",
+  "layoutChoiceTitle": "Choisissez la disposition des barres d’outils",
+  "layoutChoiceNew": "Nouvelle disposition",
+  "layoutChoiceNewDescription": "Tous les outils sont visibles dans des barres fixes au-dessus de la page.",
+  "layoutChoiceUseNew": "Utiliser la nouvelle disposition",
+  "layoutChoiceOld": "Ancienne disposition",
+  "layoutChoiceOldDescription": "Un groupe d’outils à la fois dans des barres flottantes sur la page.",
+  "layoutChoiceUseOld": "Utiliser l’ancienne disposition",
+  "layoutChoiceFooter": "Vous pouvez modifier ce choix dans Paramètres : {setting}",
   "updateSkipVersion": "Ignorer cette version",
   "settingsUpdateSkipped": "Cette version est ignorée. Vous ne recevrez plus de notification à son sujet, mais vous pouvez toujours l’installer ici.",
   "add": "Ajouter",
