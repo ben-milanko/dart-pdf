@@ -7,13 +7,13 @@
   "nav_menuAria": "Menüyü aç",
 
   "index_metaTitle": "DartPDF: her cihaz için özel, yerel PDF düzenleyici",
-  "index_metaDesc": "PDF'leri masaüstünde, mobilde veya web'de yerel olarak düzenleyin. Not ekleyin, OCR çalıştırın, formları doldurun, çizilmiş veya dijital imza ekleyin, karartın, karşılaştırın ve metni düzenleyin. Yükleme yok.",
+  "index_metaDesc": "PDF'leri masaüstünde, mobilde veya web'de yerel olarak düzenleyin. Not ekleyin, OCR çalıştırın, formları doldurun, çizilmiş veya dijital imza ekleyin, karartın, karşılaştırın ve metni düzenleyin. DartPDF belgelerinizi asla yüklemez.",
 
   "hero_h1": "Ücretsiz, yerel PDF düzenleyici<br /><span class=\"hl\">her cihaz için.</span>",
   "hero_sub": "Bir PDF açın, üzerine işaretler yapın, taranmış sayfalarda OCR çalıştırın, formları doldurun, imzalayın, karartın, karşılaştırın ve küçük metin veya görsel düzenlemeleri yapın. DartPDF masaüstünde, mobilde ve web'de çalışır ve siz paylaşmayı seçmedikçe belgeleriniz cihazınızda kalır.",
   "hero_ctaDownload": "İndir",
   "hero_ctaTry": "Tarayıcınızda deneyin",
-  "hero_note": "Ücretsiz ve açık kaynak. Hesap yok. Yükleme yok.",
+  "hero_note": "Ücretsiz ve açık kaynak. Hesap yok. Dosyalarınız cihazınızda kalır.",
   "hero_shotAlt": "Masaüstünde ve telefonda DartPDF: doldurulmuş form alanları, vurgulanmış maddeler, bir yorum ve el yazısı imza içeren imzalı bir sözleşme.",
   "hero_deviceTag": "Cihazınızda kalır",
   "promo_videoAria": "DartPDF kısa videosu: vurgulama, imzalama, form doldurma, damga basma, sayfaları yeniden sıralama ve bir PDF'yi dijital olarak imzalama.",
@@ -244,7 +244,7 @@
   "nf_linkSdk": "Flutter PDF SDK",
   "nf_linkSdkDesc": "Görüntüleyiciyi ve düzenleyiciyi kendi Dart veya Flutter uygulamanıza ekleyin.",
   "nf_linkPrivacy": "Gizlilik",
-  "nf_linkPrivacyDesc": "Hesap yok, analiz yok, yükleme yok - politika burada.",
+  "nf_linkPrivacyDesc": "Hesap yok, analiz yok. DartPDF belgelerinizi asla yüklemez. Politika burada.",
   "nf_linkSource": "Kaynak kodu",
   "nf_linkSourceDesc": "Motorun ve uygulamanın tamamı Apache-2.0 ile açık kaynak.",
 
