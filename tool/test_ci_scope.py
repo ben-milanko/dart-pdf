@@ -85,6 +85,24 @@ class CiScopeTest(unittest.TestCase):
             ]), BOTH)
 
 
+class WindowsAppScopeTest(unittest.TestCase):
+    def test_runner_bootstrap_dependencies_and_check(self):
+        for path in ('app/windows/runner/main.cpp', 'app/windows/CMakeLists.txt',
+                     'app/native/windowing_bootstrap.h', 'app/lib/main.dart',
+                     'app/lib/window_support.dart', 'app/pubspec.yaml',
+                     'pubspec.lock', '.fvmrc', 'app/tool/windows_close_check.ps1',
+                     'tool/ci_scope.py', '.github/workflows/ci.yml'):
+            with self.subTest(path=path):
+                self.assertTrue(in_scope([path])['windows_app'])
+
+    def test_unrelated_changes_skip_windows_app(self):
+        self.assertFalse(in_scope([
+            'app/windows/README.md', 'app/lib/editor.dart', 'app/macos/main.mm',
+            'app/tool/other.ps1', 'pubspec.yaml', 'packages/pdf_cos/pubspec.yaml',
+            'packages/dart_pdf_printing/windows/plugin.cpp',
+        ])['windows_app'])
+
+
 PERF = tuple(PERF_SCOPES)
 
 

@@ -37,6 +37,16 @@ _NOT_TIMED = [
 ]
 
 SCOPES = {
+    'windows_app': [
+        r'^app/(windows|native)/',
+        r'^app/lib/(window_support|main)\.dart$',
+        r'^app/pubspec\.yaml$',
+        r'^pubspec\.lock$',
+        r'^\.fvmrc$',
+        r'^app/tool/windows_close_check\.ps1$',
+        r'^tool/ci_scope\.py$',
+        r'^\.github/workflows/ci\.yml$',
+    ],
     # flutter-gpu-smoke, which also runs the macOS snapshot clipboard test.
     # It renders pages, so it builds every package under the renderer, and all
     # pubspecs count because `flutter pub get` resolves the whole workspace.
