@@ -7,12 +7,18 @@ import os
 from pathlib import Path
 import tempfile
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
+from urllib.error import HTTPError, URLError
 
 import submit_draft as api
 
 TOKEN = 'private-access-sentinel'
 SAS = 'https://example.invalid/upload?sig=private-sas-sentinel'
+
+
+def http_error(status, code='Store.Invalid_1-2'):
+    body = json.dumps({'code': code, 'message': 'private-body' + TOKEN + SAS}).encode()
+    return HTTPError(SAS, status, 'private-body', {}, io.BytesIO(body))
 
 
 class DraftTests(unittest.TestCase):
@@ -39,11 +45,15 @@ class DraftTests(unittest.TestCase):
         api.english(self.live)['releaseNotes'] = 'previous'
         self.calls = []
         self.states = [{'status': 'PreProcessing'}]
+        self.token_error = None
+        self.failures = {}
         self.timeout = False
         self.mutate = lambda: None
 
     def get(self, url, headers):
         self.calls.append(('GET', url))
+        if len(self.calls) in self.failures:
+            raise self.failures[len(self.calls)]
         return deepcopy({api.PRODUCT_URL: self.app, api.submission_url('123'): self.draft,
                          api.submission_url('122'): self.live}[url])
 
@@ -56,7 +66,10 @@ class DraftTests(unittest.TestCase):
             self.mutate()
         if method == 'POST' and self.timeout:
             raise TimeoutError(SAS + TOKEN)
-        return io.BytesIO(json.dumps(self.states.pop(0) if method == 'GET' else {}).encode())
+        result = self.states.pop(0) if method == 'GET' else {}
+        if isinstance(result, Exception):
+            raise result
+        return io.BytesIO(json.dumps(result).encode())
 
     def dispatch(self, action='check', success=True, **inputs):
         self.calls.clear()
@@ -67,7 +80,7 @@ class DraftTests(unittest.TestCase):
                        CONFIRM=f'DARTPDF:{self.version}.0:123:{action}', GITHUB_STEP_SUMMARY=str(summary))
             env.update(inputs)
             with (patch.dict(os.environ, env), redirect_stdout(output), redirect_stderr(output),
-                  patch.object(api.read, 'token_for_store', return_value=TOKEN),
+                  patch.object(api.read, 'token_for_store', return_value=TOKEN, side_effect=self.token_error),
                   patch.object(api.read, 'request', side_effect=self.get),
                   patch.object(api.urllib.request, 'build_opener') as opener,
                   patch.object(api.time, 'sleep')):
@@ -75,7 +88,7 @@ class DraftTests(unittest.TestCase):
                 result = api.main()
             text = summary.read_text()
         for secret in (TOKEN, 'private-sas-sentinel', 'fileUploadUrl', 'private-price',
-                       'private-title', 'private-copy', self.notes):
+                       'private-title', 'private-copy', 'private-body', self.notes):
             self.assertNotIn(secret, output.getvalue() + text)
         self.assertEqual(result, 0 if success else 1, text)
         return text
@@ -144,6 +157,58 @@ class DraftTests(unittest.TestCase):
                     self.mutate = lambda: obj.update(change)
                     self.dispatch('save-notes', success=False)
 
+    def test_failure_phases_and_exception_class_only(self):
+        self.token_error = KeyError(TOKEN + SAS)
+        self.assertIn('Failed during token - KeyError</pre>', self.dispatch(success=False))
+        self.token_error = None
+        for call, phase in [(1, 'read app'), (2, 'read draft'), (3, 'read published'), (5, 'read back')]:
+            with self.subTest(phase=phase):
+                self.failures = {call: ValueError('private-body' + TOKEN)}
+                text = self.dispatch('save-notes', success=False)
+                self.assertIn(f'Failed during {phase} - ValueError</pre>', text)
+        self.failures.clear()
+        del self.live['listings']
+        self.assertIn('Failed during compare - KeyError</pre>', self.dispatch(success=False))
+
+    def test_http_error_only_reports_safe_code(self):
+        for code in ('Store.Invalid_1-2', 'X' * 60, 'X' * 61, 'private-body!', None, 123, TOKEN):
+            with self.subTest(code=code):
+                self.mutate = Mock(side_effect=http_error(409, code))
+                text = self.dispatch('save-notes', success=False)
+                expected = {TOKEN: ' [redacted]', 'Store.Invalid_1-2': ' Store.Invalid_1-2',
+                            'X' * 60: ' ' + 'X' * 60}.get(code, '')
+                self.assertIn(f'Failed during save notes - HTTP 409{expected}</pre>', text)
+        self.token_error = HTTPError(SAS, 401, TOKEN, {}, io.BytesIO(b'private-body'))
+        self.assertIn('Failed during token - HTTP 401</pre>', self.dispatch(success=False))
+
+    def test_readback_names_only_changed_top_level_fields(self):
+        def drift():
+            self.draft['pricing']['priceId'] = 'private-body'
+            self.draft['applicationPackages'][0]['fileStatus'] = 'Uploaded'
+            api.english(self.draft)['title'] = 'private-body'
+        self.mutate = drift
+        text = self.dispatch('save-notes', success=False)
+        self.assertIn('Other changed fields applicationPackages, listings, pricing</pre>', text)
+        self.assertIn('Failed during read back', text)
+        self.assertNotIn('priceId', text)
+
+    def test_transient_status_failures_recover_without_reposting(self):
+        self.states = [http_error(503), http_error(429), TimeoutError(TOKEN),
+                       URLError(TimeoutError(SAS)), {'status': 'PreProcessing'}]
+        text = self.dispatch('submit')
+        for reason in ('HTTP 503 Store.Invalid_1-2', 'HTTP 429', 'TimeoutError', 'URLError'):
+            self.assertIn('Failed during status - ' + reason, text)
+        self.assertIn('PreProcessing', text)
+        self.assertEqual(sum(m == 'POST' for m, _ in self.calls), 1)
+
+    def test_status_poll_limit_and_permanent_failure(self):
+        for status, count in [(500, 21), (403, 1)]:
+            self.states = [http_error(status) for _ in range(21)]
+            text = self.dispatch('submit', success=False)
+            self.assertEqual(text.count(f'Failed during status - HTTP {status}'), count)
+            self.assertEqual(sum(m == 'POST' for m, _ in self.calls), 1)
+            self.assertEqual(len(self.states), 21 - count)
+
     def test_commit_timeout_polls_without_reposting(self):
         self.timeout = True
         self.states.insert(0, {'status': 'CommitStarted'})
@@ -151,6 +216,7 @@ class DraftTests(unittest.TestCase):
         url = api.submission_url('123')
         self.assertEqual(self.calls[3:], [('POST', url + '/commit')] + [('GET', url + '/status')] * 2)
         self.assertIn('PreProcessing', text)
+        self.assertIn('Failed during commit - TimeoutError', text)
 
     def test_unconfirmed_commit_fails_without_retry(self):
         for state in ('PendingCommit', 'CommitStarted'):

@@ -6,6 +6,7 @@ import os
 import re
 import sys
 import time
+from urllib.error import HTTPError, URLError
 import urllib.request
 
 from check_release_notes import APP, checked_notes
@@ -18,6 +19,47 @@ LEGACY_MINIMUMS = ('minimumDirectXVersion', 'minimumSystemRam')
 
 class Refused(Exception):
     """Only fixed, public diagnostics belong here."""
+
+
+class Report:
+    def __init__(self, summary):
+        self.summary = summary
+        self.phase = 'compare'
+        self.secrets = []
+
+    def __call__(self, *fields):
+        # Provider messages may echo credentials, signed links or Markdown.
+        require(all(isinstance(field, (str, bool, type(None))) for field in fields),
+                'Unexpected summary field type.')
+        line = ' '.join(str(field) for field in fields)
+        for secret in self.secrets:
+            if isinstance(secret, str) and secret:
+                line = line.replace(secret, '[redacted]')
+        line = re.sub(r'(?i)https?://\S+|bearer\s+\S+|fileUploadUrl', '[redacted]', line)
+        print('<pre>' + html.escape(line) + '</pre>', file=self.summary, flush=True)
+
+    def failure(self, error):
+        if isinstance(error, Refused):
+            reason = str(error)
+        elif isinstance(error, HTTPError):
+            reason = f'HTTP {error.code:d}'
+            try:
+                with error:
+                    raw = error.read(read.LIMIT + 1)
+                code = json.loads(raw).get('code') if len(raw) <= read.LIMIT else None
+                if isinstance(code, str) and re.fullmatch(r'[A-Za-z0-9_.-]{1,60}', code):
+                    reason += ' ' + code
+            except Exception:
+                pass  # Even a malformed or unreadable error body must stay private.
+        else:
+            reason = type(error).__name__
+        self('Failed during', self.phase, '-', reason)
+
+
+def changed_fields(before, after):
+    return sorted(k for k in before.keys() | after.keys()
+                  if k not in before or k not in after
+                  or read.canonical(before[k]) != read.canonical(after[k]))
 
 
 def require(condition, message):
@@ -101,7 +143,9 @@ class Store:
         suffix = {'PUT': '', 'POST': '/commit', 'GET': '/status'}[method]
         data = read.canonical(body) if body is not None else None
         request = urllib.request.Request(self.url + suffix, data, self.headers, method=method)
-        with urllib.request.build_opener(read.NoRedirect).open(request, timeout=45) as response:
+        # Keep even repeated status timeouts inside the workflow's time budget.
+        timeout = 15 if method == 'GET' else 45
+        with urllib.request.build_opener(read.NoRedirect).open(request, timeout=timeout) as response:
             if method == 'GET':
                 raw = response.read(read.LIMIT + 1)
                 require(len(raw) <= read.LIMIT, 'Status response too large.')
@@ -109,15 +153,32 @@ class Store:
             # Never log the response. Reconcile both writes with a fresh read.
 
 
+def transient(error):
+    if isinstance(error, HTTPError):
+        return error.code == 429 or 500 <= error.code < 600
+    return isinstance(error, TimeoutError) or (
+        isinstance(error, URLError) and isinstance(error.reason, TimeoutError))
+
+
 def commit(store, report):
+    report.phase = 'commit'
     try:
         store.exchange('POST')
-    except Exception:
-        report('Commit response unclear. Checking status without retrying.')
-    for attempt in range(21):
+    except Exception as error:
+        report.failure(error)
+        report('Checking status without repeating the commit.')
+    report.phase = 'status'
+    attempts = 21
+    for attempt in range(attempts):
         if attempt:
             time.sleep(15)
-        result = store.exchange('GET')
+        try:
+            result = store.exchange('GET')
+        except (URLError, TimeoutError) as error:
+            if not transient(error) or attempt == attempts - 1:
+                raise
+            report.failure(error)
+            continue
         state = result['status']
         report('Submission status', state)
         details = result.get('statusDetails') or {}
@@ -132,60 +193,60 @@ def commit(store, report):
     raise Refused('Commit still in progress. Check status before taking action.')
 
 
-def run(version, sid, action, confirm, summary):
+def run(version, sid, action, confirm, report):
     submission_url(sid)
     require(action in ('check', 'save-notes', 'submit'), 'Invalid action.')
     require(action == 'check' or confirm == f'DARTPDF:{version}.0:{sid}:{action}',
             'Confirmation does not match the requested write.')
     require(version, 'Missing version.')
-    try:
-        _, notes = checked_notes(APP, version)
-    except (ValueError, OSError, AttributeError):
-        raise Refused('Check the app version, release notes and English listing on main.') from None
+    _, notes = checked_notes(APP, version)
+    report.phase = 'token'
     store = Store(sid)
+    report.secrets.append(store.token)
+    report.phase = 'read app'
     app = store.get(PRODUCT_URL)
     require(app['id'] == read.PRODUCT and (app.get('pendingApplicationSubmission') or {}).get('id') == sid,
             'Requested submission is not the current draft.')
+    report.phase = 'read draft'
     draft = store.get(store.url)
     require(draft['id'] == sid, 'Submission identity mismatch.')
 
-    def report(*fields):
-        # Provider messages may echo credentials, signed links or Markdown.
-        require(all(isinstance(field, (str, bool, type(None))) for field in fields),
-                'Unexpected summary field type.')
-        line = ' '.join(str(field) for field in fields)
-        for secret in (store.token, draft.get('fileUploadUrl')):
-            if secret:
-                line = line.replace(secret, '[redacted]')
-        line = re.sub(r'(?i)https?://\S+|bearer\s+\S+|fileUploadUrl', '[redacted]', line)
-        print('<pre>' + html.escape(line) + '</pre>', file=summary, flush=True)
-
+    report.secrets.append(draft.get('fileUploadUrl'))
     report('Submission', sid, draft['status'])
     for p in draft['applicationPackages']:
         report('Package', p['fileName'], p['fileStatus'], p.get('version') or '')
     report('Listing languages', ', '.join(sorted(draft['listings'])))
     report('en-us notes match', matches(draft, notes))
+    report.phase = 'read published'
     published_id = app['lastPublishedApplicationSubmission']['id']
     published = store.get(submission_url(published_id))
     require(published['id'] == published_id, 'Published submission identity mismatch.')
+    report.phase = 'compare'
     before, after = comparable(published), comparable(draft)
-    changed = sorted(k for k in before.keys() | after.keys()
-                     if k not in before or k not in after or before[k] != after[k])
+    changed = changed_fields(before, after)
     report('Other changed fields', ', '.join(changed) or 'none')
     validate(draft, sid, version)
     if action == 'save-notes':
+        report.phase = 'save notes'
         body = writable(draft)
         english(body)['releaseNotes'] = notes
         store.exchange('PUT', body)
+        report.phase = 'read back'
         saved = store.get(store.url)
-        validate(saved, sid, version)
-        require(matches(saved, notes), 'Saved notes do not match.')
-        require(packages(saved) == packages(draft), 'Package rows changed during save.')
+        require(saved['id'] == sid, 'Submission identity mismatch.')
+        notes_match = matches(saved, notes)
         actual = writable(saved)
         english(actual)['releaseNotes'] = notes
         for obj in (body, actual):
             del obj['applicationPackages']
-        require(read.canonical(actual) == read.canonical(body), 'Other writable fields changed during save.')
+        changed = changed_fields(body, actual)
+        if packages(saved) != packages(draft):
+            changed.append('applicationPackages')
+        if changed:
+            report('Other changed fields', ', '.join(sorted(changed)))
+            raise Refused('Other fields changed during save.')
+        validate(saved, sid, version)
+        require(notes_match, 'Saved notes do not match.')
         report('Saved notes verified.')
     elif action == 'submit':
         require(matches(draft, notes), 'Save and verify the English notes before submission.')
@@ -195,13 +256,11 @@ def run(version, sid, action, confirm, summary):
 def main():
     env = os.environ
     with open(env['GITHUB_STEP_SUMMARY'], 'a', encoding='utf-8') as summary:
+        report = Report(summary)
         try:
-            run(env['VERSION'], env['SUBMISSION_ID'], env['ACTION'], env.get('CONFIRM', ''), summary)
-        except Refused as error:
-            print(str(error), file=summary)
-            return 1
-        except Exception:
-            print('Release validation or Store request failed. Verify the draft before retrying.', file=summary)
+            run(env['VERSION'], env['SUBMISSION_ID'], env['ACTION'], env.get('CONFIRM', ''), report)
+        except Exception as error:
+            report.failure(error)
             return 1
     return 0
 
