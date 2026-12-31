@@ -174,6 +174,53 @@ void main() {
     });
   }
 
+  for (final width in [320.0, 390.0]) {
+    testWidgets(
+        'switching groups does not shift the sheet at ${width.toInt()}px',
+        (tester) async {
+      tester.view.physicalSize = Size(width, 760);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+
+      await pumpToolbar(tester, width: width);
+      await tester.tap(find.byKey(const ValueKey('pdf-tools-handle')));
+      await tester.pumpAndSettle();
+
+      final sheet = find.byKey(const ValueKey('pdf-tools-sheet'));
+      final grid = find.byKey(const ValueKey('pdf-tools-group-grid'));
+      final close = find.byKey(const ValueKey('pdf-tools-close'));
+      final scroll = find.byKey(const ValueKey('pdf-tools-sheet-scroll'));
+      final rects = [sheet, grid, close, scroll].map(tester.getRect).toList();
+      final targets = [
+        for (final group in pdfToolGroups)
+          find.byKey(ValueKey('pdf-group-tab-${group.id}')),
+      ];
+      final targetRects = targets.map(tester.getRect).toList();
+
+      // Go from short lists to long lists, then back to short. No
+      // category button or the sheet itself should move under the pointer.
+      for (final id in [
+        'shapes',
+        'draw',
+        'markup',
+        'insert',
+        'measure',
+        'edit',
+        'draw'
+      ]) {
+        final tab = find.byKey(ValueKey('pdf-group-tab-$id'));
+        expect(tab.hitTestable(), findsOneWidget);
+        await tester.tap(tab);
+        await tester.pumpAndSettle();
+        expect(tester.getSemantics(tab), isSemantics(isSelected: true));
+        expect(
+            [sheet, grid, close, scroll].map(tester.getRect).toList(), rects);
+        expect(targets.map(tester.getRect).toList(), targetRects);
+        expect(tester.takeException(), isNull);
+      }
+    });
+  }
+
   testWidgets('large text wraps group labels and keeps the close button pinned',
       (tester) async {
     tester.view.physicalSize = const Size(320, 380);
