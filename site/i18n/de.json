@@ -7,13 +7,13 @@
   "nav_menuAria": "Menü öffnen",
 
   "index_metaTitle": "DartPDF: privater, lokaler PDF-Editor für jedes Gerät",
-  "index_metaDesc": "Bearbeiten Sie PDFs lokal auf dem Desktop, Mobilgerät oder im Web. Kommentieren, OCR ausführen, Formulare ausfüllen, gezeichnete oder digitale Signaturen hinzufügen, schwärzen, vergleichen und Text bearbeiten. Keine Uploads.",
+  "index_metaDesc": "Bearbeiten Sie PDFs lokal auf dem Desktop, Mobilgerät oder im Web. Kommentieren, OCR ausführen, Formulare ausfüllen, gezeichnete oder digitale Signaturen hinzufügen, schwärzen, vergleichen und Text bearbeiten. DartPDF lädt Ihre Dokumente niemals hoch.",
 
   "hero_h1": "Kostenloser, lokaler PDF-Editor<br /><span class=\"hl\">für jedes Gerät.</span>",
   "hero_sub": "Öffnen Sie ein PDF, versehen Sie es mit Markierungen, führen Sie OCR auf gescannten Seiten aus, füllen Sie Formulare aus, signieren, schwärzen, vergleichen und nehmen Sie kleine Text- oder Bildbearbeitungen vor. DartPDF läuft auf Desktop, Mobilgerät und im Web, und Ihre Dokumente bleiben auf Ihrem Gerät, sofern Sie sie nicht selbst teilen.",
   "hero_ctaDownload": "Herunterladen",
   "hero_ctaTry": "Im Browser ausprobieren",
-  "hero_note": "Kostenlos und Open Source. Kein Konto. Keine Uploads.",
+  "hero_note": "Kostenlos und Open Source. Kein Konto. DartPDF lädt Ihre Dokumente niemals hoch.",
   "hero_shotAlt": "DartPDF auf Desktop und Smartphone mit einem unterschriebenen Vertrag: ausgefüllte Formularfelder, markierte Klauseln, ein Kommentar und eine handschriftliche Unterschrift.",
   "hero_deviceTag": "Bleibt auf Ihrem Gerät",
   "promo_videoAria": "Kurzes Video zu DartPDF: Text markieren, unterschreiben, ein Formular ausfüllen, stempeln, Seiten neu anordnen und ein PDF digital signieren.",
@@ -244,7 +244,7 @@
   "nf_linkSdk": "Flutter PDF SDK",
   "nf_linkSdkDesc": "Betten Sie Viewer und Editor in Ihre eigene Dart- oder Flutter-App ein.",
   "nf_linkPrivacy": "Datenschutz",
-  "nf_linkPrivacyDesc": "Keine Konten, keine Analysen, keine Uploads - hier ist die Richtlinie.",
+  "nf_linkPrivacyDesc": "Keine Konten, keine Analysen. DartPDF lädt Ihre Dokumente niemals hoch. Hier ist die Richtlinie.",
   "nf_linkSource": "Quellcode",
   "nf_linkSourceDesc": "Engine und App vollständig quelloffen unter Apache-2.0.",
 

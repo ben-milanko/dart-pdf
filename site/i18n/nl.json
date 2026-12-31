@@ -7,13 +7,13 @@
   "nav_menuAria": "Menu openen",
 
   "index_metaTitle": "DartPDF: privé, lokale PDF-editor voor elk apparaat",
-  "index_metaDesc": "Bewerk PDF's lokaal op desktop, mobiel of web. Annoteer, gebruik OCR, vul formulieren in, voeg getekende of digitale handtekeningen toe, redigeer, vergelijk en bewerk tekst. Geen uploads.",
+  "index_metaDesc": "Bewerk PDF's lokaal op desktop, mobiel of web. Annoteer, gebruik OCR, vul formulieren in, voeg getekende of digitale handtekeningen toe, redigeer, vergelijk en bewerk tekst. DartPDF uploadt je documenten nooit.",
 
   "hero_h1": "Gratis, lokale PDF-editor<br /><span class=\"hl\">voor elk apparaat.</span>",
   "hero_sub": "Open een PDF, markeer erin, gebruik OCR op gescande pagina's, vul formulieren in, onderteken, redigeer, vergelijk en breng kleine tekst- of afbeeldingsbewerkingen aan. DartPDF draait op desktop, mobiel en web, en je documenten blijven op je apparaat, tenzij je ervoor kiest ze te delen.",
   "hero_ctaDownload": "Downloaden",
   "hero_ctaTry": "Probeer het in je browser",
-  "hero_note": "Gratis en open source. Geen account. Geen uploads.",
+  "hero_note": "Gratis en open source. Geen account. DartPDF uploadt je documenten nooit.",
   "hero_shotAlt": "DartPDF op een computer en een telefoon, met een ondertekende overeenkomst: ingevulde formuliervelden, gemarkeerde clausules, een opmerking en een handgeschreven handtekening.",
   "hero_deviceTag": "Blijft op je apparaat",
   "promo_videoAria": "Korte video van DartPDF: markeren, ondertekenen, een formulier invullen, stempelen, pagina's herschikken en een pdf digitaal ondertekenen.",
@@ -244,7 +244,7 @@
   "nf_linkSdk": "Flutter PDF SDK",
   "nf_linkSdkDesc": "Bouw de viewer en editor in je eigen Dart- of Flutter-app in.",
   "nf_linkPrivacy": "Privacy",
-  "nf_linkPrivacyDesc": "Geen accounts, geen analytics, geen uploads - dit is het beleid.",
+  "nf_linkPrivacyDesc": "Geen accounts, geen analytics. DartPDF uploadt je documenten nooit. Dit is het beleid.",
   "nf_linkSource": "Broncode",
   "nf_linkSourceDesc": "De hele engine en app, open source onder Apache-2.0.",
 

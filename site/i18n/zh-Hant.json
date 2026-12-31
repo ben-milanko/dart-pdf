@@ -7,13 +7,13 @@
   "nav_menuAria": "開啟選單",
 
   "index_metaTitle": "DartPDF：適用於各種裝置的私密本機 PDF 編輯器",
-  "index_metaDesc": "在桌面、行動裝置或網頁上本機編輯 PDF。註解、執行 OCR、填寫表單、加入手繪或數位簽章、遮蔽、比對並編輯文字。無需上傳。",
+  "index_metaDesc": "在桌面、行動裝置或網頁上本機編輯 PDF。註解、執行 OCR、填寫表單、加入手繪或數位簽章、遮蔽、比對並編輯文字。DartPDF 絕不會上傳您的文件。",
 
   "hero_h1": "免費、本機的 PDF 編輯器<br /><span class=\"hl\">適用於各種裝置。</span>",
   "hero_sub": "開啟 PDF、加上標記、對掃描頁面執行 OCR、填寫表單、簽署、遮蔽、比對，並進行小幅文字或圖片編輯。DartPDF 可在桌面、行動裝置與網頁上執行，除非您選擇分享，否則文件都保留在您的裝置上。",
   "hero_ctaDownload": "下載",
   "hero_ctaTry": "在瀏覽器中試用",
-  "hero_note": "免費且開放原始碼。無需帳號。無需上傳。",
+  "hero_note": "免費且開放原始碼。無需帳號。DartPDF 絕不會上傳您的文件。",
   "hero_shotAlt": "桌面和手機上的 DartPDF，顯示一份已簽署的合約：已填寫的表單欄位、醒目標示的條款、一則註解和手寫簽名。",
   "hero_deviceTag": "檔案只留在你的裝置上",
   "promo_videoAria": "DartPDF 短片：醒目提示、簽名、填寫表單、蓋章、重新排列頁面，以及為 PDF 加上數位簽章。",
@@ -244,7 +244,7 @@
   "nf_linkSdk": "Flutter PDF SDK",
   "nf_linkSdkDesc": "將檢視器與編輯器嵌入你自己的 Dart 或 Flutter 應用程式。",
   "nf_linkPrivacy": "隱私",
-  "nf_linkPrivacyDesc": "沒有帳號、沒有分析、沒有上傳 - 這是隱私政策。",
+  "nf_linkPrivacyDesc": "沒有帳號、沒有分析。DartPDF 絕不會上傳您的文件。這是隱私政策。",
   "nf_linkSource": "原始碼",
   "nf_linkSourceDesc": "整個引擎與應用程式皆以 Apache-2.0 開放原始碼。",
 

@@ -7,13 +7,13 @@
   "nav_menuAria": "메뉴 열기",
 
   "index_metaTitle": "DartPDF: 모든 기기를 위한 프라이빗 로컬 PDF 편집기",
-  "index_metaDesc": "데스크톱, 모바일, 웹에서 PDF를 로컬로 편집하세요. 주석 달기, OCR 실행, 양식 채우기, 손글씨 또는 디지털 서명 추가, 정보 가리기, 비교, 텍스트 편집까지. 업로드 없음.",
+  "index_metaDesc": "데스크톱, 모바일, 웹에서 PDF를 로컬로 편집하세요. 주석 달기, OCR 실행, 양식 채우기, 손글씨 또는 디지털 서명 추가, 정보 가리기, 비교, 텍스트 편집까지. DartPDF는 문서를 절대 업로드하지 않습니다.",
 
   "hero_h1": "무료 로컬 PDF 편집기<br /><span class=\"hl\">모든 기기에서.</span>",
   "hero_sub": "PDF를 열어 표시하고, 스캔한 페이지에 OCR을 실행하고, 양식을 채우고, 서명하고, 민감한 정보를 가리고, 비교하고, 작은 텍스트나 이미지 편집을 하세요. DartPDF는 데스크톱, 모바일, 웹에서 실행되며, 직접 공유하지 않는 한 문서는 기기에 그대로 남아 있습니다.",
   "hero_ctaDownload": "다운로드",
   "hero_ctaTry": "브라우저에서 사용해 보기",
-  "hero_note": "무료 오픈 소스. 계정 불필요. 업로드 없음.",
+  "hero_note": "무료 오픈 소스. 계정 불필요. DartPDF는 문서를 절대 업로드하지 않습니다.",
   "hero_shotAlt": "데스크톱과 휴대폰의 DartPDF. 양식 필드 입력, 강조 표시된 조항, 댓글, 손글씨 서명이 있는 서명된 계약서를 보여 줍니다.",
   "hero_deviceTag": "기기에만 저장",
   "promo_videoAria": "DartPDF 짧은 동영상: 강조 표시, 서명, 양식 작성, 스탬프, 페이지 순서 변경, PDF 디지털 서명.",
@@ -244,7 +244,7 @@
   "nf_linkSdk": "Flutter PDF SDK",
   "nf_linkSdkDesc": "뷰어와 편집기를 직접 만든 Dart 또는 Flutter 앱에 넣으세요.",
   "nf_linkPrivacy": "개인정보",
-  "nf_linkPrivacyDesc": "계정도, 분석도, 업로드도 없습니다 - 처리방침을 확인하세요.",
+  "nf_linkPrivacyDesc": "계정도, 분석도 없습니다. DartPDF는 문서를 절대 업로드하지 않습니다. 처리방침을 확인하세요.",
   "nf_linkSource": "소스 코드",
   "nf_linkSourceDesc": "엔진과 앱 전체가 Apache-2.0 오픈 소스입니다.",
 
