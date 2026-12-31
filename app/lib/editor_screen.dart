@@ -886,7 +886,10 @@ class _EditorScreenState extends State<EditorScreen>
   @override
   Future<ui.AppExitResponse> didRequestAppExit() async {
     if (_nativeWindowCloseApproved) return ui.AppExitResponse.exit;
-    if (!widget.ownsApplicationSession) return ui.AppExitResponse.exit;
+    await _library.finishSavedCopies();
+    if (!mounted || !widget.ownsApplicationSession) {
+      return ui.AppExitResponse.exit;
+    }
     final dirty = _tabs.where((t) => t.isDirty).length;
     if (dirty == 0) return ui.AppExitResponse.exit;
     final proceed = await _confirmDiscard(
@@ -909,6 +912,8 @@ class _EditorScreenState extends State<EditorScreen>
       if (!proceed || !mounted) return false;
       await _autosave.discardAll();
     }
+    await _library.finishSavedCopies();
+    if (!mounted) return false;
     _nativeWindowCloseApproved = true;
     // Closing one window of several forgets it; the last one stays in the
     // session so the next launch resumes it.
@@ -3473,7 +3478,18 @@ class _EditorScreenState extends State<EditorScreen>
           // revision (not the one first opened) when the file can't be read.
           unawaited(_library.snapshot(tab, bytes));
         }
-        final thumbnailEntry = _tabThumbnailEntry(tab);
+        // A download or share has already succeeded. Let the library queue
+        // the copy without delaying confirmation or the signature Undo offer.
+        final replacingSnapshot = _library.needsSavedSnapshot(tab);
+        if (replacingSnapshot) {
+          unawaited(_library.snapshot(tab, bytes, saved: true).then((_) {
+            if (mounted) _autosave.noteMetadataChanged(tab);
+          }));
+        }
+        // Content-keyed thumbnails follow the new key automatically. Pruning
+        // retains the old thumbnail if another tab still uses that copy.
+        final thumbnailEntry =
+            replacingSnapshot ? null : _tabThumbnailEntry(tab);
         if (thumbnailEntry != null) {
           // The stored thumbnail follows the file: a restored tab and the
           // Recent files list re-render the saved revision next time.

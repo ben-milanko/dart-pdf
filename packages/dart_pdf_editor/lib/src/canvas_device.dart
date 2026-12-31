@@ -387,6 +387,9 @@ class CanvasPdfDevice
   @visibleForTesting
   static List<String> get debugDefaultFontFallbacks => _defaultFontFallbacks;
 
+  @visibleForTesting
+  static List<String> get debugSymbolFontFallbacks => _symbolFontFallbacks;
+
   /// Diagnostic kill switches for the command replay benchmark.
   @visibleForTesting
   static bool debugReuseSolidPaints = true;
@@ -2529,19 +2532,17 @@ class CanvasPdfDevice
       {Paint? foreground, bool applySpacing = true}) {
     final name = run.fontName ?? '';
     final cjk = _cjkPrimaryFontFor(name);
-    final symbol = name.contains('ZapfDingbats') || name.contains('Symbol');
+    final symbol = pdfSymbolFamily(name);
     // Symbolic families have no metric-compatible clone to bundle, so they keep
     // asking for a host symbol face; everything else draws in the bundled
     // TeX Gyre face whose advances match the PDF's own (font_substitution.dart).
     final substitute =
-        symbol ? null : pdfBundledSubstituteFor(name, serif: run.serif);
+        symbol != null ? null : pdfBundledSubstituteFor(name, serif: run.serif);
     return TextStyle(
       color: foreground == null ? _toColor(run.color, run.fillAlpha) : null,
       foreground: foreground,
       fontSize: 100,
-      fontFamily: cjk ??
-          substitute?.packageFamily ??
-          (name.contains('ZapfDingbats') ? 'Zapf Dingbats' : 'Symbol'),
+      fontFamily: cjk ?? substitute?.packageFamily ?? symbol,
       fontFamilyFallback: cjk != null
           ? _cjkFontFallbacks
           : substitute == null
@@ -2633,6 +2634,7 @@ class CanvasPdfDevice
   };
 
   static const _symbolFontFallbacks = [
+    'packages/dart_pdf_editor_assets/DejaVu Sans',
     'Noto Sans Symbols',
     'Noto Sans Symbols 2',
     'DejaVu Sans',

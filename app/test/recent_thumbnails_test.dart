@@ -176,6 +176,22 @@ void main() {
     });
   });
 
+  test('retention drops superseded thumbnails from memory too', () async {
+    final cache = RecentThumbnailCache(
+        readBytes: (_, {bookmark}) async => Uint8List(0),
+        readStored: (_) async => null,
+        writeStored: (_, bytes) async {},
+        pruneStored: (_) async {});
+    addTearDown(cache.dispose);
+    final old = entry(path: 'old');
+    final thumb = RecentThumbnail(pngBytes: Uint8List(1), aspectRatio: 1);
+    await cache.put(old, thumb);
+    await cache.retain([old]);
+    expect(await cache.thumbnailFor(old), same(thumb));
+    await cache.retain([]);
+    expect(await cache.thumbnailFor(old), isNull);
+  });
+
   test('put replaces and invalidate drops the stored thumbnail', () async {
     final stored = <String, Uint8List>{};
     var sourceReads = 0;

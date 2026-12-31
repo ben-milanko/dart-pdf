@@ -106,7 +106,22 @@ class AutosaveController {
       written: recovered,
     );
     _mirrors[tab] = mirror;
-    mirror.listener = () => _onChanged(tab);
+    var revision = session.revisionId;
+    mirror.listener = () {
+      if (revision != session.revisionId) {
+        revision = session.revisionId;
+        // A burn replaces the entire PDF and resets history. Appending to
+        // the old record would splice pre-redaction chunks into recovery.
+        if (session.lastRevisionDelta == null &&
+            !session.canUndo &&
+            !session.canRedo) {
+          unawaited(untrack(tab));
+          track(tab);
+          return;
+        }
+      }
+      _onChanged(tab);
+    };
     session.addListener(mirror.listener!);
     // A recovered tab arrives dirty and already mirrored; anything else that is
     // dirty on arrival (a brand-new document) needs its first write.
@@ -119,6 +134,7 @@ class AutosaveController {
     final mirror = _mirrors.remove(tab);
     if (mirror == null) return;
     _detach(tab, mirror);
+    mirror.discard = true;
     if (mirror.written != null) await _delete(mirror.id);
   }
 
@@ -151,6 +167,12 @@ class AutosaveController {
     final mirror = _mirrors[tab];
     if (mirror == null) return;
     mirror.cancelTimers();
+    // A pending write could otherwise recreate a record after its deletion.
+    if (mirror.writing) {
+      unawaited(untrack(tab));
+      track(tab);
+      return;
+    }
     if (mirror.written == null) return;
     mirror.written = null;
     await _delete(mirror.id);
@@ -288,6 +310,10 @@ class AutosaveController {
     } finally {
       mirror.writing = false;
     }
+    if (mirror.discard) {
+      await _delete(mirror.id);
+      return;
+    }
     if (mirror.pending) {
       mirror.pending = false;
       // Only if the tab is still tracked and still has something newer to say.
@@ -330,6 +356,7 @@ class _TabMirror {
     ceiling = null;
   }
 
+  bool discard = false;
   bool writing = false;
   bool pending = false;
 }
