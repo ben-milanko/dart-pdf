@@ -2,6 +2,7 @@
 
 ## 16.8.0
 
+- Custom localizations need 80 new strings. Handle `PdfDiffStyle.layers` and `PdfDockablePanel.markups` in exhaustive switches. See the [16.8.0 migration guide](https://github.com/ben-milanko/dart-pdf/blob/main/doc/MIGRATING-16.8.0.md).
 - Dock and customise toolbars from their grips or context menus. Save docked and floating layouts separately.
 - Pair tools or wrap groups as the window narrows. Show all tool groups in one grid on phones.
 - Let the header and toolbars follow finger movement when entering or leaving full screen on phones.
