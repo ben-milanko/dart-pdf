@@ -177,6 +177,35 @@ void main() {
     expect(badge, findsNothing);
   });
 
+  for (final cancel in [false, true]) {
+    final action = cancel ? 'cancelled' : 'released';
+    testWidgets('a mouse drag can be $action after the viewer is disposed',
+        (tester) async {
+      final (editing, _) = await editor(tester);
+      editing.tool = PdfEditTool.snapshot;
+      await tester.pump();
+      final center = tester.getCenter(find.byType(PdfViewer));
+      final mouse =
+          await tester.startGesture(center, kind: PointerDeviceKind.mouse);
+      await mouse.moveBy(const Offset(20, 20));
+      await tester.pump();
+      expect(badge, findsOneWidget);
+
+      // Flutter retains the pointer-down hit-test path until the gesture
+      // ends, even when closing the document has disposed its viewer.
+      await tester.pumpWidget(const SizedBox());
+      await tester.pumpAndSettle();
+      expect(badge, findsNothing);
+      if (cancel) {
+        await mouse.cancel();
+      } else {
+        await mouse.up();
+      }
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+    });
+  }
+
   testWidgets('hover moves do not rebuild the viewer or its page widgets',
       (tester) async {
     final (editing, _) = await editor(tester);
