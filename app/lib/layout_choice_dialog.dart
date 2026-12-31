@@ -16,14 +16,15 @@ Future<bool?> showLayoutChoice(
     traversalEdgeBehavior: TraversalEdgeBehavior.closedLoop,
     builder: (context) {
       route = ModalRoute.of<bool>(context);
+      final short = MediaQuery.sizeOf(context).height < 540;
       return PopScope<bool>(
         canPop: false,
         child: Dialog(
-          insetPadding: const EdgeInsets.all(16),
+          insetPadding: EdgeInsets.all(short ? 10 : 16),
           constraints: const BoxConstraints(maxWidth: 720),
           child: SingleChildScrollView(
-            padding: const EdgeInsets.all(22),
-            child: _Choices(prefs),
+            padding: EdgeInsets.all(short ? 14 : 22),
+            child: _Choices(prefs, short),
           ),
         ),
       );
@@ -36,7 +37,8 @@ Future<bool?> showLayoutChoice(
 }
 
 class _Choices extends StatelessWidget {
-  const _Choices(this.prefs);
+  const _Choices(this.prefs, this.short);
+  final bool short;
   final PdfEditingPreferences prefs;
 
   @override
@@ -51,57 +53,70 @@ class _Choices extends StatelessWidget {
             namesRoute: true,
             header: true,
             child: Text(strings.layoutChoiceTitle,
-                style: theme.textTheme.headlineSmall)),
-        const SizedBox(height: 18),
+                style: short
+                    ? theme.textTheme.titleLarge
+                    : theme.textTheme.headlineSmall)),
+        SizedBox(height: short ? 10 : 18),
         LayoutBuilder(builder: (context, bounds) {
           final across = bounds.maxWidth >= 488;
-          Widget card(bool old) => DecoratedBox(
-                decoration: BoxDecoration(
-                  color: theme.colorScheme.surfaceContainerLowest,
-                  border: Border.all(color: theme.colorScheme.outlineVariant),
-                  borderRadius: BorderRadius.circular(16),
-                ),
-                child: Padding(
-                  padding: const EdgeInsets.all(14),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      LayoutDrawing(
-                          floating: old,
-                          dock: prefs.toolbarDockFor(floating: old)),
+          Widget card(bool old) {
+            final beside = short && across;
+            final drawing = LayoutDrawing(
+                floating: old, dock: prefs.toolbarDockFor(floating: old));
+            final description = Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(old ? strings.layoutChoiceOld : strings.layoutChoiceNew,
+                    style: beside
+                        ? theme.textTheme.titleMedium
+                        : theme.textTheme.titleLarge),
+                SizedBox(height: beside ? 3 : 6),
+                Text(
+                    old
+                        ? strings.layoutChoiceOldDescription
+                        : strings.layoutChoiceNewDescription,
+                    style: beside
+                        ? theme.textTheme.bodyMedium
+                        : theme.textTheme.bodyLarge),
+              ],
+            );
+            return DecoratedBox(
+              decoration: BoxDecoration(
+                color: theme.colorScheme.surfaceContainerLowest,
+                border: Border.all(color: theme.colorScheme.outlineVariant),
+                borderRadius: BorderRadius.circular(16),
+              ),
+              child: Padding(
+                padding: EdgeInsets.all(beside ? 10 : 14),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    if (beside)
+                      Row(children: [
+                        Expanded(flex: 2, child: drawing),
+                        const SizedBox(width: 10),
+                        Expanded(flex: 3, child: description),
+                      ])
+                    else ...[
+                      drawing,
                       const SizedBox(height: 12),
-                      Text(
-                          old
-                              ? strings.layoutChoiceOld
-                              : strings.layoutChoiceNew,
-                          style: theme.textTheme.titleLarge),
-                      const SizedBox(height: 6),
-                      Text(
-                          old
-                              ? strings.layoutChoiceOldDescription
-                              : strings.layoutChoiceNewDescription,
-                          style: theme.textTheme.bodyLarge),
-                      if (across) const Spacer(),
-                      const SizedBox(height: 16),
-                      FilledButton(
-                        autofocus: !old,
-                        style: FilledButton.styleFrom(
-                            minimumSize: const Size(0, 48),
-                            visualDensity: VisualDensity.standard,
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 12, vertical: 12)),
-                        onPressed: () => Navigator.of(context).pop(old),
-                        child: Text(
-                            old
-                                ? strings.layoutChoiceUseOld
-                                : strings.layoutChoiceUseNew,
-                            textAlign: TextAlign.center),
-                      ),
+                      description,
                     ],
-                  ),
+                    if (across) const Spacer(),
+                    SizedBox(height: beside ? 10 : 16),
+                    _ChoiceButton(
+                        old: old,
+                        label: old
+                            ? strings.layoutChoiceUseOld
+                            : strings.layoutChoiceUseNew),
+                  ],
                 ),
-              );
+              ),
+            );
+          }
+
           return CallbackShortcuts(
             bindings: {
               for (final arrow in [
@@ -130,10 +145,64 @@ class _Choices extends StatelessWidget {
                   ]),
           );
         }),
-        const SizedBox(height: 16),
+        SizedBox(height: short ? 10 : 16),
         Text(strings.layoutChoiceFooter(pdfL10n(context).tbFloatingToolbars),
             style: theme.textTheme.bodyMedium),
       ],
     );
   }
+}
+
+class _ChoiceButton extends StatefulWidget {
+  const _ChoiceButton({required this.old, required this.label});
+  final bool old;
+  final String label;
+
+  @override
+  State<_ChoiceButton> createState() => _ChoiceButtonState();
+}
+
+class _ChoiceButtonState extends State<_ChoiceButton> {
+  // Observe the button's focus without adding a traversal stop.
+  final _observer = FocusNode(canRequestFocus: false, skipTraversal: true);
+  bool _highlight = false;
+
+  @override
+  void dispose() {
+    _observer.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => FocusableActionDetector(
+        focusNode: _observer,
+        onShowFocusHighlight: (show) => setState(() => _highlight = show),
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(6),
+            border: _highlight
+                ? Border.all(
+                    color: Theme.of(context).colorScheme.primary,
+                    width: 2,
+                    strokeAlign: 3)
+                : null,
+          ),
+          child: FilledButton(
+            autofocus: !widget.old,
+            style: FilledButton.styleFrom(
+              minimumSize: const Size(0, 48),
+              visualDensity: VisualDensity.standard,
+              padding: const EdgeInsets.all(12),
+            ).copyWith(
+                overlayColor: WidgetStateProperty.resolveWith((states) =>
+                    states.contains(WidgetState.focused) &&
+                            !states.contains(WidgetState.pressed) &&
+                            !states.contains(WidgetState.hovered)
+                        ? Colors.transparent
+                        : null)),
+            onPressed: () => Navigator.of(context).pop(widget.old),
+            child: Text(widget.label, textAlign: TextAlign.center),
+          ),
+        ),
+      );
 }

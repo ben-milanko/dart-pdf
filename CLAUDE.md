@@ -511,8 +511,8 @@ options + style). `prefs.toolbarFloating` (View options, app Settings, or the
 toolbar layout dialog) brings back the floating cards with the group switcher
 (`overlay:`). Each mode remembers its own main edge, tool strips and style
 bar. The floating edge uses the original `toolbarDock` key (bottom by
-default), the fixed edge `fixedToolbarDock` (top). During customization,
-each grip drags to an edge or opens a placement menu. Bars are built
+default), the fixed edge `fixedToolbarDock` (top). The floating main bar
+keeps its leading drag grip. Customization shows the other grips. Bars are built
 inside `_onEdge`, so read `_stripAxis` eagerly, never inside a
 `LayoutBuilder`/`Builder` callback. See
 doc/dev-log/2026-10-02-dockable-tool-bars-style-bar.md.

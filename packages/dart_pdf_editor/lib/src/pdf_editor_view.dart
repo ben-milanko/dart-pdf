@@ -2010,8 +2010,8 @@ class _PdfEditorViewState extends State<PdfEditorView> {
                 mainInHeader: mainInHeader,
                 mainToolbarOnly: mainToolbarOnly,
                 showNames: prefs.toolbarShowNames,
-                // the grips (move to an edge, reorder) show only while the
-                // user customizes the toolbars; the phone bar has none
+                // Customization adds the other grips. The floating main
+                // bar always has one and the phone bar has none.
                 showGrips: prefs.toolbarCustomizing,
                 onDoneCustomizing: () => prefs.toolbarCustomizing = false,
                 layoutPreferences: prefs,

@@ -26,3 +26,15 @@ window is available. On compact screens it can proceed independently.
 The preview mirrors horizontal tool order for RTL. Side docks use physical
 coordinates, just like the editor. The widget tests set the view's physical
 size and pixel ratio so MediaQuery and the actual layout resize together.
+
+Short windows put the illustration beside the caption and the button
+under both. At normal text size English and German fit at 844 × 390 and
+667 × 375. The scroll view stays in place for larger type. Keyboard focus
+draws an external ring so the two actions keep the same fill. Both drawings
+show Shapes, with the rectangle highlighted and the floating strip showing
+only shape tools.
+
+The floating main bar keeps its leading move grip outside customization,
+as in 16.7.1. The same drag targets and placement menu handle it. Fixed
+bands, floating group and style bars still expose their grips only during
+customization. The compact bar has no grip.

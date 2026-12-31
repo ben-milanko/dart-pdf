@@ -711,6 +711,23 @@ void main() {
       ..toolbarFloating = true
       ..toolbarDock = PdfPanelDock.bottom;
 
+    testWidgets('only the main grip stays visible outside customization',
+        (tester) async {
+      await pumpEditor(tester, configure: floating, customizing: false);
+      final grip = find.byKey(const ValueKey('pdf-toolbar-move'));
+      expect(
+          tester.getCenter(grip).dx,
+          lessThan(
+              tester.getCenter(find.byKey(const ValueKey('pdf-undo'))).dx));
+      await tapMouse(tester, find.byKey(const ValueKey('pdf-group-shapes')));
+      expect(grip, findsOneWidget);
+      expect(
+          find.byKey(const ValueKey('pdf-tool-bar-move-shapes')), findsNothing);
+      expect(find.byKey(const ValueKey('pdf-style-bar-move')), findsNothing);
+      expect(find.byKey(const ValueKey('pdf-toolbar-customize-done')),
+          findsNothing);
+    });
+
     testWidgets('a docked tool bar stays on its edge as a palette',
         (tester) async {
       await pumpEditor(tester, configure: (p) {

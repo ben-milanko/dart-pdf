@@ -317,6 +317,66 @@ void main() {
     expect(prefs.toolbarFloating, isFalse);
   });
 
+  testWidgets('the keyboard ring follows focus and disappears on touch',
+      (tester) async {
+    final manager = FocusManager.instance;
+    final original = manager.highlightStrategy;
+    addTearDown(() => manager.highlightStrategy = original);
+    manager.highlightStrategy = FocusHighlightStrategy.alwaysTraditional;
+    await start(tester);
+    bool ring(String label) {
+      final box = tester.widget<DecoratedBox>(find
+          .ancestor(
+              of: find.widgetWithText(FilledButton, label),
+              matching: find.byType(DecoratedBox))
+          .first);
+      return (box.decoration as BoxDecoration).border != null;
+    }
+
+    expect(ring('Use new layout'), isTrue);
+    expect(ring('Use old layout'), isFalse);
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.pumpAndSettle();
+    expect(ring('Use new layout'), isFalse);
+    expect(ring('Use old layout'), isTrue);
+    manager.highlightStrategy = FocusHighlightStrategy.alwaysTouch;
+    await tester.pumpAndSettle();
+    expect(ring('Use old layout'), isFalse);
+  });
+
+  for (final locale in const [Locale('en'), Locale('de')]) {
+    testWidgets('$locale landscape fits both actions and footer',
+        (tester) async {
+      // Use a proportional typeface for the line breaks in the short cards.
+      await tester.runAsync(() async {
+        await (FontLoader('Layout test')
+              ..addFont(rootBundle.load(
+                  'packages/dart_pdf_editor_assets/assets/fonts/TeXGyreHeros-Regular.otf')))
+            .load();
+      });
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final prefs = PdfEditingPreferences();
+      addTearDown(prefs.dispose);
+      await tester.pumpWidget(MaterialApp(
+        theme: ThemeData(fontFamily: 'Layout test'),
+        locale: locale,
+        localizationsDelegates: appLocalizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: const Scaffold(),
+      ));
+      showLayoutChoice(tester.element(find.byType(Scaffold)), prefs);
+      for (final size in [const Size(844, 390), const Size(667, 375)]) {
+        tester.view.physicalSize = size;
+        await tester.pumpAndSettle();
+        final scroll = tester.state<ScrollableState>(find.descendant(
+            of: find.byType(Dialog), matching: find.byType(Scrollable)));
+        expect(scroll.position.maxScrollExtent, 0, reason: '$size');
+        expect(find.byType(FilledButton).hitTestable(), findsNWidgets(2));
+      }
+    });
+  }
+
   for (final locale in AppLocalizations.supportedLocales) {
     testWidgets('$locale at 200% on short and narrow screens', (tester) async {
       final prefs = PdfEditingPreferences();
