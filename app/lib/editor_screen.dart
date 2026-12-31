@@ -881,7 +881,10 @@ class _EditorScreenState extends State<EditorScreen>
   @override
   Future<ui.AppExitResponse> didRequestAppExit() async {
     if (_nativeWindowCloseApproved) return ui.AppExitResponse.exit;
-    if (!widget.ownsApplicationSession) return ui.AppExitResponse.exit;
+    await _library.finishSavedCopies();
+    if (!mounted || !widget.ownsApplicationSession) {
+      return ui.AppExitResponse.exit;
+    }
     final dirty = _tabs.where((t) => t.isDirty).length;
     if (dirty == 0) return ui.AppExitResponse.exit;
     final proceed = await _confirmDiscard(
@@ -904,6 +907,8 @@ class _EditorScreenState extends State<EditorScreen>
       if (!proceed || !mounted) return false;
       await _autosave.discardAll();
     }
+    await _library.finishSavedCopies();
+    if (!mounted) return false;
     _nativeWindowCloseApproved = true;
     // Closing one window of several forgets it; the last one stays in the
     // session so the next launch resumes it.
@@ -3381,7 +3386,6 @@ class _EditorScreenState extends State<EditorScreen>
   Future<bool> _save(DocumentTab tab,
       {bool saveAs = false, bool mayAskForRating = true}) async {
     if (!_savingTabs.add(tab)) return false;
-    var ownsSaveGuard = true;
     WindowsActivityJournal.record(WindowsActivity.saveDocument);
     try {
       FocusManager.instance.primaryFocus?.unfocus();
@@ -3468,16 +3472,19 @@ class _EditorScreenState extends State<EditorScreen>
           // too, so Recent files and session restore fall back to the saved
           // revision (not the one first opened) when the file can't be read.
           unawaited(_library.snapshot(tab, bytes));
-        } else if (_library.needsSavedSnapshot(tab)) {
-          // The handoff finished. Allow another save while the library
-          // serializes the private copies in completion order.
-          _savingTabs.remove(tab);
-          ownsSaveGuard = false;
-          await _library.snapshot(tab, bytes, saved: true);
-          if (!mounted) return true;
-          _autosave.noteMetadataChanged(tab);
         }
-        final thumbnailEntry = _tabThumbnailEntry(tab);
+        // A download or share has already succeeded. Let the library queue
+        // the copy without delaying confirmation or the signature Undo offer.
+        final replacingSnapshot = _library.needsSavedSnapshot(tab);
+        if (replacingSnapshot) {
+          unawaited(_library.snapshot(tab, bytes, saved: true).then((_) {
+            if (mounted) _autosave.noteMetadataChanged(tab);
+          }));
+        }
+        // Content-keyed thumbnails follow the new key automatically. Pruning
+        // retains the old thumbnail if another tab still uses that copy.
+        final thumbnailEntry =
+            replacingSnapshot ? null : _tabThumbnailEntry(tab);
         if (thumbnailEntry != null) {
           // The stored thumbnail follows the file: a restored tab and the
           // Recent files list re-render the saved revision next time.
@@ -3499,7 +3506,7 @@ class _EditorScreenState extends State<EditorScreen>
       if (mounted) _toast(SaveResult.failed(error).message!);
       return false;
     } finally {
-      if (ownsSaveGuard) _savingTabs.remove(tab);
+      _savingTabs.remove(tab);
     }
   }
 

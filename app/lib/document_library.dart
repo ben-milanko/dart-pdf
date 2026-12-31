@@ -119,6 +119,18 @@ class DocumentLibrary {
   bool sessionLoaded = false;
 
   Future<void> _cacheWork = Future<void>.value();
+  // A saved copy also covers all earlier work in the serial queue. Closing
+  // a window need not wait for unrelated reads or later cache maintenance.
+  Future<void>? _savedCopies;
+
+  /// Wait for saved copies before tearing down the window, including any
+  /// queued while the first write was in flight.
+  Future<void> finishSavedCopies() async {
+    while (_savedCopies != null) {
+      await _savedCopies;
+    }
+  }
+
   bool _disposed = false;
 
   void _onTabsChanged() => unawaited(persist());
@@ -179,10 +191,17 @@ class DocumentLibrary {
   /// in Recent files if the user closes the tab during the write.
   Future<void> snapshot(DocumentTab tab, Uint8List bytes,
       {bool saved = false}) {
-    return _cacheWork = _cacheWork.then((_) async {
+    _cacheWork = _cacheWork.then((_) async {
       await _snapshotNow(tab, bytes, saved);
       await _pruneNow();
-    });
+    }).catchError(_cacheError);
+    if (saved) {
+      final pending = _savedCopies = _cacheWork;
+      unawaited(pending.then((_) {
+        if (_savedCopies == pending) _savedCopies = null;
+      }));
+    }
+    return _cacheWork;
   }
 
   /// Makes completed OCR output reopenable on all supported platforms,
@@ -200,7 +219,7 @@ class DocumentLibrary {
       await _pruneNow();
       return true;
     });
-    _cacheWork = work.then<void>((_) {});
+    _cacheWork = work.then<void>((_) {}).catchError(_cacheError);
     return work;
   }
 
@@ -231,12 +250,18 @@ class DocumentLibrary {
     await persist();
   }
 
+  // Cache maintenance is best effort. A failure must not strand later saves.
+  void _cacheError(Object error) {
+    debugPrint('PDF cache operation failed: $error');
+  }
+
   /// Called after every prune (thumbnail retention hangs off it).
   void Function()? onPruned;
 
   /// Deletes snapshots no Recent entry refers to, after any in-flight
   /// snapshot write.
-  Future<void> prune() => _cacheWork = _cacheWork.then((_) => _pruneNow());
+  Future<void> prune() =>
+      _cacheWork = _cacheWork.then((_) => _pruneNow()).catchError(_cacheError);
 
   Future<void> _pruneNow() async {
     if (_disposed) return;

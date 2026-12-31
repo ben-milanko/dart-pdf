@@ -9,4 +9,8 @@ A redaction burn also starts a new recovery record. Appending to the old
 record could reuse chunks of the original file. A pending mirror write
 rechecks the saved state when it finishes.
 
+Confirmation and signature Undo follow the handoff immediately. Closing a
+tab leaves its saved copy queued for Recent. Window close and app exit
+wait for those writes before tearing down the library.
+
 Covered by the document library, save completion, thumbnail and recovery tests.

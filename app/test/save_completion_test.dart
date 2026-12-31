@@ -189,10 +189,14 @@ void main() {
       expect(latin1.decode(current().bytes), contains('Page 1'));
       current().addRedaction(0, const PdfRect(60, 715, 200, 748));
       expect(current().applyRedactions(), isTrue);
+      files.gate = Completer<void>();
       await tester.pump();
       await tester.tap(find.byKey(const ValueKey('pdf-shell-save')));
       await tester.pumpAndSettle();
       await tester.tap(find.byTooltip('Close tab'));
+      await tester.pumpAndSettle();
+      expect(find.byType(PdfEditorView), findsNothing);
+      files.gate!.complete();
       await tester.pumpAndSettle();
       final path = files.dir.listSync().single.path;
       await tester.runAsync(() async {
@@ -257,6 +261,7 @@ void main() {
         await tester.tap(find.byKey(const ValueKey('pdf-shell-save')));
         await tester.pump();
       }
+      expect(find.text('Downloaded form.pdf'), findsOneWidget);
       files.gate!.complete();
       await tester.pumpAndSettle();
       expect(downloads, hasLength(2));
