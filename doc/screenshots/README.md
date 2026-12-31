@@ -29,12 +29,17 @@ dimensions and checksums in `provenance.json`, plus app logs for diagnosis.
 `app/tool/capture_windows_screenshots.ps1` waits for a ready file from each
 settled scene, sizes the launched process's window, and requests a capture.
 The app writes the PNG before advancing, so slow runners cannot skip scenes.
-The script checks Store minimum dimensions and blank/duplicate frames. Hosted
-Windows runners have no capturable desktop monitor; the native Flutter engine
-captures its real render surface at 2x using `RenderRepaintBoundary.toImage`.
-The OS title bar is outside that surface and is not included or synthesized. The harness uses the app's native window bootstrap, localization
-delegates and bundled fonts. It changes demo data/preferences only, not the
-release's editor UI. Raw Windows images can be uploaded directly, or composed
+The script requests a 1440 × 900 window, but hosted runners can cap the client
+area at about 1008 × 729 logical pixels. In Windows signal-directory mode the
+harness lays out the app at 1440 × 1040 logical pixels and scales only the
+preview to fit the window. The Windows Flutter engine captures the unscaled
+boundary at 2× with `RenderRepaintBoundary.toImage`, producing a 2880 × 2080
+PNG without a desktop grab or an OS title bar. The script checks the Store
+minimum of 1366 × 768 pixels and rejects blank or duplicate frames.
+
+The harness uses the app's native window bootstrap, localization delegates
+and bundled fonts. It ignores pointer input so the resting cursor cannot
+trigger hover controls. Raw Windows images can be uploaded directly, or composed
 with the same branded headlines as the other
 listings. The Microsoft Store versions in `doc/marketing/app/windows/` use
 only these Windows captures, without a synthesized OS frame:

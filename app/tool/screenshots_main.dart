@@ -44,6 +44,11 @@ import 'screenshots_documents.dart';
 /// host time to capture. Overridable: `--dart-define=SHOT_HOLD_MS=4000`.
 const _holdMs = int.fromEnvironment('SHOT_HOLD_MS', defaultValue: 2600);
 final _captureKey = GlobalKey();
+final _signalDir = !kIsWeb && Platform.isWindows
+    ? Platform.environment['DARTPDF_SHOT_SIGNAL_DIR']
+    : null;
+const _windowsSize = Size(1440, 1040);
+const _captureRatio = 2.0;
 
 Future<void> main() async {
   enableDartPdfWindowing();
@@ -61,8 +66,7 @@ Future<void> main() async {
 // Windows CI acknowledges each native capture before the app changes scene.
 // Other platforms retain the existing stdout-marker/hold-time protocol.
 Future<void> _holdScene(String name) async {
-  final signalDir =
-      kIsWeb ? null : Platform.environment['DARTPDF_SHOT_SIGNAL_DIR'];
+  final signalDir = _signalDir;
   if (signalDir == null) {
     await Future<void>.delayed(Duration(milliseconds: _holdMs));
     return;
@@ -83,7 +87,7 @@ Future<void> _holdScene(String name) async {
   await Future<void>.delayed(const Duration(seconds: 3));
   final boundary =
       _captureKey.currentContext!.findRenderObject()! as RenderRepaintBoundary;
-  final image = await boundary.toImage(pixelRatio: 2);
+  final image = await boundary.toImage(pixelRatio: _captureRatio);
   try {
     final png = (await image.toByteData(format: ui.ImageByteFormat.png))!;
     final output = Platform.environment['DARTPDF_SHOT_OUTPUT_DIR']!;
@@ -115,7 +119,6 @@ class _Scene {
     this.arrange,
     this.theme = PdfThemePreference.light,
     this.viewMode = PdfViewMode.pages,
-    this.scrollOnWide = 0,
   });
 
   final String name;
@@ -124,11 +127,6 @@ class _Scene {
   final Future<void> Function(PdfEditingController session)? arrange;
   final PdfThemePreference theme;
   final PdfViewMode viewMode;
-
-  /// How far down the document to scroll, 0 to 1, where the window is too
-  /// short for a whole page and the floating toolbar would sit on top of what
-  /// the scene is about. A phone shows the page whole.
-  final double scrollOnWide;
 }
 
 const _blue = Color(0xFF1A3E8C);
@@ -138,19 +136,13 @@ const _red = Color(0xFFD03B2F);
 // compose_marketing.dart and doc/screenshots/captions/.
 final _scenes = <_Scene>[
   const _Scene('01-free',
-      title: 'Lease.pdf',
-      document: buildLease,
-      arrange: _signed,
-      scrollOnWide: 0.42),
+      title: 'Lease.pdf', document: buildLease, arrange: _signed),
   const _Scene('02-private',
       title: 'Test results.pdf',
       document: buildTestResults,
       arrange: _annotatedResults),
   const _Scene('03-sign',
-      title: 'Lease.pdf',
-      document: buildLease,
-      arrange: _signing,
-      scrollOnWide: 0.42),
+      title: 'Lease.pdf', document: buildLease, arrange: _signing),
   const _Scene('04-fill',
       title: 'Tax return.pdf', document: buildTaxForm, arrange: _filled),
   const _Scene('05-redact',
@@ -163,15 +155,11 @@ final _scenes = <_Scene>[
       arrange: _merged,
       viewMode: PdfViewMode.pageGrid),
   const _Scene('07-markup',
-      title: 'Floor plan.pdf',
-      document: buildFloorPlan,
-      arrange: _markedUp,
-      scrollOnWide: 0.1),
+      title: 'Floor plan.pdf', document: buildFloorPlan, arrange: _markedUp),
   const _Scene('08-dark',
       title: 'Lease.pdf',
       document: buildLease,
       arrange: _signed,
-      scrollOnWide: 0.42,
       theme: PdfThemePreference.dark),
 ];
 
@@ -258,7 +246,9 @@ Future<void> _markedUp(PdfEditingController session) async {
 }
 
 class _AppScreenshotsState extends State<AppScreenshots> {
-  final _prefs = PdfEditingPreferences();
+  // Fit the first page with the same panel layout as every later scene.
+  // Hiding thumbnails after the initial fit can crop the signature label.
+  final _prefs = PdfEditingPreferences()..showThumbnailSidebar = false;
 
   _Scene _scene = _scenes.first;
 
@@ -294,7 +284,6 @@ class _AppScreenshotsState extends State<AppScreenshots> {
       _prefs
         ..themePreference = scene.theme
         ..viewMode = scene.viewMode
-        ..showThumbnailSidebar = false
         ..thumbnailViewTileWidth = _isWide ? 230 : null;
       if (mounted) {
         setState(() {
@@ -304,9 +293,6 @@ class _AppScreenshotsState extends State<AppScreenshots> {
       }
       await _settle();
       await scene.arrange?.call(_session);
-      if (_isWide && scene.scrollOnWide > 0) {
-        _view.jumpToNormalized(scene.scrollOnWide);
-      }
       await _settle(heavy: true);
       debugPrint('@@SHOT@@ ${scene.name}');
       await _holdScene(scene.name);
@@ -315,14 +301,12 @@ class _AppScreenshotsState extends State<AppScreenshots> {
   }
 
   bool get _isWide {
-    final size =
-        View.of(context).physicalSize / View.of(context).devicePixelRatio;
+    final size = _signalDir != null ? _windowsSize : MediaQuery.sizeOf(context);
     return size.width > size.height;
   }
 
-  /// The open tab's edit session and viewer.
+  /// The open tab's edit session.
   PdfEditingController get _session => _editor.controller!;
-  PdfViewerController get _view => _editor.viewerController!;
 
   PdfEditorView get _editor {
     PdfEditorView? found;
@@ -342,11 +326,10 @@ class _AppScreenshotsState extends State<AppScreenshots> {
     // the instant a scene flips the persisted theme mode. The editor is keyed
     // per scene so each one re-reads its panel-visibility prefs at init (and the
     // document reopens fresh, landing on page 1).
-    return ListenableBuilder(
-      listenable: _prefs,
-      builder: (context, _) => RepaintBoundary(
-        key: _captureKey,
-        child: MaterialApp(
+    final app = IgnorePointer(
+      child: ListenableBuilder(
+        listenable: _prefs,
+        builder: (context, _) => MaterialApp(
           debugShowCheckedModeBanner: false,
           title: 'DartPDF',
           builder: (context, child) => KeyboardAvailability(
@@ -362,6 +345,28 @@ class _AppScreenshotsState extends State<AppScreenshots> {
             prefs: _prefs,
             initialDocument: _document,
             ownsApplicationSession: false,
+          ),
+        ),
+      ),
+    );
+    if (_signalDir == null) return app;
+
+    // The hosted desktop can be smaller than the intended window. Scale only
+    // the preview, keeping the capture layer and the editor's layout intact.
+    return FittedBox(
+      child: RepaintBoundary(
+        key: _captureKey,
+        child: SizedBox.fromSize(
+          size: _windowsSize,
+          child: MediaQuery(
+            data: MediaQuery.of(context).copyWith(
+              size: _windowsSize,
+              devicePixelRatio: _captureRatio,
+              padding: EdgeInsets.zero,
+              viewPadding: EdgeInsets.zero,
+              viewInsets: EdgeInsets.zero,
+            ),
+            child: app,
           ),
         ),
       ),
