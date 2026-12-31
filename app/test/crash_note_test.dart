@@ -379,6 +379,26 @@ void main() {
     await tester.pumpAndSettle();
   });
 
+  testWidgets('a long note shows a scrollbar and scrolls to its last line',
+      (tester) async {
+    final device = _Device()
+      ..text = [
+        example,
+        for (var i = 1; i <= 30; i++)
+          'flutter_windows.dll+0x${(0x1000 + i).toRadixString(16)}'
+      ].join('\n');
+    await open(tester, device);
+    final bar = find.byType(RawScrollbar);
+    expect(tester.widget<RawScrollbar>(bar).thumbVisibility, isTrue);
+    expect(
+        bar, paints..rrect(color: tester.widget<RawScrollbar>(bar).thumbColor));
+    final scroll = tester.widget<RawScrollbar>(bar).controller!;
+    expect(scroll.position.maxScrollExtent, greaterThan(0));
+    await tester.drag(bar, const Offset(0, -2000));
+    await tester.pumpAndSettle();
+    expect(scroll.position.extentAfter, 0);
+  });
+
   testWidgets('barrier and Enter do nothing, Escape keeps the file',
       (tester) async {
     final device = _Device();
