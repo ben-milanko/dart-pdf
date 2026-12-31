@@ -1470,4 +1470,31 @@ class AppLocalizationsId extends AppLocalizations {
   @override
   String get tiledPdfSourceUnsupported =>
       'Untuk membagi halaman, PDF harus sudah dimuat sepenuhnya dan tidak dienkripsi.';
+
+  @override
+  String get crashTitle => 'DartPDF berhenti tiba-tiba terakhir kali digunakan';
+
+  @override
+  String get crashQuestion =>
+      'Kirim laporan ini untuk membantu memperbaiki masalah? Hanya informasi berikut yang akan dikirim.';
+
+  @override
+  String get crashSend => 'Kirim';
+
+  @override
+  String get crashDecline => 'Jangan kirim';
+
+  @override
+  String get crashSent => 'Laporan terkirim';
+
+  @override
+  String get crashFailure =>
+      'Laporan tidak dapat dikirim. Periksa koneksi Anda dan coba lagi.';
+
+  @override
+  String get privacyPolicy => 'Kebijakan privasi';
+
+  @override
+  String get crashWebTitle =>
+      'Terjadi kesalahan saat terakhir kali Anda menggunakan DartPDF';
 }

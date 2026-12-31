@@ -1432,4 +1432,28 @@ class AppLocalizationsJa extends AppLocalizations {
   @override
   String get tiledPdfSourceUnsupported =>
       'PDF を分割するには、読み込みが完了していて、暗号化されていない必要があります。';
+
+  @override
+  String get crashTitle => '前回、DartPDF がクラッシュしました';
+
+  @override
+  String get crashQuestion => '問題の解決に役立てるため、このレポートを送信しますか？送信されるのは以下の内容だけです。';
+
+  @override
+  String get crashSend => '送信';
+
+  @override
+  String get crashDecline => '送信しない';
+
+  @override
+  String get crashSent => 'クラッシュレポートを送信しました';
+
+  @override
+  String get crashFailure => 'レポートを送信できませんでした。接続を確認して、もう一度お試しください。';
+
+  @override
+  String get privacyPolicy => 'プライバシーポリシー';
+
+  @override
+  String get crashWebTitle => '前回、DartPDF でエラーが発生しました';
 }

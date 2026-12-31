@@ -78,6 +78,8 @@ class DartPdfPlatformChannels {
   std::unique_ptr<flutter::MethodChannel<flutter::EncodableValue>>
       activity_channel_;
   std::unique_ptr<flutter::MethodChannel<flutter::EncodableValue>>
+      crash_channel_;
+  std::unique_ptr<flutter::MethodChannel<flutter::EncodableValue>>
       window_geometry_channel_;
   std::unique_ptr<flutter::MethodChannel<flutter::EncodableValue>>
       image_clipboard_channel_;

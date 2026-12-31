@@ -1487,4 +1487,31 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String get tiledPdfSourceUnsupported =>
       'Zum Kacheln muss die PDF vollständig geladen und unverschlüsselt sein.';
+
+  @override
+  String get crashTitle => 'DartPDF ist beim letzten Mal abgestürzt';
+
+  @override
+  String get crashQuestion =>
+      'Möchten Sie diesen Bericht senden, um bei der Fehlerbehebung zu helfen? Nur die hier gezeigten Daten werden gesendet.';
+
+  @override
+  String get crashSend => 'Senden';
+
+  @override
+  String get crashDecline => 'Nicht senden';
+
+  @override
+  String get crashSent => 'Absturzbericht gesendet';
+
+  @override
+  String get crashFailure =>
+      'Der Bericht konnte nicht gesendet werden. Prüfen Sie Ihre Verbindung und versuchen Sie es erneut.';
+
+  @override
+  String get privacyPolicy => 'Datenschutzerklärung';
+
+  @override
+  String get crashWebTitle =>
+      'Bei der letzten Verwendung von DartPDF ist ein Fehler aufgetreten';
 }

@@ -1491,4 +1491,30 @@ class AppLocalizationsRu extends AppLocalizations {
   @override
   String get tiledPdfSourceUnsupported =>
       'Для разбиения нужен полностью загруженный и незашифрованный PDF.';
+
+  @override
+  String get crashTitle => 'В прошлый раз в DartPDF произошёл сбой';
+
+  @override
+  String get crashQuestion =>
+      'Отправить отчёт, чтобы помочь устранить проблему? Будут отправлены только эти данные.';
+
+  @override
+  String get crashSend => 'Отправить';
+
+  @override
+  String get crashDecline => 'Не отправлять';
+
+  @override
+  String get crashSent => 'Отчёт о сбое отправлен';
+
+  @override
+  String get crashFailure =>
+      'Не удалось отправить отчёт. Проверьте подключение и повторите попытку.';
+
+  @override
+  String get privacyPolicy => 'Политика конфиденциальности';
+
+  @override
+  String get crashWebTitle => 'В прошлый раз в DartPDF произошла ошибка';
 }

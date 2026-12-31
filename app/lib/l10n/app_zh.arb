@@ -375,5 +375,13 @@
   "tiledPdfLayout": "张数：{count}（横 {columns} × 纵 {rows}），比例 {scale}%",
   "tiledPdfFlattened": "可见批注会合并到副本中，原文件仍可编辑。",
   "tiledPdfInvalid": "请检查缩放比例、页边距和重叠值。每张图纸最多可分为 999 张。",
-  "tiledPdfSourceUnsupported": "仅支持对已完全加载且未加密的 PDF 进行分幅。"
+  "tiledPdfSourceUnsupported": "仅支持对已完全加载且未加密的 PDF 进行分幅。",
+  "crashTitle": "DartPDF 上次崩溃了",
+  "crashQuestion": "是否发送这份报告，帮助解决问题？只会发送以下内容。",
+  "crashSend": "发送",
+  "crashDecline": "不发送",
+  "crashSent": "已发送崩溃报告",
+  "crashFailure": "无法发送报告。请检查网络连接后重试。",
+  "privacyPolicy": "隐私政策",
+  "crashWebTitle": "上次使用 DartPDF 时发生了错误"
 }

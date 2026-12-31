@@ -25,6 +25,8 @@ import 'autosave.dart';
 import 'combine_incoming.dart';
 import 'command_palette.dart';
 import 'compare_documents.dart';
+import 'crash_note.dart';
+import 'crash_note_dialog.dart';
 import 'devtools.dart';
 import 'devtools_panel.dart';
 import 'digital_signature.dart';
@@ -587,9 +589,12 @@ class _EditorScreenState extends State<EditorScreen>
     // Re-open the documents that were open when the app last closed, unless the
     // app was launched to open a specific file (that explicit target wins).
     if (widget.ownsApplicationSession) {
-      unawaited(_restoreSession().then((_) {
-        if (mounted) _recoverOcr();
-      }));
+      final restored = _restoreSession().then((_) {
+        if (mounted) return _recoverOcr();
+      });
+      if (kCrashNotesUrl.isNotEmpty) {
+        unawaited(checkCrashNote(context, restored, _toast));
+      }
     } else if (widget.sessionSlot case final slot?
         when slot.documents.isNotEmpty) {
       // One window of the last session, opened by the primary's restore.

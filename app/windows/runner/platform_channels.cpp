@@ -3,6 +3,7 @@
 #include <flutter/event_stream_handler_functions.h>
 #include <flutter/standard_method_codec.h>
 
+#include <atomic>
 #include <cstdint>
 #include <optional>
 #include <string>
@@ -10,6 +11,7 @@
 #include <variant>
 #include <vector>
 
+#include "crash_note.h"
 #include "file_dialogs.h"
 #include "image_clipboard.h"
 #include "utils.h"
@@ -61,6 +63,28 @@ std::optional<int64_t> Integer(const flutter::EncodableValue& value) {
   if (const auto* number = std::get_if<int32_t>(&value)) return *number;
   return std::nullopt;
 }
+
+// A worker owns a reference until the query finishes. Closing the engine
+// never waits for the Event Log service or posts a reply to a dead messenger.
+struct CrashEventQuery {
+  int64_t since = 0;
+  int64_t until = 0;
+  bool started = false;  // Only accessed on the platform thread.
+  std::vector<std::wstring> fields;
+  std::atomic<bool> ready{false};
+
+  static void CALLBACK Run(PTP_CALLBACK_INSTANCE, void* parameter) {
+    std::unique_ptr<std::shared_ptr<CrashEventQuery>> owner(
+        static_cast<std::shared_ptr<CrashEventQuery>*>(parameter));
+    auto& query = **owner;
+    try {
+      query.fields = crash_note::FindEvent(query.since, query.until);
+    } catch (...) {
+      // Missing event data is not an application error.
+    }
+    query.ready.store(true);
+  }
+};
 
 std::wstring OptionalString(const flutter::EncodableMap* args, const char* key) {
   if (args == nullptr) return std::wstring();
@@ -218,6 +242,64 @@ void DartPdfPlatformChannels::Register(flutter::BinaryMessenger* messenger) {
         // launch may still be forwarding their files.
         initial_files_result_ = std::move(result);
         ArmIncomingFlush();
+      });
+
+  crash_channel_ =
+      std::make_unique<flutter::MethodChannel<flutter::EncodableValue>>(
+          messenger, "dev.milanko.dartpdf/crash_note",
+          &flutter::StandardMethodCodec::GetInstance());
+  crash_channel_->SetMethodCallHandler(
+      [event = std::make_shared<CrashEventQuery>()](
+          const flutter::MethodCall<flutter::EncodableValue>& call,
+          std::unique_ptr<flutter::MethodResult<flutter::EncodableValue>>
+              result) {
+        const auto* args = call.arguments()
+            ? std::get_if<flutter::EncodableMap>(call.arguments()) : nullptr;
+        try {
+          if (call.method_name() == "system") {
+            result->Success(flutter::EncodableValue(crash_note::SystemLines()));
+            return;
+          }
+          if (call.method_name() == "install" && args) {
+            const auto* value = Lookup(*args, "header");
+            const auto* header = value ? std::get_if<std::string>(value) : nullptr;
+            result->Success(flutter::EncodableValue(header &&
+                crash_note::Install(OptionalString(args, "path"), *header)));
+            return;
+          }
+          // The event service can block. Poll a worker so replies and channel
+          // teardown stay on the platform thread, even during shutdown.
+          if (call.method_name() == "event") {
+            if (args && !event->started) {
+              const auto* start = Lookup(*args, "since");
+              const auto* end = Lookup(*args, "until");
+              if (start && end) {
+                event->started = true;
+                event->since = Integer(*start).value_or(0);
+                event->until = Integer(*end).value_or(0);
+                auto* owner = new std::shared_ptr<CrashEventQuery>(event);
+                if (!TrySubmitThreadpoolCallback(CrashEventQuery::Run, owner,
+                                                  nullptr)) {
+                  delete owner;
+                  event->ready.store(true);
+                }
+              }
+            }
+            if (event->ready.load()) {
+              flutter::EncodableList values;
+              for (const auto& field : event->fields) {
+                values.emplace_back(Utf8FromUtf16(field.c_str()));
+              }
+              result->Success(flutter::EncodableValue(std::move(values)));
+            } else {
+              result->Success();
+            }
+            return;
+          }
+          result->NotImplemented();
+        } catch (...) {
+          result->Error("unavailable");
+        }
       });
 
   activity_channel_ =

@@ -1429,4 +1429,28 @@ class AppLocalizationsKo extends AppLocalizations {
   @override
   String get tiledPdfSourceUnsupported =>
       '분할하려면 PDF가 완전히 로드되어 있고 암호화되지 않아야 합니다.';
+
+  @override
+  String get crashTitle => '지난번에 DartPDF가 비정상적으로 종료되었습니다';
+
+  @override
+  String get crashQuestion => '문제 해결에 도움이 되도록 이 보고서를 보내시겠어요? 아래 내용만 전송됩니다.';
+
+  @override
+  String get crashSend => '보내기';
+
+  @override
+  String get crashDecline => '보내지 않음';
+
+  @override
+  String get crashSent => '비정상 종료 보고서를 보냈습니다';
+
+  @override
+  String get crashFailure => '보고서를 보내지 못했습니다. 연결을 확인하고 다시 시도하세요.';
+
+  @override
+  String get privacyPolicy => '개인정보 처리방침';
+
+  @override
+  String get crashWebTitle => '지난번에 DartPDF에서 오류가 발생했습니다';
 }
