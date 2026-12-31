@@ -10,8 +10,8 @@
 > [!TIP]
 > **Want the app, not the SDK?** [**DartPDF**](https://dart-pdf.com) is the
 > official PDF editor built on this library. Edit, annotate, sign, and fill
-> PDFs entirely on your device, with no account and no uploads. Get it at
-> [dart-pdf.com](https://dart-pdf.com) or
+> PDFs entirely on your device, with no account. DartPDF never uploads
+> your documents. Get it at [dart-pdf.com](https://dart-pdf.com) or
 > [open it in your browser](https://app.dart-pdf.com).
 >
 > Need to complete a form? [Fill and sign a PDF with DartPDF](doc/guides/fill-and-sign-pdf.md)
