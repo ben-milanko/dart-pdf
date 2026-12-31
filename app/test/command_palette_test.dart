@@ -276,6 +276,109 @@ void main() {
       }
     });
 
+    testWidgets('stock toolbar actions are searchable and run their dialogs',
+        (tester) async {
+      await pump(tester);
+      Future<void> search(String query, String id) async {
+        await tester.enterText(
+            find.byKey(const ValueKey('command-palette-field')), query);
+        await tester.pumpAndSettle();
+        expect(find.byKey(ValueKey('palette-result-$id')), findsOneWidget);
+      }
+
+      for (final (query, id) in [
+        ('colour processing', 'tool-color-processing'),
+        ('Color processing', 'tool-color-processing'),
+        ('Table', 'tool-insert-table'),
+        ('Takeoff totals', 'tool-takeoff-totals'),
+        ('Scale', 'tool-measurement-scale'),
+        ('Flatten', 'tool-flatten'),
+        ('Apply redactions', 'tool-apply-redactions'),
+        ('Find to redact', 'tool-find-to-redact'),
+      ]) {
+        if (query == 'colour processing') await openWithKeyboard(tester);
+        await search(query, id);
+      }
+      await search('colour processing', 'tool-color-processing');
+      await tester.tap(
+          find.byKey(const ValueKey('palette-result-tool-color-processing')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('command-palette')), findsNothing);
+      expect(
+          find.byKey(const ValueKey('pdf-color-process-find')), findsOneWidget);
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
+      await openWithKeyboard(tester);
+      await search('Table', 'tool-insert-table');
+      await tester
+          .tap(find.byKey(const ValueKey('palette-result-tool-insert-table')));
+      await tester.pumpAndSettle();
+      expect(find.byType(PdfTableEditorDialog), findsOneWidget);
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
+      await openWithKeyboard(tester);
+      await search('Takeoff totals', 'tool-takeoff-totals');
+      await tester.tap(
+          find.byKey(const ValueKey('palette-result-tool-takeoff-totals')));
+      await tester.pumpAndSettle();
+      expect(find.byType(PdfTakeoffPanel), findsOneWidget);
+    });
+
+    testWidgets('signature and stamp managers retain their stock dialogs',
+        (tester) async {
+      await pump(tester);
+      await openWithKeyboard(tester);
+      final field = find.byKey(const ValueKey('command-palette-field'));
+      await tester.enterText(field, 'manage signatures');
+      await tester.pumpAndSettle();
+      await tester.tap(
+          find.byKey(const ValueKey('palette-result-tool-manage-signatures')));
+      await tester.pumpAndSettle();
+      expect(find.byType(PdfSignatureLibraryDialog), findsOneWidget);
+      await tester.tap(find.text('Close'));
+      await tester.pumpAndSettle();
+      await openWithKeyboard(tester);
+      await tester.enterText(field, 'manage stamps');
+      await tester.pumpAndSettle();
+      await tester
+          .tap(find.byKey(const ValueKey('palette-result-tool-manage-stamps')));
+      await tester.pumpAndSettle();
+      final dialog = tester
+          .widget<PdfStampPickerDialog>(find.byType(PdfStampPickerDialog));
+      expect(dialog.onImportStamps, isNotNull);
+      expect(dialog.onExportStamps, isNotNull);
+      await tester.tap(find.text('Close'));
+      await tester.pumpAndSettle();
+    });
+
+    testWidgets('document and read-only gates apply to stock actions',
+        (tester) async {
+      await pump(tester, withDoc: false);
+      await openWithKeyboard(tester);
+      final field = find.byKey(const ValueKey('command-palette-field'));
+      final row =
+          find.byKey(const ValueKey('palette-result-tool-color-processing'));
+      await tester.enterText(field, 'colour processing');
+      await tester.pumpAndSettle();
+      expect(tester.widget<InkWell>(row).onTap, isNull);
+      expect(find.text('Needs an open document'), findsWidgets);
+      await tester.pumpWidget(const SizedBox());
+      await tester.pumpAndSettle();
+      await pump(tester);
+      await openWithKeyboard(tester);
+      await tester.enterText(field, 'read-only');
+      await tester.pumpAndSettle();
+      await tester
+          .tap(find.byKey(const ValueKey('palette-result-menu-read-only')));
+      await tester.pumpAndSettle();
+      await openWithKeyboard(tester);
+      await tester.enterText(field, 'colour processing');
+      await tester.pumpAndSettle();
+      expect(tester.widget<InkWell>(row).onTap, isNull);
+      expect(
+          find.byKey(const ValueKey('pdf-color-process-find')), findsNothing);
+    });
+
     testWidgets('panel commands come from the editor catalog', (tester) async {
       debugDefaultTargetPlatformOverride = TargetPlatform.linux;
       try {
