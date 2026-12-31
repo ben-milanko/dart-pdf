@@ -29,11 +29,25 @@ jobs:
     permissions:
       actions: read
       contents: read
+    outputs:
+      web_perf: ${{ steps.scope.outputs.web_perf }}
 
     steps:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
+          # The first parent of the PR's merge commit is its base.
+          fetch-depth: 2
+
+      # A PR that cannot change rendering speed still gets the preview and the
+      # browser journey below, without the repeated timings.
+      - name: Decide whether the performance scenario is in scope
+        id: scope
+        shell: bash
+        run: |
+          set -euo pipefail
+          git diff --name-only --no-renames HEAD^1 HEAD \
+            | python3 tool/ci_scope.py | tee -a "$GITHUB_OUTPUT"
 
       - uses: subosito/flutter-action@v2
         with:
@@ -95,6 +109,7 @@ jobs:
 
       - name: Run Patrol performance scenario
         id: patrol-perf
+        if: steps.scope.outputs.web_perf != 'false'
         working-directory: packages/dart_pdf_editor/example
         shell: bash
         run: |
@@ -146,7 +161,7 @@ jobs:
 
       - name: Download latest main Patrol web baseline
         id: patrol-baseline
-        if: always()
+        if: always() && steps.scope.outputs.web_perf != 'false'
         working-directory: packages/dart_pdf_editor/example
         shell: bash
         env:
@@ -194,7 +209,7 @@ jobs:
           fi
 
       - name: Collect Patrol performance trace
-        if: always()
+        if: always() && steps.scope.outputs.web_perf != 'false'
         working-directory: packages/dart_pdf_editor/example
         shell: bash
         run: |
@@ -238,6 +253,7 @@ jobs:
     if: >-
       always() &&
       needs.build.result != 'cancelled' &&
+      needs.build.outputs.web_perf != 'false' &&
       github.event.pull_request.head.repo.full_name == github.repository &&
       github.event.pull_request.user.login != 'dependabot[bot]'
     needs: build

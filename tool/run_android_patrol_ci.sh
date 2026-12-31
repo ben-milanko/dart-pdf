@@ -6,8 +6,8 @@ set -euo pipefail
 : "${PDF_PATROL_BUILD_COMMIT:?PDF_PATROL_BUILD_COMMIT must be set}"
 : "${PATROL_NATIVE_PERF_REPETITIONS:=${PATROL_PERF_REPETITIONS:-3}}"
 
-if ! [[ "$PATROL_NATIVE_PERF_REPETITIONS" =~ ^[1-9][0-9]*$ ]]; then
-  echo "PATROL_NATIVE_PERF_REPETITIONS must be a positive integer" >&2
+if ! [[ "$PATROL_NATIVE_PERF_REPETITIONS" =~ ^(0|[1-9][0-9]*)$ ]]; then
+  echo "PATROL_NATIVE_PERF_REPETITIONS must be a non-negative integer" >&2
   exit 64
 fi
 
