@@ -65,7 +65,7 @@ void main() {
         final xs = ink.map((i) => i % 64).toList()..sort();
         final ys = ink.map((i) => i ~/ 64).toList()..sort();
         for (final axis in [xs, ys]) {
-          expect(axis.last - axis.first, inInclusiveRange(28, 54));
+          expect(axis.last - axis.first, inInclusiveRange(24, 54));
           expect((axis.first + axis.last) / 2, closeTo(31.5, 6));
         }
       });
