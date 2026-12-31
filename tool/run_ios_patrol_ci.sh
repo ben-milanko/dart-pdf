@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Runs the iOS simulator Patrol lane: the functional demo journey once, then
-# the native performance target PATROL_NATIVE_PERF_REPETITIONS times. Run from
-# the example directory (packages/dart_pdf_editor/example).
+# the native performance target PATROL_NATIVE_PERF_REPETITIONS times (0 skips
+# it). Run from the example directory (packages/dart_pdf_editor/example).
 #
 # The performance markers are read from a trace file the tests write inside
 # the app's container (see patrol_test/patrol_support.dart), not from the
@@ -15,8 +15,8 @@ set -euo pipefail
 : "${PATROL_IOS_DEVICE:?PATROL_IOS_DEVICE must name a booted simulator}"
 : "${PATROL_NATIVE_PERF_REPETITIONS:=${PATROL_PERF_REPETITIONS:-3}}"
 
-if ! [[ "$PATROL_NATIVE_PERF_REPETITIONS" =~ ^[1-9][0-9]*$ ]]; then
-  echo "PATROL_NATIVE_PERF_REPETITIONS must be a positive integer" >&2
+if ! [[ "$PATROL_NATIVE_PERF_REPETITIONS" =~ ^(0|[1-9][0-9]*)$ ]]; then
+  echo "PATROL_NATIVE_PERF_REPETITIONS must be a non-negative integer" >&2
   exit 64
 fi
 
