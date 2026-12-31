@@ -76,26 +76,7 @@ Future<CrashAnswer?> showCrashNote(BuildContext context, CrashNote note,
                   children: [
                     Text(strings.crashQuestion),
                     const SizedBox(height: 16),
-                    Directionality(
-                      textDirection: TextDirection.ltr,
-                      child: Container(
-                        constraints: const BoxConstraints(maxHeight: 240),
-                        width: double.infinity,
-                        padding: const EdgeInsets.all(12),
-                        decoration: BoxDecoration(
-                          color: Theme.of(context)
-                              .colorScheme
-                              .surfaceContainerLowest,
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                        child: SingleChildScrollView(
-                          primary: false,
-                          child: SelectableText(note.text,
-                              style: const TextStyle(
-                                  fontFamily: 'monospace', fontSize: 13)),
-                        ),
-                      ),
-                    ),
+                    _NoteText(note.text),
                     TextButton(
                       // Line the label up with the text above it.
                       style: TextButton.styleFrom(padding: EdgeInsets.zero),
@@ -124,4 +105,64 @@ Future<CrashAnswer?> showCrashNote(BuildContext context, CrashNote note,
           ));
     }),
   );
+}
+
+/// The whole note, scrolling when it is too long to fit. The scrollbar stays
+/// visible so nobody sends a note without knowing there is more of it.
+class _NoteText extends StatefulWidget {
+  const _NoteText(this.text);
+
+  final String text;
+
+  @override
+  State<_NoteText> createState() => _NoteTextState();
+}
+
+class _NoteTextState extends State<_NoteText> {
+  final _scroll = ScrollController();
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return Directionality(
+      textDirection: TextDirection.ltr,
+      child: Container(
+        constraints: const BoxConstraints(maxHeight: 240),
+        width: double.infinity,
+        clipBehavior: Clip.antiAlias,
+        decoration: BoxDecoration(
+          color: colors.surfaceContainerLowest,
+          borderRadius: BorderRadius.circular(8),
+        ),
+        child: RawScrollbar(
+          controller: _scroll,
+          thumbVisibility: true,
+          // The default thumb is too faint to notice until it moves.
+          thumbColor: colors.outline,
+          thickness: 6,
+          radius: const Radius.circular(3),
+          crossAxisMargin: 3,
+          mainAxisMargin: 4,
+          // Desktop adds a scrollbar of its own that only shows on use.
+          child: ScrollConfiguration(
+            behavior:
+                ScrollConfiguration.of(context).copyWith(scrollbars: false),
+            child: SingleChildScrollView(
+              controller: _scroll,
+              padding: const EdgeInsets.all(12),
+              child: SelectableText(widget.text,
+                  style:
+                      const TextStyle(fontFamily: 'monospace', fontSize: 13)),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }
