@@ -4877,6 +4877,7 @@ class _PdfEditingToolbarState extends State<PdfEditingToolbar> {
   /// arms it directly and closes the sheet.
   Future<void> _openToolSheet(BuildContext context) async {
     final groups = _visibleGroups;
+    if (groups.isEmpty) return;
     var tabId = _openGroup?.id ?? groups.first.id;
     await PdfEditorPresenter.of(context).sheet<void>(
       context,
@@ -4888,63 +4889,87 @@ class _PdfEditingToolbarState extends State<PdfEditingToolbar> {
             builder: (context, _) {
               final group = groups.firstWhere((g) => g.id == tabId,
                   orElse: () => groups.first);
-              return SafeArea(
-                top: false,
-                // sized to its content, scrolling only once a tall group
-                // (the measure grid plus its settings) outgrows the sheet
-                child: SingleChildScrollView(
-                  padding: const EdgeInsets.fromLTRB(14, 0, 14, 16),
+              // Keep the sheet's top edge (and thus the category targets)
+              // stationary when a different group has more tools/settings.
+              // The route still constrains this height to the available area;
+              // short viewports and large text can scroll inside it.
+              return SizedBox(
+                key: const ValueKey('pdf-tools-sheet'),
+                height: MediaQuery.sizeOf(context).height * 0.68,
+                child: SafeArea(
+                  top: false,
                   child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.max,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      Row(children: [
-                        Expanded(
-                            child: SingleChildScrollView(
-                          scrollDirection: Axis.horizontal,
-                          child: Row(children: [
-                            for (final g in groups)
-                              Padding(
-                                padding:
-                                    const EdgeInsetsDirectional.only(end: 7),
-                                child: _GroupChip(
-                                  key: ValueKey('pdf-group-tab-${g.id}'),
-                                  group: g,
-                                  active: g.id == tabId,
-                                  onTap: () {
-                                    if (g.kind == PdfEditToolGroup.select) {
-                                      Navigator.of(sheetContext).pop();
-                                      _toggleTool(PdfEditTool.select);
-                                      return;
-                                    }
-                                    if (g.id == tabId) return;
-                                    setSheetState(() => tabId = g.id);
-                                    _armSheetGroupDefault(g);
-                                  },
-                                ),
-                              ),
-                          ]),
-                        )),
-                        IconButton(
-                          key: const ValueKey('pdf-tools-close'),
-                          tooltip: MaterialLocalizations.of(context)
-                              .closeButtonTooltip,
-                          icon: const PdfIcon(Icons.close),
-                          onPressed: () => Navigator.of(sheetContext).pop(),
-                        ),
-                      ]),
-                      const SizedBox(height: 14),
-                      _SheetSectionLabel(
-                        group.label(context),
-                        hint: group.kind == PdfEditToolGroup.markup &&
-                                !viewerController.hasSelection &&
-                                controller.markupTool == null
-                            ? pdfL10n(context).tbSelectTextForMarkup
-                            : null,
+                      // Keep the exit in the sheet's header, even if a tall
+                      // group or accessibility text size needs vertical scroll.
+                      Padding(
+                        padding:
+                            const EdgeInsetsDirectional.only(start: 14, end: 8),
+                        child: Row(children: [
+                          Expanded(
+                            child: Text(
+                              pdfL10n(context).tbTools,
+                              style: Theme.of(context).textTheme.titleMedium,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                          IconButton(
+                            key: const ValueKey('pdf-tools-close'),
+                            tooltip: MaterialLocalizations.of(context)
+                                .closeButtonTooltip,
+                            icon: const PdfIcon(Icons.close),
+                            constraints: const BoxConstraints.tightFor(
+                                width: 48, height: 48),
+                            visualDensity: VisualDensity.standard,
+                            onPressed: () => Navigator.of(sheetContext).pop(),
+                          ),
+                        ]),
                       ),
-                      const SizedBox(height: 10),
-                      _sheetToolGrid(sheetContext, group),
-                      ..._sheetSettings(sheetContext, group),
+                      Expanded(
+                        child: SingleChildScrollView(
+                          key: const ValueKey('pdf-tools-sheet-scroll'),
+                          padding: const EdgeInsets.fromLTRB(14, 0, 14, 16),
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              _SheetGroupGrid(
+                                groups: groups,
+                                activeId: tabId,
+                                onSelect: (g) {
+                                  if (g.kind == PdfEditToolGroup.select) {
+                                    Navigator.of(sheetContext).pop();
+                                    _toggleTool(PdfEditTool.select);
+                                    return;
+                                  }
+                                  if (g.id == tabId) return;
+                                  setSheetState(() => tabId = g.id);
+                                  _armSheetGroupDefault(g);
+                                },
+                              ),
+                              const SizedBox(height: 14),
+                              _SheetSectionLabel(
+                                group.label(context),
+                                hint: group.kind == PdfEditToolGroup.markup &&
+                                        !viewerController.hasSelection &&
+                                        controller.markupTool == null
+                                    ? pdfL10n(context).tbSelectTextForMarkup
+                                    : null,
+                              ),
+                              const SizedBox(height: 10),
+                              LayoutBuilder(
+                                builder: (context, constraints) =>
+                                    _sheetToolGrid(sheetContext, group,
+                                        width: constraints.maxWidth),
+                              ),
+                              ..._sheetSettings(sheetContext, group),
+                            ],
+                          ),
+                        ),
+                      ),
                     ],
                   ),
                 ),
@@ -5000,13 +5025,20 @@ class _PdfEditingToolbarState extends State<PdfEditingToolbar> {
         _ => false,
       };
 
-  Widget _sheetToolGrid(BuildContext context, _ToolGroup group) {
+  Widget _sheetToolGrid(BuildContext context, _ToolGroup group,
+      {required double width}) {
+    // Preserve the four-column tool layout, but don't squeeze the icon and
+    // scaled label on a narrow phone or let cells grow excessively tall when
+    // a compact toolbar is hosted in a wide window. The surrounding sheet
+    // scrolls vertically when the content is tall.
+    final naturalHeight = (width - 18) / 4 / 1.15;
+    final minHeight = 48 + MediaQuery.textScalerOf(context).scale(11) * 1.5;
     final entries = group.tools.where(_entryVisible).toList();
     return GridView.count(
       crossAxisCount: 4,
       shrinkWrap: true,
       physics: const NeverScrollableScrollPhysics(),
-      childAspectRatio: 1.15,
+      mainAxisExtent: naturalHeight.clamp(minHeight, minHeight + 32),
       mainAxisSpacing: 6,
       crossAxisSpacing: 6,
       children: [
@@ -5502,6 +5534,127 @@ class _PropertiesEmptyLabel extends StatelessWidget {
             style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// All the available sheet groups, without a horizontal scroll. Reserve
+/// enough width for readable labels as the user increases text size, and let
+/// exceptionally long names wrap within a tile rather than widening the row.
+class _SheetGroupGrid extends StatelessWidget {
+  const _SheetGroupGrid({
+    required this.groups,
+    required this.activeId,
+    required this.onSelect,
+  });
+
+  final List<_ToolGroup> groups;
+  final String activeId;
+  final ValueChanged<_ToolGroup> onSelect;
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(builder: (context, constraints) {
+      const spacing = 6.0;
+      final minWidth =
+          (MediaQuery.textScalerOf(context).scale(12) * 7).clamp(84.0, 240.0);
+      final columns = ((constraints.maxWidth + spacing) / (minWidth + spacing))
+          .floor()
+          .clamp(1, groups.length.clamp(1, 4));
+      final width = (constraints.maxWidth - spacing * (columns - 1)) / columns;
+      return Wrap(
+        key: const ValueKey('pdf-tools-group-grid'),
+        spacing: spacing,
+        runSpacing: spacing,
+        children: [
+          for (final group in groups)
+            SizedBox(
+              width: width,
+              child: _SheetGroupTile(
+                key: ValueKey('pdf-group-tab-${group.id}'),
+                icon: group.icon,
+                label: group.label(context),
+                active: group.id == activeId,
+                onTap: () => onSelect(group),
+              ),
+            ),
+        ],
+      );
+    });
+  }
+}
+
+class _SheetGroupTile extends StatelessWidget {
+  const _SheetGroupTile({
+    super.key,
+    required this.icon,
+    required this.label,
+    required this.active,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String label;
+  final bool active;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final fg = active ? scheme.primary : scheme.onSurfaceVariant;
+    final radius = BorderRadius.circular(6);
+    return Semantics(
+      button: true,
+      selected: active,
+      label: label,
+      onTap: onTap,
+      excludeSemantics: true,
+      child: Tooltip(
+        message: label,
+        excludeFromSemantics: true,
+        child: Material(
+          color: active
+              ? scheme.primary.withValues(alpha: 0.15)
+              : Colors.transparent,
+          shape: RoundedRectangleBorder(
+            borderRadius: radius,
+            side: BorderSide(
+              color: active
+                  ? scheme.primary.withValues(alpha: 0.55)
+                  : scheme.outlineVariant,
+            ),
+          ),
+          child: InkWell(
+            borderRadius: radius,
+            onTap: onTap,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 56),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 7, horizontal: 4),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    PdfIcon(icon, size: 20, color: fg),
+                    const SizedBox(height: 4),
+                    Text(
+                      label,
+                      textAlign: TextAlign.center,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: fg,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
       ),
     );
   }
