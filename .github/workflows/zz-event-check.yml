@@ -1,0 +1,33 @@
+name: Crash event check
+on:
+  push:
+    branches: [claude/crash-note-event-check]
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ilammy/msvc-dev-cmd@v1
+      - shell: cmd
+        working-directory: app/windows/test
+        run: |
+          rc /nologo crash_note_test.rc
+          cl /nologo /std:c++17 /EHsc /Od crash_note_test.cc ..\runner\crash_note.cpp crash_note_test.res /Fe:%RUNNER_TEMP%\dart_pdf_editor_app.exe /link user32.lib
+          cl /nologo /std:c++17 /EHsc ..\..\..\dbg\probe.cc /Fe:%RUNNER_TEMP%\probe.exe
+      - shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Continue'
+          Set-Content "$env:RUNNER_TEMP\x.pdf" ("%PDF" + "x" * 200)
+          & "$env:RUNNER_TEMP\dart_pdf_editor_app.exe" fastfail "$env:RUNNER_TEMP\n.txt" "$env:RUNNER_TEMP\x.pdf"
+          & "$env:RUNNER_TEMP\dart_pdf_editor_app.exe" abort "$env:RUNNER_TEMP\n2.txt" "$env:RUNNER_TEMP\x.pdf"
+          Start-Sleep 12
+          Get-WinEvent -FilterHashtable @{LogName='Application'; Id=1000,1001} -MaxEvents 4 | ForEach-Object { $_.ToXml(); '---' }
+          & "$env:RUNNER_TEMP\probe.exe"
+          $now = [DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds()
+          'native:'
+          & "$env:RUNNER_TEMP\dart_pdf_editor_app.exe" event ($now - 120000) $now
+          'exit ' + $LASTEXITCODE
+          exit 0
