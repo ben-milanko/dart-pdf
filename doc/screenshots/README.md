@@ -172,8 +172,9 @@ Useful env: `FLUTTER` (flutter binary; defaults to fvm then PATH),
 
 The **English** headline + subtitle per scene live in one map, `_captions`, at
 the top of `tool/compose_marketing.dart`, keyed `<target>/<basename>`. Those are
-the source of truth. The gradient and layout are in `_composeSvg` in the same
-file.
+the source of truth. In the same file, `fitCaption` estimates the width of each
+line by script and shrinks the headline and subtitle independently to fit the
+capture margins before `_composeSvg` lays out the picture.
 
 ## Localized captions
 

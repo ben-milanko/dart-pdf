@@ -34,10 +34,7 @@ const _captions = <String, (String, String)>{
     'Free PDF editor.\nNo subscription.',
     'Every tool included. No ads.'
   ),
-  'app/02-private': (
-    'No account. No uploads.',
-    'Your files stay on your device.'
-  ),
+  'app/02-private': ('No account.', 'Files stay on your device.'),
   'app/03-sign': (
     'Sign a lease',
     'Draw your signature once,\nthen place it on the line.'
@@ -76,6 +73,9 @@ const _captions = <String, (String, String)>{
   ),
   'example/05-reader': ('Reading view', 'Reflows text to fit the screen'),
 };
+
+/// The immutable defaults, before any locale overrides.
+Map<String, (String, String)> get englishCaptions => _captions;
 
 void main(List<String> argv) async {
   final args = _parseArgs(argv);
@@ -153,6 +153,70 @@ void main(List<String> argv) async {
   if (made == 0) exit(1);
 }
 
+/// Use the capture's horizontal margins for both text blocks. Measure the
+/// lines as displayed, including the joined headline on wide canvases.
+({List<String> headLines, double headSize, double subSize, double boxWidth})
+    fitCaption({
+  required int width,
+  required int height,
+  required bool portrait,
+  required String headline,
+  required String subtitle,
+}) {
+  final unit = portrait ? width : height;
+  final boxWidth = width - 2 * width * (portrait ? 0.07 : 0.09);
+  final headLines = portrait ? headline.split('\n') : [_oneLine(headline)];
+
+  double fit(List<String> lines, double size, {required bool bold}) {
+    var longest = 0.0;
+    for (final line in lines) {
+      final em = captionWidthEm(line, bold: bold);
+      if (em > longest) longest = em;
+    }
+    // Leave a little extra room for differences between system fonts.
+    final available = boxWidth * 0.98;
+    return longest * size > available ? available / longest : size;
+  }
+
+  return (
+    headLines: headLines,
+    headSize: fit(headLines, unit * (portrait ? 0.066 : 0.060), bold: true),
+    subSize: fit(subtitle.split('\n'), unit * (portrait ? 0.040 : 0.034),
+        bold: false),
+    boxWidth: boxWidth,
+  );
+}
+
+final _mark = RegExp(r'\p{M}', unicode: true);
+final _upper = RegExp(r'\p{Lu}', unicode: true);
+
+/// Approximate glyph advances in em, biased toward wider fallback fonts.
+double captionWidthEm(String line, {required bool bold}) {
+  var width = 0.0;
+  for (final rune in line.runes) {
+    final char = String.fromCharCode(rune);
+    if (_mark.hasMatch(char)) continue;
+    width += switch (rune) {
+      // Hangul jamo, CJK punctuation, kana, ideographs, Hangul syllables,
+      // compatibility forms, full-width characters and supplementary glyphs.
+      >= 0x1100 && <= 0x11ff ||
+      >= 0x2e80 && <= 0x9fff ||
+      >= 0xac00 && <= 0xd7af ||
+      >= 0xf900 =>
+        1.0,
+      >= 0x0600 && <= 0x06ff => 0.68, // Arabic
+      >= 0x0900 && <= 0x097f => 0.85, // Devanagari, including vowel spacing
+      >= 0x0e00 && <= 0x0e7f => 0.68, // Thai
+      _ when 'MWmwЩщЖжШшЮюФЫДΩ'.contains(char) => 0.98,
+      _ when ' ilI.,:;!|'.contains(char) => 0.32,
+      _ when 'ftjr'.contains(char) => 0.40,
+      _ when _upper.hasMatch(char) => 0.78,
+      _ => bold ? 0.60 : 0.57,
+    };
+  }
+  return width;
+}
+
 /// Builds the marketing SVG for one capture. The capture is scaled to fit a
 /// content box (sized per orientation), centred horizontally, with a blurred
 /// shadow behind it and a rounded clip in front; the headline/subtitle sit
@@ -170,17 +234,16 @@ String _composeSvg({
   final b64 = base64Encode(shotBytes);
   final w = width.toDouble(), h = height.toDouble();
 
-  // Type sizes scale with the canvas; portrait is narrower so it keys off
-  // width, landscape off height.
-  final unit = portrait ? w : h;
-  final headLines = portrait ? headline.split('\n') : [_oneLine(headline)];
-  // A phone-width canvas fits about 24 letters; shrink a longer headline.
-  final longest = headLines
-      .map((l) => l.replaceAll(RegExp(r'\p{M}', unicode: true), '').length)
-      .reduce((a, b) => a > b ? a : b);
-  final fit = portrait && longest > 24 ? 24 / longest : 1.0;
-  final headSize = unit * (portrait ? 0.066 : 0.060) * fit;
-  final subSize = unit * (portrait ? 0.040 : 0.034);
+  final layout = fitCaption(
+    width: width,
+    height: height,
+    portrait: portrait,
+    headline: headline,
+    subtitle: subtitle,
+  );
+  final headLines = layout.headLines;
+  final headSize = layout.headSize;
+  final subSize = layout.subSize;
   final cornerRadius = (portrait ? w : h) * 0.028;
 
   // Text block near the top, then the capture fills the rest.
@@ -192,11 +255,7 @@ String _composeSvg({
       headSize * (portrait ? 1.0 : 1.15);
   final contentTop = h * (portrait ? 0.20 : 0.28);
   final contentBottom = h * (portrait ? 0.97 : 0.93);
-  // Side margins: portrait hugs the edges (a phone fills the width), landscape
-  // leaves more air around the window.
-  final sideMargin = w * (portrait ? 0.07 : 0.09);
-
-  final boxW = w - sideMargin * 2;
+  final boxW = layout.boxWidth;
   final boxH = contentBottom - contentTop;
   final scale = (boxW / sw).clamp(0.0, boxH / sh);
   final dw = sw * scale, dh = sh * scale;
