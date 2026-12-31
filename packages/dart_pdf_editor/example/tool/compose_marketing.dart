@@ -32,44 +32,44 @@ const _captions = <String, (String, String)>{
   // The standalone DartPDF app.
   'app/01-free': (
     'Free PDF editor.\nNo subscription.',
-    'Every tool included. No ads.'
+    'Every tool included. No ads.',
   ),
   'app/02-private': ('No account.', 'Files stay on your device.'),
   'app/03-sign': (
     'Sign a lease',
-    'Draw your signature once,\nthen place it on the line.'
+    'Draw your signature once,\nthen place it on the line.',
   ),
   'app/04-fill': (
     'Fill in a tax form',
-    'Type into the fields and tick the boxes.'
+    'Type into the fields and tick the boxes.',
   ),
   'app/05-redact': (
     'Redact a bank statement',
-    'The text under each box\nis removed from the file.'
+    'The text under each box\nis removed from the file.',
   ),
   'app/06-merge': (
     'Merge two files',
-    'See every page and drag them into order.'
+    'See every page and drag them into order.',
   ),
   'app/07-markup': (
     'Mark up a floor plan',
-    'Highlight, circle, stamp, and add notes.'
+    'Highlight, circle, stamp, and add notes.',
   ),
   'app/08-dark': ('Easy on the eyes', 'Dark mode follows your system setting.'),
 
   // The dart_pdf_editor example showcase.
   'example/01-document': (
     'Open any PDF',
-    'Rendered in pure Dart, on every platform'
+    'Rendered in pure Dart, on every platform',
   ),
   'example/02-graphics': ('Graphics', 'Gradients, shadings, and transparency'),
   'example/03-annotations': (
     'Annotations',
-    'Highlights, ink, notes, stamps, and forms'
+    'Highlights, ink, notes, stamps, and forms',
   ),
   'example/04-markup': (
     'Markup tools',
-    'Draw, add shapes, and sign on the page'
+    'Draw, add shapes, and sign on the page',
   ),
   'example/05-reader': ('Reading view', 'Reflows text to fit the screen'),
 };
@@ -88,11 +88,14 @@ void main(List<String> argv) async {
   final captionsDir =
       args['captions-dir'] ?? '${inDir.parent.parent.path}/captions';
   final captions = _loadCaptions(locale, captionsDir);
-  final width =
-      int.parse(args['width'] ?? (orientation == 'portrait' ? '1320' : '1440'));
-  final height =
-      int.parse(args['height'] ?? (orientation == 'portrait' ? '2868' : '900'));
-  final target = args['target'] ??
+  final width = int.parse(
+    args['width'] ?? (orientation == 'portrait' ? '1320' : '1440'),
+  );
+  final height = int.parse(
+    args['height'] ?? (orientation == 'portrait' ? '2868' : '900'),
+  );
+  final target =
+      args['target'] ??
       inDir.parent.uri.pathSegments
           .where((s) => s.isNotEmpty)
           .last; // <target>/<platform>
@@ -106,12 +109,13 @@ void main(List<String> argv) async {
     exit(1);
   }
 
-  final shots = inDir
-      .listSync()
-      .whereType<File>()
-      .where((f) => f.path.toLowerCase().endsWith('.png'))
-      .toList()
-    ..sort((a, b) => a.path.compareTo(b.path));
+  final shots =
+      inDir
+          .listSync()
+          .whereType<File>()
+          .where((f) => f.path.toLowerCase().endsWith('.png'))
+          .toList()
+        ..sort((a, b) => a.path.compareTo(b.path));
   if (shots.isEmpty) {
     stderr.writeln('[compose] no PNGs in ${inDir.path}');
     exit(1);
@@ -156,7 +160,7 @@ void main(List<String> argv) async {
 /// Use the capture's horizontal margins for both text blocks. Measure the
 /// lines as displayed, including the joined headline on wide canvases.
 ({List<String> headLines, double headSize, double subSize, double boxWidth})
-    fitCaption({
+fitCaption({
   required int width,
   required int height,
   required bool portrait,
@@ -181,8 +185,11 @@ void main(List<String> argv) async {
   return (
     headLines: headLines,
     headSize: fit(headLines, unit * (portrait ? 0.066 : 0.060), bold: true),
-    subSize: fit(subtitle.split('\n'), unit * (portrait ? 0.040 : 0.034),
-        bold: false),
+    subSize: fit(
+      subtitle.split('\n'),
+      unit * (portrait ? 0.040 : 0.034),
+      bold: false,
+    ),
     boxWidth: boxWidth,
   );
 }
@@ -202,8 +209,7 @@ double captionWidthEm(String line, {required bool bold}) {
       >= 0x1100 && <= 0x11ff ||
       >= 0x2e80 && <= 0x9fff ||
       >= 0xac00 && <= 0xd7af ||
-      >= 0xf900 =>
-        1.0,
+      >= 0xf900 => 1.0,
       >= 0x0600 && <= 0x06ff => 0.68, // Arabic
       >= 0x0900 && <= 0x097f => 0.85, // Devanagari, including vowel spacing
       >= 0x0e00 && <= 0x0e7f => 0.68, // Thai
@@ -248,9 +254,14 @@ String _composeSvg({
 
   // Text block near the top, then the capture fills the rest.
   final headStep = headSize * 1.12;
-  final headY =
+  var headY =
       h * (portrait ? 0.085 : 0.135) - (headLines.length - 1) * headStep * 0.62;
-  final subY = headY +
+  // On a squat canvas such as an iPad's, a two-line headline would sit against
+  // the top edge. Capitals stand about 0.72 em above the baseline.
+  final headTop = headY - headSize * 0.72;
+  if (portrait && headTop < w * 0.045) headY += w * 0.045 - headTop;
+  final subY =
+      headY +
       (headLines.length - 1) * headStep +
       headSize * (portrait ? 1.0 : 1.15);
   final contentTop = h * (portrait ? 0.20 : 0.28);
@@ -332,8 +343,10 @@ Map<String, (String, String)> _loadCaptions(String locale, String captionsDir) {
   if (locale == 'en') return captions;
   final file = File('$captionsDir/$locale.json');
   if (!file.existsSync()) {
-    stderr.writeln('[compose] no caption file for "$locale" '
-        '(${file.path}); using English captions.');
+    stderr.writeln(
+      '[compose] no caption file for "$locale" '
+      '(${file.path}); using English captions.',
+    );
     return captions;
   }
   try {
@@ -346,8 +359,10 @@ Map<String, (String, String)> _loadCaptions(String locale, String captionsDir) {
       captions[key] = (headline, subtitle);
     });
   } catch (e) {
-    stderr.writeln('[compose] bad caption file ${file.path}: $e; '
-        'using English captions.');
+    stderr.writeln(
+      '[compose] bad caption file ${file.path}: $e; '
+      'using English captions.',
+    );
     return Map<String, (String, String)>.from(_captions);
   }
   return captions;
