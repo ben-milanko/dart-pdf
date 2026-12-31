@@ -72,10 +72,10 @@ void main() {
   testWidgets('a layer-scaled 1:1 replay rasterizes like a flat replay',
       (tester) async {
     // PdfPageView's first base raster of a retained page scales the scene's
-    // own 1:1 picture through a layer (rasterizeViaLayer) instead of
-    // replaying the whole transcript again at the target ratio
-    // (scene.rasterize). That swap is only sound while the two agree to the
-    // byte, at the ratios a page actually rasters at.
+    // own 1:1 picture (recorded with `devicePixelRatio: ratio`) through a layer
+    // (rasterizeViaLayer) instead of replaying the whole transcript again at
+    // the target ratio (scene.rasterize). That swap is only sound while the
+    // two agree to the byte, at the ratios a page actually rasters at.
     await tester.runAsync(() async {
       final cases = [
         ('classic', buildClassicPdf(), const PdfPageRenderPlan()),
@@ -95,8 +95,8 @@ void main() {
       for (final (name, bytes, plan) in cases) {
         final page = PdfDocument.open(bytes).page(0);
         final scene = await PdfRetainedScene.record(page, plan: plan);
-        final picture = scene.replay(pixelRatio: 1);
         for (final ratio in [0.35, 1.0, 1.5, 2.4]) {
+          final picture = scene.replay(pixelRatio: 1, devicePixelRatio: ratio);
           final flat = await scene.rasterize(pixelRatio: ratio);
           final layered = await PdfPageRenderer.rasterizeViaLayer(
               picture, scene.pageSize, ratio);
@@ -108,10 +108,25 @@ void main() {
               reason: '$name raster mismatch at $ratio');
           flat.dispose();
           layered.dispose();
+          picture.dispose();
         }
-        picture.dispose();
         scene.dispose();
       }
+    });
+  });
+
+  testWidgets('devicePixelRatioChangesAppearance tracks stroke-floor crossings',
+      (tester) async {
+    await tester.runAsync(() async {
+      final page = PdfDocument.open(
+        buildSyntheticCadStrip(ops: 20, streams: 1, pageW: 200, pageH: 200),
+      ).page(0);
+      final scene = await PdfRetainedScene.record(page);
+      addTearDown(scene.dispose);
+      expect(scene.devicePixelRatioChangesAppearance(1.0, 1.0), isFalse);
+      // Synthetic CAD strip has 0.2..1.0 pt strokes, so crossing 1.0 -> 2.4
+      // moves strokes across the 1-device-pixel floor.
+      expect(scene.devicePixelRatioChangesAppearance(1.0, 2.4), isTrue);
     });
   });
 

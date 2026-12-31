@@ -195,7 +195,8 @@ class PdfPageRenderer {
       bool annotations = true,
       Set<String> hiddenAnnotationSubtypes = const {},
       bool Function(PdfAnnotation)? skipAnnotation,
-      int? rotation}) async {
+      int? rotation,
+      double? devicePixelRatio}) async {
     return renderPictureWithPlan(
       page,
       PdfPageRenderPlan(
@@ -205,6 +206,7 @@ class PdfPageRenderer {
         rotation: rotation,
       ),
       skipAnnotation: skipAnnotation,
+      devicePixelRatio: devicePixelRatio,
     );
   }
 
@@ -229,6 +231,7 @@ class PdfPageRenderer {
       PdfPage page, PdfPageRenderPlan plan,
       {bool Function(PdfAnnotation)? skipAnnotation,
       double? maxImagePixelRatio,
+      double? devicePixelRatio,
       List<ContentOperation>? operations,
       PdfCancellationToken? pacedUntil}) async {
     final cos = page.document.cos;
@@ -275,7 +278,12 @@ class PdfPageRenderer {
         cos: cos,
         cancellation: pacedUntil,
         device: ClipCompactingPdfDevice.wrap(
-            CanvasPdfDevice(canvas, images: images),
+            CanvasPdfDevice(
+              canvas,
+              images: images,
+              pixelRatio: devicePixelRatio ?? 1,
+              fixedScale: devicePixelRatio != null,
+            ),
             cropBox: box));
     try {
       if (pause == null) {
@@ -325,7 +333,8 @@ class PdfPageRenderer {
       bool annotations = true,
       Set<String> hiddenAnnotationSubtypes = const {},
       bool Function(PdfAnnotation)? skipAnnotation,
-      int? rotation}) async {
+      int? rotation,
+      double? devicePixelRatio}) async {
     return renderPictureRecordedWithPlan(
       page,
       PdfPageRenderPlan(
@@ -335,6 +344,7 @@ class PdfPageRenderer {
         rotation: rotation,
       ),
       skipAnnotation: skipAnnotation,
+      devicePixelRatio: devicePixelRatio,
     );
   }
 
@@ -346,6 +356,7 @@ class PdfPageRenderer {
       PdfPage page, PdfPageRenderPlan plan,
       {bool Function(PdfAnnotation)? skipAnnotation,
       double? maxImagePixelRatio,
+      double? devicePixelRatio,
       double imageDecodeHeadroom = 2}) async {
     final cos = page.document.cos;
 
@@ -375,7 +386,15 @@ class PdfPageRenderer {
     _paintBackground(canvas, size, plan.pageColor);
     _applyPageTransform(canvas, page, size, box, rotation: plan.rotation);
 
-    replayCommands(recorder.commands, CanvasPdfDevice(canvas, images: images));
+    replayCommands(
+      recorder.commands,
+      CanvasPdfDevice(
+        canvas,
+        images: images,
+        pixelRatio: devicePixelRatio ?? 1,
+        fixedScale: devicePixelRatio != null,
+      ),
+    );
     final picture = uiRecorder.endRecording();
     for (final image in images.values) {
       disposePdfDecodedImage(image);
@@ -413,13 +432,15 @@ class PdfPageRenderer {
       {Color pageColor = const Color(0xFFFFFFFF),
       int? rotation,
       bool includeImages = true,
-      double? maxImagePixelRatio}) async {
+      double? maxImagePixelRatio,
+      double? devicePixelRatio}) async {
     return pictureFromCommandsWithPlan(
       page,
       commands,
       PdfPageRenderPlan(pageColor: pageColor, rotation: rotation),
       includeImages: includeImages,
       maxImagePixelRatio: maxImagePixelRatio,
+      devicePixelRatio: devicePixelRatio,
     );
   }
 
@@ -430,7 +451,9 @@ class PdfPageRenderer {
   /// without decoding, which would otherwise decode at native size here.
   static Future<ui.Picture> pictureFromCommandsWithPlan(
       PdfPage page, List<PdfRenderCommand> commands, PdfPageRenderPlan plan,
-      {bool includeImages = true, double? maxImagePixelRatio}) async {
+      {bool includeImages = true,
+      double? maxImagePixelRatio,
+      double? devicePixelRatio}) async {
     final requests = <PdfImageRequest>[];
     if (includeImages) {
       collectImageRequests(commands, requests, distinctCells: true);
@@ -448,7 +471,15 @@ class PdfPageRenderer {
     final canvas = Canvas(recorder);
     _paintBackground(canvas, size, plan.pageColor);
     _applyPageTransform(canvas, page, size, box, rotation: plan.rotation);
-    replayCommands(commands, CanvasPdfDevice(canvas, images: images));
+    replayCommands(
+      commands,
+      CanvasPdfDevice(
+        canvas,
+        images: images,
+        pixelRatio: devicePixelRatio ?? 1,
+        fixedScale: devicePixelRatio != null,
+      ),
+    );
     final picture = recorder.endRecording();
     for (final image in images.values) {
       disposePdfDecodedImage(image);
@@ -870,7 +901,7 @@ class PdfPageRenderer {
       _applyPageTransform(canvas, page, size, box, rotation: plan.rotation);
       replayCommands(
         recorder.commands,
-        CanvasPdfDevice(canvas, images: images),
+        CanvasPdfDevice(canvas, images: images, pixelRatio: pixelRatio),
       );
       final picture = uiRecorder.endRecording();
       for (final image in images.values) {
@@ -903,7 +934,7 @@ class PdfPageRenderer {
     final painting = PdfInterpreter(
       cos: cos,
       device: ClipCompactingPdfDevice.wrap(
-          CanvasPdfDevice(canvas, images: images),
+          CanvasPdfDevice(canvas, images: images, pixelRatio: pixelRatio),
           cropBox: box),
     )..drawPageOperations(page, pageOps);
     if (plan.annotations) {
@@ -1207,9 +1238,12 @@ class PdfPageColorSampler {
             imagePixelRatio: scale);
     final picture = commands != null
         ? await PdfPageRenderer.pictureFromCommandsWithPlan(
-            page, commands, renderPlan, maxImagePixelRatio: scale)
+            page, commands, renderPlan,
+            maxImagePixelRatio: scale, devicePixelRatio: scale)
         : await PdfPageRenderer.renderPictureRecordedWithPlan(page, renderPlan,
-            maxImagePixelRatio: scale, imageDecodeHeadroom: 1);
+            maxImagePixelRatio: scale,
+            devicePixelRatio: scale,
+            imageDecodeHeadroom: 1);
     try {
       final image = await PdfPageRenderer.rasterize(picture, size, scale);
       try {

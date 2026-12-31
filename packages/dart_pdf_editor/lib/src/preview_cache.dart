@@ -1533,11 +1533,13 @@ class PdfPagePreviewCache extends ChangeNotifier {
             (decodeImages || !PdfPageRenderer.hasImageDraws(commands));
         picture = await PdfPageRenderer.pictureFromCommandsWithPlan(
             page, commands, plan,
-            includeImages: decodeImages, maxImagePixelRatio: buildRatio);
+            includeImages: decodeImages,
+            maxImagePixelRatio: buildRatio,
+            devicePixelRatio: buildRatio);
       } else {
         picture = await PdfPageRenderer.renderPictureRecordedWithPlan(
             page, plan,
-            maxImagePixelRatio: buildRatio);
+            maxImagePixelRatio: buildRatio, devicePixelRatio: buildRatio);
       }
       try {
         var shared = false;
@@ -1868,7 +1870,8 @@ class PdfPagePreviewCache extends ChangeNotifier {
             // Failure here must not discard paid-for accelerated pixels.
             if (!acceleratedOnly) {
               try {
-                picture = scene.replay(pixelRatio: 1);
+                picture =
+                    scene.replay(pixelRatio: 1, devicePixelRatio: pixelRatio);
               } catch (_) {
                 picture = null;
               }
@@ -1885,7 +1888,8 @@ class PdfPagePreviewCache extends ChangeNotifier {
           // again. Live-motion warming deliberately skips the replay.
           if (!acceleratedOnly) {
             try {
-              picture = scene?.replay(pixelRatio: 1);
+              picture =
+                  scene?.replay(pixelRatio: 1, devicePixelRatio: pixelRatio);
             } catch (_) {
               picture = null;
             }
@@ -1919,6 +1923,7 @@ class PdfPagePreviewCache extends ChangeNotifier {
               commands,
               plan,
               maxImagePixelRatio: pixelRatio,
+              devicePixelRatio: pixelRatio,
             );
           } else {
             // No worker (or it declined): the walk runs here, exactly as it
@@ -1929,6 +1934,7 @@ class PdfPagePreviewCache extends ChangeNotifier {
               page,
               plan,
               maxImagePixelRatio: pixelRatio,
+              devicePixelRatio: pixelRatio,
             );
           }
         }

@@ -515,7 +515,7 @@ class _PdfComparisonViewState extends State<PdfComparisonView> {
     try {
       final picture = await PdfPageRenderer.renderPictureWithPlan(
           page, const PdfPageRenderPlan(),
-          maxImagePixelRatio: ratio, pacedUntil: work);
+          maxImagePixelRatio: ratio, devicePixelRatio: ratio, pacedUntil: work);
       final ui.Image image;
       try {
         image = await PdfPageRenderer.rasterize(picture, size, ratio);
