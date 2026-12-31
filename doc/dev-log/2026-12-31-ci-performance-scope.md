@@ -29,7 +29,7 @@ pushes to `main` and `deploy`, and a PR whose scope step fails, run everything.
 When timings are skipped, no performance comment is posted.
 
 Of the last 40 merges, 17 would skip the Patrol lanes entirely and 24 the native
-timings. The browser timings go from 22 runs to 18 and the GPU ones from 22 to
+timings. The browser timings go from 23 runs to 17 and the GPU ones from 22 to
 17. That is about 14 of the 33 macOS runner hours these checks take.
 
 What this gives up: `main` records timings but posts no comparison, so a
