@@ -53,16 +53,17 @@ class CrashNote {
     if (line == 'Graphics: unknown' || _apple.hasMatch(line)) return true;
     final match = _graphics.firstMatch(line);
     if (match == null) return false;
-    return match[1] ==
-        switch (match[2]) {
-          '10de' => 'NVIDIA',
-          '1002' || '1022' => 'AMD',
-          '8086' => 'Intel',
-          '5143' || '4d4f' => 'Qualcomm',
-          '1414' => 'Microsoft',
-          _ => 'Other',
-        };
+    return match[1] == pciVendor(match[2]!);
   }
+
+  static String pciVendor(String id) => switch (id) {
+        '10de' => 'NVIDIA',
+        '1002' || '1022' => 'AMD',
+        '8086' => 'Intel',
+        '5143' || '4d4f' => 'Qualcomm',
+        '1414' => 'Microsoft',
+        _ => 'Other',
+      };
 
   static String? _system(List<String> lines) {
     if (lines.length < 4 ||
@@ -85,6 +86,19 @@ class CrashNote {
     return lines.length == 4 && _system(lines) != null;
   }
 
+  static String nativeModule(String system, Object? name) {
+    if (name is! String || (system == 'Android' && name.length > 64)) {
+      return 'other';
+    }
+    final rule = switch (system) {
+      'Windows' => _windows,
+      'Android' => _android,
+      'Linux' => _linux,
+      _ => _darwin,
+    };
+    return rule.hasMatch(name) ? name : 'other';
+  }
+
   static bool _matches(String system, String stopped, List<String> frames) {
     if (system == 'Web') {
       return stopped == 'error' && frames.every(_js.hasMatch);
@@ -95,18 +109,11 @@ class CrashNote {
     if (!(system == 'Windows' ? _code : _signal).hasMatch(stopped)) {
       return false;
     }
-    final module = switch (system) {
-      'Windows' => _windows,
-      'Android' => _android,
-      'Linux' => _linux,
-      _ => _darwin,
-    };
     for (final frame in frames) {
       final offset = _offset.firstMatch(frame);
       if (offset == null) return false;
       final name = frame.substring(0, offset.start);
-      if (name == 'other') continue;
-      if (!module.hasMatch(name) || (system == 'Android' && name.length > 64)) {
+      if (name != nativeModule(system, name)) {
         return false;
       }
     }

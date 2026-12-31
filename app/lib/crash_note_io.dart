@@ -9,10 +9,16 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'build_channel.dart';
 import 'crash_note.dart';
 import 'crash_note_event.dart';
+import 'crash_note_sources.dart';
 import 'update_distribution_io.dart';
 
-CrashSource? get crashSource =>
-    Platform.isWindows ? WindowsCrashSource() : null;
+CrashSource? get crashSource {
+  if (Platform.isWindows) return WindowsCrashSource();
+  if (Platform.isMacOS || Platform.isIOS) return AppleCrashSource();
+  if (Platform.isAndroid) return AndroidCrashSource();
+  if (Platform.isLinux) return LinuxCrashSource();
+  return null;
+}
 
 class WindowsCrashSource implements CrashSource {
   static const _channel = MethodChannel('dev.milanko.dartpdf/crash_note');

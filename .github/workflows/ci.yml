@@ -306,6 +306,17 @@ jobs:
           token: ${{ secrets.CODECOV_TOKEN }}
           fail_ci_if_error: false
 
+  linux-crash-note:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Test fatal signals in child processes
+        working-directory: app/linux/test
+        run: |
+          g++ -std=c++14 -Wall -Werror -fno-omit-frame-pointer -pthread \
+            crash_note_test.cc ../runner/crash_note.cc -ldl -o "$RUNNER_TEMP/dart_pdf_editor_app"
+          python3 crash_note_test.py "$RUNNER_TEMP/dart_pdf_editor_app"
+
   windows-crash-note:
     runs-on: windows-latest
     steps:
