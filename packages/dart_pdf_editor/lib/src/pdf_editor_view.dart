@@ -2012,6 +2012,7 @@ class _PdfEditorViewState extends State<PdfEditorView> {
                 // user customizes the toolbars; the phone bar has none
                 showGrips: prefs.toolbarCustomizing,
                 onDoneCustomizing: () => prefs.toolbarCustomizing = false,
+                layoutPreferences: prefs,
                 toolStripOrder: prefs.toolStripOrder,
                 onToolStripOrder: dockToolbar
                     ? null

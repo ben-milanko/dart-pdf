@@ -140,6 +140,40 @@ void main() {
         findsOneWidget);
   });
 
+  testWidgets('the saved app accent applies to live light and dark themes',
+      (tester) async {
+    SharedPreferences.setMockInitialValues({
+      'dart_pdf_editor.editing.themeAccent': 0x43A047,
+    });
+    await tester.pumpWidget(const DartPdfEditorApp());
+    await tester.pumpAndSettle();
+    final prefs = prefsOf(tester);
+    MaterialApp app() => tester.widget<MaterialApp>(find.byType(MaterialApp));
+    expect(prefs.themeAccent, const Color(0xFF43A047));
+    expect(
+        app().theme!.colorScheme.primary,
+        editorTheme(Brightness.light, accent: prefs.themeAccent)
+            .colorScheme
+            .primary);
+    expect(
+        app().darkTheme!.colorScheme.primary,
+        editorTheme(Brightness.dark, accent: prefs.themeAccent)
+            .colorScheme
+            .primary);
+
+    final before = app().theme!.colorScheme.primary;
+    prefs.themeAccent = const Color(0xFF8E24AA);
+    await tester.pumpAndSettle();
+    expect(app().theme!.colorScheme.primary, isNot(before));
+
+    prefs.themeAccent = null;
+    await tester.pumpAndSettle();
+    expect(app().theme!.colorScheme.primary,
+        editorTheme(Brightness.light).colorScheme.primary);
+    expect(app().darkTheme!.colorScheme.primary,
+        editorTheme(Brightness.dark).colorScheme.primary);
+  });
+
   testWidgets('theme mode, language and the DevTools overrides switch live',
       (tester) async {
     await tester.pumpWidget(const DartPdfEditorApp());

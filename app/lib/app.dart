@@ -299,8 +299,8 @@ class _DartPdfWindow extends StatelessWidget {
         },
         showPerformanceOverlay:
             AppDevTools.instance.showPerformanceOverlay.value,
-        theme: editorTheme(Brightness.light),
-        darkTheme: editorTheme(Brightness.dark),
+        theme: editorTheme(Brightness.light, accent: prefs.themeAccent),
+        darkTheme: editorTheme(Brightness.dark, accent: prefs.themeAccent),
         themeMode: materialThemeMode(prefs.themePreference),
         home: LauncherOffer(
           enabled: ownsApplicationSession &&
@@ -358,10 +358,11 @@ class _WindowShellSelectorState extends State<_WindowShellSelector> {
   // Baselined in initState, not lazily: a lazy first read would happen inside
   // the first _onChanged - the preference load applying a saved theme or
   // locale - and compare the new values with themselves.
-  late (PdfThemePreference, Locale?, Locale?, bool) _selected;
+  late (PdfThemePreference, Color?, Locale?, Locale?, bool) _selected;
 
-  (PdfThemePreference, Locale?, Locale?, bool) _select() => (
+  (PdfThemePreference, Color?, Locale?, Locale?, bool) _select() => (
         widget.prefs.themePreference,
+        widget.prefs.themeAccent,
         widget.prefs.locale,
         AppDevTools.instance.localeOverride.value,
         AppDevTools.instance.showPerformanceOverlay.value,
@@ -405,9 +406,11 @@ class _WindowShellSelectorState extends State<_WindowShellSelector> {
 }
 
 /// Keep the vector library in the deferred editor loading unit.
-ThemeData editorTheme(Brightness brightness) => appTheme(brightness,
-    selectedIcon: const PdfIcon(Icons.check),
-    actionIcons: ActionIconThemeData(
-      backButtonIconBuilder: (_) => const PdfIcon(Icons.arrow_back),
-      closeButtonIconBuilder: (_) => const PdfIcon(Icons.close),
-    ));
+ThemeData editorTheme(Brightness brightness, {Color? accent}) =>
+    appTheme(brightness,
+        accent: accent,
+        selectedIcon: const PdfIcon(Icons.check),
+        actionIcons: ActionIconThemeData(
+          backButtonIconBuilder: (_) => const PdfIcon(Icons.arrow_back),
+          closeButtonIconBuilder: (_) => const PdfIcon(Icons.close),
+        ));

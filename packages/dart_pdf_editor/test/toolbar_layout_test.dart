@@ -1,4 +1,5 @@
-import 'package:flutter/gestures.dart' show PointerDeviceKind;
+import 'package:flutter/gestures.dart'
+    show PointerDeviceKind, kSecondaryMouseButton;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:dart_pdf_editor/dart_pdf_editor.dart';
@@ -46,6 +47,12 @@ void main() {
 
   Future<void> tapMouse(WidgetTester tester, Finder finder) async {
     await tester.tap(finder, kind: PointerDeviceKind.mouse);
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> rightClick(WidgetTester tester, Finder finder) async {
+    await tester.tapAt(tester.getCenter(finder),
+        kind: PointerDeviceKind.mouse, buttons: kSecondaryMouseButton);
     await tester.pumpAndSettle();
   }
 
@@ -754,6 +761,120 @@ void main() {
       expect(prefs.styleBarDock, isNull);
       expect(find.byKey(const ValueKey(properties)), findsNothing);
     });
+  });
+
+  testWidgets('right-click opens customization without arming the tool',
+      (tester) async {
+    final prefs = await pumpEditor(tester, customizing: false);
+    final toolbar =
+        tester.widget<PdfEditingToolbar>(find.byType(PdfEditingToolbar).first);
+    final before = toolbar.controller.tool;
+    final rectangle = find.byKey(const ValueKey('pdf-tool-rectangle'));
+    await rightClick(tester, rectangle);
+    expect(toolbar.controller.tool, before);
+    expect(find.byKey(const ValueKey('pdf-toolbar-menu-floating')),
+        findsOneWidget);
+    expect(
+        find.byKey(const ValueKey('pdf-toolbar-menu-layout')), findsOneWidget);
+    await tapMouse(
+        tester, find.byKey(const ValueKey('pdf-toolbar-menu-customize')));
+    expect(prefs.toolbarCustomizing, isTrue);
+    expect(
+        find.byKey(const ValueKey('pdf-tool-bar-move-shapes')), findsOneWidget);
+    await tapMouse(
+        tester, find.byKey(const ValueKey('pdf-toolbar-customize-done')));
+    expect(prefs.toolbarCustomizing, isFalse);
+
+    // The same gesture on the document is still handled by the viewer.
+    await rightClick(tester, find.byKey(const ValueKey('pdf-shell-viewer')));
+    expect(
+        find.byKey(const ValueKey('pdf-toolbar-menu-customize')), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('right-click works on the main toolbar in the header',
+      (tester) async {
+    final prefs = await pumpEditor(tester, customizing: false);
+    prefs.toolbarMainInHeader = true;
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('pdf-header-tools')), findsOneWidget);
+    await rightClick(tester, find.byKey(const ValueKey('pdf-mode-hand')));
+    await tapMouse(
+        tester, find.byKey(const ValueKey('pdf-toolbar-menu-customize')));
+    expect(prefs.toolbarCustomizing, isTrue);
+    expect(find.byKey(const ValueKey('pdf-toolbar-customize-done')),
+        findsOneWidget);
+  });
+
+  testWidgets('right-click layout changes persist separately by mode',
+      (tester) async {
+    final prefs = await pumpEditor(tester, customizing: false);
+    await tester.pumpAndSettle();
+    await prefs.ready;
+
+    Future<void> setMeasureDock(String edge) async {
+      await rightClick(tester, find.byKey(const ValueKey('pdf-mode-hand')));
+      await tapMouse(
+          tester, find.byKey(const ValueKey('pdf-toolbar-menu-layout')));
+      final measure = find.byKey(const ValueKey('pdf-layout-bar-measure'));
+      await tester.ensureVisible(measure);
+      await tester.pumpAndSettle();
+      await tapMouse(tester, measure);
+      await tapMouse(
+          tester, find.byKey(ValueKey('pdf-layout-bar-measure-$edge')).last);
+      await tapMouse(tester, find.byKey(const ValueKey('pdf-layout-done')));
+    }
+
+    await rightClick(tester, find.byKey(const ValueKey('pdf-mode-hand')));
+    await tapMouse(
+        tester, find.byKey(const ValueKey('pdf-toolbar-menu-customize')));
+    await tapMouse(
+        tester, find.byKey(const ValueKey('pdf-tool-bar-move-draw')));
+    await tapMouse(tester, find.text('Move earlier'));
+    expect(prefs.toolStripOrder.take(2),
+        [PdfEditToolGroup.draw, PdfEditToolGroup.markup]);
+    await tapMouse(
+        tester, find.byKey(const ValueKey('pdf-toolbar-customize-done')));
+
+    await setMeasureDock('right');
+    expect(prefs.toolStripDock(PdfEditToolGroup.measure), PdfPanelDock.right);
+    await rightClick(tester, find.byKey(const ValueKey('pdf-mode-hand')));
+    await tapMouse(
+        tester, find.byKey(const ValueKey('pdf-toolbar-menu-floating')));
+    expect(prefs.toolbarFloating, isTrue);
+    expect(prefs.toolStripDock(PdfEditToolGroup.measure), isNull);
+    expect(prefs.toolStripOrder, isEmpty);
+    await setMeasureDock('left');
+    expect(prefs.toolStripDock(PdfEditToolGroup.measure), PdfPanelDock.left);
+
+    // Close the editor and load a fresh preference instance from storage.
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pumpAndSettle();
+    final restored = (await tester.runAsync(() async {
+      final loaded = PdfEditingPreferences();
+      await loaded.ready;
+      return loaded;
+    }))!;
+    addTearDown(restored.dispose);
+    expect(restored.toolbarFloating, isTrue);
+    expect(restored.toolStripDock(PdfEditToolGroup.measure), PdfPanelDock.left);
+    expect(restored.toolbarCustomizing, isFalse);
+    expect(restored.toolStripOrder, isEmpty);
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: PdfEditorView(bytes: buildMultiPagePdf(1), preferences: restored),
+      ),
+    ));
+    await tester.pumpAndSettle();
+    await rightClick(tester, find.byKey(const ValueKey('pdf-mode-hand')));
+    await tapMouse(
+        tester, find.byKey(const ValueKey('pdf-toolbar-menu-floating')));
+    expect(restored.toolbarFloating, isFalse);
+    expect(
+        restored.toolStripDock(PdfEditToolGroup.measure), PdfPanelDock.right);
+    expect(restored.toolStripOrder.take(2),
+        [PdfEditToolGroup.draw, PdfEditToolGroup.markup]);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('the view options open the toolbar layout dialog',

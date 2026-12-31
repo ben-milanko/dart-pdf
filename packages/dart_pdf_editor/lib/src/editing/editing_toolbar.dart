@@ -554,6 +554,7 @@ class PdfEditingToolbar extends StatefulWidget {
     this.showNames = true,
     this.showGrips = true,
     this.onDoneCustomizing,
+    this.layoutPreferences,
     this.toolStripOrder = const [],
     this.onToolStripOrder,
     this.body,
@@ -778,6 +779,12 @@ class PdfEditingToolbar extends StatefulWidget {
   /// Ends the customize mode: when set and [showGrips] is on, the main
   /// toolbar ends with a Done button that calls it.
   final VoidCallback? onDoneCustomizing;
+
+  /// When provided by the editor shell, secondary-clicking a desktop
+  /// toolbar opens the same layout and customize options as View options.
+  /// Changes use the shell's existing persisted preferences. A standalone
+  /// host that manages its own layout can leave this null.
+  final PdfEditingPreferences? layoutPreferences;
 
   /// The group toolbars' order, as arranged ([onToolStripOrder]); groups
   /// missing from it keep their stock place after the listed ones.
@@ -1875,10 +1882,11 @@ class _PdfEditingToolbarState extends State<PdfEditingToolbar> {
           ),
         ),
       );
+      final toolbar = _withLayoutMenu(context, main);
       final own = _ownCommands;
       return own == null
-          ? main
-          : PdfEditorCommandsScope(commands: own, child: main);
+          ? toolbar
+          : PdfEditorCommandsScope(commands: own, child: toolbar);
     }
     if (_docked) {
       final docked = Material(
@@ -2151,7 +2159,7 @@ class _PdfEditingToolbarState extends State<PdfEditingToolbar> {
     };
     final horizontal = axis == Axis.horizontal;
     final dense = _denseTheme(Theme.of(context));
-    return Listener(
+    final band = Listener(
       // a touch here (arming a tool is usually the first touch) reveals
       // the touch-only controls before the page is ever touched
       onPointerDown: (event) {
@@ -2186,6 +2194,7 @@ class _PdfEditingToolbarState extends State<PdfEditingToolbar> {
         ),
       ),
     );
+    return _withLayoutMenu(context, band);
   }
 
   /// Docked: the bars as bands around [PdfEditingToolbar.body]. The top and
@@ -2286,7 +2295,7 @@ class _PdfEditingToolbarState extends State<PdfEditingToolbar> {
       PdfPanelDock.right => Border(left: side),
     };
     final dense = _denseTheme(Theme.of(context));
-    return Listener(
+    final band = Listener(
       onPointerDown: (event) {
         if (event.kind == PointerDeviceKind.touch) {
           controller.noteTouchInput();
@@ -2371,6 +2380,7 @@ class _PdfEditingToolbarState extends State<PdfEditingToolbar> {
         ),
       ),
     );
+    return _withLayoutMenu(context, band);
   }
 
   /// The docked group toolbars as last built, with what each was built
@@ -2840,6 +2850,66 @@ class _PdfEditingToolbarState extends State<PdfEditingToolbar> {
   PdfPanelDock get _defaultStyleBarDock =>
       widget.dock == PdfPanelDock.top ? PdfPanelDock.bottom : PdfPanelDock.top;
 
+  Widget _withLayoutMenu(BuildContext context, Widget child) {
+    if (widget.layoutPreferences == null || widget.compact == true) {
+      return child;
+    }
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      excludeFromSemantics: true,
+      onSecondaryTapUp: (details) =>
+          _showLayoutMenu(context, details.globalPosition),
+      child: child,
+    );
+  }
+
+  Future<void> _showLayoutMenu(BuildContext context, Offset position) async {
+    final preferences = widget.layoutPreferences;
+    if (preferences == null) return;
+    final l10n = pdfL10n(context);
+    final picked = await PdfEditorPresenter.of(context).menu<String>(
+      context,
+      PdfMenuRequest.at(position, entries: [
+        PdfMenuItem(
+          key: const ValueKey('pdf-toolbar-menu-floating'),
+          value: 'floating',
+          label: l10n.tbFloatingToolbars,
+          checked: preferences.toolbarFloating,
+        ),
+        PdfMenuItem(
+          key: const ValueKey('pdf-toolbar-menu-customize'),
+          value: 'customize',
+          label: l10n.tbCustomizeToolbars,
+          checked: preferences.toolbarCustomizing,
+        ),
+        PdfMenuItem(
+          key: const ValueKey('pdf-toolbar-menu-layout'),
+          value: 'layout',
+          label: l10n.tbToolbarLayout,
+          icon: Icons.view_quilt_outlined,
+        ),
+      ]),
+    );
+    if (!mounted ||
+        !context.mounted ||
+        !identical(preferences, widget.layoutPreferences)) {
+      return;
+    }
+    switch (picked) {
+      case 'floating':
+        preferences.toolbarFloating = !preferences.toolbarFloating;
+      case 'customize':
+        preferences.toolbarCustomizing = !preferences.toolbarCustomizing;
+      case 'layout':
+        await showPdfToolbarLayoutDialog(
+          context,
+          preferences: preferences,
+          groups: widget.groups,
+          toolGroups: widget.toolGroups,
+        );
+    }
+  }
+
   /// A dock-aligned floating card. When the controls overflow, they scroll
   /// along the toolbar's axis so the rounded card edge never gets clipped by
   /// the viewer or scrollbar gutter.
@@ -2861,26 +2931,28 @@ class _PdfEditingToolbarState extends State<PdfEditingToolbar> {
     return LayoutBuilder(
       builder: (context, constraints) => Align(
         alignment: alignment,
-        child: Container(
-          key: const ValueKey('pdf-editing-toolbar-card'),
-          constraints: scrollDirection == Axis.horizontal
-              ? BoxConstraints(maxWidth: constraints.maxWidth)
-              : BoxConstraints(maxHeight: constraints.maxHeight),
-          decoration: _cardDecoration(context),
-          clipBehavior: Clip.antiAlias,
-          // the card's own ink surface: an ancestor Material's splashes
-          // would paint beneath the card's fill
-          child: Material(
-            type: MaterialType.transparency,
-            child: SingleChildScrollView(
-              scrollDirection: scrollDirection,
-              child: Padding(
-                padding: padding,
-                child: child,
+        child: _withLayoutMenu(
+            context,
+            Container(
+              key: const ValueKey('pdf-editing-toolbar-card'),
+              constraints: scrollDirection == Axis.horizontal
+                  ? BoxConstraints(maxWidth: constraints.maxWidth)
+                  : BoxConstraints(maxHeight: constraints.maxHeight),
+              decoration: _cardDecoration(context),
+              clipBehavior: Clip.antiAlias,
+              // the card's own ink surface: an ancestor Material's splashes
+              // would paint beneath the card's fill
+              child: Material(
+                type: MaterialType.transparency,
+                child: SingleChildScrollView(
+                  scrollDirection: scrollDirection,
+                  child: Padding(
+                    padding: padding,
+                    child: child,
+                  ),
+                ),
               ),
-            ),
-          ),
-        ),
+            )),
       ),
     );
   }
