@@ -67,6 +67,7 @@ jobs:
     timeout-minutes: 120
     environment: storeflight-production
     env:
+      CRASH_NOTES_URL: ${{ vars.CRASH_NOTES_URL }}
       # macos-15 defaults to Xcode 16; App Store iOS uploads require SDK 26+.
       DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
       SHOREBIRD_TOKEN: ${{ secrets.SHOREBIRD_TOKEN }}
@@ -123,6 +124,9 @@ jobs:
       - name: Select App Store distribution signing
         if: ${{ !inputs.dry_run }}
         run: python3 .github/scripts/configure-apple-distribution.py ios
+      - name: Pass the optional crash note URL to Storeflight Flutter builds
+        if: env.CRASH_NOTES_URL != ''
+        run: echo "$GITHUB_WORKSPACE/tool/storeflight/flutter-bin" >> "$GITHUB_PATH"
       - name: Restore resumable release state
         if: inputs.resume_run_id != ''
         uses: actions/download-artifact@v8
@@ -244,6 +248,7 @@ jobs:
     timeout-minutes: 120
     environment: storeflight-production
     env:
+      CRASH_NOTES_URL: ${{ vars.CRASH_NOTES_URL }}
       SHOREBIRD_TOKEN: ${{ secrets.SHOREBIRD_TOKEN }}
       ASC_API_KEY_ID: ${{ secrets.ASC_API_KEY_ID }}
       ASC_API_ISSUER_ID: ${{ secrets.ASC_API_ISSUER_ID }}
@@ -289,6 +294,9 @@ jobs:
       - name: Select App Store distribution signing
         if: ${{ !inputs.dry_run }}
         run: python3 .github/scripts/configure-apple-distribution.py macos
+      - name: Pass the optional crash note URL to Storeflight Flutter builds
+        if: env.CRASH_NOTES_URL != ''
+        run: echo "$GITHUB_WORKSPACE/tool/storeflight/flutter-bin" >> "$GITHUB_PATH"
       - name: Restore resumable release state
         if: inputs.resume_run_id != ''
         uses: actions/download-artifact@v8
@@ -410,6 +418,7 @@ jobs:
     timeout-minutes: 90
     environment: storeflight-production
     env:
+      CRASH_NOTES_URL: ${{ vars.CRASH_NOTES_URL }}
       SHOREBIRD_TOKEN: ${{ secrets.SHOREBIRD_TOKEN }}
       PLAY_STORE_SERVICE_ACCOUNT_JSON: ${{ secrets.PLAY_STORE_SERVICE_ACCOUNT_JSON }}
       ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
@@ -525,6 +534,9 @@ jobs:
           else
             echo "No CargoKit Gradle plugin found; skipping patch."
           fi
+      - name: Pass the optional crash note URL to Storeflight Flutter builds
+        if: env.CRASH_NOTES_URL != ''
+        run: echo "$GITHUB_WORKSPACE/tool/storeflight/flutter-bin" >> "$GITHUB_PATH"
       - name: Restore resumable release state
         if: inputs.resume_run_id != ''
         uses: actions/download-artifact@v8
@@ -787,6 +799,7 @@ jobs:
     timeout-minutes: 120
     environment: storeflight-production
     env:
+      CRASH_NOTES_URL: ${{ vars.CRASH_NOTES_URL }}
       SHOREBIRD_TOKEN: ${{ secrets.SHOREBIRD_TOKEN }}
       SNAPCRAFT_STORE_CREDENTIALS: ${{ secrets.SNAPCRAFT_STORE_CREDENTIALS }}
     steps:
@@ -938,6 +951,7 @@ jobs:
     timeout-minutes: 180
     environment: storeflight-production
     env:
+      CRASH_NOTES_URL: ${{ vars.CRASH_NOTES_URL }}
       SHOREBIRD_TOKEN: ${{ secrets.SHOREBIRD_TOKEN }}
       GH_TOKEN: ${{ github.token }}
     steps:
@@ -1075,6 +1089,7 @@ jobs:
     timeout-minutes: 180
     environment: storeflight-production
     env:
+      CRASH_NOTES_URL: ${{ vars.CRASH_NOTES_URL }}
       SHOREBIRD_TOKEN: ${{ secrets.SHOREBIRD_TOKEN }}
       GH_TOKEN: ${{ github.token }}
       ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
@@ -1185,6 +1200,9 @@ jobs:
           else
             echo "No CargoKit Gradle plugin found; skipping patch."
           fi
+      - name: Pass the optional crash note URL to Storeflight Flutter builds
+        if: env.CRASH_NOTES_URL != ''
+        run: echo "$GITHUB_WORKSPACE/tool/storeflight/flutter-bin" >> "$GITHUB_PATH"
       - name: Restore resumable release state
         if: inputs.resume_run_id != ''
         uses: actions/download-artifact@v8
@@ -1294,6 +1312,7 @@ jobs:
     timeout-minutes: 180
     environment: storeflight-production
     env:
+      CRASH_NOTES_URL: ${{ vars.CRASH_NOTES_URL }}
       SHOREBIRD_TOKEN: ${{ secrets.SHOREBIRD_TOKEN }}
       GH_TOKEN: ${{ github.token }}
       APPLE_CERTIFICATE_BASE64: ${{ secrets.APPLE_CERTIFICATE_BASE64 }}
@@ -1337,6 +1356,9 @@ jobs:
           if [ "ios" = macos ] && [ -n "$APPLE_PROVISIONING_PROFILE_MAC_BASE64" ]; then
             echo "$APPLE_PROVISIONING_PROFILE_MAC_BASE64" | base64 --decode > "$HOME/Library/MobileDevice/Provisioning Profiles/storeflight-mac.provisionprofile"
           fi
+      - name: Pass the optional crash note URL to Storeflight Flutter builds
+        if: env.CRASH_NOTES_URL != ''
+        run: echo "$GITHUB_WORKSPACE/tool/storeflight/flutter-bin" >> "$GITHUB_PATH"
       - name: Restore resumable release state
         if: inputs.resume_run_id != ''
         uses: actions/download-artifact@v8
@@ -1446,6 +1468,7 @@ jobs:
     timeout-minutes: 180
     environment: storeflight-production
     env:
+      CRASH_NOTES_URL: ${{ vars.CRASH_NOTES_URL }}
       SHOREBIRD_TOKEN: ${{ secrets.SHOREBIRD_TOKEN }}
       GH_TOKEN: ${{ github.token }}
       APPLE_CERTIFICATE_BASE64: ${{ secrets.APPLE_CERTIFICATE_BASE64 }}
@@ -1489,6 +1512,9 @@ jobs:
           if [ "macos" = macos ] && [ -n "$APPLE_PROVISIONING_PROFILE_MAC_BASE64" ]; then
             echo "$APPLE_PROVISIONING_PROFILE_MAC_BASE64" | base64 --decode > "$HOME/Library/MobileDevice/Provisioning Profiles/storeflight-mac.provisionprofile"
           fi
+      - name: Pass the optional crash note URL to Storeflight Flutter builds
+        if: env.CRASH_NOTES_URL != ''
+        run: echo "$GITHUB_WORKSPACE/tool/storeflight/flutter-bin" >> "$GITHUB_PATH"
       - name: Restore resumable release state
         if: inputs.resume_run_id != ''
         uses: actions/download-artifact@v8
@@ -1739,6 +1765,7 @@ jobs:
     timeout-minutes: 180
     environment: storeflight-production
     env:
+      CRASH_NOTES_URL: ${{ vars.CRASH_NOTES_URL }}
       SHOREBIRD_TOKEN: ${{ secrets.SHOREBIRD_TOKEN }}
       GH_TOKEN: ${{ github.token }}
       SNAPCRAFT_STORE_CREDENTIALS: ${{ secrets.SNAPCRAFT_STORE_CREDENTIALS }}
@@ -1878,6 +1905,7 @@ jobs:
     timeout-minutes: 180
     environment: storeflight-production
     env:
+      CRASH_NOTES_URL: ${{ vars.CRASH_NOTES_URL }}
       SHOREBIRD_TOKEN: ${{ secrets.SHOREBIRD_TOKEN }}
       GH_TOKEN: ${{ github.token }}
     steps:

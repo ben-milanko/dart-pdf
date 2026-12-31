@@ -178,7 +178,7 @@ parts:
       flutter config --no-analytics
       flutter pub get
       cd app
-      flutter build linux --release \
+      flutter build linux --release ${CRASH_NOTES_URL:+"--dart-define=CRASH_NOTES_URL=$CRASH_NOTES_URL"} \
         --build-name="$SNAPCRAFT_PROJECT_VERSION" --build-number=1
       # The bundle carries the desktop integration already: app/linux's
       # CMakeLists installs the .desktop, AppStream metainfo and hicolor

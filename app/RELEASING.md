@@ -7,7 +7,30 @@ The standalone app ships from the `app/` workspace package. Versioning,
 artifact builds, and packaging are automated; **code signing and store upload
 are manual** because they need credentials only the maintainer holds.
 
-For Windows and web crash notes, bring the server live, publish the privacy policy, set the GitHub Actions variable `CRASH_NOTES_URL` to the HTTPS endpoint, then release. Leave it unset to disable capture.
+## Enabling crash notes
+
+Bring the server live, publish the [privacy policy](https://dart-pdf.com/privacy),
+then verify these store disclosures before enabling capture.
+
+- **Apple (iOS and Mac)** — Diagnostics > Crash Data. Select App Functionality.
+  Mark the data as neither linked to identity nor used for tracking.
+- **Google Play** — Data safety > App info and performance > Crash logs.
+  Mark collected, not shared, not ephemeral, optional, encrypted in transit.
+  Select App functionality as the purpose.
+- **Microsoft** — Supply the privacy policy URL and answer Yes for personal
+  information.
+
+Only then set the GitHub Actions variable `CRASH_NOTES_URL` to the HTTPS
+endpoint and cut a release. Leave it unset to build without capture. Changing
+the variable affects future builds only.
+
+Storeflight passes literal arguments to its Flutter provider. Keep the
+`tool/storeflight/flutter-bin` PATH step when regenerating the workflow.
+It adds `--dart-define=CRASH_NOTES_URL=…` to `flutter build ipa`, `macos`
+and `appbundle` only when configured. For a local Storeflight release, set
+`FLUTTER_ROOT` to the SDK and prepend that directory of wrappers to PATH.
+The Snap and Flatpak commands read the variable directly. Keep matching
+symbols for [offline frame lookup](../tool/README.md).
 
 ## Preserve the live store listing
 

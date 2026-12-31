@@ -35,6 +35,8 @@ app:
 
 build:
   provider: flutter
+  # iOS, macOS and Android use the built-in provider. Its arguments are
+  # literal, so the release workflow passes CRASH_NOTES_URL via flutter-bin.
   options:
     macos:
       # Storeflight archives with xcodebuild and exports with these options,
@@ -68,7 +70,7 @@ build:
       timeout_minutes: 90
     snap:
       command: >-
-        flutter build linux --release
+        flutter build linux --release ${CRASH_NOTES_URL:+"--dart-define=CRASH_NOTES_URL=$CRASH_NOTES_URL"}
         --build-name="$STOREFLIGHT_VERSION"
         --build-number="$STOREFLIGHT_BUILD_NUMBER"
         --dart-define=PDF_BUILD_COMMIT="$STOREFLIGHT_SOURCE_SHA" &&
@@ -83,7 +85,7 @@ build:
     # The self-hosted Flatpak publisher consumes this immutable Linux archive.
     flatpak:
       command: >-
-        flutter build linux --release
+        flutter build linux --release ${CRASH_NOTES_URL:+"--dart-define=CRASH_NOTES_URL=$CRASH_NOTES_URL"}
         --build-name="$STOREFLIGHT_VERSION"
         --build-number="$STOREFLIGHT_BUILD_NUMBER" &&
         mkdir -p build/storeflight/flatpak &&

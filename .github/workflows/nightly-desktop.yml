@@ -244,11 +244,12 @@ jobs:
       - name: Build macOS release
         working-directory: app
         env:
+          CRASH_NOTES_URL: ${{ vars.CRASH_NOTES_URL }}
           HEAD_SHA: ${{ needs.changes.outputs.head_sha }}
         run: |
           set -euo pipefail
           build_name="$(sed -nE 's/^version:[[:space:]]*([^+[:space:]]+).*/\1/p' pubspec.yaml)"
-          flutter build macos --release \
+          flutter build macos --release ${CRASH_NOTES_URL:+"--dart-define=CRASH_NOTES_URL=$CRASH_NOTES_URL"} \
             --build-name="$build_name" \
             --build-number="${{ github.run_number }}" \
             --dart-define="PDF_BUILD_COMMIT=$HEAD_SHA" \

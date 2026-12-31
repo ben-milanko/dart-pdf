@@ -133,11 +133,13 @@ jobs:
             echo "No CargoKit Gradle plugin found; skipping patch."
           fi
       - name: Build APK + AAB
+        env:
+          CRASH_NOTES_URL: ${{ vars.CRASH_NOTES_URL }}
         working-directory: app
         run: |
-          flutter build apk --release \
+          flutter build apk --release ${CRASH_NOTES_URL:+"--dart-define=CRASH_NOTES_URL=$CRASH_NOTES_URL"} \
             --build-name=${{ needs.setup.outputs.version }} --build-number=${{ needs.setup.outputs.build_number }}
-          flutter build appbundle --release \
+          flutter build appbundle --release ${CRASH_NOTES_URL:+"--dart-define=CRASH_NOTES_URL=$CRASH_NOTES_URL"} \
             --build-name=${{ needs.setup.outputs.version }} --build-number=${{ needs.setup.outputs.build_number }}
       - name: Verify scanner survives release shrinking
         run: python3 tool/check_android_scanner.py app/build/app/outputs/flutter-apk/app-release.apk
@@ -208,9 +210,11 @@ jobs:
       - name: Test Linux packaging guards
         run: python3 -m unittest discover -s tool -p 'test_linux_*.py' -v
       - name: Build Linux
+        env:
+          CRASH_NOTES_URL: ${{ vars.CRASH_NOTES_URL }}
         working-directory: app
         run: |
-          flutter build linux --release --build-name=${{ needs.setup.outputs.version }} --build-number=${{ needs.setup.outputs.build_number }} --dart-define=PDF_BUILD_COMMIT=${{ github.sha }}
+          flutter build linux --release ${CRASH_NOTES_URL:+"--dart-define=CRASH_NOTES_URL=$CRASH_NOTES_URL"} --build-name=${{ needs.setup.outputs.version }} --build-number=${{ needs.setup.outputs.build_number }} --dart-define=PDF_BUILD_COMMIT=${{ github.sha }}
           build/linux/x64/release/bundle/dartpdf-cli --version
       - name: Check Linux libc baseline (including bundled plugins)
         run: python3 tool/check_linux_glibc.py app/build/linux/x64/release/bundle --max-version 2.35
@@ -413,8 +417,10 @@ jobs:
             -e 's/DEVELOPMENT_TEAM = N5K9GK8B27;/DEVELOPMENT_TEAM = "";/g' \
             macos/Runner.xcodeproj/project.pbxproj
       - name: Build macOS
+        env:
+          CRASH_NOTES_URL: ${{ vars.CRASH_NOTES_URL }}
         working-directory: app
-        run: flutter build macos --release --build-name=${{ needs.setup.outputs.version }} --build-number=${{ needs.setup.outputs.build_number }} --dart-define=PDF_BUILD_COMMIT=${{ github.sha }}
+        run: flutter build macos --release ${CRASH_NOTES_URL:+"--dart-define=CRASH_NOTES_URL=$CRASH_NOTES_URL"} --build-name=${{ needs.setup.outputs.version }} --build-number=${{ needs.setup.outputs.build_number }} --dart-define=PDF_BUILD_COMMIT=${{ github.sha }}
       - uses: actions/download-artifact@v8
         with:
           pattern: macos-cli-*
@@ -485,8 +491,10 @@ jobs:
           cache: true
       - run: flutter pub get
       - name: Build iOS (unsigned)
+        env:
+          CRASH_NOTES_URL: ${{ vars.CRASH_NOTES_URL }}
         working-directory: app
-        run: flutter build ios --release --no-codesign --build-name=${{ needs.setup.outputs.version }} --build-number=${{ needs.setup.outputs.build_number }}
+        run: flutter build ios --release ${CRASH_NOTES_URL:+"--dart-define=CRASH_NOTES_URL=$CRASH_NOTES_URL"} --no-codesign --build-name=${{ needs.setup.outputs.version }} --build-number=${{ needs.setup.outputs.build_number }}
       - name: Zip unsigned .app
         working-directory: app
         run: ditto -c -k --keepParent "build/ios/iphoneos/Runner.app" dartpdf-ios-unsigned.zip
