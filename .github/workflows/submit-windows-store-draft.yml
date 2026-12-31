@@ -14,7 +14,7 @@ on:
         description: 'Action on the existing draft'
         type: choice
         default: check
-        options: [check, save-notes, save-description, submit]
+        options: [check, save-notes, save-description, save-pictures, submit]
       confirm:
         description: 'For writes enter DARTPDF:<version>.0:<submission_id>:<action>'
         type: string
