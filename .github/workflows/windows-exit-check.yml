@@ -1,7 +1,7 @@
 name: Windows open and close check
 
-# Diagnostic: builds the Store package with placeholder identity values and
-# lists what the symbol archives hold. Uploads nothing to any store.
+# Diagnostic: checks the pinned Microsoft Store CLI starts and has the options
+# the release scripts pass. It signs in to nothing and uploads nothing.
 on:
   push:
     branches: [claude/windows-exit-check]
@@ -10,39 +10,26 @@ permissions:
   contents: read
 
 jobs:
-  symbols:
+  cli:
     runs-on: windows-latest
-    timeout-minutes: 35
+    timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v7
-        with:
-          persist-credentials: false
-      - uses: subosito/flutter-action@v2
-        env:
-          BASH_ENV: .github/scripts/flutter-unzip.sh
-        with:
-          flutter-version: 3.50.3
-          channel: stable
-          cache: true
-      - run: flutter pub get
-      - name: Build the package
-        shell: pwsh
-        env:
-          MSSTORE_IDENTITY_NAME: Placeholder.DartPDF
-          MSSTORE_PUBLISHER: CN=00000000-0000-0000-0000-000000000000
-          MSSTORE_PUBLISHER_DISPLAY_NAME: Placeholder
-        run: ./app/packaging/msstore/build-msix.ps1
-      - name: List contents
-        if: always()
-        shell: pwsh
+      - shell: pwsh
         run: |
-          Get-ChildItem app/build/windows/msstore -Recurse -File | Select-Object FullName, Length | Format-Table -AutoSize | Out-String -Width 200
-          Add-Type -AssemblyName System.IO.Compression.FileSystem
-          foreach ($f in Get-ChildItem app/build/windows/msstore -Recurse -File) {
-            "== $($f.Name)"
-            $z = [IO.Compression.ZipFile]::OpenRead($f.FullName)
-            $z.Entries | Where-Object { $_.FullName -match '\.(pdb|dll|exe|msix|appxsym)$' } | ForEach-Object { "$($_.FullName) $($_.Length)" }
-            $z.Dispose()
-          }
-          Get-ChildItem app/build/windows/x64/runner/Release -Filter *.pdb
-          Get-Item app/build/windows/x64/runner/Release/dart_pdf_editor_app.exe | Select-Object Length
+          $zip = Join-Path $env:RUNNER_TEMP 'cli.zip'
+          Invoke-WebRequest https://github.com/microsoft/msstore-cli/releases/download/v0.4.5/MSStoreCLI-win-x64.zip -OutFile $zip
+          (Get-FileHash $zip -Algorithm SHA256).Hash.ToLowerInvariant()
+          Expand-Archive $zip -DestinationPath "$env:RUNNER_TEMP/cli"
+          Get-ChildItem "$env:RUNNER_TEMP/cli" | Format-Table Name, Length
+          # Hide the preinstalled .NET runtimes from the CLI.
+          $env:DOTNET_ROOT = "$env:RUNNER_TEMP/no-dotnet"
+          $env:PATH = "$env:SystemRoot/System32"
+          & "$env:RUNNER_TEMP/cli/msstore.exe" --version
+          "exit $LASTEXITCODE"
+          & "$env:RUNNER_TEMP/cli/msstore.exe" publish --help
+          "exit $LASTEXITCODE"
+      - uses: microsoft/microsoft-store-apppublisher@v1.4
+        with:
+          version: v0.4.5
+      - shell: bash
+        run: msstore --version
