@@ -22,4 +22,6 @@ export const origins = [
   'https://app.dart-pdf.com',
   'https://dartpdf-app.web.app',
   'https://app-nightly.dart-pdf.com',
+  'https://app.dart-cad.com',
+  'https://dartcad-app.web.app',
 ];
