@@ -41,7 +41,7 @@ class Report:
         self.phase = 'compare'
         self.secrets = []
 
-    def __call__(self, *fields, limit=None):
+    def __call__(self, *fields, limit=None, suffix='…'):
         # Provider messages may echo credentials, signed links or Markdown.
         require(all(isinstance(field, (str, bool, type(None))) for field in fields),
                 'Unexpected summary field type.')
@@ -51,11 +51,13 @@ class Report:
                 line = line.replace(secret, '[redacted]')
         line = re.sub(r'(?i)https?://dart-pdf\.com(?:/\S*)?(?=\s|$)', '[link]', line)
         line = re.sub(r'(?i)https?://\S+|bearer\s+\S+|fileUploadUrl', '[redacted]', line)
+        line = re.sub(r'(?i)\b(?:sig|signature)(?:=|%3d)\S+', '[redacted]', line)
         if limit and len(line) > limit:
-            line = line[:limit] + '\n… (diff truncated)'
+            line = line[:limit - len(suffix)] + suffix
         print('<pre>' + html.escape(line) + '</pre>', file=self.summary, flush=True)
 
     def failure(self, error):
+        diagnostics = []
         if isinstance(error, Refused):
             reason = str(error)
         elif isinstance(error, HTTPError):
@@ -63,14 +65,31 @@ class Report:
             try:
                 with error:
                     raw = error.read(read.LIMIT + 1)
-                code = json.loads(raw).get('code') if len(raw) <= read.LIMIT else None
+                data = json.loads(raw) if len(raw) <= read.LIMIT else {}
+                data = data.get('error', data)
+                code = data.get('code')
                 if isinstance(code, str) and re.fullmatch(r'[A-Za-z0-9_.-]{1,60}', code):
                     reason += ' ' + code
+                if self.phase != 'token':
+                    diagnostics = provider_details(data)
             except Exception:
                 pass  # Even a malformed or unreadable error body must stay private.
         else:
             reason = type(error).__name__
         self('Failed during', self.phase, '-', reason)
+        if diagnostics:
+            self('Provider:', *diagnostics, limit=300)
+
+
+def provider_details(data):
+    fields = [data.get('target')]
+    details = data.get('details')
+    if isinstance(details, list):
+        for item in details:
+            if isinstance(item, dict):
+                fields.extend((item.get('target'), item.get('code')))
+    fields.append(data.get('message'))
+    return [field for field in fields if isinstance(field, str) and field]
 
 
 def changed_fields(before, after):
@@ -94,29 +113,112 @@ def drop(obj, *keys):
         obj.pop(key, None)
 
 
+# microsoft/msstore-cli v0.4.5, MSStore.API/Packaged/Models/DevCenterSubmission.
+# System.Text.Json writes PascalCase properties including nulls. Dictionary
+# keys and untyped platform overrides are data and retain their original case.
+def model(source, fields, **children):
+    if source is None:
+        return None
+    result = {}
+    for name in fields.split():
+        key = name[0].lower() + name[1:]
+        value = source.get(key, DEFAULTS.get(name))
+        result[name] = children[name](value) if value is not None and name in children else value
+    return result
+
+
+DEFAULTS = dict.fromkeys("""
+    AutomaticBackupEnabled CanInstallOnRemovableMedia IsGameDvrEnabled HasExternalInAppProducts
+    MeetAccessibilityGuidelines AllowMicrosoftDecideAppAvailabilityToFutureDeviceFamilies
+    IsAdvancedPricingModel IsMandatoryUpdate IsPackageRollout IsLocalMultiplayer IsLocalCooperative
+    IsOnlineMultiplayer IsOnlineCooperative IsBroadcastingPrivilegeGranted IsCrossPlayEnabled
+""".split(), False)
+DEFAULTS['PackageRolloutPercentage'] = 0
+
+
+def rows(fields, **children):
+    return lambda items: [model(item, fields, **children) for item in items]
+
+
+def mapping(fields, **children):
+    return lambda items: {key: model(item, fields, **children) for key, item in items.items()}
+
+
+def store_date(value):
+    # System.Text.Json trims trailing fractional zeros on ISO DateTime values.
+    return re.sub(r'(\.\d*?)0+(?=Z?$)', r'\1', value).replace('.Z', 'Z').rstrip('.')
+
+
+def validate_write(submission):
+    price = (submission.get('pricing') or {}).get('priceId')
+    require(isinstance(price, str) and price.strip() and price.strip().lower() != 'base',
+            'Cannot preserve the draft price.')
+    for listing in submission['listings'].values():
+        for image in listing['baseListing'].get('images') or []:
+            require(not image.get('description'), 'Cannot preserve a non-empty image description.')
+
+
 def writable(submission):
-    # https://learn.microsoft.com/windows/uwp/monetize/manage-app-submissions
+    body = model(submission, """
+        Id ApplicationCategory Pricing Visibility TargetPublishMode TargetPublishDate Listings
+        HardwarePreferences AutomaticBackupEnabled CanInstallOnRemovableMedia IsGameDvrEnabled
+        GamingOptions HasExternalInAppProducts MeetAccessibilityGuidelines NotesForCertification
+        Status StatusDetails FileUploadUrl ApplicationPackages PackageDeliveryOptions EnterpriseLicensing
+        AllowMicrosoftDecideAppAvailabilityToFutureDeviceFamilies AllowTargetFutureDeviceFamilies
+        FriendlyName Trailers
+    """, Pricing=lambda p: model(p, 'TrialPeriod MarketSpecificPricings PriceId IsAdvancedPricingModel'),
+        TargetPublishDate=store_date,
+        Listings=mapping('BaseListing PlatformOverrides', BaseListing=lambda base: model(base, """
+            Keywords Description Features ReleaseNotes Images RecommendedHardware MinimumHardware
+            Title LicenseTerms CopyrightAndTrademarkInfo ShortDescription ShortTitle VoiceTitle DevStudio
+        """, Images=rows('FileName FileStatus Id ImageType'))),
+        ApplicationPackages=rows("""
+            FileName FileStatus Id Version Architecture Languages Capabilities MinimumDirectXVersion
+            MinimumSystemRam
+        """),
+        PackageDeliveryOptions=lambda d: model(d, 'PackageRollout IsMandatoryUpdate MandatoryUpdateEffectiveDate',
+            MandatoryUpdateEffectiveDate=store_date,
+            PackageRollout=lambda r: model(r, 'IsPackageRollout PackageRolloutPercentage '
+                                             'PackageRolloutStatus FallbackSubmissionId')),
+        StatusDetails=lambda d: model(d, 'Errors Warnings CertificationReports',
+            Errors=rows('Code Details'), Warnings=rows('Code Details'),
+            CertificationReports=rows('Date ReportUrl')),
+        GamingOptions=rows("""
+            Genres IsLocalMultiplayer IsLocalCooperative IsOnlineMultiplayer IsOnlineCooperative
+            IsBroadcastingPrivilegeGranted IsCrossPlayEnabled KinectDataForExternal
+        """),
+        Trailers=rows('Id VideoFileName VideoFileId TrailerAssets',
+            TrailerAssets=mapping('Title ImageList', ImageList=rows('FileName Id Description'))))
+    families = dict(body['AllowTargetFutureDeviceFamilies'] or {})
+    for family in ('Desktop', 'Mobile', 'Holographic', 'Xbox'):
+        families.setdefault(family, family == 'Desktop')
+    body['AllowTargetFutureDeviceFamilies'] = families
+    return body
+
+
+def settings(submission):
+    # Compare GETs independently of the CLI projection so drift in fields
+    # outside the wire model (including package metadata) remains detectable.
     body = deepcopy(submission)
     drop(body, 'id', 'submissionId', 'status', 'statusDetails', 'fileUploadUrl',
-         'lastModifiedDate', 'sales')
+         'lastModifiedDate', 'sales', 'applicationPackages')
     drop(body.get('pricing') or {}, 'isAdvancedPricingModel', 'sales')
     delivery = body.get('packageDeliveryOptions') or {}
     drop(delivery.get('packageRollout') or {}, 'packageRolloutStatus', 'fallbackSubmissionId')
+    for obj, key in [(body, 'targetPublishDate'), (delivery, 'mandatoryUpdateEffectiveDate')]:
+        if obj.get(key):
+            obj[key] = store_date(obj[key])
     for listing in body['listings'].values():
-        for base in [listing['baseListing'], *(listing.get('platformOverrides') or {}).values()]:
-            drop(base, 'privacyPolicy', 'supportContact', 'websiteUrl')
-    # These Windows 8 minimums are required on PUT even when ignored.
-    body['applicationPackages'] = [
-        dict(fileName=p['fileName'], fileStatus=p['fileStatus'],
-             **{key: p.get(key) or 'None' for key in LEGACY_MINIMUMS})
-        for p in body['applicationPackages']
-    ]
+        base = listing['baseListing']
+        drop(base, 'privacyPolicy', 'supportContact', 'websiteUrl')
+        for image in base.get('images') or []:
+            if image.get('description') in (None, ''):
+                drop(image, 'description')
     return body
 
 
 def comparable(submission):
-    body = writable(submission)
-    del body['applicationPackages']
+    body = settings(submission)
     for listing in body['listings'].values():
         drop(listing['baseListing'], 'releaseNotes')
     return body
@@ -125,7 +227,9 @@ def comparable(submission):
 def packages(submission):
     rows = deepcopy(submission['applicationPackages'])
     for row in rows:
-        drop(row, *LEGACY_MINIMUMS)
+        for key in LEGACY_MINIMUMS:
+            if row.get(key) in (None, '', 'None'):
+                drop(row, key)
     return sorted(map(read.canonical, rows))
 
 
@@ -144,7 +248,7 @@ def report_description(report, draft, description):
     if current != expected:
         diff = unified_diff(current.splitlines(), expected.splitlines(),
                             fromfile='draft', tofile='repository', n=1, lineterm='')
-        report('\n'.join(diff), limit=2000)
+        report('\n'.join(diff), limit=2000, suffix='\n… (diff truncated)')
 
 
 def validate(draft, sid, version):
@@ -428,7 +532,7 @@ class Store:
     def __init__(self, sid):
         self.url = submission_url(sid)
         self.token = read.token_for_store()
-        self.headers = {'Authorization': 'Bearer ' + self.token, 'Content-Type': 'application/json'}
+        self.headers = {'Authorization': 'Bearer ' + self.token, 'Content-Type': 'application/json; charset=utf-8'}
 
     def get(self, url):
         return read.request(url, headers=self.headers)
@@ -489,12 +593,15 @@ def commit(store, report):
 
 def run(version, sid, action, confirm, report):
     submission_url(sid)
-    require(action in ('check', 'save-notes', 'save-description', 'save-pictures', 'submit'), 'Invalid action.')
+    require(action in ('check', 'save-title', 'save-notes', 'save-description', 'save-pictures', 'submit'), 'Invalid action.')
     require(action == 'check' or confirm == f'DARTPDF:{version}.0:{sid}:{action}',
             'Confirmation does not match the requested write.')
     require(version, 'Missing version.')
     _, notes = checked_notes(APP, version)
-    description = json.loads(LISTING.read_text(encoding='utf-8'))['description']
+    listing = json.loads(LISTING.read_text(encoding='utf-8'))
+    title = listing.get('productName')
+    require(isinstance(title, str) and title.strip(), 'Missing English productName.')
+    description = listing['description']
     require(isinstance(description, str) and description.strip(), 'Missing English description.')
     report.phase = 'token'
     store = Store(sid)
@@ -516,6 +623,8 @@ def run(version, sid, action, confirm, report):
     for p in draft['applicationPackages']:
         report('Package', p['fileName'], p['fileStatus'], p.get('version') or '')
     report('Listing languages', ', '.join(sorted(draft['listings'])))
+    title_matches = normalized(english(draft).get('title')) == normalized(title)
+    report('en-us title matches', title_matches)
     notes_match = normalized(english(draft).get('releaseNotes')) == notes
     report('en-us notes match', notes_match)
     report_description(report, draft, description)
@@ -528,7 +637,8 @@ def run(version, sid, action, confirm, report):
     changed = changed_fields(before, after)
     report('Other changed fields', ', '.join(changed) or 'none')
     validate(draft, sid, version)
-    edits = {'save-notes': ('releaseNotes', notes, 'notes'),
+    edits = {'save-title': ('title', title, 'title'),
+             'save-notes': ('releaseNotes', notes, 'notes'),
              'save-description': ('description', description, 'description')}
     if action == 'check':
         counts = Counter((i['imageType'], i['fileStatus']) for i in images(draft))
@@ -537,7 +647,8 @@ def run(version, sid, action, confirm, report):
             report(kind, status, str(count))
         inspect_zip(draft, report, checking=True)
     elif action in edits or action == 'save-pictures':
-        body = writable(draft)
+        validate_write(draft)
+        body = deepcopy(draft)
         if action == 'save-pictures':
             label = 'pictures'
             if not stage_pictures(body, url, report):
@@ -547,19 +658,17 @@ def run(version, sid, action, confirm, report):
             field, value, label = edits[action]
             english(body)[field] = value
         report.phase = 'save ' + label
-        store.exchange('PUT', body)
+        store.exchange('PUT', writable(body))
         report.phase = 'read back'
         saved = store.get(store.url)
         require(saved['id'] == sid, 'Submission identity mismatch.')
-        actual = writable(saved)
+        body, actual = settings(body), settings(saved)
         if action in edits:
             require(normalized(english(saved).get(field)) == normalized(value),
                     f'Saved {label} did not match.')
             english(actual)[field] = value
         else:
             verify_images(body, actual, report)
-        for obj in (body, actual):
-            del obj['applicationPackages']
         changed = changed_fields(body, actual)
         if packages(saved) != packages(draft):
             changed.append('applicationPackages')
@@ -569,6 +678,7 @@ def run(version, sid, action, confirm, report):
         validate(saved, sid, version)
         report(f'Saved {label} verified.')
     elif action == 'submit':
+        require(title_matches, 'Save and verify the English title before submission.')
         require(notes_match, 'Save and verify the English notes before submission.')
         if pending_images(draft):
             inspect_zip(draft, report)

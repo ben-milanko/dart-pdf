@@ -14,14 +14,15 @@ on:
         description: 'Action on the existing draft'
         type: choice
         default: check
-        options: [check, save-notes, save-description, save-pictures, submit]
+        options: [check, save-title, save-notes, save-description, save-pictures, submit]
       confirm:
         description: 'For writes enter DARTPDF:<version>.0:<submission_id>:<action>'
         type: string
 permissions:
   contents: read
+  actions: read
 concurrency:
-  group: storeflight-${{ github.repository }}-production
+  group: msstore-draft-${{ github.repository }}
   cancel-in-progress: false
 jobs:
   draft:
@@ -30,6 +31,24 @@ jobs:
     environment: storeflight-production
     timeout-minutes: 15
     steps:
+      - name: Refuse an overlapping Microsoft Store run
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          api="repos/$GITHUB_REPOSITORY/actions"
+          for state in in_progress waiting queued pending requested; do
+            runs=$(gh api --paginate "$api/workflows/storeflight.yml/runs?status=$state&per_page=100" \
+              --jq '.workflow_runs[].id')
+            for run in $runs; do
+              jobs=$(gh api --paginate "$api/runs/$run/jobs?per_page=100" \
+                --jq '.jobs[] | select(.name == "Microsoft Store" and .conclusion != "skipped") | .id')
+              if [[ -n "$jobs" ]]; then
+                echo "::error::Wait for the Microsoft Store Storeflight run to finish."
+                exit 1
+              fi
+            done
+          done
       - uses: actions/checkout@v7
         with:
           persist-credentials: false

@@ -20,7 +20,7 @@ SAS = 'https://example.blob.core.windows.net/upload?sig=private-sas-sentinel'
 
 
 def http_error(status, code='Store.Invalid_1-2'):
-    body = json.dumps({'code': code, 'message': 'private-body' + TOKEN + SAS}).encode()
+    body = json.dumps({'code': code, 'message': 'Parameter rejected ' + TOKEN + ' ' + SAS}).encode()
     return HTTPError(SAS, status, 'private-body', {}, io.BytesIO(body))
 
 
@@ -74,7 +74,9 @@ class Blob:
 class DraftTests(unittest.TestCase):
     def setUp(self):
         self.version, self.notes = api.checked_notes(api.APP)
-        self.description = json.loads(api.LISTING.read_text(encoding='utf-8'))['description']
+        listing = json.loads(api.LISTING.read_text(encoding='utf-8'))
+        self.title = listing['productName']
+        self.description = listing['description']
         self.app = {'id': api.read.PRODUCT, 'pendingApplicationSubmission': {'id': '123'},
                     'lastPublishedApplicationSubmission': {'id': '122'}}
         self.draft = {
@@ -83,7 +85,7 @@ class DraftTests(unittest.TestCase):
             'packageDeliveryOptions': {'packageRollout': {'packageRolloutStatus': 'default',
                                                          'isPackageRollout': False}},
             'listings': {'en-us': {'baseListing': {'releaseNotes': self.notes, 'websiteUrl': '',
-                                                   'title': 'private-title'}},
+                                                   'title': self.title}},
                          'fr-fr': {'baseListing': {'releaseNotes': 'private-copy'}}},
             'applicationPackages': [
                 {'fileStatus': 'PendingUpload', 'fileName': 'dartpdf-windows-store.msixupload'},
@@ -119,7 +121,12 @@ class DraftTests(unittest.TestCase):
             if self.put_error:
                 raise self.put_error
             self.body = json.loads(request.data)
-            saved = deepcopy(api.english(self.body))
+            self.content_type = request.get_header('Content-type')
+            base = self.body['Listings']['en-us']['BaseListing']
+            saved = {k[0].lower() + k[1:]: v for k, v in base.items() if v is not None}
+            if 'images' in saved:
+                saved['images'] = [{k[0].lower() + k[1:]: v for k, v in row.items() if v is not None}
+                                   for row in saved['images']]
             for index, image in enumerate(saved.get('images', [])):
                 if image['fileStatus'] == 'PendingUpload' and 'id' not in image:
                     image.update(id=str(index + 100), description=None)
@@ -160,14 +167,14 @@ class DraftTests(unittest.TestCase):
         text = self.dispatch(CONFIRM='')
         for expected in ('123 PendingCommit', 'previous.msix PendingDelete 1.0.0.0',
                          'dartpdf-windows-store.msixupload PendingUpload', 'en-us, fr-fr',
-                         'notes match True', 'Other changed fields pricing</pre>'):
+                         'en-us title matches True', 'notes match True', 'Other changed fields pricing</pre>'):
             self.assertIn(expected, text)
         self.assertEqual([m for m, _ in self.calls], ['GET'] * 3)
 
     def test_wrong_version_id_and_confirmation(self):
         self.dispatch(VERSION='invalid', success=False)
         self.assertFalse(self.calls)
-        for action in ('save-notes', 'save-description', 'save-pictures', 'submit'):
+        for action in ('save-title', 'save-notes', 'save-description', 'save-pictures', 'submit'):
             self.dispatch(action, success=False, CONFIRM='DARTPDF:wrong')
             self.assertFalse(self.calls)
         self.app['pendingApplicationSubmission']['id'] = '124'
@@ -180,7 +187,7 @@ class DraftTests(unittest.TestCase):
                             (first, {'version': 'invalid'}), (second, {'fileStatus': 'Uploaded'}),
                             (second, {'fileStatus': 'PendingUpload'}), (self.draft, {'status': 'Published'})]:
             with patch.dict(obj, change):
-                for action in ('check', 'save-notes', 'save-description', 'save-pictures', 'submit'):
+                for action in ('check', 'save-title', 'save-notes', 'save-description', 'save-pictures', 'submit'):
                     with self.subTest(change=change, action=action):
                         self.dispatch(action, success=False)
                         self.assertTrue(all(m == 'GET' for m, _ in self.calls))
@@ -190,7 +197,7 @@ class DraftTests(unittest.TestCase):
         logo = dict(imageType='Logo', fileStatus='None', fileName='logo.png')
         api.english(self.draft)['images'] = [old, logo]
         self.draft['listings']['fr-fr']['baseListing']['images'] = [old]
-        expected = api.writable(self.draft)
+        expected = deepcopy(self.draft)
         files = {'en-us/Screenshot_' + p.name: p.read_bytes()
                  for p in sorted(api.PICTURES.glob('*.png'))}
         api.english(expected)['images'] = [dict(old, fileStatus='PendingDelete'), logo] + [
@@ -198,7 +205,7 @@ class DraftTests(unittest.TestCase):
         with patch.object(api, 'BLOCK', 256 * 1024):
             self.assertIn('Saved pictures verified', self.dispatch('save-pictures'))
         self.assertGreater(len(self.blob.blocks), 1)
-        self.assertEqual(self.body, expected)
+        self.assertEqual(self.body, api.writable(expected))
         with zipfile.ZipFile(io.BytesIO(self.blob.data)) as archive:
             self.assertEqual(archive.namelist(), [api.UPLOAD, *files])
             self.assertEqual({name: archive.read(name) for name in archive.namelist()}, PACKAGE | files)
@@ -368,6 +375,31 @@ class DraftTests(unittest.TestCase):
             self.assertIn('1 to 10', self.dispatch('save-pictures', success=False))
         self.assertFalse(self.blob.calls)
 
+    def test_missing_product_name(self):
+        for fields in ({}, {'productName': ''}, {'productName': '   '}):
+            with patch.object(api, 'LISTING') as listing:
+                listing.read_text.return_value = json.dumps(dict(description=self.description, **fields))
+                self.assertIn('Missing English productName.', self.dispatch(success=False))
+                self.assertFalse(self.calls)
+
+    def test_save_title_only_and_verify_readback(self):
+        api.english(self.draft)['title'] = 'private-title'
+        expected = deepcopy(self.draft)
+        api.english(expected)['title'] = self.title
+        self.assertIn('Saved title verified.', self.dispatch('save-title'))
+        self.assertEqual(self.body, api.writable(expected))
+        url = api.submission_url('123')
+        self.assertEqual(self.calls[3:], [('PUT', url), ('GET', url)])
+        self.mutate = lambda: api.english(self.draft).update(title='private-title')
+        self.assertIn('Saved title did not match.', self.dispatch('save-title', success=False))
+
+    def test_submit_requires_saved_title(self):
+        api.english(self.draft)['title'] = 'private-title'
+        text = self.dispatch('submit', success=False)
+        self.assertIn('en-us title matches False', text)
+        self.assertIn('Save and verify the English title before submission.', text)
+        self.assertTrue(all(m == 'GET' for m, _ in self.calls))
+
     def test_submit_requires_saved_notes(self):
         api.english(self.draft)['releaseNotes'] = 'old'
         self.dispatch('submit', success=False)
@@ -404,11 +436,11 @@ class DraftTests(unittest.TestCase):
 
     def test_save_description_preserves_even_stale_notes(self):
         api.english(self.draft).update(description='Old copy', releaseNotes='private-copy')
-        expected = api.writable(self.draft)
+        expected = deepcopy(self.draft)
         api.english(expected)['description'] = self.description
         text = self.dispatch('save-description')
         self.assertIn('Saved description verified', text)
-        self.assertEqual(self.body, expected)
+        self.assertEqual(self.body, api.writable(expected))
         url = api.submission_url('123')
         self.assertEqual(self.calls[3:], [('PUT', url), ('GET', url)])
 
@@ -422,9 +454,73 @@ class DraftTests(unittest.TestCase):
                 text = self.dispatch('save-description', success=False)
                 self.assertIn('Failed during read back', text)
 
+    def test_packaged_submission_wire_model(self):
+        self.draft.update(targetPublishMode='Manual', targetPublishDate='1601-01-01T00:00:00Z',
+                          gamingOptions=[], trailers=[], allowTargetFutureDeviceFamilies={'Desktop': False})
+        self.draft['pricing'].update(trialPeriod='OneDay', isAdvancedPricingModel=True,
+                                     marketSpecificPricings={'gb': 'Tier5'})
+        upload, deleted = self.draft['applicationPackages']
+        upload.update(capabilities=[], languages=[], targetDeviceFamilies=[])
+        deleted.update(architecture='X64', capabilities=['example'], languages=['en-US'],
+                       targetDeviceFamilies=['example'], minimumDirectXVersion='None')
+        api.english(self.draft)['images'] = [
+            dict(fileName='a.png', fileStatus='Uploaded', imageType='Logo', id='42', description='')]
+        body = api.writable(self.draft)
+        self.assertEqual(body['Pricing'], dict(TrialPeriod='OneDay', IsAdvancedPricingModel=True,
+                                              PriceId='private-price', MarketSpecificPricings={'gb': 'Tier5'}))
+        self.assertEqual(body['ApplicationPackages'], [
+            dict(FileName=api.UPLOAD, FileStatus='PendingUpload', Id=None, Version=None,
+                 Architecture=None, Languages=[], Capabilities=[], MinimumDirectXVersion=None,
+                 MinimumSystemRam=None),
+            dict(FileName='previous.msix', FileStatus='PendingDelete', Id='456', Version='1.0.0.0',
+                 Architecture='X64', Languages=['en-US'], Capabilities=['example'],
+                 MinimumDirectXVersion='None', MinimumSystemRam='None')])
+        base = body['Listings']['en-us']['BaseListing']
+        self.assertEqual(base['Images'], [dict(FileName='a.png', FileStatus='Uploaded',
+                                               ImageType='Logo', Id='42')])
+        self.assertNotIn('WebsiteUrl', base)
+        self.assertIsNone(base['VoiceTitle'])
+        self.assertEqual(body['TargetPublishMode'], 'Manual')
+        self.assertEqual(body['TargetPublishDate'], '1601-01-01T00:00:00Z')
+        self.assertFalse(body['AllowTargetFutureDeviceFamilies']['Desktop'])
+        self.assertEqual(body['PackageDeliveryOptions']['PackageRollout']['PackageRolloutStatus'], 'default')
+        self.assertEqual(body['Trailers'], [])
+        self.assertEqual(body['GamingOptions'], [])
+        self.assertEqual(body['Id'], '123')
+        self.assertEqual(body['FileUploadUrl'], SAS)
+
+    def test_http_parameter_diagnostics(self):
+        error = dict(code='InvalidParameterValue', target='pricing',
+                     details=[dict(code='InvalidTier', target='priceId', message='private-body')],
+                     message=f'Bad parameter {TOKEN} {SAS} sig=other-signature ' + 'x' * 500)
+        self.put_error = HTTPError(SAS, 400, '', {}, io.BytesIO(json.dumps(error).encode()))
+        text = self.dispatch('save-notes', success=False)
+        self.assertIn('pricing', text)
+        self.assertIn('InvalidTier', text)
+        self.assertIn('priceId', text)
+        self.assertIn('Bad parameter [redacted]', text)
+        self.assertNotIn('other-signature', text)
+        self.assertNotIn('x' * 300, text)
+
+    def test_refuse_unusable_price_before_put(self):
+        for price in ('Base', '', None):
+            self.draft['pricing']['priceId'] = price
+            self.assertIn('Cannot preserve the draft price.', self.dispatch('save-notes', success=False))
+            self.assertTrue(all(m == 'GET' for m, _ in self.calls))
+
+    def test_image_descriptions(self):
+        image = dict(fileName='logo.png', fileStatus='Uploaded', imageType='Logo', description=None)
+        api.english(self.draft)['images'] = [image]
+        self.dispatch('save-notes')
+        api.english(self.draft)['images'][0]['description'] = 'Keep this caption'
+        self.assertIn('Cannot preserve', self.dispatch('save-pictures', success=False))
+        self.assertFalse(self.blob.calls)
+        self.assertTrue(all(m == 'GET' for m, _ in self.calls))
+
     def test_only_notes_are_edited(self):
         api.english(self.draft).update(releaseNotes='old', description='Keep existing copy')
-        self.draft['newSetting'] = {'keep': True}
+        expected = deepcopy(self.draft)
+        api.english(expected)['releaseNotes'] = self.notes
         def defaults():
             api.english(self.draft).update(supportContact='default', releaseNotes=self.notes.replace('\n', '\r\n'))
             self.draft['applicationPackages'][0]['minimumDirectXVersion'] = 'None'
@@ -432,19 +528,14 @@ class DraftTests(unittest.TestCase):
         self.dispatch('save-notes')
         url = api.submission_url('123')
         self.assertEqual(self.calls[3:], [('PUT', url), ('GET', url)])
-        self.assertEqual(self.body, {
-            'pricing': {'priceId': 'private-price'}, 'newSetting': {'keep': True},
-            'packageDeliveryOptions': {'packageRollout': {'isPackageRollout': False}},
-            'listings': {'en-us': {'baseListing': {'releaseNotes': self.notes, 'title': 'private-title',
-                                                   'description': 'Keep existing copy'}},
-                         'fr-fr': {'baseListing': {'releaseNotes': 'private-copy'}}},
-            'applicationPackages': [
-                dict(fileName=name, fileStatus=status, minimumDirectXVersion='None', minimumSystemRam='None')
-                for name, status in [(api.UPLOAD, 'PendingUpload'), ('previous.msix', 'PendingDelete')]],
-        })
+        self.assertEqual(self.content_type, 'application/json; charset=utf-8')
+        self.assertEqual(self.body, api.writable(expected))
 
     def test_readback_rejects_drift(self):
         for obj, change in [(self.draft['pricing'], {'priceId': 'changed'}),
+                            (self.draft, {'newSetting': 'changed'}),
+                            (self.draft['applicationPackages'][1], {'targetDeviceFamilies': ['other']}),
+                            (self.draft['applicationPackages'][1], {'minimumSystemRam': 'Memory2GB'}),
                             (self.draft['applicationPackages'][1], {'id': '789'}),
                             (api.english(self.draft), {'releaseNotes': 'old'}),
                             (self.draft['listings']['fr-fr']['baseListing'], {'releaseNotes': 'other'})]:
@@ -466,7 +557,7 @@ class DraftTests(unittest.TestCase):
         del self.live['listings']
         self.assertIn('Failed during compare - KeyError</pre>', self.dispatch(success=False))
 
-    def test_http_error_only_reports_safe_code(self):
+    def test_http_error_filters_top_level_code(self):
         for code in ('Store.Invalid_1-2', 'X' * 60, 'X' * 61, 'private-body!', None, 123, TOKEN):
             with self.subTest(code=code):
                 self.mutate = Mock(side_effect=http_error(409, code))
@@ -504,6 +595,8 @@ class DraftTests(unittest.TestCase):
             self.assertEqual(text.count(f'Failed during status - HTTP {status}'), count)
             self.assertEqual(sum(m == 'POST' for m, _ in self.calls), 1)
             self.assertEqual(len(self.states), 21 - count)
+            for unused in self.states:
+                unused.close()
 
     def test_commit_timeout_polls_without_reposting(self):
         self.timeout = True
