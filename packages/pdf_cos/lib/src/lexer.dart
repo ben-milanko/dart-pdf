@@ -656,11 +656,13 @@ class CosLexer {
       case 0x0E46: // 14, 'F'
         if (_matchName(data, start, 'FontDescriptor')) return 'FontDescriptor';
       case 0x0F44: // 15, 'D'
-        if (_matchName(data, start, 'DescendantFonts'))
+        if (_matchName(data, start, 'DescendantFonts')) {
           return 'DescendantFonts';
+        }
       case 0x0F57: // 15, 'W'
-        if (_matchName(data, start, 'WinAnsiEncoding'))
+        if (_matchName(data, start, 'WinAnsiEncoding')) {
           return 'WinAnsiEncoding';
+        }
       case 0x1042: // 16, 'B'
         if (_matchName(data, start, 'BitsPerComponent')) {
           return 'BitsPerComponent';

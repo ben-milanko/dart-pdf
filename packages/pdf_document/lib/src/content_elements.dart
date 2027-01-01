@@ -412,8 +412,9 @@ class PdfPageElements {
           }
         case 'Tz':
           if (nums != null) {
-            if (nums.isNotEmpty)
+            if (nums.isNotEmpty) {
               text.horizontalScale = nums[0].toDouble() / 100;
+            }
           } else {
             final operands = op.operands;
             if (operands.isNotEmpty) {
