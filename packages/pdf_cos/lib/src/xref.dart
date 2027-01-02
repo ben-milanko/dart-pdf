@@ -5,6 +5,7 @@ import 'filters/filters.dart';
 import 'lexer.dart';
 import 'objects.dart';
 import 'parser.dart';
+import 'token.dart';
 
 enum CosXrefEntryType { free, inUse, compressed }
 
@@ -175,10 +176,49 @@ class CosXrefReader {
   }
 
   static CosXrefSection _parseTable(CosParser parser) {
-    final xrefToken = parser.expectKeyword('xref');
+    final start = parser.expectKeyword('xref').offset + 4;
+    Map<int, CosXrefEntry> entries;
+    try {
+      entries = _scanEntries(parser, start);
+    } on CosParseException {
+      // The lexer can separate tokens without whitespace (e.g. 00000n).
+      // Restart with an empty map so only the lexer's token boundaries count.
+      parser.seek(start);
+      entries = _parseEntries(parser);
+    }
+    parser.expectKeyword('trailer');
+    final trailer = parser.parseObject();
+    if (trailer is! CosDictionary) {
+      throw CosParseException('trailer is not a dictionary');
+    }
+    return CosXrefSection(entries, trailer);
+  }
+
+  static Map<int, CosXrefEntry> _parseEntries(CosParser parser) {
+    final entries = <int, CosXrefEntry>{};
+    while (parser.peekToken().type == CosTokenType.integer) {
+      final start = parser.expectInteger();
+      final count = parser.expectInteger();
+      for (var i = 0; i < count; i++) {
+        final first = parser.expectInteger();
+        final second = parser.expectInteger();
+        final kind = parser.nextToken();
+        final objectNumber = start + i;
+        if (kind.isKeyword('n')) {
+          entries[objectNumber] ??= CosXrefEntry.inUse(first, second);
+        } else if (kind.isKeyword('f')) {
+          entries[objectNumber] ??= const CosXrefEntry.free();
+        } else {
+          throw CosParseException('invalid xref entry type', kind.offset);
+        }
+      }
+    }
+    return entries;
+  }
+
+  static Map<int, CosXrefEntry> _scanEntries(CosParser parser, int p) {
     final data = parser.bytes;
     final len = data.length;
-    var p = xrefToken.offset + 4; // past 'xref'
     final entries = <int, CosXrefEntry>{};
 
     int skipWs(int pos) {
@@ -263,12 +303,7 @@ class CosXrefReader {
     }
 
     parser.seek(p);
-    parser.expectKeyword('trailer');
-    final trailer = parser.parseObject();
-    if (trailer is! CosDictionary) {
-      throw CosParseException('trailer is not a dictionary');
-    }
-    return CosXrefSection(entries, trailer);
+    return entries;
   }
 
   static CosXrefSection _parseStream(CosParser parser) {
