@@ -441,6 +441,12 @@ class DartPdfEditorLocalizationsTh extends DartPdfEditorLocalizations {
   String get measMeasure => 'วัด';
 
   @override
+  String get measThisPage => 'หน้านี้';
+
+  @override
+  String get measAllUnscaled => 'ทุกหน้าที่ยังไม่มีมาตราส่วน';
+
+  @override
   String get measSetScale => 'ตั้งมาตราส่วนการวัด';
 
   @override

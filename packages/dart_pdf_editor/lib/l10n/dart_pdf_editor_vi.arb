@@ -162,6 +162,8 @@
   "measKindVolume": "Thể tích",
   "measLineRepresents": "Đường bạn vẽ đại diện cho:",
   "measMeasure": "Đo",
+  "measThisPage": "Trang này",
+  "measAllUnscaled": "Mọi trang chưa có tỷ lệ",
   "measSetScale": "Đặt tỷ lệ đo",
   "measSetScaleButton": "Đặt tỷ lệ",
   "measVolumeDepth": "Độ sâu thể tích",

@@ -124,6 +124,8 @@
   "measKindVolume": "Volume",
   "measLineRepresents": "The line you drew represents:",
   "measMeasure": "Measure",
+  "measThisPage": "This page",
+  "measAllUnscaled": "All pages without a scale",
   "measSetScale": "Set measurement scale",
   "measSetScaleButton": "Set scale",
   "measVolumeDepth": "Volume depth",

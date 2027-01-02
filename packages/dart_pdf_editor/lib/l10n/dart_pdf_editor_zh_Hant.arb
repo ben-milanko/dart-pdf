@@ -162,6 +162,8 @@
   "measKindVolume": "體積",
   "measLineRepresents": "您繪製的線條代表：",
   "measMeasure": "測量",
+  "measThisPage": "本頁",
+  "measAllUnscaled": "所有未設定比例的頁面",
   "measSetScale": "設定測量比例",
   "measSetScaleButton": "設定比例",
   "measVolumeDepth": "體積深度",

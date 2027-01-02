@@ -1,5 +1,50 @@
 part of 'editor.dart';
 
+/// A page-wide scale for authoring annotations. Unlike [PdfPage.measure],
+/// this never treats the first detail on a mixed-scale sheet as the plan.
+/// A user's explicit page calibration takes precedence in any array order.
+PdfMeasure? pdfPageMeasureForEditing(PdfPage page) {
+  final cos = page.document.cos;
+  final viewports = cos.resolve(page.dict['VP']);
+  if (viewports is! CosArray) return null;
+  PdfMeasure? first;
+  var conflict = false;
+  for (final item in viewports.items) {
+    final viewport = cos.resolve(item);
+    if (viewport is! CosDictionary) continue;
+    final m = PdfMeasure.fromDict(page.document, viewport['Measure']);
+    if (m == null || m.subtype != 'RL') continue;
+    if (cos.resolve(viewport['DartPdfCalibration']) == const CosBoolean(true)) {
+      return m;
+    }
+    if (first == null) {
+      first = m;
+      continue;
+    }
+    // Compare the actual conversions, independent of display precision
+    // and how the author worded the ratio label.
+    if (!_sameUnits(first.x, m.x) ||
+        !_sameUnits(first.y ?? first.x, m.y ?? m.x) ||
+        !_sameUnits(first.distance, m.distance) ||
+        !_sameUnits(first.area, m.area) ||
+        !_sameUnits(first.volume ?? const [], m.volume ?? const [])) {
+      conflict = true;
+    }
+  }
+  return conflict ? null : first;
+}
+
+bool _sameUnits(List<PdfNumberFormat> a, List<PdfNumberFormat> b) {
+  if (identical(a, b)) return true;
+  if (a.length != b.length) return false;
+  for (var i = 0; i < a.length; i++) {
+    if (a[i].unit != b[i].unit || a[i].conversion != b[i].conversion) {
+      return false;
+    }
+  }
+  return true;
+}
+
 /// The drawn width of an ink segment at normalized [pressure] (0–1) for a
 /// base [strokeWidth]: 0.4× when barely touching up to 1.6× at full
 /// pressure, the base width at 0.5. Shared by [PdfAnnotationEditing.addInk]
@@ -1506,9 +1551,8 @@ extension PdfAnnotationEditing on PdfEditor {
   /// drawing scale travels *with the document* - surviving a reopen and
   /// portable across devices - rather than living only in an app-side
   /// preference. A single viewport covering the page crop box carries the
-  /// /Measure; an existing measurement viewport is replaced. Also adopts
-  /// [measure] as the editor's default for subsequent [addMeasurement]
-  /// calls. Returns the page's resolved scale.
+  /// /Measure. Replaces only our own calibration, retaining the drawing's
+  /// other viewports. Does not change the default for other pages.
   PdfMeasure setPageMeasurementScale(int pageIndex, PdfMeasure measure) {
     final page = document.page(pageIndex);
     final box = page.cropBox;
@@ -1521,23 +1565,38 @@ extension PdfAnnotationEditing on PdfEditor {
         CosReal(box.top),
       ]),
       'Name': CosString.fromText('Measurement'),
+      'DartPdfCalibration': const CosBoolean(true),
       'Measure': measure.toCosDictionary(),
     });
+    _replaceMeasurementViewport(page, viewport);
+    _markVisual([pageIndex]);
+    return measure;
+  }
+
+  /// Removes the calibration while retaining unrelated viewports.
+  void clearPageMeasurementScale(int pageIndex) {
+    _replaceMeasurementViewport(document.page(pageIndex), null);
+  }
+
+  void _replaceMeasurementViewport(PdfPage page, CosDictionary? viewport) {
     final existing = document.cos.resolve(page.dict['VP']);
     final kept = <CosObject>[];
     if (existing is CosArray) {
       for (final item in existing.items) {
         final vp = document.cos.resolve(item);
-        // drop any prior measurement viewport; keep unrelated ones.
-        if (vp is CosDictionary && vp['Measure'] != null) continue;
+        if (vp is CosDictionary &&
+            vp['DartPdfCalibration'] == const CosBoolean(true)) {
+          continue;
+        }
         kept.add(item);
       }
     }
-    page.dict['VP'] = CosArray([viewport, ...kept]);
+    if (viewport == null && kept.isEmpty) {
+      page.dict.entries.remove('VP');
+    } else {
+      page.dict['VP'] = CosArray([if (viewport != null) viewport, ...kept]);
+    }
     _updater.markChanged(page.dict);
-    _markVisual([pageIndex]);
-    _defaultMeasure = measure;
-    return measure;
   }
 
   /// Adds a measurement annotation carrying a /Measure dictionary (§12.9)
@@ -1553,7 +1612,7 @@ extension PdfAnnotationEditing on PdfEditor {
   /// `Σ segments × scaleFactor`, area = `shoelace × scaleFactor²`, volume =
   /// `area × depth`, angle/slope in degrees, arc length along the circle
   /// through the three points, net area = outer − holes) is formatted
-  /// through [measure] (or the document default set by [setMeasurementScale]),
+  /// through [measure], the page scale or the [setMeasurementScale] default,
   /// stamped into /Contents, and drawn as a caption at the geometry's
   /// anchor. [depth] feeds a volume, [holes] cut a net-area polygon,
   /// [label] buckets the running total. [valueText] is a value the user
@@ -1583,7 +1642,9 @@ extension PdfAnnotationEditing on PdfEditor {
     String? author,
     String? name,
   }) {
-    final m = measure ?? _defaultMeasure;
+    final m = measure ??
+        pdfPageMeasureForEditing(document.page(pageIndex)) ??
+        _defaultMeasure;
     // a count marker has no caption to carry a written value
     final written = valueText == null ||
             valueText.trim().isEmpty ||

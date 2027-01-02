@@ -124,6 +124,8 @@
   "measKindVolume": "قەبارە",
   "measLineRepresents": "ئەو هێڵەی کێشاتە نوێنەرایەتی ئەمە دەکات:",
   "measMeasure": "پێوانەکردن",
+  "measThisPage": "ئەم پەڕەیە",
+  "measAllUnscaled": "هەموو پەڕە بێ پێوەرەکان",
   "measSetScale": "دیاریکردنی پێوەری پێوانەکردن",
   "measSetScaleButton": "دیاریکردنی پێوەر",
   "measVolumeDepth": "قووڵیی قەبارە",

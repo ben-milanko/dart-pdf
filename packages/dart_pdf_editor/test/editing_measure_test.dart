@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:math' show Random;
 
 import 'package:flutter/gestures.dart';
 import 'package:material_ui/material_ui.dart';
@@ -16,6 +17,156 @@ void main() {
   // to a US zone (New York, standard time) unless a test says otherwise.
   setUp(() => debugPdfTimeZoneOffset = () => const Duration(hours: -5));
   tearDown(() => debugPdfTimeZoneOffset = null);
+
+  test('a second drawing never measures with the first drawing’s scale', () {
+    final preferences = PdfEditingPreferences();
+    final a =
+        PdfEditingController(buildMultiPagePdf(1), preferences: preferences);
+    final b =
+        PdfEditingController(buildMultiPagePdf(2), preferences: preferences);
+    addTearDown(preferences.dispose);
+    addTearDown(a.dispose);
+    addTearDown(b.dispose);
+    a.calibrateScale((0, 0), (72, 0), 100, 'in');
+    expect(a.measuredDistance((0, 0), (72, 0)), '100 in');
+    expect(b.measuredDistance((0, 0), (72, 0)), isNull);
+    b.calibrateScale((0, 0), (72, 0), 50, 'in');
+    expect(a.measuredDistance((0, 0), (72, 0)), '100 in');
+    final later =
+        PdfEditingController(buildMultiPagePdf(3), preferences: preferences);
+    addTearDown(later.dispose);
+    expect(later.hasMeasurementScale, isFalse);
+    expect(b.measuredDistance((0, 0), (72, 0)), '50 in');
+  });
+
+  test('mixed page scales follow the target, including a missing viewport', () {
+    final source = PdfEditor(PdfDocument.open(buildMultiPagePdf(3)))
+      ..setPageMeasurementScale(
+          0, PdfMeasure.scale(unitsPerPoint: 2, unitLabel: 'ft'))
+      ..setPageMeasurementScale(
+          1, PdfMeasure.scale(unitsPerPoint: 3, unitLabel: 'm'));
+    final editing = PdfEditingController(source.save());
+    addTearDown(editing.dispose);
+    expect(editing.isModified, isFalse);
+    expect(editing.measuredDistance((0, 0), (10, 0)), '20 ft');
+    expect(editing.measuredDistance((0, 0), (10, 0), pageIndex: 1), '30 m');
+    expect(editing.measuredArea(const [(0, 0), (10, 0), (0, 10)], pageIndex: 1),
+        '450 m²');
+    expect(editing.measurementScaleFor(2), isNull);
+    for (var i = 0; i < 3; i++) {
+      editing.addMeasurement(
+          i, PdfMeasurementKind.distance, const [(0, 0), (10, 0)]);
+    }
+    expect(editing.pageAt(2).annotations, isEmpty);
+    editing.calibrateScale((0, 0), (10, 0), 40, 'cm',
+        pageIndex: 1, pageUnitLabel: 'mm');
+    expect(editing.measuredDistance((0, 0), (10, 0), pageIndex: 1), '40 cm');
+    expect(editing.pageAt(1).annotations.single.measurementText, '30 m');
+    expect(editing.pageAt(0).annotations.single.measurementText, '20 ft');
+    expect(editing.measurementScaleFor(2), isNull);
+    expect(
+        editing.takeoffSummary.groups.map((g) => g.formattedTotal(g.measure)),
+        ['20 ft', '30 m']);
+    final reopened = PdfEditingController(editing.bytes);
+    addTearDown(reopened.dispose);
+    expect(reopened.measurementScaleFor(1)!.ratioLabel, '1 mm = 11.34 cm');
+    expect(reopened.measurementScaleFor(0)!.unitLabel, 'ft');
+    expect(reopened.measurementScaleFor(2), isNull);
+  });
+
+  test('calibrating page one leaves page five free to use another scale', () {
+    final editing = PdfEditingController(buildMultiPagePdf(5));
+    addTearDown(editing.dispose);
+    editing.calibrateScale((0, 0), (72, 0), 100, 'in');
+    expect(editing.document.pages.skip(1).every((page) => page.measure == null),
+        isTrue);
+    editing.calibrateScale((0, 0), (72, 0), 50, 'in', pageIndex: 4);
+    expect(editing.measuredDistance((0, 0), (72, 0)), '100 in');
+    expect(editing.measuredDistance((0, 0), (72, 0), pageIndex: 4), '50 in');
+    editing.undo();
+    expect(editing.measurementScaleFor(4), isNull);
+    editing.redo();
+    editing.measurementScale = null;
+    expect(editing.measurementScale, isNull);
+    expect(editing.measuredDistance((0, 0), (72, 0), pageIndex: 4), '50 in');
+    editing.undo();
+    expect(editing.hasMeasurementScale, isTrue);
+  });
+
+  test('undo and redo of recalibration retain earlier captions and totals', () {
+    final editing = PdfEditingController(buildMultiPagePdf(1));
+    addTearDown(editing.dispose);
+    editing.calibrateScale((0, 0), (10, 0), 20, 'ft');
+    editing.addMeasurement(
+        0, PdfMeasurementKind.distance, const [(0, 0), (10, 0)]);
+    editing.addMeasurement(
+        0, PdfMeasurementKind.distance, const [(0, 0), (15, 0)]);
+    void verify(String readout) {
+      expect(editing.measuredDistance((0, 0), (10, 0)), readout);
+      expect(editing.pageAt(0).annotations.map((a) => a.measurementText),
+          ['20 ft', '30 ft']);
+      final group = editing.takeoffSummary.groups.single;
+      expect(group.formattedTotal(group.measure), '50 ft');
+      expect(editing.takeoffSummary.totalLength, 50);
+    }
+
+    editing.calibrateScale((0, 0), (10, 0), 3, 'm');
+    verify('3 m');
+    editing.undo();
+    verify('20 ft');
+    editing.redo();
+    verify('3 m');
+  });
+
+  for (final revision in [4, 6]) {
+    test(
+        'restricted encrypted R$revision keeps calibration locally across reopen',
+        () async {
+      SharedPreferences.setMockInitialValues({});
+      final bytes =
+          buildEncryptedPdf(revision: revision, userPassword: 'sample');
+      final editing = PdfEditingController(bytes, password: 'sample');
+      addTearDown(editing.dispose);
+      await editing.preferences.ready;
+      editing.calibrateScale((0, 0), (10, 0), 40, 'cm');
+      expect(editing.measuredDistance((0, 0), (10, 0)), '40 cm');
+      expect(editing.isModified, isFalse);
+      expect(editing.bytes, orderedEquals(bytes));
+      expect(editing.pageAt(0).measure, isNull);
+      await pumpEventQueue();
+      final reopened = PdfEditingController(bytes, password: 'sample');
+      addTearDown(reopened.dispose);
+      await reopened.preferences.ready;
+      expect(reopened.measuredDistance((0, 0), (10, 0)), '40 cm');
+    });
+  }
+
+  test('signed drawings restore locally without modifying signed bytes',
+      () async {
+    SharedPreferences.setMockInitialValues({});
+    final pki = TestRevocationPki.generate(random: Random(936));
+    final signed = PdfEditor(PdfDocument.open(buildMultiPagePdf(1)))
+        .saveSignedEcdsa(
+            privateKey: pki.signerKey,
+            certificates: pki.chain,
+            signingTime: DateTime.utc(2026, 6, 10));
+    final editing = PdfEditingController(signed);
+    addTearDown(editing.dispose);
+    await editing.preferences.ready;
+    editing.calibrateScale((0, 0), (10, 0), 40, 'cm');
+    await pumpEventQueue();
+    expect(editing.bytes, orderedEquals(signed));
+    expect(editing.isModified, isFalse);
+    expect(editing.signatures.single.validate().intact, isTrue);
+    final reopened = PdfEditingController(signed);
+    addTearDown(reopened.dispose);
+    await reopened.preferences.ready;
+    expect(reopened.measuredDistance((0, 0), (10, 0)), '40 cm');
+    final other = PdfEditingController(buildMultiPagePdf(1),
+        preferences: reopened.preferences);
+    addTearDown(other.dispose);
+    expect(other.hasMeasurementScale, isFalse);
+  });
 
   const readoutKey = ValueKey('pdf-measure-readout');
 
@@ -36,8 +187,7 @@ void main() {
       expect(scale.ratioLabel, '1 in = 20 ft');
     });
 
-    test('the controller measurementScale forwarder round-trips preferences',
-        () {
+    test('the controller remembers a confirmed scale as a suggestion', () {
       final editing = PdfEditingController(buildMultiPagePdf(1));
       addTearDown(editing.dispose);
       expect(editing.measurementScale, isNull);
@@ -45,15 +195,15 @@ void main() {
       final scale =
           PdfMeasurementScale(unitsPerPoint: 20 / 72, unitLabel: 'ft');
       editing.measurementScale = scale;
-      // The getter reads through to preferences; the setter wrote it there.
-      expect(editing.measurementScale, same(scale));
+      expect(editing.measurementScale!.unitsPerPoint,
+          closeTo(scale.unitsPerPoint, 5e-7));
       expect(editing.preferences.measurementScale, same(scale));
     });
 
     test('live readouts compute distance, perimeter, and area', () {
       final editing = PdfEditingController(buildMultiPagePdf(1));
       addTearDown(editing.dispose);
-      editing.preferences.measurementScale =
+      editing.measurementScale =
           PdfMeasurementScale(unitsPerPoint: 20 / 72, unitLabel: 'ft');
 
       expect(editing.measuredDistance((100, 100), (316, 100)), '60 ft');
@@ -68,7 +218,7 @@ void main() {
         () {
       final editing = PdfEditingController(buildMultiPagePdf(1));
       addTearDown(editing.dispose);
-      editing.preferences.measurementScale =
+      editing.measurementScale =
           PdfMeasurementScale(unitsPerPoint: 20 / 72, unitLabel: 'ft');
 
       editing.addMeasurement(
@@ -83,7 +233,7 @@ void main() {
     test('new measurements adopt the active caption font and line endings', () {
       final editing = PdfEditingController(buildMultiPagePdf(1));
       addTearDown(editing.dispose);
-      editing.preferences.measurementScale =
+      editing.measurementScale =
           PdfMeasurementScale(unitsPerPoint: 20 / 72, unitLabel: 'ft');
       editing.fontFamily = PdfStandardFont.times;
       editing.preferences.fontSize = 14;
@@ -104,7 +254,7 @@ void main() {
     test('changing a selected measurement keeps its caption visible', () {
       final editing = PdfEditingController(buildMultiPagePdf(1));
       addTearDown(editing.dispose);
-      editing.preferences.measurementScale =
+      editing.measurementScale =
           PdfMeasurementScale(unitsPerPoint: 20 / 72, unitLabel: 'ft');
       editing.addMeasurement(
           0, PdfMeasurementKind.distance, const [(100, 100), (316, 100)]);
@@ -123,7 +273,7 @@ void main() {
     test('the panel can restyle a selected measurement caption font', () {
       final editing = PdfEditingController(buildMultiPagePdf(1));
       addTearDown(editing.dispose);
-      editing.preferences.measurementScale =
+      editing.measurementScale =
           PdfMeasurementScale(unitsPerPoint: 20 / 72, unitLabel: 'ft');
       editing.addMeasurement(
           0, PdfMeasurementKind.distance, const [(100, 100), (316, 100)]);
@@ -376,6 +526,75 @@ void main() {
     });
   });
 
+  Future<void> selectAllUnscaled(WidgetTester tester) async {
+    final picker = find.byKey(const ValueKey('pdf-scale-scope'));
+    expect(tester.widget<PdfDropdown<bool>>(picker).value, isFalse);
+    await tester.tap(picker);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('All pages without a scale').last);
+    await tester.pumpAndSettle();
+    expect(tester.widget<PdfDropdown<bool>>(picker).value, isTrue);
+  }
+
+  for (final width in [390, 1400]) {
+    testWidgets('scope at width $width fills only unscaled pages in one undo',
+        (tester) async {
+      tester.view.physicalSize = Size(width.toDouble(), 844);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      SharedPreferences.setMockInitialValues({});
+      final source = PdfEditor(PdfDocument.open(buildMultiPagePdf(80)))
+        ..setPageMeasurementScale(
+            0, PdfMeasure.scale(unitsPerPoint: 2, unitLabel: 'ft'))
+        ..setPageMeasurementScale(
+            4, PdfMeasure.scale(unitsPerPoint: 3, unitLabel: 'm'));
+      final editing = PdfEditingController(source.save());
+      final viewer = PdfViewerController();
+      final commands =
+          PdfEditorCommands(controller: editing, viewerController: viewer);
+      addTearDown(editing.dispose);
+      addTearDown(viewer.dispose);
+      addTearDown(commands.dispose);
+      await tester
+          .pumpWidget(const MaterialApp(home: Scaffold(body: SizedBox())));
+      final context = tester.element(find.byType(Scaffold));
+      final done = commands.setMeasurementScale(context);
+      await tester.pumpAndSettle();
+      await selectAllUnscaled(tester);
+      await tester.enterText(
+          find.byKey(const ValueKey('pdf-scale-value')), '72');
+      await tester.tap(find.byKey(const ValueKey('pdf-scale-apply')));
+      await tester.pumpAndSettle();
+      await done;
+      expect(editing.document.pages.map((p) => p.measure?.scaleFactor), [
+        for (var i = 0; i < 80; i++)
+          i == 0
+              ? 2
+              : i == 4
+                  ? 3
+                  : 1
+      ]);
+      editing.undo();
+      expect(editing.isModified, isFalse);
+      expect(
+          editing.document.pages.where((p) => p.measure != null), hasLength(2));
+      editing.redo();
+      expect(editing.measurementScaleFor(79)!.unitsPerPoint, 1);
+      final next =
+          commands.setMeasurementScale(tester.element(find.byType(Scaffold)));
+      await tester.pumpAndSettle();
+      expect(
+          tester
+              .widget<PdfDropdown<bool>>(
+                  find.byKey(const ValueKey('pdf-scale-scope')))
+              .value,
+          isFalse);
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
+      await next;
+    });
+  }
+
   group('calibrate by drawing a reference segment', () {
     testWidgets('the scale dialog hides Calibrate without a callback',
         (tester) async {
@@ -408,7 +627,7 @@ void main() {
       expect(find.byKey(const ValueKey('pdf-scale-value')), findsNothing);
     });
 
-    testWidgets('drawing a segment then entering its length sets the scale',
+    testWidgets('Calibrate carries the chosen scope through the reference drag',
         (tester) async {
       tester.platformDispatcher.localeTestValue = const Locale('en', 'US');
       addTearDown(tester.platformDispatcher.clearLocaleTestValue);
@@ -435,7 +654,17 @@ void main() {
       ));
       await tester.pump();
 
-      editing.tool = PdfEditTool.calibrate;
+      final commands =
+          PdfEditorCommands(controller: editing, viewerController: viewer);
+      addTearDown(commands.dispose);
+      final done =
+          commands.setMeasurementScale(tester.element(find.byType(PdfViewer)));
+      await tester.pumpAndSettle();
+      await selectAllUnscaled(tester);
+      await tester.tap(find.byKey(const ValueKey('pdf-scale-calibrate')));
+      await tester.pumpAndSettle();
+      await done;
+      expect(editing.tool, PdfEditTool.calibrate);
       await tester.pump();
       expect(editing.hasMeasurementScale, isFalse);
 
@@ -451,6 +680,7 @@ void main() {
 
       // the calibration-length dialog asks how long the drawn line is
       expect(find.byKey(const ValueKey('pdf-calibrate-value')), findsOneWidget);
+      expect(find.text('All pages without a scale'), findsOneWidget);
       final unit = tester.widget<PdfDropdown<String>>(
           find.byKey(const ValueKey('pdf-calibrate-unit')));
       expect(unit.value, 'ft'); // US device region
@@ -467,6 +697,12 @@ void main() {
       // nothing was stamped on the page, and the tool stepped back
       expect(editing.document.page(0).annotations, isEmpty);
       expect(editing.tool, PdfEditTool.select);
+      expect(editing.calibrateAllUnscaled, isFalse);
+      expect(
+          editing.measurementScaleFor(1)!.unitsPerPoint, closeTo(0.25, 1e-6));
+      editing.undo();
+      await tester.pumpAndSettle();
+      expect(editing.document.pages.every((p) => p.measure == null), isTrue);
     });
 
     testWidgets('cancelling the length dialog leaves the scale unset',
@@ -517,7 +753,7 @@ void main() {
         WidgetTester tester) async {
       SharedPreferences.setMockInitialValues({});
       final editing = PdfEditingController(buildMultiPagePdf(2))
-        ..preferences.measurementScale =
+        ..measurementScale =
             PdfMeasurementScale(unitsPerPoint: 20 / 72, unitLabel: 'ft');
       final viewer = PdfViewerController();
       addTearDown(editing.dispose);
@@ -538,6 +774,22 @@ void main() {
       await tester.pump();
       return (editing, viewer);
     }
+
+    testWidgets('an armed tool prompts again after undo removes the scale',
+        (tester) async {
+      final (editing, _) = await pumpEditor(tester);
+      editing.tool = PdfEditTool.measureDistance;
+      editing.undo();
+      await tester.pump();
+      await tester.dragFrom(view(100, 700), const Offset(100, 0),
+          kind: PointerDeviceKind.mouse);
+      await tester.pumpAndSettle();
+      expect(find.byType(PdfScaleDialog), findsOneWidget);
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
+      expect(editing.pageAt(0).annotations, isEmpty);
+      expect(editing.hasMeasurementScale, isFalse);
+    });
 
     testWidgets('mouse: readout rides just off the cursor', (tester) async {
       final (editing, _) = await pumpEditor(tester);

@@ -1,8 +1,10 @@
 import 'dart:async';
+import 'dart:convert' show base64UrlEncode;
 import 'dart:math' as math;
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
+import 'package:archive/archive.dart' show Sha256;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
@@ -2541,6 +2543,7 @@ class PdfEditingController extends ChangeNotifier {
     // is only valid while the eraser stays the toggled-on partner
     if (next.tool != PdfEditTool.eraser) _eraserToggledOn = false;
     _rememberToolLeft(next.tool);
+    if (next.tool != PdfEditTool.calibrate) _calibrateAllUnscaled = false;
     _mode = next;
     if (next is PdfHandMode || next.armsSelect) _navigationMode = next;
     if (next.tool != PdfEditTool.select) _selected.clear();
@@ -4007,19 +4010,115 @@ class PdfEditingController extends ChangeNotifier {
   // ---------------------------------------------------------------------
   // measurements (§12.9)
 
-  /// Whether a measurement tool can place an annotation right now - i.e. a
-  /// scale has been calibrated.
-  bool get hasMeasurementScale => preferences.measurementScale != null;
+  /// Whether the first page has a scale.
+  bool get hasMeasurementScale => measurementScale != null;
 
-  /// The active measurement scale, forwarded to [preferences]. Setting it
-  /// (e.g. from a calibration dialog or a test) calibrates every measurement
-  /// tool at once.
-  PdfMeasurementScale? get measurementScale => preferences.measurementScale;
+  /// The first page's calibration. Setting it is an undoable PDF edit on
+  /// unsigned documents that allow modification. Multi-page hosts should
+  /// use [measurementScaleFor] and [setMeasurementScale] with the target page.
+  PdfMeasurementScale? get measurementScale => measurementScaleFor(0);
 
   set measurementScale(PdfMeasurementScale? value) =>
-      preferences.measurementScale = value;
+      setMeasurementScale(0, value);
 
-  /// Calibrates [preferences.measurementScale] from a reference segment between
+  // A signature identifies the drawing across later incremental saves. Keep
+  // calibration out of the PDF entirely, even for certification signatures.
+  String? _localScaleKey;
+  String get _scaleKey => _localScaleKey ??= _resolveScaleKey();
+
+  String _resolveScaleKey() {
+    final signed = signatures;
+    if (signed.isNotEmpty) {
+      final contents = signed.first.contents;
+      return base64UrlEncode(Sha256.of(contents.isEmpty ? bytes : contents));
+    }
+    final cos = _document.cos;
+    if (cos.isEncrypted) {
+      // A viewport changes the page dictionary. Annotation permission
+      // alone does not grant the general modification bit (/P bit 4).
+      final encryption = cos.resolve(cos.trailer['Encrypt']);
+      final flags =
+          encryption is CosDictionary ? cos.resolve(encryption['P']) : null;
+      if (flags is! CosInteger || (flags.value & 8) == 0) {
+        return 'restricted.${base64UrlEncode(pdfPermanentDocumentId(_document))}';
+      }
+    }
+    return '';
+  }
+
+  String _pageScaleKey(int index) =>
+      '$_scaleKey.${_document.cos.referenceTo(_page(index).dict) ?? index}';
+
+  /// The scale on this page of the current revision. A different page's
+  /// viewport and the last-used dialog value are never fallbacks.
+  PdfMeasurementScale? measurementScaleFor(int pageIndex) {
+    final measure = _measureFor(pageIndex);
+    return measure == null ? null : PdfMeasurementScale.fromMeasure(measure);
+  }
+
+  PdfMeasure? _measureFor(int index) {
+    if (index < 0 || index >= _document.pageCount) return null;
+    return _localPageScale(index)?.toMeasure() ??
+        pdfPageMeasureForEditing(_page(index));
+  }
+
+  PdfMeasurementScale? _localPageScale(int index) => _scaleKey.isEmpty
+      ? null
+      : preferences.localPageScale(_pageScaleKey(index));
+
+  bool _calibrateAllUnscaled = false;
+
+  /// Scope of the current reference-line gesture. Leaving the tool resets it.
+  bool get calibrateAllUnscaled => _calibrateAllUnscaled;
+
+  void beginCalibration({bool allUnscaled = false}) {
+    _calibrateAllUnscaled = allUnscaled;
+    tool = PdfEditTool.calibrate;
+  }
+
+  /// Calibrates [pageIndex], or only pages without a scale when [allUnscaled]
+  /// is true. Signed and modification-restricted PDFs keep local overrides.
+  void setMeasurementScale(int pageIndex, PdfMeasurementScale? scale,
+      {bool allUnscaled = false}) {
+    RangeError.checkValidIndex(
+        pageIndex, _document, 'pageIndex', _document.pageCount);
+    final List<int> targets;
+    if (allUnscaled) {
+      if (scale == null) return;
+      // One tree walk primes page lookup for both the scan and the edit.
+      final pages = _document.pages;
+      targets = [
+        for (var i = 0; i < pages.length; i++)
+          // A sheet with conflicting scales requires an explicit choice.
+          // Only fill pages that have no embedded or local scale at all.
+          if (pages[i].measure == null && _localPageScale(i) == null) i
+      ];
+      if (targets.isEmpty) return;
+    } else {
+      if (scale == measurementScaleFor(pageIndex)) return;
+      targets = [pageIndex];
+    }
+    if (_scaleKey.isNotEmpty) {
+      for (final i in targets) {
+        preferences.setLocalPageScale(_pageScaleKey(i), scale);
+      }
+      notifyListeners();
+    } else {
+      final measure = scale?.toMeasure();
+      apply((editor) {
+        for (final i in targets) {
+          if (measure == null) {
+            editor.clearPageMeasurementScale(i);
+          } else {
+            editor.setPageMeasurementScale(i, measure);
+          }
+        }
+      }, pages: const []);
+    }
+    if (scale != null) preferences.measurementScale = scale;
+  }
+
+  /// Calibrates the drawing from a reference segment between
   /// [start] and [end] (page-space points) that represents [realLength]
   /// [unitLabel]s. The classic "two-point calibration" flow.
   void calibrateScale(
@@ -4027,6 +4126,8 @@ class PdfEditingController extends ChangeNotifier {
     (double, double) end,
     double realLength,
     String unitLabel, {
+    int pageIndex = 0,
+    bool allUnscaled = false,
     String pageUnitLabel = 'in',
     String? areaUnitLabel,
     int precision = 100,
@@ -4035,30 +4136,35 @@ class PdfEditingController extends ChangeNotifier {
     final dy = end.$2 - start.$2;
     final length = math.sqrt(dx * dx + dy * dy);
     if (length <= 0 || realLength <= 0) return;
-    preferences.measurementScale = PdfMeasurementScale.fromReference(
-      pointLength: length,
-      realLength: realLength,
-      unitLabel: unitLabel,
-      pageUnitLabel: pageUnitLabel,
-      areaUnitLabel: areaUnitLabel,
-      precision: precision,
-    );
+    setMeasurementScale(
+        pageIndex,
+        PdfMeasurementScale.fromReference(
+          pointLength: length,
+          realLength: realLength,
+          unitLabel: unitLabel,
+          pageUnitLabel: pageUnitLabel,
+          areaUnitLabel: areaUnitLabel,
+          precision: precision,
+        ),
+        allUnscaled: allUnscaled);
   }
 
   /// The live distance readout for a segment from [start] to [end]
   /// (page-space points), or null without a scale.
-  String? measuredDistance((double, double) start, (double, double) end) {
-    final scale = preferences.measurementScale;
+  String? measuredDistance((double, double) start, (double, double) end,
+      {int pageIndex = 0}) {
+    final scale = _measureFor(pageIndex);
     if (scale == null) return null;
     final dx = end.$1 - start.$1;
     final dy = end.$2 - start.$2;
-    return scale.toMeasure().formatDistance(math.sqrt(dx * dx + dy * dy));
+    return scale.formatDistance(math.sqrt(dx * dx + dy * dy));
   }
 
   /// The live perimeter readout (sum of segment lengths) for a page-space
   /// polyline through [points], or null without a scale.
-  String? measuredPerimeter(List<(double, double)> points) {
-    final scale = preferences.measurementScale;
+  String? measuredPerimeter(List<(double, double)> points,
+      {int pageIndex = 0}) {
+    final scale = _measureFor(pageIndex);
     if (scale == null || points.length < 2) return null;
     var total = 0.0;
     for (var i = 0; i + 1 < points.length; i++) {
@@ -4066,15 +4172,15 @@ class PdfEditingController extends ChangeNotifier {
       final dy = points[i + 1].$2 - points[i].$2;
       total += math.sqrt(dx * dx + dy * dy);
     }
-    return scale.toMeasure().formatDistance(total);
+    return scale.formatDistance(total);
   }
 
   /// The live area readout (shoelace) for a page-space polygon through
   /// [points], or null without a scale or fewer than three points.
-  String? measuredArea(List<(double, double)> points) {
-    final scale = preferences.measurementScale;
+  String? measuredArea(List<(double, double)> points, {int pageIndex = 0}) {
+    final scale = _measureFor(pageIndex);
     if (scale == null || points.length < 3) return null;
-    return scale.toMeasure().formatArea(pdfShoelaceArea(points));
+    return scale.formatArea(pdfShoelaceArea(points));
   }
 
   /// The live net-area readout (outer shoelace minus [holes]) for a
@@ -4082,50 +4188,53 @@ class PdfEditingController extends ChangeNotifier {
   String? measuredNetArea(
     List<(double, double)> points, [
     List<List<(double, double)>> holes = const [],
+    int pageIndex = 0,
   ]) {
-    final scale = preferences.measurementScale;
+    final scale = _measureFor(pageIndex);
     if (scale == null || points.length < 3) return null;
-    return scale.toMeasure().formatArea(pdfNetPolygonArea(points, holes));
+    return scale.formatArea(pdfNetPolygonArea(points, holes));
   }
 
   /// The live volume readout (area × [depth], depth in the scale's unit)
   /// for a page-space polygon, or null without a scale.
-  String? measuredVolume(List<(double, double)> points, double depth) {
-    final scale = preferences.measurementScale;
+  String? measuredVolume(List<(double, double)> points, double depth,
+      {int pageIndex = 0}) {
+    final scale = _measureFor(pageIndex);
     if (scale == null || points.length < 3) return null;
-    return scale.toMeasure().formatVolume(pdfShoelaceArea(points), depth);
+    return scale.formatVolume(pdfShoelaceArea(points), depth);
   }
 
   /// The live angle readout (degrees at the middle vertex) for the three
   /// page-space [points], or null with fewer than three. Needs no scale -
   /// an angle is unit-free.
-  String? measuredAngle(List<(double, double)> points) {
+  String? measuredAngle(List<(double, double)> points, {int pageIndex = 0}) {
     if (points.length < 3) return null;
-    return (preferences.measurementScale?.toMeasure() ??
+    return (_measureFor(pageIndex) ??
             PdfMeasure.scale(unitsPerPoint: 1, unitLabel: ''))
         .formatAngle(pdfMeasurementAngle(points));
   }
 
   /// The live slope readout (inclination above horizontal, degrees) for a
   /// segment from [start] to [end]. Needs no scale.
-  String? measuredSlope((double, double) start, (double, double) end) {
-    return (preferences.measurementScale?.toMeasure() ??
+  String? measuredSlope((double, double) start, (double, double) end,
+      {int pageIndex = 0}) {
+    return (_measureFor(pageIndex) ??
             PdfMeasure.scale(unitsPerPoint: 1, unitLabel: ''))
         .formatAngle(pdfSlopeDegrees(start, end));
   }
 
   /// The live arc-length readout for the three page-space [points] (start,
   /// mid, end on the arc), or null without a scale or fewer than three.
-  String? measuredArc(List<(double, double)> points) {
-    final scale = preferences.measurementScale;
+  String? measuredArc(List<(double, double)> points, {int pageIndex = 0}) {
+    final scale = _measureFor(pageIndex);
     if (scale == null || points.length < 3) return null;
     final metrics = pdfArcMetrics(points[0], points[1], points[2]);
     final len = metrics?.length ?? pdfPolylineLength(points);
-    return scale.toMeasure().formatDistance(len);
+    return scale.formatDistance(len);
   }
 
   /// Adds a measurement annotation of [kind] through [points] using the
-  /// active [preferences.measurementScale] (count needs none). [depth] feeds a volume,
+  /// page scale (count needs none). [depth] feeds a volume,
   /// [holes] cut a net-area polygon, [label] buckets the running total.
   /// [valueText] is a value the user wrote, shown and totalled in place of
   /// the computed one ([PdfEditTool.measureCustom]); it needs no scale.
@@ -4139,7 +4248,7 @@ class PdfEditingController extends ChangeNotifier {
     String? label,
     String? valueText,
   }) {
-    final scale = preferences.measurementScale;
+    final scale = _measureFor(pageIndex);
     final written = valueText?.trim() ?? '';
     if (scale == null && written.isEmpty && kind != PdfMeasurementKind.count) {
       return;
@@ -4149,7 +4258,7 @@ class PdfEditingController extends ChangeNotifier {
         pageIndex,
         kind,
         points,
-        measure: scale?.toMeasure(),
+        measure: scale,
         depth: depth,
         holes: holes,
         label: label,
@@ -4186,42 +4295,14 @@ class PdfEditingController extends ChangeNotifier {
   /// walk), so callers refresh it whenever the controller notifies.
   PdfTakeoffSummary get takeoffSummary => PdfTakeoffSummary.of(_document);
 
-  /// Writes the active [preferences.measurementScale] into the document itself (a /VP
-  /// viewport /Measure on [pageIndex], or every page when null) so the
-  /// drawing scale travels with the file - surviving a reopen and portable
-  /// across devices - not just in this device's preferences. A no-op
-  /// without a scale.
-  void persistScaleToDocument({int? pageIndex}) {
-    final scale = preferences.measurementScale;
-    if (scale == null) return;
-    final measure = scale.toMeasure();
-    final pages = pageIndex != null
-        ? [pageIndex]
-        : List<int>.generate(_document.pageCount, (i) => i);
-    apply(
-      (e) {
-        for (final p in pages) {
-          e.setPageMeasurementScale(p, measure);
-        }
-      },
-    );
-  }
+  /// Calibration now persists at the point of editing. Kept for hosts
+  /// that explicitly requested persistence after setting the scale.
+  @Deprecated(
+      'Scales persist automatically. Use setMeasurementScale for a page.')
+  void persistScaleToDocument({int? pageIndex}) {}
 
-  /// Adopts the drawing scale the document already carries (a page /VP
-  /// /Measure) when this session has none yet, so a reopened or shared file
-  /// measures correctly without re-calibration. Returns true when a scale
-  /// was adopted. Call after binding a new document.
-  bool adoptDocumentScale() {
-    if (preferences.measurementScale != null) return false;
-    for (var i = 0; i < _document.pageCount; i++) {
-      final m = _document.page(i).measure;
-      if (m != null) {
-        preferences.measurementScale = PdfMeasurementScale.fromMeasure(m);
-        return true;
-      }
-    }
-    return false;
-  }
+  /// Page scales are adopted on demand. Reports whether page one has one.
+  bool adoptDocumentScale() => hasMeasurementScale;
 
   bool _pageIsSideways(int pageIndex) {
     final r = _page(pageIndex).rotation % 360;
@@ -11289,6 +11370,7 @@ class PdfEditingController extends ChangeNotifier {
   (int page, int id)? _selectedElement;
 
   void _invalidateElements() {
+    _localScaleKey = null;
     _elements.clear();
     _pageCache.clear();
     _annotationGroupCache.clear();

@@ -162,6 +162,8 @@
   "measKindVolume": "Об’єм",
   "measLineRepresents": "Намальована вами лінія відповідає:",
   "measMeasure": "Виміряти",
+  "measThisPage": "Ця сторінка",
+  "measAllUnscaled": "Усі сторінки без масштабу",
   "measSetScale": "Установити масштаб вимірювання",
   "measSetScaleButton": "Установити масштаб",
   "measVolumeDepth": "Глибина об’єму",

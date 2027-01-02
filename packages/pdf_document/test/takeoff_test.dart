@@ -5,8 +5,8 @@ import 'package:test/test.dart';
 
 void main() {
   // 1 in = 20 ft at 72 pt/in → 20/72 ft per point.
-  PdfMeasure ftScale({int precision = 1}) =>
-      PdfMeasure.scale(unitsPerPoint: 20 / 72, unitLabel: 'ft', precision: precision);
+  PdfMeasure ftScale({int precision = 1}) => PdfMeasure.scale(
+      unitsPerPoint: 20 / 72, unitLabel: 'ft', precision: precision);
 
   PdfDocument edited(void Function(PdfEditor) edit) {
     final editor = PdfEditor(PdfDocument.open(buildClassicPdf()));
@@ -157,8 +157,8 @@ void main() {
       final doc = edited((e) {
         e.setMeasurementScale(1 / 72, 'ft', 1, precision: 100);
         // semicircle radius 72pt = 1in = 1ft; length = π ft ≈ 3.14.
-        e.addMeasurement(0, PdfMeasurementKind.arc,
-            const [(-72, 0), (0, 72), (72, 0)]);
+        e.addMeasurement(
+            0, PdfMeasurementKind.arc, const [(-72, 0), (0, 72), (72, 0)]);
       });
       final annot = doc.page(0).annotations.single;
       expect(annot.measurementKind, PdfMeasurementKind.arc);
@@ -168,11 +168,14 @@ void main() {
     test('area cutout reports net area and round-trips holes', () {
       final doc = edited((e) {
         e.setMeasurementScale(1 / 72, 'ft', 20, precision: 1);
-        e.addMeasurement(0, PdfMeasurementKind.areaCutout,
-            const [(0, 0), (72, 0), (72, 72), (0, 72)],
-            holes: const [
-              [(18, 18), (54, 18), (54, 54), (18, 54)],
-            ]);
+        e.addMeasurement(0, PdfMeasurementKind.areaCutout, const [
+          (0, 0),
+          (72, 0),
+          (72, 72),
+          (0, 72)
+        ], holes: const [
+          [(18, 18), (54, 18), (54, 54), (18, 54)],
+        ]);
       });
       final annot = doc.page(0).annotations.single;
       expect(annot.measurementKind, PdfMeasurementKind.areaCutout);
@@ -184,8 +187,8 @@ void main() {
     test('count needs no scale', () {
       final editor = PdfEditor(PdfDocument.open(buildClassicPdf()));
       expect(
-          () => editor.addMeasurement(
-              0, PdfMeasurementKind.count, const [(0, 0)]),
+          () => editor
+              .addMeasurement(0, PdfMeasurementKind.count, const [(0, 0)]),
           returnsNormally);
     });
   });
@@ -211,8 +214,7 @@ void main() {
         }
       });
       final summary = PdfTakeoffSummary.of(doc);
-      final slab =
-          summary.groups.firstWhere((g) => g.label == 'Slab');
+      final slab = summary.groups.firstWhere((g) => g.label == 'Slab');
       expect(slab.count, 2);
       expect(slab.total, closeTo(500, 0.1));
       final roof = summary.groups.firstWhere((g) => g.label == 'Roof');
@@ -250,8 +252,8 @@ void main() {
         e.addMeasurement(0, PdfMeasurementKind.volume,
             const [(0, 0), (72, 0), (72, 72), (0, 72)],
             depth: 2, label: 'Fill'); // 800 ft³
-        e.addMeasurement(0, PdfMeasurementKind.angle,
-            const [(100, 100), (0, 100), (0, 200)],
+        e.addMeasurement(
+            0, PdfMeasurementKind.angle, const [(100, 100), (0, 100), (0, 200)],
             label: 'Corner'); // 90°
       });
       final measure = doc.page(0).annotations.first.measure;
@@ -303,9 +305,11 @@ void main() {
         // a polygon to hang the /Takeoff dict on for reading.
         e.addMeasurement(0, PdfMeasurementKind.areaCutout,
             const [(0, 0), (72, 0), (72, 72), (0, 72)],
-            depth: 3.5, label: 'Deck', holes: const [
-          [(18, 18), (54, 18), (54, 54)],
-        ]);
+            depth: 3.5,
+            label: 'Deck',
+            holes: const [
+              [(18, 18), (54, 18), (54, 54)],
+            ]);
       });
       final read = doc.page(0).annotations.single.takeoff!;
       expect(read.kind, PdfMeasurementKind.areaCutout);
@@ -339,6 +343,87 @@ void main() {
       expect(reopened, isNotNull);
       expect(reopened!.scaleFactor, closeTo(20 / 72, 1e-3));
       expect(reopened.formatDistance(216), '60 ft');
+    });
+
+    test('a page viewport never becomes another page’s default', () {
+      final editor = PdfEditor(PdfDocument.open(buildMultiPagePdf(2)));
+      editor.setPageMeasurementScale(0, ftScale());
+      const points = <(double, double)>[(0, 0), (72, 0)];
+      editor.addMeasurement(0, PdfMeasurementKind.distance, points);
+      expect(
+          () => editor.addMeasurement(1, PdfMeasurementKind.distance, points),
+          throwsStateError);
+      final reopened = PdfDocument.open(editor.save());
+      expect(reopened.page(0).annotations.single.measurementText, '20 ft');
+      expect(reopened.page(1).measure, isNull);
+    });
+
+    test('editor checks conversions and honours a later explicit calibration',
+        () {
+      final source = PdfDocument.open(buildClassicPdf());
+      final page = source.page(0);
+      final first = ftScale().toCosDictionary();
+      final other = ftScale().toCosDictionary();
+      final entries = CosArray([
+        CosDictionary({'Measure': first}),
+        CosDictionary({'Measure': other}),
+      ]);
+      page.dict['VP'] = entries;
+      other['R'] = CosString.fromText('Equivalent drawing scale');
+      expect(
+          pdfPageMeasureForEditing(page)!.scaleFactor, ftScale().scaleFactor);
+      other['Y'] = CosArray(
+          [const PdfNumberFormat(unit: 'ft', conversion: 2).toCosDictionary()]);
+      expect(pdfPageMeasureForEditing(page), isNull);
+      final editor = PdfEditor(source);
+      expect(
+          () => editor.addMeasurement(
+              0, PdfMeasurementKind.distance, const [(0, 0), (72, 0)]),
+          throwsStateError);
+      entries.items.add(CosDictionary({
+        'DartPdfCalibration': const CosBoolean(true),
+        'Measure': PdfMeasure.scale(unitsPerPoint: 3, unitLabel: 'ft')
+            .toCosDictionary()
+      }));
+      expect(pdfPageMeasureForEditing(page)!.scaleFactor, 3);
+      expect(page.measure!.scaleFactor, ftScale().scaleFactor);
+    });
+
+    test('recalibration preserves regional, geographic and plain viewports',
+        () {
+      final source = PdfDocument.open(buildClassicPdf());
+      final original = CosArray([
+        CosDictionary({
+          'Name': CosString.fromText('Map'),
+          'Measure': CosDictionary({'Subtype': const CosName('GEO')})
+        }),
+        CosDictionary({
+          'Name': CosString.fromText('Detail'),
+          'Measure': ftScale().toCosDictionary()
+        }),
+        CosDictionary({'Name': CosString.fromText('Notes')}),
+      ]);
+      source.page(0).dict['VP'] = original;
+      expect(source.page(0).measure!.subtype, 'GEO');
+      expect(pdfPageMeasureForEditing(source.page(0))!.formatDistance(72),
+          '20 ft');
+      final editor = PdfEditor(source);
+      editor.setPageMeasurementScale(0, ftScale());
+      editor.setPageMeasurementScale(
+          0, PdfMeasure.scale(unitsPerPoint: 2, unitLabel: 'm'));
+      final reopened = PdfDocument.open(editor.save());
+      expect(reopened.page(0).measure!.formatDistance(72), '144 m');
+      final viewports = reopened.page(0).dict['VP'] as CosArray;
+      expect(
+          viewports.items
+              .skip(1)
+              .map((v) => ((v as CosDictionary)['Name'] as CosString).text),
+          ['Map', 'Detail', 'Notes']);
+      final clear = PdfEditor(reopened)..clearPageMeasurementScale(0);
+      final restored = PdfDocument.open(clear.save());
+      expect((restored.page(0).dict['VP'] as CosArray).length, 3);
+      expect(pdfPageMeasureForEditing(restored.page(0))!.formatDistance(72),
+          '20 ft');
     });
 
     test('a second call replaces the measurement viewport, not appends', () {

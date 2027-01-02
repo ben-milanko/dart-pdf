@@ -162,6 +162,8 @@
   "measKindVolume": "体积",
   "measLineRepresents": "您绘制的线段代表：",
   "measMeasure": "测量",
+  "measThisPage": "本页",
+  "measAllUnscaled": "所有未设置比例的页面",
   "measSetScale": "设置测量比例",
   "measSetScaleButton": "设置比例",
   "measVolumeDepth": "体积深度",

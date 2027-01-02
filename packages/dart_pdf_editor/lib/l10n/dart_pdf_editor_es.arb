@@ -162,6 +162,8 @@
   "measKindVolume": "Volumen",
   "measLineRepresents": "La línea que dibujaste representa:",
   "measMeasure": "Medir",
+  "measThisPage": "Esta página",
+  "measAllUnscaled": "Todas las páginas sin escala",
   "measSetScale": "Establecer escala de medición",
   "measSetScaleButton": "Establecer escala",
   "measVolumeDepth": "Profundidad del volumen",

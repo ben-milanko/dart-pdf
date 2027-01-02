@@ -441,6 +441,12 @@ class DartPdfEditorLocalizationsKo extends DartPdfEditorLocalizations {
   String get measMeasure => '측정';
 
   @override
+  String get measThisPage => '이 페이지';
+
+  @override
+  String get measAllUnscaled => '축척이 없는 모든 페이지';
+
+  @override
   String get measSetScale => '측정 축척 설정';
 
   @override

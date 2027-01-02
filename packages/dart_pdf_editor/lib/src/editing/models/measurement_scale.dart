@@ -12,8 +12,7 @@ import 'package:pdf_document/pdf_document.dart' show PdfMeasure;
 
 /// A measurement calibration the editing UI carries: how many real-world
 /// units one PDF point represents, the unit label, and the display
-/// precision. Persisted in [PdfEditingPreferences] so a drawing's scale
-/// survives reopening the file.
+/// precision. The controller resolves it per drawing and page.
 ///
 /// Build one directly, or from a calibration gesture with
 /// [PdfMeasurementScale.fromReference]: the user draws a segment of known
@@ -71,10 +70,13 @@ class PdfMeasurementScale {
   /// Recovers a scale from a document-borne [PdfMeasure] (a page /VP
   /// viewport's /Measure, or an annotation's), so the editor can adopt the
   /// drawing scale a reopened or shared file already carries. The on-page
-  /// reference unit isn't stored in /Measure, so it defaults to inches.
+  /// reference unit is recovered from our /R label when available.
   static PdfMeasurementScale fromMeasure(PdfMeasure measure) =>
       PdfMeasurementScale(
         unitsPerPoint: measure.scaleFactor,
+        pageUnitLabel:
+            RegExp(r'^1 (mm|cm|in) = ').firstMatch(measure.ratio)?.group(1) ??
+                'in',
         unitLabel: measure.distance.isNotEmpty
             ? measure.distance.first.unit
             : measure.x.first.unit,

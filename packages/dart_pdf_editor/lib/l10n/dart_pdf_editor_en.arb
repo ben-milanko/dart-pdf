@@ -576,6 +576,14 @@
   "@measMeasure": {
     "description": "Confirm button that applies the entered volume depth to complete the measurement."
   },
+  "measThisPage": "This page",
+  "@measThisPage": {
+    "description": "Scale dialog scope that changes just the current page."
+  },
+  "measAllUnscaled": "All pages without a scale",
+  "@measAllUnscaled": {
+    "description": "Scale dialog scope that skips pages with existing scales."
+  },
   "measSetScale": "Set measurement scale",
   "@measSetScale": {
     "description": "Title of the dialog that sets the drawing measurement scale."

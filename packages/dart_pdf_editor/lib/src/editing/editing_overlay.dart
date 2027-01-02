@@ -4267,6 +4267,41 @@ class _EditingPageOverlayState extends State<EditingPageOverlay>
     });
   }
 
+  // A tool can stay armed across a page change or an undo. Ask again on
+  // the actual target page before accepting its first point.
+  bool _needsPageScale() {
+    if (_measureKind == null ||
+        _tool == PdfEditTool.measureCustom ||
+        _controller.measurementScaleFor(widget.pageIndex) != null) {
+      return false;
+    }
+    unawaited(_askPageScale());
+    return true;
+  }
+
+  Future<void> _askPageScale() async {
+    final editing = _controller;
+    final page = widget.pageIndex;
+    var allUnscaled = false;
+    final scale = await PdfEditorPresenter.of(context).measurementScale(
+      context,
+      PdfMeasurementScaleRequest(
+          pageIndex: page,
+          onCalibrate: () {
+            if (mounted && identical(editing, _controller)) {
+              editing.beginCalibration(allUnscaled: allUnscaled);
+            }
+          },
+          onScopeChanged: editing.document.pageCount > 1
+              ? (value) => allUnscaled = value
+              : null,
+          initial: editing.preferences.measurementScale),
+    );
+    if (mounted && identical(editing, _controller) && scale != null) {
+      editing.setMeasurementScale(page, scale, allUnscaled: allUnscaled);
+    }
+  }
+
   void _panStart(DragStartDetails details) {
     // while cropping, the crop overlay owns every pointer over the page
     if (_controller.isCroppingImage) return;
@@ -4274,6 +4309,7 @@ class _EditingPageOverlayState extends State<EditingPageOverlay>
     // claims the arena (keeping the viewer's pan/zoom from fighting the
     // stroke) but its callbacks must not double-drive it
     if (_pointers.gestureBailed || _rawDrives(details.kind)) return;
+    if (_needsPageScale()) return;
     final position = details.localPosition;
     if (_textEditRect != null) {
       // a drag outside the open editor commits it, like a tap
@@ -5089,22 +5125,33 @@ class _EditingPageOverlayState extends State<EditingPageOverlay>
   /// the real world, then derives [PdfEditingController.measurementScale]
   /// from it and disarms the tool. Nothing is stamped on the page.
   Future<void> _commitCalibration(Offset start, Offset end) async {
-    final existing = _controller.preferences.measurementScale;
+    final editing = _controller;
+    final page = widget.pageIndex;
+    final allUnscaled = editing.calibrateAllUnscaled;
+    final existing = editing.measurementScaleFor(page);
+    final a = _geometry.toPagePoint(start);
+    final b = _geometry.toPagePoint(end);
     final result = await PdfEditorPresenter.of(context).measurementInput(
       context,
       PdfMeasurementInputRequest(
         kind: PdfMeasurementInputKind.calibrationLength,
+        allUnscaled: allUnscaled,
+        pageIndex: page,
         unit: existing?.unitLabel,
       ),
     );
-    if (!mounted || result == null) return;
+    if (!mounted || !identical(editing, _controller) || result == null) {
+      return;
+    }
     final length = result.value;
     final unit = result.unit ?? existing?.unitLabel ?? '';
-    _controller.calibrateScale(
-      _geometry.toPagePoint(start),
-      _geometry.toPagePoint(end),
+    editing.calibrateScale(
+      a,
+      b,
       length,
       unit,
+      pageIndex: page,
+      allUnscaled: allUnscaled,
       pageUnitLabel: existing?.pageUnitLabel ?? pdfDefaultPageUnit(),
     );
     _controller.tool = PdfEditTool.select;
@@ -5123,7 +5170,9 @@ class _EditingPageOverlayState extends State<EditingPageOverlay>
       context,
       PdfTextRequest(
         title: pdfL10n(context).measCustomValueTitle,
-        initial: _controller.measuredDistance(a, b) ?? '',
+        initial:
+            _controller.measuredDistance(a, b, pageIndex: widget.pageIndex) ??
+                '',
       ),
     );
     if (!mounted || value == null || value.trim().isEmpty) return;
@@ -5144,7 +5193,7 @@ class _EditingPageOverlayState extends State<EditingPageOverlay>
       context,
       PdfMeasurementInputRequest(
         kind: PdfMeasurementInputKind.depth,
-        unit: _controller.preferences.measurementScale?.unitLabel,
+        unit: _controller.measurementScaleFor(widget.pageIndex)?.unitLabel,
       ),
     );
     if (!mounted || input == null) return;
@@ -5671,7 +5720,7 @@ class _EditingPageOverlayState extends State<EditingPageOverlay>
     if (_controller.isCroppingImage) return;
     // the eyedropper commits from the raw pointer-up instead
     if (_controller.isPickingColor) return;
-    if (_pointers.gestureBailed) return;
+    if (_pointers.gestureBailed || _needsPageScale()) return;
     if (_controller.activeSavedAnnotation != null) {
       final snapped = _snapPointToGrid(details.localPosition);
       final (x, y) = _geometry.toPagePoint(snapped);
@@ -6334,8 +6383,8 @@ class _EditingPageOverlayState extends State<EditingPageOverlay>
         final a = _geometry.toPagePoint(start);
         final b = _geometry.toPagePoint(current);
         final text = kind == PdfMeasurementKind.slope
-            ? _controller.measuredSlope(a, b)
-            : _controller.measuredDistance(a, b);
+            ? _controller.measuredSlope(a, b, pageIndex: widget.pageIndex)
+            : _controller.measuredDistance(a, b, pageIndex: widget.pageIndex);
         return text == null ? null : (text, current);
       case PdfMeasurementKind.perimeter ||
             PdfMeasurementKind.area ||
@@ -6357,10 +6406,13 @@ class _EditingPageOverlayState extends State<EditingPageOverlay>
         final text = switch (kind) {
           PdfMeasurementKind.area ||
           PdfMeasurementKind.volume =>
-            _controller.measuredArea(pagePoints),
-          PdfMeasurementKind.angle => _controller.measuredAngle(pagePoints),
-          PdfMeasurementKind.arc => _controller.measuredArc(pagePoints),
-          _ => _controller.measuredPerimeter(pagePoints),
+            _controller.measuredArea(pagePoints, pageIndex: widget.pageIndex),
+          PdfMeasurementKind.angle =>
+            _controller.measuredAngle(pagePoints, pageIndex: widget.pageIndex),
+          PdfMeasurementKind.arc =>
+            _controller.measuredArc(pagePoints, pageIndex: widget.pageIndex),
+          _ => _controller.measuredPerimeter(pagePoints,
+              pageIndex: widget.pageIndex),
         };
         return text == null ? null : (text, view.last);
       default:

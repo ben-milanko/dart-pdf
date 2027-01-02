@@ -441,6 +441,12 @@ class DartPdfEditorLocalizationsEn extends DartPdfEditorLocalizations {
   String get measMeasure => 'Measure';
 
   @override
+  String get measThisPage => 'This page';
+
+  @override
+  String get measAllUnscaled => 'All pages without a scale';
+
+  @override
   String get measSetScale => 'Set measurement scale';
 
   @override
@@ -3483,6 +3489,12 @@ class DartPdfEditorLocalizationsEnAu extends DartPdfEditorLocalizationsEn {
   String get measMeasure => 'Measure';
 
   @override
+  String get measThisPage => 'This page';
+
+  @override
+  String get measAllUnscaled => 'All pages without a scale';
+
+  @override
   String get measSetScale => 'Set measurement scale';
 
   @override
@@ -6523,6 +6535,12 @@ class DartPdfEditorLocalizationsEnGb extends DartPdfEditorLocalizationsEn {
 
   @override
   String get measMeasure => 'Measure';
+
+  @override
+  String get measThisPage => 'This page';
+
+  @override
+  String get measAllUnscaled => 'All pages without a scale';
 
   @override
   String get measSetScale => 'Set measurement scale';

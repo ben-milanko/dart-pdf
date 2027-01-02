@@ -10,7 +10,6 @@ import '../pdf_viewer.dart';
 import 'editing_color_pick.dart';
 import 'editing_color_processing.dart';
 import 'editing_controller.dart';
-import 'editing_measure.dart';
 import 'editing_preferences.dart';
 import 'editing_signature.dart';
 import 'editing_stamps.dart';
@@ -406,7 +405,7 @@ class PdfEditorCommands extends ChangeNotifier {
         PdfEditTool.measureSlope ||
         PdfEditTool.measureAngle ||
         PdfEditTool.measureArc =>
-          _controller.hasMeasurementScale,
+          _controller.measurementScaleFor(viewerController.currentPage) != null,
         PdfEditTool.signature => _controller.activeSavedSignature != null,
         PdfEditTool.calibrate => false,
         _ => true,
@@ -523,9 +522,15 @@ class PdfEditorCommands extends ChangeNotifier {
       _returnKeyboard();
       return;
     }
-    if (!_controller.hasMeasurementScale) {
+    final editing = _controller;
+    final page = viewerController.currentPage;
+    if (editing.measurementScaleFor(page) == null) {
       await setMeasurementScale(context);
-      if (!_controller.hasMeasurementScale) return;
+      if (!identical(editing, _controller) ||
+          page != viewerController.currentPage ||
+          editing.measurementScaleFor(page) == null) {
+        return;
+      }
     }
     toggleToolNow(tool);
   }
@@ -546,10 +551,39 @@ class PdfEditorCommands extends ChangeNotifier {
     }
   }
 
-  /// Asks for the measuring scale and stores it in the preferences.
+  /// Asks for the measuring scale on the current drawing.
   Future<void> setMeasurementScale(BuildContext context) async {
-    final scale = await _promptMeasurementScale(context);
-    if (scale != null) _controller.preferences.measurementScale = scale;
+    final editing = _controller;
+    final page = viewerController.currentPage;
+    var allUnscaled = false;
+    final presenter = PdfEditorPresenter.of(context);
+    final scale = await presenter.measurementScale(
+      context,
+      PdfMeasurementScaleRequest(
+        pageIndex: page,
+        onScopeChanged: editing.document.pageCount > 1
+            ? (value) => allUnscaled = value
+            : null,
+        initial: editing.measurementScaleFor(page) ??
+            editing.preferences.measurementScale,
+        onCalibrate: () {
+          if (!identical(editing, _controller)) return;
+          editing.beginCalibration(allUnscaled: allUnscaled);
+          if (!context.mounted) return;
+          presenter.notice(
+            context,
+            PdfEditorNotice(
+              pdfL10n(context).tbCalibrateScaleHint,
+              replaceCurrent: false,
+              placement: PdfNoticePlacement.attached,
+            ),
+          );
+        },
+      ),
+    );
+    if (scale != null && identical(editing, _controller)) {
+      editing.setMeasurementScale(page, scale, allUnscaled: allUnscaled);
+    }
   }
 
   /// Asks for a drawn signature and saves it as the active one, styling the
@@ -889,28 +923,6 @@ class PdfEditorCommands extends ChangeNotifier {
   //
   // Every prompt and notice the commands raise goes through the nearest
   // [PdfEditorPresenter] (see [PdfEditorScope]).
-
-  Future<PdfMeasurementScale?> _promptMeasurementScale(BuildContext context) {
-    final presenter = PdfEditorPresenter.of(context);
-    return presenter.measurementScale(
-      context,
-      PdfMeasurementScaleRequest(
-        initial: _controller.preferences.measurementScale,
-        onCalibrate: () {
-          _controller.tool = PdfEditTool.calibrate;
-          if (!context.mounted) return;
-          presenter.notice(
-            context,
-            PdfEditorNotice(
-              pdfL10n(context).tbCalibrateScaleHint,
-              replaceCurrent: false,
-              placement: PdfNoticePlacement.attached,
-            ),
-          );
-        },
-      ),
-    );
-  }
 
   Future<PdfInkSignature?> _promptSignature(BuildContext context) =>
       PdfEditorPresenter.of(context).signature(

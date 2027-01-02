@@ -15,7 +15,7 @@ void main() {
       {PdfMeasurementScale? measurementScale}) async {
     SharedPreferences.setMockInitialValues({});
     final editing = PdfEditingController(buildMultiPagePdf(1))
-      ..preferences.measurementScale = measurementScale;
+      ..measurementScale = measurementScale;
     final viewer = PdfViewerController();
     addTearDown(editing.dispose);
     addTearDown(viewer.dispose);
@@ -101,7 +101,7 @@ void main() {
   test('a selected measurement takes a written value and gives it back', () {
     SharedPreferences.setMockInitialValues({});
     final editing = PdfEditingController(buildMultiPagePdf(1))
-      ..preferences.measurementScale = PdfMeasurementScale(
+      ..measurementScale = PdfMeasurementScale(
           unitsPerPoint: 20 / 72, unitLabel: 'ft', precision: 1);
     addTearDown(editing.dispose);
     editing.addMeasurement(

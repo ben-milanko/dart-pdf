@@ -162,6 +162,8 @@
   "measKindVolume": "Volumen",
   "measLineRepresents": "Die gezeichnete Linie entspricht:",
   "measMeasure": "Messen",
+  "measThisPage": "Diese Seite",
+  "measAllUnscaled": "Alle Seiten ohne Maßstab",
   "measSetScale": "Messmaßstab festlegen",
   "measSetScaleButton": "Maßstab festlegen",
   "measVolumeDepth": "Volumentiefe",

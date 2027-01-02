@@ -441,6 +441,12 @@ class DartPdfEditorLocalizationsHi extends DartPdfEditorLocalizations {
   String get measMeasure => 'मापें';
 
   @override
+  String get measThisPage => 'यह पेज';
+
+  @override
+  String get measAllUnscaled => 'बिना पैमाने वाले सभी पेज';
+
+  @override
   String get measSetScale => 'मापन स्केल सेट करें';
 
   @override

@@ -162,6 +162,8 @@
   "measKindVolume": "Объём",
   "measLineRepresents": "Нарисованная линия соответствует:",
   "measMeasure": "Измерить",
+  "measThisPage": "Эта страница",
+  "measAllUnscaled": "Все страницы без масштаба",
   "measSetScale": "Задать масштаб измерений",
   "measSetScaleButton": "Задать масштаб",
   "measVolumeDepth": "Глубина объёма",

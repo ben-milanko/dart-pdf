@@ -162,6 +162,8 @@
   "measKindVolume": "부피",
   "measLineRepresents": "그린 선이 나타내는 값:",
   "measMeasure": "측정",
+  "measThisPage": "이 페이지",
+  "measAllUnscaled": "축척이 없는 모든 페이지",
   "measSetScale": "측정 축척 설정",
   "measSetScaleButton": "축척 설정",
   "measVolumeDepth": "부피 깊이",

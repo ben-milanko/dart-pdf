@@ -4010,20 +4010,31 @@ class _PdfEditingToolbarState extends State<PdfEditingToolbar> {
   /// The measure scale chip - its ratio label, opening the calibration
   /// dialog on tap.
   Widget _scaleChip(BuildContext context) {
+    // The strip axis is restored before the page listener builds.
+    final side = _sideStrip;
+    return ListenableBuilder(
+      listenable: viewerController,
+      builder: (context, _) => _pageScaleChip(context, side: side),
+    );
+  }
+
+  Widget _pageScaleChip(BuildContext context, {required bool side}) {
     final l10n = pdfL10n(context);
-    if (_sideStrip) {
+    if (side) {
       return IconButton(
         key: const ValueKey('pdf-measure-scale'),
         icon: const PdfIcon(Icons.square_foot),
         tooltip: '${l10n.tbScale} '
-            '${controller.preferences.measurementScale?.ratioLabel ?? l10n.tbSetEllipsis}',
+            '${controller.measurementScaleFor(viewerController.currentPage)?.ratioLabel ?? l10n.tbSetEllipsis}',
         onPressed: () => _setScale(context),
       );
     }
     return _SettingChip(
       key: const ValueKey('pdf-measure-scale'),
       leading: pdfL10n(context).tbScale,
-      value: controller.preferences.measurementScale?.ratioLabel ??
+      value: controller
+              .measurementScaleFor(viewerController.currentPage)
+              ?.ratioLabel ??
           pdfL10n(context).tbSetEllipsis,
       onTap: () => _setScale(context),
     );
@@ -4919,7 +4930,10 @@ class _PdfEditingToolbarState extends State<PdfEditingToolbar> {
         entries.any((e) => e.tool != null && e.tool == controller.tool)) {
       return;
     }
-    if (_isMeasureTool(tool) && !controller.hasMeasurementScale) return;
+    if (_isMeasureTool(tool) &&
+        controller.measurementScaleFor(viewerController.currentPage) == null) {
+      return;
+    }
     if (tool == PdfEditTool.signature &&
         controller.activeSavedSignature == null) {
       return;

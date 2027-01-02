@@ -162,6 +162,8 @@
   "measKindVolume": "Objętość",
   "measLineRepresents": "Narysowana linia reprezentuje:",
   "measMeasure": "Zmierz",
+  "measThisPage": "Ta strona",
+  "measAllUnscaled": "Wszystkie strony bez skali",
   "measSetScale": "Ustaw skalę pomiaru",
   "measSetScaleButton": "Ustaw skalę",
   "measVolumeDepth": "Głębokość objętości",

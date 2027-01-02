@@ -447,6 +447,12 @@ class DartPdfEditorLocalizationsUk extends DartPdfEditorLocalizations {
   String get measMeasure => 'Виміряти';
 
   @override
+  String get measThisPage => 'Ця сторінка';
+
+  @override
+  String get measAllUnscaled => 'Усі сторінки без масштабу';
+
+  @override
   String get measSetScale => 'Установити масштаб вимірювання';
 
   @override

@@ -162,6 +162,8 @@
   "measKindVolume": "حجم",
   "measLineRepresents": "الخط الذي رسمته يمثل:",
   "measMeasure": "قياس",
+  "measThisPage": "هذه الصفحة",
+  "measAllUnscaled": "كل الصفحات التي بلا مقياس",
   "measSetScale": "تعيين مقياس القياس",
   "measSetScaleButton": "تعيين المقياس",
   "measVolumeDepth": "عمق الحجم",

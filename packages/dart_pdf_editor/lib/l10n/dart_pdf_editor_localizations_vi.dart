@@ -442,6 +442,12 @@ class DartPdfEditorLocalizationsVi extends DartPdfEditorLocalizations {
   String get measMeasure => 'Đo';
 
   @override
+  String get measThisPage => 'Trang này';
+
+  @override
+  String get measAllUnscaled => 'Mọi trang chưa có tỷ lệ';
+
+  @override
   String get measSetScale => 'Đặt tỷ lệ đo';
 
   @override
