@@ -55,6 +55,21 @@ class PdfMatrix {
   PdfMatrix preTranslated(double dx, double dy) =>
       PdfMatrix(a, b, c, d, dx * a + dy * c + e, dx * b + dy * d + f);
 
+  /// Returns `PdfMatrix(a, b, c, d, e, f).concat(this)` without allocating
+  /// the intermediate matrix, returning `this` on the identity transform.
+  PdfMatrix preConcatValues(
+      double a, double b, double c, double d, double e, double f) {
+    if (a == 1 && b == 0 && c == 0 && d == 1 && e == 0 && f == 0) return this;
+    return PdfMatrix(
+      a * this.a + b * this.c,
+      a * this.b + b * this.d,
+      c * this.a + d * this.c,
+      c * this.b + d * this.d,
+      e * this.a + f * this.c + this.e,
+      e * this.b + f * this.d + this.f,
+    );
+  }
+
   double transformX(double x, double y) => a * x + c * y + e;
 
   double transformY(double x, double y) => b * x + d * y + f;

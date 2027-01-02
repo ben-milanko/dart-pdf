@@ -343,6 +343,30 @@ class CanvasPdfDevice
   /// ([_hairlineSegments]); an empty list marks a path that is not one.
   static final _hairlinePairs = Expando<Float32List>('hairlinePairs');
 
+  /// Per-256-segment AABBs (`minX, minY, maxX, maxY`) for large hairline
+  /// `Float32List`s, keyed by the points buffer so zoomed tile replays skip
+  /// off-tile chunks in O(chunks) instead of scanning every segment.
+  static final _hairlineChunks = Expando<Float32List>('hairlineChunks');
+  static const _hairlineChunkFloats = 1024; // 256 segments * 4 floats
+
+  /// Cached axis-aligned rectangle check for [clipPath] ([_rectOf]), keyed by
+  /// [PdfPath] identity. [_notARect] caches negative results.
+  static final _pathRects = Expando<Object>('pathRects');
+  static const _notARect = Object();
+
+  /// Cached [pdfThinRectFill] lookup keyed by [PdfPath] identity and threshold.
+  static final _thinRectCache = Expando<_ThinRectCacheEntry>('thinRectCache');
+
+  /// Cached [mergeTiledCell] reduction keyed by [PdfDrawTiledCellCommand]
+  /// identity and [pixelRatio].
+  static final _mergedCellCache =
+      Expando<_MergedCellCacheEntry>('mergedCellCache');
+
+  /// Cached [repeatHairlines] pairs for a [PdfMergedCellLayer], so zoomed tile
+  /// replays do not rebuild the full grid's hatch lines on every tile.
+  static final _repeatedHairlinesCache =
+      Expando<Float32List>('repeatedHairlinesCache');
+
   /// Drops every cached text layout (memory pressure / tests). The
   /// decoded-image cache ([PdfImageCache]) is separate.
   static void clearTextLayoutCache() {
@@ -613,22 +637,35 @@ class CanvasPdfDevice
   bool _drawMergedTiledCell(PdfDrawTiledCellCommand command) {
     final count = command.originsX.length;
     if (!debugMergeTiledCells || count < _minMergedTiles) return false;
-    final cell = mergeTiledCell(
-      command,
-      paintedWidth: fixedScale
-          ? strokeWidthFor
-          : (width) => pixelRatio > 0 &&
-                  width * pixelRatio >= thinStrokeTrueWidthMin &&
-                  width * pixelRatio < 1
-              ? width
-              : strokeWidthFor(width),
-      needsFloor: (fill) =>
-          pixelRatio > 0 &&
-          fill.alpha >= 1 &&
-          pdfThinRectFill(
-                  fill.path, pdfThinRectFillMaxThickness / pixelRatio) !=
-              null,
-    );
+    final useCache = pathCache != null;
+    final cached = useCache ? _mergedCellCache[command] : null;
+    final PdfMergedCell? cell;
+    if (cached != null &&
+        cached.pixelRatio == pixelRatio &&
+        cached.fixedScale == fixedScale) {
+      cell = cached.cell;
+    } else {
+      cell = mergeTiledCell(
+        command,
+        paintedWidth: fixedScale
+            ? strokeWidthFor
+            : (width) => pixelRatio > 0 &&
+                    width * pixelRatio >= thinStrokeTrueWidthMin &&
+                    width * pixelRatio < 1
+                ? width
+                : strokeWidthFor(width),
+        needsFloor: (fill) =>
+            pixelRatio > 0 &&
+            fill.alpha >= 1 &&
+            _thinRectFillFor(
+                    fill.path, pdfThinRectFillMaxThickness / pixelRatio) !=
+                null,
+      );
+      if (useCache) {
+        _mergedCellCache[command] =
+            _MergedCellCacheEntry(pixelRatio, fixedScale, cell);
+      }
+    }
     if (cell == null) return false;
 
     var originsX = command.originsX, originsY = command.originsY;
@@ -646,6 +683,8 @@ class CanvasPdfDevice
     final tiles = originsX.length;
     if (tiles == 0) return true;
 
+    final cull = cullBounds;
+    final useRawPoints = kIsWeb || !ui.ImageFilter.isShaderFilterSupported;
     for (final layer in cell.layers) {
       final stroke = layer.strokeStyle;
       final paint = stroke == null
@@ -654,7 +693,20 @@ class CanvasPdfDevice
       final hairline = stroke == null ? null : _strokeHairlinePaint;
       final segments = layer.segments;
       if (segments != null) {
-        _drawLinePairs(repeatHairlines(segments, command, cell.columns), paint);
+        final repeated = useCache
+            ? (_repeatedHairlinesCache[layer] ??=
+                repeatHairlines(segments, command, cell.columns))
+            : repeatHairlines(segments, command, cell.columns);
+        if (cull != null && repeated.length > _hairlineChunkFloats) {
+          _drawCulledHairlineSegments(
+            repeated,
+            cull,
+            paint,
+            useRawPoints: useRawPoints,
+          );
+        } else {
+          _drawLinePairs(repeated, paint);
+        }
         continue;
       }
       final unit = _toUiPath(layer.path!, layer.rule);
@@ -931,7 +983,7 @@ class CanvasPdfDevice
       return;
     }
     final rects =
-        pdfThinRectFill(path, pdfThinRectFillMaxThickness / pixelRatio);
+        _thinRectFillFor(path, pdfThinRectFillMaxThickness / pixelRatio);
     if (rects == null) return;
     if (rects.length == 4) {
       final l = rects[0], b = rects[1], r = rects[2], t = rects[3];
@@ -1151,6 +1203,52 @@ class CanvasPdfDevice
     return true;
   }
 
+  List<double>? _thinRectFillFor(PdfPath path, double maxThickness) {
+    if (path.segmentCount < 4) return null;
+    if (pathCache == null) return pdfThinRectFill(path, maxThickness);
+    final cached = _thinRectCache[path];
+    if (cached != null && cached.maxThickness == maxThickness) {
+      return cached.rects;
+    }
+    final rects = pdfThinRectFill(path, maxThickness);
+    _thinRectCache[path] = _ThinRectCacheEntry(maxThickness, rects);
+    return rects;
+  }
+
+  static Float32List _hairlineChunkBounds(Float32List points) {
+    final cached = _hairlineChunks[points];
+    if (cached != null) return cached;
+    final chunkCount =
+        (points.length + _hairlineChunkFloats - 1) ~/ _hairlineChunkFloats;
+    final bounds = Float32List(chunkCount * 4);
+    for (var c = 0; c < chunkCount; c++) {
+      final start = c * _hairlineChunkFloats;
+      final end = math.min(points.length, start + _hairlineChunkFloats);
+      var minX = double.infinity;
+      var minY = double.infinity;
+      var maxX = double.negativeInfinity;
+      var maxY = double.negativeInfinity;
+      for (var i = start; i < end; i += 4) {
+        final x0 = points[i], y0 = points[i + 1];
+        final x1 = points[i + 2], y1 = points[i + 3];
+        if (x0 < minX) minX = x0;
+        if (x0 > maxX) maxX = x0;
+        if (x1 < minX) minX = x1;
+        if (x1 > maxX) maxX = x1;
+        if (y0 < minY) minY = y0;
+        if (y0 > maxY) maxY = y0;
+        if (y1 < minY) minY = y1;
+        if (y1 > maxY) maxY = y1;
+      }
+      final b = c * 4;
+      bounds[b] = minX;
+      bounds[b + 1] = minY;
+      bounds[b + 2] = maxX;
+      bounds[b + 3] = maxY;
+    }
+    return _hairlineChunks[points] = bounds;
+  }
+
   void _drawCulledHairlineSegments(
     Float32List points,
     PdfRect cull,
@@ -1161,8 +1259,69 @@ class CanvasPdfDevice
     final bottom = cull.bottom;
     final right = cull.right;
     final top = cull.top;
+    final useChunks = points.length > _hairlineChunkFloats;
+    final Float32List? chunkBounds =
+        useChunks ? _hairlineChunkBounds(points) : null;
     if (useRawPoints) {
       var count = 0;
+      if (chunkBounds != null) {
+        final activeChunks = <int>[];
+        final chunkCount = chunkBounds.length >> 2;
+        for (var c = 0; c < chunkCount; c++) {
+          final b = c * 4;
+          if (chunkBounds[b + 2] < left ||
+              chunkBounds[b] > right ||
+              chunkBounds[b + 3] < bottom ||
+              chunkBounds[b + 1] > top) {
+            continue;
+          }
+          final start = c * _hairlineChunkFloats;
+          final end = math.min(points.length, start + _hairlineChunkFloats);
+          var chunkHits = 0;
+          for (var i = start; i < end; i += 4) {
+            final x0 = points[i], y0 = points[i + 1];
+            final x1 = points[i + 2], y1 = points[i + 3];
+            final loX = x0 < x1 ? x0 : x1;
+            final hiX = x0 > x1 ? x0 : x1;
+            if (hiX < left || loX > right) continue;
+            final loY = y0 < y1 ? y0 : y1;
+            final hiY = y0 > y1 ? y0 : y1;
+            if (hiY < bottom || loY > top) continue;
+            chunkHits += 4;
+          }
+          if (chunkHits > 0) {
+            activeChunks.add(c);
+            count += chunkHits;
+          }
+        }
+        if (count == 0) return;
+        if (count == points.length) {
+          canvas.drawRawPoints(ui.PointMode.lines, points, paint);
+          return;
+        }
+        final filtered = Float32List(count);
+        var out = 0;
+        for (var a = 0; a < activeChunks.length; a++) {
+          final start = activeChunks[a] * _hairlineChunkFloats;
+          final end = math.min(points.length, start + _hairlineChunkFloats);
+          for (var i = start; i < end; i += 4) {
+            final x0 = points[i], y0 = points[i + 1];
+            final x1 = points[i + 2], y1 = points[i + 3];
+            final loX = x0 < x1 ? x0 : x1;
+            final hiX = x0 > x1 ? x0 : x1;
+            if (hiX < left || loX > right) continue;
+            final loY = y0 < y1 ? y0 : y1;
+            final hiY = y0 > y1 ? y0 : y1;
+            if (hiY < bottom || loY > top) continue;
+            filtered[out++] = x0;
+            filtered[out++] = y0;
+            filtered[out++] = x1;
+            filtered[out++] = y1;
+          }
+        }
+        canvas.drawRawPoints(ui.PointMode.lines, filtered, paint);
+        return;
+      }
       for (var i = 0; i < points.length; i += 4) {
         final x0 = points[i], y0 = points[i + 1];
         final x1 = points[i + 2], y1 = points[i + 3];
@@ -1199,21 +1358,59 @@ class CanvasPdfDevice
       return;
     }
     ui.Path? culledPath;
-    for (var i = 0; i < points.length; i += 4) {
-      final x0 = points[i], y0 = points[i + 1];
-      final x1 = points[i + 2], y1 = points[i + 3];
-      final loX = x0 < x1 ? x0 : x1;
-      final hiX = x0 > x1 ? x0 : x1;
-      if (hiX < left || loX > right) continue;
-      final loY = y0 < y1 ? y0 : y1;
-      final hiY = y0 > y1 ? y0 : y1;
-      if (hiY < bottom || loY > top) continue;
+    var pathSegments = 0;
+    const maxPathSegments = _maxMergedVerbs ~/ 2;
+    void emitSegment(double x0, double y0, double x1, double y1) {
+      if (pathSegments >= maxPathSegments) {
+        canvas.drawPath(culledPath!, paint);
+        culledPath = null;
+        pathSegments = 0;
+      }
       (culledPath ??= ui.Path())
         ..moveTo(x0, y0)
         ..lineTo(x1, y1);
+      pathSegments++;
+    }
+
+    if (chunkBounds != null) {
+      final chunkCount = chunkBounds.length >> 2;
+      for (var c = 0; c < chunkCount; c++) {
+        final b = c * 4;
+        if (chunkBounds[b + 2] < left ||
+            chunkBounds[b] > right ||
+            chunkBounds[b + 3] < bottom ||
+            chunkBounds[b + 1] > top) {
+          continue;
+        }
+        final start = c * _hairlineChunkFloats;
+        final end = math.min(points.length, start + _hairlineChunkFloats);
+        for (var i = start; i < end; i += 4) {
+          final x0 = points[i], y0 = points[i + 1];
+          final x1 = points[i + 2], y1 = points[i + 3];
+          final loX = x0 < x1 ? x0 : x1;
+          final hiX = x0 > x1 ? x0 : x1;
+          if (hiX < left || loX > right) continue;
+          final loY = y0 < y1 ? y0 : y1;
+          final hiY = y0 > y1 ? y0 : y1;
+          if (hiY < bottom || loY > top) continue;
+          emitSegment(x0, y0, x1, y1);
+        }
+      }
+    } else {
+      for (var i = 0; i < points.length; i += 4) {
+        final x0 = points[i], y0 = points[i + 1];
+        final x1 = points[i + 2], y1 = points[i + 3];
+        final loX = x0 < x1 ? x0 : x1;
+        final hiX = x0 > x1 ? x0 : x1;
+        if (hiX < left || loX > right) continue;
+        final loY = y0 < y1 ? y0 : y1;
+        final hiY = y0 > y1 ? y0 : y1;
+        if (hiY < bottom || loY > top) continue;
+        emitSegment(x0, y0, x1, y1);
+      }
     }
     if (culledPath != null) {
-      canvas.drawPath(culledPath, paint);
+      canvas.drawPath(culledPath!, paint);
     }
   }
 
@@ -1412,7 +1609,7 @@ class CanvasPdfDevice
     // case around its JBIG2 images. Keep clips hard and let the actual painted
     // geometry/image sampling provide edge antialiasing. This also preserves
     // the established no-seam behavior for abutting rectangular image tiles.
-    final rect = _rectOf(path);
+    final rect = _rectFor(path);
     if (rect != null) {
       canvas.clipRect(rect, doAntiAlias: false);
     } else {
@@ -1420,10 +1617,19 @@ class CanvasPdfDevice
     }
   }
 
-  /// The path as a single axis-aligned rectangle, or null. The four
-  /// points must be exactly the corners of their bounding box.
-  static ui.Rect? _rectOf(PdfPath path) {
+  ui.Rect? _rectFor(PdfPath path) {
     if (path.segmentCount < 4) return null;
+    if (pathCache == null) return _computeRectOf(path);
+    final cached = _pathRects[path];
+    if (cached != null) {
+      return identical(cached, _notARect) ? null : cached as ui.Rect;
+    }
+    final rect = _computeRectOf(path);
+    _pathRects[path] = rect ?? _notARect;
+    return rect;
+  }
+
+  static ui.Rect? _computeRectOf(PdfPath path) {
     var x0 = 0.0, y0 = 0.0;
     var x1 = 0.0, y1 = 0.0;
     var x2 = 0.0, y2 = 0.0;
@@ -2904,4 +3110,17 @@ class _GlyphRun {
   /// Horizontal squeeze applied about [dx]; 1 except for an exactly placed
   /// piece the substitute draws wider than the PDF's slot for it.
   final double scaleX;
+}
+
+class _ThinRectCacheEntry {
+  const _ThinRectCacheEntry(this.maxThickness, this.rects);
+  final double maxThickness;
+  final List<double>? rects;
+}
+
+class _MergedCellCacheEntry {
+  const _MergedCellCacheEntry(this.pixelRatio, this.fixedScale, this.cell);
+  final double pixelRatio;
+  final bool fixedScale;
+  final PdfMergedCell? cell;
 }
