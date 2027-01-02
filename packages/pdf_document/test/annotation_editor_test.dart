@@ -46,6 +46,21 @@ void main() {
     return latin1.decode(doc.cos.decodeStreamData(stream!));
   }
 
+  test('a generation glued to its xref flag preserves the revision chain', () {
+    final bytes = latin1.encode(
+        latin1.decode(buildClassicPdf()).replaceFirst(' 00000 n ', ' 00000n '));
+    final original = CosXrefReader(bytes).findStartXref();
+    final doc = PdfDocument.open(bytes);
+    expect(doc.cos.startXref, original);
+
+    final editor = PdfEditor(doc)..addNote(0, 50, 70, 'New note');
+    final saved = editor.save();
+    final reopened = PdfDocument.open(saved);
+    expect(reopened.cos.startXref, CosXrefReader(saved).findStartXref());
+    expect(reopened.cos.trailer['Prev'], CosInteger(original));
+    expect(reopened.page(0).annotations.single.contents, 'New note');
+  });
+
   test('free-text saved appearances wrap CJK and unbroken tokens', () {
     for (final text in ['LONGUNBROKENANNOTATIONTEXT', '日本語中国語韓国語']) {
       final doc = roundTrip((e) =>
