@@ -1,4 +1,5 @@
-import 'dart:typed_data';
+import 'scanned_document.dart';
+export 'scanned_document.dart';
 
 // documentScanSupported / scanDocumentToPdf are platform-specific: the real
 // flutter_doc_scanner-backed implementation on native mobile, and a no-op stub
@@ -14,7 +15,7 @@ export 'doc_scan_stub.dart' if (dart.library.io) 'doc_scan_io.dart'
 /// and "Insert scan": production wires the platform scanner
 /// ([scanDocumentToPdf]); tests supply a fake so the menu wiring can be
 /// exercised without the native ML Kit / VisionKit channels.
-typedef DocumentScanner = Future<Uint8List?> Function();
+typedef DocumentScanner = Future<ScannedDocument?> Function();
 
 /// The title a fresh scan opens under: "Scan YYYY-MM-DD.pdf" for the local
 /// date [now], with " (2)", " (3)", ... appended while [taken] already holds

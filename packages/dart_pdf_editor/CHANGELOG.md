@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Limit zoomed scrolling and scrollbar thumbs to the displayed pages, including short sheets and mixed page sizes.
+
 ## 16.8.0
 
 - Custom localizations need 80 new strings. Handle `PdfDiffStyle.layers` and `PdfDockablePanel.markups` in exhaustive switches. See the [16.8.0 migration guide](https://github.com/ben-milanko/dart-pdf/blob/main/doc/MIGRATING-16.8.0.md).

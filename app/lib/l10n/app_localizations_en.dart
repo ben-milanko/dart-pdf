@@ -437,10 +437,51 @@ class AppLocalizationsEn extends AppLocalizations {
   String get editorDownload => 'Download';
 
   @override
-  String get editorDropToOpen => 'Drop PDF to open';
+  String editorAddDroppedFileTitle(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Add dropped files',
+      one: 'Add dropped file',
+    );
+    return '$_temp0';
+  }
 
   @override
-  String get editorDropToOpenOrInsert => 'Drop PDF to open or insert';
+  String editorAddDroppedFileMessage(int count, String title) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          'Open these $count files in new tabs, or insert them into \"$title\"?',
+      one: 'Open this file in a new tab, or insert it into \"$title\"?',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String incomingMixedOpen(int count) {
+    return 'Open $count files';
+  }
+
+  @override
+  String incomingMixedCombine(int count) {
+    return 'Combine $count files';
+  }
+
+  @override
+  String get fileTypePdfsAndPictures => 'PDFs and pictures';
+
+  @override
+  String get editorPictureUnreadable =>
+      'DartPDF couldn\'t read this picture. It may be damaged.';
+
+  @override
+  String get editorDropToOpen => 'Drop a PDF or picture to open';
+
+  @override
+  String get editorDropToOpenOrInsert =>
+      'Drop a PDF or picture to open or insert';
 
   @override
   String get editorInsertPages => 'Insert pages';
@@ -1950,10 +1991,51 @@ class AppLocalizationsEnAu extends AppLocalizationsEn {
   String get editorDownload => 'Download';
 
   @override
-  String get editorDropToOpen => 'Drop PDF to open';
+  String editorAddDroppedFileTitle(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Add dropped files',
+      one: 'Add dropped file',
+    );
+    return '$_temp0';
+  }
 
   @override
-  String get editorDropToOpenOrInsert => 'Drop PDF to open or insert';
+  String editorAddDroppedFileMessage(int count, String title) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          'Open these $count files in new tabs, or insert them into \"$title\"?',
+      one: 'Open this file in a new tab, or insert it into \"$title\"?',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String incomingMixedOpen(int count) {
+    return 'Open $count files';
+  }
+
+  @override
+  String incomingMixedCombine(int count) {
+    return 'Combine $count files';
+  }
+
+  @override
+  String get fileTypePdfsAndPictures => 'PDFs and pictures';
+
+  @override
+  String get editorPictureUnreadable =>
+      'DartPDF couldn\'t read this picture. It may be damaged.';
+
+  @override
+  String get editorDropToOpen => 'Drop a PDF or picture to open';
+
+  @override
+  String get editorDropToOpenOrInsert =>
+      'Drop a PDF or picture to open or insert';
 
   @override
   String get editorInsertPages => 'Insert pages';
@@ -3463,10 +3545,51 @@ class AppLocalizationsEnGb extends AppLocalizationsEn {
   String get editorDownload => 'Download';
 
   @override
-  String get editorDropToOpen => 'Drop PDF to open';
+  String editorAddDroppedFileTitle(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Add dropped files',
+      one: 'Add dropped file',
+    );
+    return '$_temp0';
+  }
 
   @override
-  String get editorDropToOpenOrInsert => 'Drop PDF to open or insert';
+  String editorAddDroppedFileMessage(int count, String title) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          'Open these $count files in new tabs, or insert them into \"$title\"?',
+      one: 'Open this file in a new tab, or insert it into \"$title\"?',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String incomingMixedOpen(int count) {
+    return 'Open $count files';
+  }
+
+  @override
+  String incomingMixedCombine(int count) {
+    return 'Combine $count files';
+  }
+
+  @override
+  String get fileTypePdfsAndPictures => 'PDFs and pictures';
+
+  @override
+  String get editorPictureUnreadable =>
+      'DartPDF couldn\'t read this picture. It may be damaged.';
+
+  @override
+  String get editorDropToOpen => 'Drop a PDF or picture to open';
+
+  @override
+  String get editorDropToOpenOrInsert =>
+      'Drop a PDF or picture to open or insert';
 
   @override
   String get editorInsertPages => 'Insert pages';

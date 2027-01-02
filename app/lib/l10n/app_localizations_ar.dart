@@ -448,10 +448,51 @@ class AppLocalizationsAr extends AppLocalizations {
   String get editorDownload => 'تنزيل';
 
   @override
-  String get editorDropToOpen => 'أفلت ملف PDF لفتحه';
+  String editorAddDroppedFileTitle(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'إضافة الملفات المُفلتة',
+      one: 'إضافة الملف المُفلت',
+    );
+    return '$_temp0';
+  }
 
   @override
-  String get editorDropToOpenOrInsert => 'أفلت ملف PDF لفتحه أو إدراجه';
+  String editorAddDroppedFileMessage(int count, String title) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          'هل تريد فتح هذه الملفات وعددها $count في علامات تبويب جديدة أم إدراجها في «$title»؟',
+      one: 'هل تريد فتح هذا الملف في علامة تبويب جديدة أم إدراجه في «$title»؟',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String incomingMixedOpen(int count) {
+    return 'فتح الملفات ($count)';
+  }
+
+  @override
+  String incomingMixedCombine(int count) {
+    return 'دمج الملفات ($count)';
+  }
+
+  @override
+  String get fileTypePdfsAndPictures => 'ملفات PDF والصور';
+
+  @override
+  String get editorPictureUnreadable =>
+      'تعذّر على DartPDF قراءة هذه الصورة. قد تكون تالفة.';
+
+  @override
+  String get editorDropToOpen => 'أفلت ملف PDF أو صورة لفتحها';
+
+  @override
+  String get editorDropToOpenOrInsert =>
+      'أفلت ملف PDF أو صورة للفتح أو الإدراج';
 
   @override
   String get editorInsertPages => 'إدراج الصفحات';

@@ -444,11 +444,51 @@ class AppLocalizationsUk extends AppLocalizations {
   String get editorDownload => 'Завантажити';
 
   @override
-  String get editorDropToOpen => 'Перетягніть PDF, щоб відкрити';
+  String editorAddDroppedFileTitle(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Додати перетягнуті файли',
+      one: 'Додати перетягнутий файл',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String editorAddDroppedFileMessage(int count, String title) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          'Відкрити ці файли ($count) у нових вкладках чи вставити їх у «$title»?',
+      one: 'Відкрити цей файл у новій вкладці чи вставити його в «$title»?',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String incomingMixedOpen(int count) {
+    return 'Відкрити файли ($count)';
+  }
+
+  @override
+  String incomingMixedCombine(int count) {
+    return 'Об’єднати файли ($count)';
+  }
+
+  @override
+  String get fileTypePdfsAndPictures => 'PDF і зображення';
+
+  @override
+  String get editorPictureUnreadable =>
+      'DartPDF не вдалося прочитати це зображення. Можливо, воно пошкоджене.';
+
+  @override
+  String get editorDropToOpen => 'Перетягніть PDF або зображення, щоб відкрити';
 
   @override
   String get editorDropToOpenOrInsert =>
-      'Перетягніть PDF, щоб відкрити або вставити';
+      'Перетягніть PDF або зображення, щоб відкрити чи вставити';
 
   @override
   String get editorInsertPages => 'Вставити сторінки';

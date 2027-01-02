@@ -90,12 +90,21 @@ XTypeGroup xdpTypeGroup(String label) => XTypeGroup(
       mimeTypes: const ['application/vnd.adobe.xdp+xml'],
     );
 
-/// The Open dialog's filters: PDFs, plus XDP packages where the picker
+/// The Open dialog accepts PDFs and pictures together, plus XDP where the picker
 /// filters by extension or MIME type. macOS/iOS filter by uniform type
 /// identifier and XDP has none, so there an XDP comes in through "Import
 /// form data" or a drop instead.
-List<XTypeGroup> openableTypeGroups(String pdfLabel, String xdpLabel) => [
-      pdfTypeGroup(pdfLabel),
+List<XTypeGroup> openableTypeGroups(String filterLabel, String xdpLabel) => [
+      XTypeGroup(
+        label: filterLabel,
+        extensions: const ['pdf', 'png', 'jpg', 'jpeg'],
+        mimeTypes: const ['application/pdf', 'image/png', 'image/jpeg'],
+        uniformTypeIdentifiers: const [
+          'com.adobe.pdf',
+          'public.png',
+          'public.jpeg'
+        ],
+      ),
       if (defaultTargetPlatform != TargetPlatform.macOS &&
           defaultTargetPlatform != TargetPlatform.iOS)
         xdpTypeGroup(xdpLabel),
@@ -342,13 +351,16 @@ Future<List<XFile>> pickPdfFiles(String pdfLabel) => kIsWeb
     ? pickPdfFilesWeb()
     : openFiles(acceptedTypeGroups: [pdfTypeGroup(pdfLabel)]);
 
-/// [pickPdfFiles] for the Open action: PDFs, plus XDP packages where the
+/// [pickPdfFiles] for the Open action: PDFs, pictures and XDP packages where the
 /// platform picker can offer them ([openableTypeGroups]). An XDP opens as the
 /// PDF it embeds, with its data filled in - see [pdfFromXdpPackage].
-Future<List<XFile>> pickOpenableFiles(String pdfLabel, String xdpLabel) =>
+Future<List<XFile>> pickOpenableFiles(String filterLabel, String xdpLabel) =>
     kIsWeb
-        ? pickPdfFilesWeb()
-        : openFiles(acceptedTypeGroups: openableTypeGroups(pdfLabel, xdpLabel));
+        ? pickInMemoryFilesWeb(
+            accept: '.pdf,application/pdf,.png,.jpg,.jpeg,image/png,image/jpeg',
+            fallbackMimeType: 'application/pdf')
+        : openFiles(
+            acceptedTypeGroups: openableTypeGroups(filterLabel, xdpLabel));
 
 /// When [bytes] are an XDP package, the PDF it embeds with the package's form
 /// data (and comments) applied - what opening the `.xdp` in Acrobat shows.
@@ -359,9 +371,9 @@ Uint8List? pdfFromXdpPackage(Uint8List bytes) {
   return PdfXdpPackage.parse(bytes).toPdf();
 }
 
-/// The tab title for a PDF opened out of an XDP package: `form.xdp` reads
+/// The tab title for a PDF imported from a picture or XDP package: `form.xdp` reads
 /// `form.pdf`, so a later Save As suggests a PDF name.
-String pdfTitleForXdp(String name) {
+String pdfTitleForImport(String name) {
   final dot = name.lastIndexOf('.');
   final stem = dot > 0 ? name.substring(0, dot) : name;
   return '$stem.pdf';
@@ -497,7 +509,10 @@ String ensureJsonExtension(String path) =>
 /// user cancelled, so say nothing).
 class SaveResult {
   const SaveResult._(this.message,
-      {this.path, this.succeeded = false, this.refreshedUri});
+      {this.path,
+      this.succeeded = false,
+      this.storedAsFile = false,
+      this.refreshedUri});
 
   /// User-visible feedback, or null for a cancelled or unconfirmed handoff.
   final String? message;
@@ -511,6 +526,10 @@ class SaveResult {
   /// that the receiving app durably saved the file.
   final bool succeeded;
 
+  /// A file write or completed iOS Save to Files activity. Other successful
+  /// shares can leave the scan pictures as the only copy on disk.
+  final bool storedAsFile;
+
   /// A replacement for the mobile save destination a [savedInPlace] write
   /// went through, when the runner had to re-mint it (an iOS bookmark gone
   /// stale because the file moved or was renamed). The caller stores it in
@@ -522,20 +541,25 @@ class SaveResult {
   /// The share sheet was presented, but the platform cannot report a selected
   /// destination. Keep unsaved state/recovery rather than claiming a save.
   static const unconfirmedShare = SaveResult._(null);
-  factory SaveResult.saved(String path) =>
-      SaveResult._('Saved to $path', path: path, succeeded: true);
+  factory SaveResult.saved(String path) => SaveResult._('Saved to $path',
+      path: path, storedAsFile: true, succeeded: true);
 
   /// Written back into a picked mobile file (no path to adopt: the tab keeps
   /// its destination, swapped for [refreshedUri] when one is given).
   factory SaveResult.savedInPlace(String name, {String? refreshedUri}) =>
-      SaveResult._('Saved $name', succeeded: true, refreshedUri: refreshedUri);
+      SaveResult._('Saved $name',
+          succeeded: true, storedAsFile: true, refreshedUri: refreshedUri);
   factory SaveResult.downloaded(String name) =>
       SaveResult._('Downloaded $name', succeeded: true);
   factory SaveResult.savedCount(int count, String directory) =>
       SaveResult._('Saved $count files to $directory', succeeded: true);
   factory SaveResult.downloadedCount(int count) =>
       SaveResult._('Downloaded $count files', succeeded: true);
-  factory SaveResult.shared() => const SaveResult._('Shared', succeeded: true);
+  factory SaveResult.shared({String? activity}) => SaveResult._('Shared',
+      succeeded: true,
+      storedAsFile: !kIsWeb &&
+          defaultTargetPlatform == TargetPlatform.iOS &&
+          activity == 'com.apple.DocumentManagerUICore.SaveToFiles');
   factory SaveResult.failed(Object error) =>
       SaveResult._('Save failed: $error');
 }
@@ -546,7 +570,7 @@ Future<SaveResult> _shareAndReport(ShareParams params) async {
   try {
     final result = await SharePlus.instance.share(params);
     return switch (result.status) {
-      ShareResultStatus.success => SaveResult.shared(),
+      ShareResultStatus.success => SaveResult.shared(activity: result.raw),
       ShareResultStatus.dismissed => SaveResult.cancelled,
       ShareResultStatus.unavailable => SaveResult.unconfirmedShare,
     };
