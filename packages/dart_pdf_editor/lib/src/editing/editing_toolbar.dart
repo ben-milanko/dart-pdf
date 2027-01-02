@@ -32,6 +32,7 @@ import 'editing_fonts.dart';
 import 'editing_form_options.dart';
 import 'editing_form_style.dart';
 import 'editing_panel.dart';
+import 'panel_edges.dart';
 import 'editing_value_field.dart';
 import 'first_fit_wrap.dart';
 import 'editing_preferences.dart';
@@ -2401,7 +2402,12 @@ class _PdfEditingToolbarState extends State<PdfEditingToolbar> {
   Widget _dockedFrame(Map<PdfPanelDock, List<Widget>> bands) {
     final body = KeyedSubtree(
       key: const ValueKey('pdf-toolbar-frame-body'),
-      child: widget.body!,
+      // A bottom band already lifts the panels above the screen edge.
+      // Leave the viewer's MediaQuery intact for notices above the toolbar.
+      child: PdfPanelEdges.exclude(
+        bottom: bands[PdfPanelDock.bottom]!.isNotEmpty,
+        child: widget.body!,
+      ),
     );
     final row = Row(
       // physical edges, not reading order
@@ -4375,8 +4381,7 @@ class _PdfEditingToolbarState extends State<PdfEditingToolbar> {
         color: scheme.surface,
         border: Border(top: BorderSide(color: scheme.outlineVariant)),
       ),
-      padding: const EdgeInsets.fromLTRB(8, 6, 8, 6) +
-          EdgeInsets.only(bottom: MediaQuery.of(context).padding.bottom),
+      padding: const EdgeInsets.fromLTRB(8, 6, 8, 6),
       child: SafeArea(
         top: false,
         child: Row(children: [
