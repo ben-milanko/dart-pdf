@@ -2153,6 +2153,17 @@ class PdfViewer extends StatefulWidget {
   State<PdfViewer> createState() => _PdfViewerState();
 }
 
+// Clamp before ValueNotifier compares matrices. Correcting a transform from
+// its listener would publish two notifications for one out-of-bounds write.
+class _ViewportTransformController extends TransformationController {
+  _ViewportTransformController(this.constrain);
+
+  final Matrix4 Function(Matrix4) constrain;
+
+  @override
+  set value(Matrix4 matrix) => super.value = constrain(matrix);
+}
+
 class _PdfViewerState extends State<PdfViewer>
     with TickerProviderStateMixin, WidgetsBindingObserver {
   static const int _jumpPreviewOperationLimit = 2000;
@@ -2161,7 +2172,7 @@ class _PdfViewerState extends State<PdfViewer>
   bool _ownsController = false;
 
   final _scroll = ScrollController();
-  final _transform = TransformationController();
+  late final _transform = _ViewportTransformController(_constrainTransform);
 
   /// The transform's scale alone, for the editing overlays: chrome
   /// (selection outline, handles) divides by it to stay constant-size on
@@ -3251,15 +3262,9 @@ class _PdfViewerState extends State<PdfViewer>
     }
   }
 
-  /// During a gesture the existing rasters scale under the transform
-  /// (cheap, momentarily blurry); once the matrix stops changing for a
-  /// beat, visible pages re-rasterize sharp at the new zoom. A matrix
-  /// listener (rather than onInteractionEnd) also catches wheel zoom and
-  /// the double-tap animation.
-  void _onTransformChanged() {
+  Matrix4 _constrainTransform(Matrix4 m) {
     // Also covers direct InteractiveViewer writes, animated zoom, restored
     // viewports and synced views. A live cross-axis bounce owns its excess.
-    final m = _transform.value;
     final scale = m.getMaxScaleOnAxis();
     if (scale > 1 && _mainView > 0 && _pages.isNotEmpty) {
       final (min, max) = _crossBounds(scale);
@@ -3270,12 +3275,21 @@ class _PdfViewerState extends State<PdfViewer>
               : m.storage[_crossTranslate].clamp(min, max);
       if (main != m.storage[_mainTranslate] ||
           cross != m.storage[_crossTranslate]) {
-        _transform.value = m.clone()
+        return m.clone()
           ..storage[_mainTranslate] = main
           ..storage[_crossTranslate] = cross;
-        return;
       }
     }
+    return m;
+  }
+
+  /// During a gesture the existing rasters scale under the transform
+  /// (cheap, momentarily blurry); once the matrix stops changing for a
+  /// beat, visible pages re-rasterize sharp at the new zoom. A matrix
+  /// listener (rather than onInteractionEnd) also catches wheel zoom and
+  /// the double-tap animation.
+  void _onTransformChanged() {
+    final scale = _transform.value.getMaxScaleOnAxis();
     _transformScale.value = scale;
     // Vertical zoom-window panning changes which page sits at the screen
     // centre even when the underlying list position is pinned at an extent.
