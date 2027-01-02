@@ -1,17 +1,16 @@
 name: Publish Flatpak repository
+run-name: Flatpak ${{ inputs.version }}
 
 # The Flatpak remote is deliberately separate from the marketing site. A
 # published app release is the source of truth: drafts are not distributed,
 # and the release asset digest is checked before any package is signed.
 on:
-  # The release trigger is retired: Storeflight's flatpak delivery
-  # dispatches this workflow explicitly with the release's own source sha,
-  # so a release-published trigger would publish the same version twice.
   workflow_dispatch:
     inputs:
       version:
-        description: 'Published app version (X.Y.Z); empty uses latest'
-        required: false
+        description: 'Published app version (X.Y.Z)'
+        type: string
+        required: true
 
 concurrency:
   group: flatpak-repository
@@ -28,13 +27,13 @@ env:
 
 jobs:
   publish:
-    if: github.event_name == 'workflow_dispatch' || startsWith(github.event.release.tag_name, 'app-v')
+    if: github.event_name == 'workflow_dispatch' && github.repository_id == '1264447327' && github.ref == 'refs/heads/main' && github.ref_protected
+    environment: storeflight-production
     runs-on: ubuntu-latest
 
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
-          ref: main
           persist-credentials: false
 
       - name: Resolve published release
@@ -42,21 +41,12 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           REQUESTED_VERSION: ${{ inputs.version }}
-          RELEASE_TAG: ${{ github.event.release.tag_name }}
         run: |
           set -euo pipefail
-          if [[ -n "$RELEASE_TAG" ]]; then
-            tag="$RELEASE_TAG"
-          elif [[ -n "$REQUESTED_VERSION" ]]; then
-            tag="app-v$REQUESTED_VERSION"
-          else
-            tag="$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name)"
-          fi
-          [[ "$tag" =~ ^app-v([0-9]+\.[0-9]+\.[0-9]+([+-][0-9A-Za-z.-]+)?)$ ]] || {
-            echo "Not a stable DartPDF app release: $tag" >&2
-            exit 1
-          }
-          version="${tag#app-v}"
+          version="$(ruby -ryaml -e 'puts YAML.load_file("app/pubspec.yaml").fetch("version").split("+").first')"
+          [[ "$REQUESTED_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ && "$version" == "$REQUESTED_VERSION" ]]
+          tag="app-v$version"
+          gh api "repos/$GITHUB_REPOSITORY/releases/tags/$tag" | jq -e '.draft == false and .prerelease == false'
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
           echo "version=$version" >> "$GITHUB_OUTPUT"
 
@@ -67,24 +57,8 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/flatpak-input"
-          # The Linux tarball is attached by release-app.yml, which is a
-          # separate workflow started by the same tag, so it can still be
-          # uploading when this runs. Wait for the asset rather than reading
-          # its absence as a missing build.
-          for attempt in $(seq 1 20); do
-            if gh release download "$RELEASE_TAG" \
-              --repo "$GITHUB_REPOSITORY" \
-              --pattern dartpdf-linux-x64.tar.gz \
-              --dir "$RUNNER_TEMP/flatpak-input" 2>/dev/null; then
-              break
-            fi
-            if [[ $attempt -eq 20 ]]; then
-              echo "::error::dartpdf-linux-x64.tar.gz never appeared on" \
-                "$RELEASE_TAG after 10 minutes; release-app.yml attaches it." >&2
-              exit 1
-            fi
-            sleep 30
-          done
+          gh release download "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" \
+            --pattern dartpdf-linux-x64.tar.gz --dir "$RUNNER_TEMP/flatpak-input"
           expected="$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/$RELEASE_TAG" \
             --jq '.assets[] | select(.name == "dartpdf-linux-x64.tar.gz") | .digest')"
           actual="sha256:$(sha256sum "$RUNNER_TEMP/flatpak-input/dartpdf-linux-x64.tar.gz" | cut -d' ' -f1)"
@@ -146,7 +120,7 @@ jobs:
           dbus-run-session -- \
             tool/smoke_test_linux_gui.sh --cmd "flatpak run --user $FLATPAK_ID" --timeout 15
 
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: dartpdf-flatpak-repository-${{ steps.release.outputs.version }}
           path: flatpak-hosting/public

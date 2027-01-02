@@ -3,9 +3,78 @@
 > Releasing the pub.dev **packages** (not the app) is documented separately in
 > [`doc/RELEASING-packages.md`](../doc/RELEASING-packages.md).
 
-The standalone app ships from the `app/` workspace package. Versioning,
-artifact builds, and packaging are automated; **code signing and store upload
-are manual** because they need credentials only the maintainer holds.
+## Cutting a release in GitHub Actions
+
+Start from a reviewed release commit on protected `main`. Keep that commit
+current through publication. Use **Actions → Run workflow** on `main` for
+each step. The version input is the exact `X.Y.Z` from
+[`app/pubspec.yaml`](pubspec.yaml), without the `+build` suffix.
+
+1. **Check the release inputs.** The release PR includes the version and
+   build number, Linux AppStream entry and synchronized Flatpak assets,
+   [store and App Store notes](release-notes/README.md), localized notes,
+   and matching English Microsoft `releaseNotes`. Verify the normal PR
+   checks and the existing **Deploy App Web** run on the release commit.
+2. **Run [Storeflight release](../.github/workflows/storeflight.yml).**
+   Choose profile `production`, destinations
+   `apple,google_play,microsoft_store,snap`, until `review`, with deliveries,
+   platforms and resume fields empty. Use `dry_run` first to validate access.
+   Clear it for the actual run. Always specify destinations. Leaving both
+   destinations and deliveries blank also selects legacy delivery jobs,
+   including GitHub and Flatpak. Windows stops at upload. Keep its pending
+   submission ID. Check the summary for each destination independently.
+3. **Finish store submissions.** Wait for Storeflight to stop. Follow the
+   [Windows steps](#microsoft-store-whats-new) below. For an Apple listing
+   conflict only, use [the existing Apple draft](#submit-an-existing-apple-draft).
+   A successful Apple submission needs no second run. Avoid repeating
+   successful lanes when recovering a single destination.
+4. **Run [Release app](../.github/workflows/release-app.yml)** with the version
+   and `publish`. One run builds the desktop distributions, checks the
+   embedded versions, creates `app-vX.Y.Z`, stages and verifies all six
+   files and `SHA256SUMS`, publishes the release, and starts
+   [Publish Flatpak repository](../.github/workflows/publish-flatpak.yml)
+   on `main` for that exact version. There is no app-tag trigger.
+5. **Verify delivery.** Check the public release for the Linux tarball and
+   AppImage, macOS DMG, Windows installer, portable EXE and ZIP, and checksums.
+   Check the separate Flatpak run through its public install smoke test.
+   Storeflight handles Snap. Review the store receipts separately from
+   desktop publication.
+
+**Optional levels and recovery.** The default `check` builds and validates
+without creating a tag, release or Flatpak run. `draft` creates the protected
+tag and verified draft only. To promote it, dispatch `publish` at the same
+commit. Use **Re-run failed jobs** after an interruption. A fresh dispatch
+at the same commit also skips complete platforms and reuses uploads whose
+digests match the draft manifest. Leave the hidden manifest in the notes.
+A conflicting tag, digest, source commit or unexpected file stops the run.
+If only Flatpak failed, rerun that workflow for the same version.
+
+The tag job uses the existing `PUB_RELEASE_TAG_TOKEN` in isolation. Its
+principal must be allowed to create `app-v*` under the release ruleset.
+GitHub release writes and Flatpak dispatch use the workflow token. Store
+workflows use the existing `storeflight-production` environment.
+
+## Submit an existing Apple draft
+
+Use [Submit Apple draft](../.github/workflows/submit-apple-draft.yml) only
+when intentional edits differ from the live listing and the correct build is
+already attached. Choose `ios` or `macos`, enter the version, select `check`
+and leave confirmation empty. Review the selected build, processing state,
+locale and field differences (including shared app information), missing
+What's New, experiments, existing review items and blockers in the summary.
+No listing copy is printed. Confirm the edits against the approved changes.
+
+For that same platform and version, choose `submit` and enter the **entire**
+`DARTPDF:…` value from the check. The workflow reads the draft again,
+creates or reuses a review containing only that version, and rechecks before
+[asking Apple for review](https://developer.apple.com/documentation/appstoreconnectapi/review-submissions).
+Run a separate check per platform. If a submission is interrupted or the
+draft changes, check again. Never submit a second review to recover a timeout.
+
+Apple may disclose questions or agreement requirements only on a write.
+There is no read-only guarantee of acceptance. Stop on a blocker. This path
+cannot select a build, edit metadata, answer declarations, accept agreements,
+cancel reviews or change pricing or availability.
 
 ## Enabling crash notes
 
@@ -71,7 +140,9 @@ can [block API updates and certification](https://learn.microsoft.com/en-us/wind
 
 Run [Submit Windows Store draft](../.github/workflows/submit-windows-store-draft.yml)
 on protected `main` with the app version and staged submission ID. Run
-`check`, review the packages and other changed fields, then run `save-notes`.
+`check`, review the packages and other changed fields, and require
+`en-us title matches True`. The MSIX package name must match the reserved
+English product name. Stop on a mismatch. Run `save-notes` if needed.
 Review the English description diff. Run `save-description` only if this release
 should replace the live copy. A description mismatch does not block submission.
 Run `check` again and confirm the English notes match before running `submit`.
@@ -79,33 +150,6 @@ Each write requires `DARTPDF:<version>.0:<submission_id>:<action>`.
 See the [per-release steps](packaging/msstore/README.md#per-release-flow).
 After publication, verify the same submission and its notes. Package-only
 and beta releases must not overwrite the public listing.
-
-## Version source
-
-`app/pubspec.yaml` `version:` is the single source of truth (`X.Y.Z+build`).
-CI passes `--build-name`/`--build-number` derived from the tag and run number,
-so platform build files don't hardcode versions.
-
-## Cutting a release
-
-1. Bump `version:` in `app/pubspec.yaml`. Add the matching release to
-   `linux/dev.milanko.dartpdf.metainfo.xml`, run
-   `packaging/flatpak/sync-desktop-assets.sh`, and update `releaseNotes` in
-   `packaging/msstore/listing/en-US.json`.
-2. Tag and push: `git tag app-v0.1.0 && git push origin app-v0.1.0`.
-3. `.github/workflows/release-app.yml` builds every platform and attaches the
-   artifacts to a **draft** GitHub Release. Review, then publish - the in-app
-   update checker cannot see a draft. Publishing also triggers
-   `.github/workflows/publish-flatpak.yml` and
-   `.github/workflows/publish-snap.yml`, which package and smoke-test the
-   Linux tarball, then update the official Flatpak repository and Snap Store.
-4. Write the store "What's New" text into
-   [`release-notes/`](release-notes/) (`<version>-stores.txt` for Play,
-   `<version>-appstore.txt` for both App Store platforms). See that
-   directory's README for the length caps and the Guideline 2.3.10 rule.
-
-You can also run the workflow manually (Actions → Release app → Run workflow)
-with a version input; that builds artifacts but only creates a Release on a tag.
 
 ## Nightly desktop builds
 
@@ -128,30 +172,9 @@ nightly suppresses only that source commit, not the next rolling build. The
 nightly DMG is not notarized, so the first launch of each new copy needs
 right-click → **Open** (or removing the quarantine attribute).
 
-> **The CI artifacts are not store-uploadable.** The Android bundle is
-> debug-signed and the iOS build is unsigned; store builds are made locally
-> (`flutter build appbundle --release`, `flutter build ipa`, and an
-> `xcodebuild archive` + `-exportArchive` for macOS) and staged into
-> `app/build/releases/<version>/`.
->
-> Keep the hosted Android compatibility patch in `release-app.yml` until the
-> affected plugins migrate to Flutter's current Android toolchain. Local
-> release builds use the app's configured compile SDK and should be verified
-> before each Play upload.
-
-For Android, also build the release APK and run the scanner packaging check
-from the repository root before uploading a bundle:
-
-```sh
-cd app
-fvm flutter build apk --release
-cd ..
-python3 tool/check_android_scanner.py app/build/app/outputs/flutter-apk/app-release.apk
-```
-
-This checks ML Kit's manifest-registered constructors in the minified DEX.
-Debug builds and Flutter tests cannot detect release shrinking breaking scanner
-initialization. CI runs the same check before uploading Android artifacts.
+Direct desktop downloads and store submissions are separate builds.
+Storeflight handles mobile signing and store uploads. The desktop workflow
+does not publish mobile binaries.
 
 ## Nightly web app
 
@@ -190,7 +213,7 @@ silent background swap. Stable app Releases must keep the
 (`dartpdf-macos.dmg`, `dartpdf-windows-portable.exe` /
 `dartpdf-windows-installer.exe` / `dartpdf-windows-x64.zip`,
 `dartpdf-linux-x86_64.AppImage` /
-`dartpdf-linux-x64.tar.gz`, `app-release.apk`). Other tags, such as this
+`dartpdf-linux-x64.tar.gz`). Other tags, such as this
 repo's pub-package releases, are ignored. The one exception is the exact
 rolling tag `app-nightly`, recognized on Windows and macOS only after the user
 enables nightly updates; it must provide the source markers and the
@@ -205,13 +228,13 @@ always served fresh, so it skips the check.
 
 | Platform | Artifact | Signed? |
 |---|---|---|
-| Android | `app-release.apk`, `app-release.aab` | Debug keys unless a release keystore is configured (below) |
-| iOS | `…-ios-unsigned.zip` (`.app`) | **No**, not installable; needs your Apple signing |
+| Android | Storeflight app bundle | Signed for Play |
+| iOS | Storeflight IPA | Signed for the App Store |
 | macOS | `…-macos.dmg` | Ad-hoc signed with `Runner/AdHoc.entitlements`; needs Developer ID signing + notarization for public distribution |
 | Windows | `…-windows-installer.exe`, `…-windows-portable.exe`, `…-windows-x64.zip` | **No**, needs an Authenticode cert for non-Store distribution |
 | Windows (Store) | `dartpdf-windows-store.msixupload` | Unsigned MSIX and native debug symbols. Microsoft re-signs the package |
 | Linux | `…-linux-x64.tar.gz`, `…-linux-x86_64.AppImage` | Flatpak repository is GPG-signed; raw artifacts are unsigned |
-| Web | `…-web.zip` | n/a |
+| Web | Hosted app | n/a |
 
 ### Desktop CLI / MCP sidecar
 
@@ -302,7 +325,7 @@ means concretely:
   with the *Developer ID Application* cert
   (`codesign --deep --options runtime`), then `xcrun notarytool submit` with an
   App Store Connect API key (or Apple ID + app-specific password) and staple.
-  Wire those as CI secrets to automate the release-app.yml macOS/iOS jobs.
+  The direct DMG workflow uses ad-hoc signing only.
 - Add privacy-usage strings to `Info.plist` if you later use the camera/photos.
 
 ### Windows (Microsoft Store / signed installer)
@@ -332,8 +355,8 @@ means concretely:
 - The preferred distribution is the official GPG-signed Flatpak remote at
   <https://dartpdf-flatpak.web.app>. Users install it with
   `flatpak install --from https://dartpdf-flatpak.web.app/dartpdf.flatpakref`.
-- `.github/workflows/publish-flatpak.yml` runs when an `app-v*` release is
-  published. It digest-verifies the Linux tarball, builds and signs the app
+- `.github/workflows/publish-flatpak.yml` is dispatched by **Release app**
+  after publication. It digest-verifies the Linux tarball, builds and signs the app
   commit and repository summary, installs and smoke-tests the signed package,
   then deploys the dedicated `dartpdf-flatpak` Firebase Hosting site.
 - Snap Store is the secondary package-managed channel. Install it with

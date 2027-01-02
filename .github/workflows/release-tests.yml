@@ -1,0 +1,40 @@
+name: Release automation tests
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/release-tests.yml'
+      - '.github/workflows/release-app.yml'
+      - '.github/workflows/publish-flatpak.yml'
+      - '.github/workflows/submit-apple-draft.yml'
+      - '.github/workflows/submit-windows-store-draft.yml'
+      - 'tool/storeflight/apple_draft.py'
+      - 'tool/storeflight/test_apple_draft.py'
+      - 'tool/storeflight/desktop_release.py'
+      - 'tool/storeflight/test_desktop_release.py'
+      - 'app/packaging/msstore/build-msix.ps1'
+      - 'app/packaging/msstore/manifest.ps1'
+      - 'app/packaging/msstore/test-manifest.ps1'
+      - 'app/packaging/msstore/test_submit_draft.py'
+permissions:
+  contents: read
+jobs:
+  offline:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - run: python3 -m unittest discover -s tool/storeflight -p 'test_desktop_release.py' -v
+      - run: python3 -m unittest discover -s tool/storeflight -p 'test_apple_draft.py' -v
+      - run: /usr/bin/python3 -m unittest discover -s app/packaging/msstore -p 'test_submit_draft.py' -v
+  packaged-names:
+    runs-on: windows-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - name: Verify the package and Start menu names inside a real MSIX
+        shell: pwsh
+        run: ./app/packaging/msstore/test-manifest.ps1

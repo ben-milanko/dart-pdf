@@ -27,7 +27,7 @@ verification, release notes and certification.
 
 | Step | Tool | Script |
 |---|---|---|
-| Build the MSIX | [`msix`](https://pub.dev/packages/msix) pub package (`dart run msix:create --store`) | [`build-msix.ps1`](build-msix.ps1) |
+| Build the MSIX | [`msix`](https://pub.dev/packages/msix) pub package (`msix:build` then `msix:pack --store`) | [`build-msix.ps1`](build-msix.ps1) |
 | Upload the submission | [Microsoft Store Developer CLI](https://learn.microsoft.com/windows/apps/publish/msstore-dev-cli/overview) (`msstore publish`) | [`publish-msix.ps1`](publish-msix.ps1) |
 
 CI wiring is [`.github/workflows/release-windows-store.yml`](../../../.github/workflows/release-windows-store.yml).
@@ -165,10 +165,13 @@ at startup, but the workflows use separate concurrency groups.
    entries with the package and all pending image paths across languages
    and platform overrides. An unreadable or mismatched ZIP is reported in
    the summary even when the check job succeeds.
-3. Run `save-title` with `confirm` set to
-   `DARTPDF:<version>.0:<submission_id>:save-title`. Staging can replace the
-   English Store title with the short app name, so this restores the
-   `productName` from [the listing](listing/en-US.json).
+3. Require `en-us title matches True`. Microsoft
+   [selects the package name for a matching language](https://learn.microsoft.com/en-us/windows/apps/publish/publish-your-app/add-and-edit-store-listing-info#product-name).
+   The [package DisplayName](https://learn.microsoft.com/en-us/windows/msix/desktop/desktop-to-uwp-manual-conversion)
+   must use the reserved [productName](listing/en-US.json). The Start menu
+   uses the separate `uap:VisualElements` name. If the title differs, stop
+   and verify the package and reservation before certification. A listing
+   PUT alone cannot establish that the package uses the reserved name.
 4. Run `save-notes` with `confirm` set to
    `DARTPDF:<version>.0:<submission_id>:save-notes`. This saves the English
    What's New text and reads back the draft to verify the change.
@@ -222,7 +225,7 @@ Never rerun Storeflight to change the listing. It can replace the draft.
   write the registry verb the NSIS installer adds, so `msix_config`'s
   `context_menu` registers `windows/combine_menu` (an `IExplorerCommand` DLL
   hosted in a COM surrogate) for `.pdf`. `flutter build windows` builds it at
-  `build/windows/x64/combine_menu/dartpdf_combine_menu.dll`, and `msix:create`
+  `build/windows/x64/combine_menu/dartpdf_combine_menu.dll`, and `msix:build`
   fails if it is missing. Its clsid in `pubspec.yaml` must match
   `combine_menu.cpp`.
 - **The msstore CLI v0.4.5 executable is self-contained.** The manual workflow

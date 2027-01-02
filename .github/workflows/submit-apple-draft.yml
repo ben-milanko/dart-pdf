@@ -1,0 +1,55 @@
+name: Submit Apple draft
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Exact app version (X.Y.Z)'
+        type: string
+        required: true
+      platform:
+        description: 'One existing App Store version'
+        type: choice
+        required: true
+        options: [ios, macos]
+      action:
+        description: 'Check the draft or submit it for review'
+        type: choice
+        default: check
+        required: true
+        options: [check, submit]
+      confirm:
+        description: 'For submit, enter the full confirmation from a fresh check'
+        type: string
+permissions:
+  contents: read
+concurrency:
+  group: storeflight-${{ github.repository }}-production
+  cancel-in-progress: false
+jobs:
+  draft:
+    if: >-
+      github.event_name == 'workflow_dispatch' && github.repository_id == '1264447327' &&
+      github.ref == 'refs/heads/main' && github.ref_protected
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    environment: storeflight-production
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - name: Verify version and installed JWT provider
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          /usr/bin/python3 -I -c "from jwt.algorithms import get_default_algorithms; get_default_algorithms()['ES256']"
+          /usr/bin/python3 -I tool/storeflight/apple_draft.py version
+      - name: Inspect or submit the selected draft
+        env:
+          VERSION: ${{ inputs.version }}
+          PLATFORM: ${{ inputs.platform }}
+          ACTION: ${{ inputs.action }}
+          CONFIRM: ${{ inputs.confirm }}
+          ASC_API_KEY_ID: ${{ secrets.ASC_API_KEY_ID }}
+          ASC_API_ISSUER_ID: ${{ secrets.ASC_API_ISSUER_ID }}
+          ASC_API_KEY_P8: ${{ secrets.ASC_API_KEY_P8 }}
+        run: /usr/bin/python3 -I tool/storeflight/apple_draft.py
