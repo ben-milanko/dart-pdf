@@ -59,7 +59,7 @@ dependencies:
   # The Reduce file size dialog and background optimiser worker.
   dart_pdf_optimizer: ^0.1.2
   # Optional preview, sheet composition and native system printing.
-  dart_pdf_printing: ^0.14.1
+  dart_pdf_printing: ^0.14.2
   # The browser-style tab strip, tabs overview and tab-set model, extracted
   # from this app so other hosts can reuse them.
   dart_pdf_tabs: ^0.2.0

@@ -1,6 +1,6 @@
 name: dart_pdf_printing
 description: Optional PDF printing for Flutter, with layout preview and native system printing on Android, iOS, macOS, Windows, Linux, and web.
-version: 0.14.1
+version: 0.14.2
 repository: https://github.com/ben-milanko/dart-pdf/tree/main/packages/dart_pdf_printing
 issue_tracker: https://github.com/ben-milanko/dart-pdf/issues
 topics:

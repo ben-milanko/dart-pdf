@@ -1,4 +1,4 @@
-## Unreleased
+## 0.14.2
 
 - Fix a crash when closing a Windows app with the printing plugin registered.
 
