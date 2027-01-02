@@ -1,36 +1,28 @@
 import 'package:flutter/widgets.dart';
 
-/// Screen edges still exposed after laying out the toolbar and sibling
-/// panels. Only panels opting into safe areas read this. In particular,
-/// viewer notices and host widgets keep the original MediaQuery.
+/// Whether a panel reaches the bottom of the screen. Keep the original
+/// MediaQuery for viewer notices and host widgets.
 class PdfPanelEdges extends InheritedWidget {
-  const PdfPanelEdges._(this.edges, {required super.child});
+  const PdfPanelEdges._(this.bottom, {required super.child});
 
-  final ({bool left, bool right, bool bottom}) edges;
+  final bool bottom;
 
-  static ({bool left, bool right, bool bottom}) of(BuildContext context) =>
-      context.dependOnInheritedWidgetOfExactType<PdfPanelEdges>()?.edges ??
-      (left: true, right: true, bottom: true);
+  static bool atBottom(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<PdfPanelEdges>()?.bottom ??
+      true;
 
   static Widget exclude({
     Key? key,
-    bool left = false,
-    bool right = false,
-    bool bottom = false,
+    required bool bottom,
     required Widget child,
   }) =>
       Builder(
         key: key,
-        builder: (context) {
-          final outer = of(context);
-          return PdfPanelEdges._((
-            left: outer.left && !left,
-            right: outer.right && !right,
-            bottom: outer.bottom && !bottom,
-          ), child: child);
-        },
+        builder: (context) =>
+            PdfPanelEdges._(!bottom && atBottom(context), child: child),
       );
 
   @override
-  bool updateShouldNotify(PdfPanelEdges oldWidget) => edges != oldWidget.edges;
+  bool updateShouldNotify(PdfPanelEdges oldWidget) =>
+      bottom != oldWidget.bottom;
 }

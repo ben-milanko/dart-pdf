@@ -2402,12 +2402,10 @@ class _PdfEditingToolbarState extends State<PdfEditingToolbar> {
   Widget _dockedFrame(Map<PdfPanelDock, List<Widget>> bands) {
     final body = KeyedSubtree(
       key: const ValueKey('pdf-toolbar-frame-body'),
-      // Panels inside the frame need only the edges without a solid band.
+      // A bottom band already lifts the panels above the screen edge.
       // Leave the viewer's MediaQuery intact for notices above the toolbar.
       child: PdfPanelEdges.exclude(
         bottom: bands[PdfPanelDock.bottom]!.isNotEmpty,
-        left: bands[PdfPanelDock.left]!.isNotEmpty,
-        right: bands[PdfPanelDock.right]!.isNotEmpty,
         child: widget.body!,
       ),
     );

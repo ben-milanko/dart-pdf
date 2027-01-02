@@ -258,13 +258,9 @@ class _PdfShellPanelLayoutState extends State<PdfShellPanelLayout> {
     );
     // A sibling below a panel does not consume its MediaQuery padding.
     // Resolve this inside the toolbar frame, which may itself own an edge.
-    final rtl = Directionality.of(context) == TextDirection.rtl;
     Iterable<Widget> panels(List<Widget> children, PdfPanelDock edge) sync* {
       for (final (index, panel) in children.indexed) {
-        final first = index == 0;
         final last = index == children.length - 1;
-        final leading = edge == PdfPanelDock.left && first;
-        final trailing = edge == PdfPanelDock.right && last;
         yield PdfPanelEdges.exclude(
           // Keep the panel's identity in the row when a sibling closes.
           // A GlobalKey must stay on the panel itself.
@@ -275,8 +271,6 @@ class _PdfShellPanelLayoutState extends State<PdfShellPanelLayout> {
                 PdfPanelDock.bottom => !last,
                 _ => widget.bottomPanels.isNotEmpty,
               },
-          left: edge.isHorizontal && !(rtl ? trailing : leading),
-          right: edge.isHorizontal && !(rtl ? leading : trailing),
           child: panel,
         );
       }

@@ -2686,7 +2686,7 @@ class _PdfThumbnailViewState extends State<PdfThumbnailView>
 
   @override
   Widget build(BuildContext context) =>
-      _ThumbnailSafeArea(child: _grid(context));
+      _ThumbnailSafeArea(grid: true, child: _grid(context));
 
   Widget _grid(BuildContext context) {
     final controller = widget.controller;
@@ -2966,20 +2966,23 @@ class _PdfThumbnailViewState extends State<PdfThumbnailView>
 // Keep the scroll viewport, scrollbar and optional footer together inside
 // the exposed edges. The panel surface continues under system navigation.
 class _ThumbnailSafeArea extends StatelessWidget {
-  const _ThumbnailSafeArea({required this.child});
+  const _ThumbnailSafeArea({this.grid = false, required this.child});
+
+  // Only the full grid can give up horizontal space. The strip and
+  // its resize grip must stay within the saved panel width.
+  final bool grid;
 
   final Widget child;
 
   @override
   Widget build(BuildContext context) {
-    final edges = PdfPanelEdges.of(context);
     return ColoredBox(
       color: Theme.of(context).colorScheme.surfaceContainerLow,
       child: SafeArea(
         top: false,
-        left: edges.left,
-        right: edges.right,
-        bottom: edges.bottom,
+        left: grid,
+        right: grid,
+        bottom: grid || PdfPanelEdges.atBottom(context),
         child: child,
       ),
     );
