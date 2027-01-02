@@ -16,6 +16,11 @@ using System;
 using System.Runtime.InteropServices;
 
 public static class CloseCheck {
+  [StructLayout(LayoutKind.Sequential)] public struct RECT { public int Left, Top, Right, Bottom; }
+  [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr hwnd, out RECT rect);
+  [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
+  [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr hwnd);
+  [DllImport("user32.dll")] public static extern void mouse_event(uint flags, int dx, int dy, uint data, UIntPtr extra);
   delegate bool Callback(IntPtr hwnd, IntPtr data);
   [DllImport("user32.dll")] static extern bool EnumWindows(Callback callback, IntPtr data);
   [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr hwnd, out uint pid);
@@ -59,7 +64,7 @@ function Show-ApplicationError($since) {
   Write-Warning "No Application Error event found for $name."
 }
 
-function Test-WindowClose($scenario, [string[]]$arguments) {
+function Test-WindowClose($scenario, [string[]]$arguments, [switch]$MoveMouse) {
   Write-Host "Launching $scenario under full page heap"
   $since = Get-Date
   $process = if ($arguments.Count) {
@@ -79,14 +84,32 @@ function Test-WindowClose($scenario, [string[]]$arguments) {
     if ($process.HasExited -or $process.WaitForExit(8000)) {
       throw ('Exited before WM_CLOSE with code 0x{0:X8}' -f $process.ExitCode)
     }
+    if ($MoveMouse) {
+      $rect = [CloseCheck+RECT]::new()
+      if (-not [CloseCheck]::GetWindowRect($window, [ref]$rect)) { throw 'Cannot locate title bar' }
+      [void][CloseCheck]::SetForegroundWindow($window)
+      if (-not [CloseCheck]::SetCursorPos($rect.Right - 25, $rect.Top + 15)) {
+        throw 'Cannot position cursor on title bar'
+      }
+      Start-Sleep -Milliseconds 300
+    }
+    $timer.Restart()
     if (-not [CloseCheck]::PostMessageW($window, 0x10, [IntPtr]::Zero, [IntPtr]::Zero)) {
       throw 'Could not post WM_CLOSE'
     }
-    if (-not $process.WaitForExit(40000)) { throw 'Still running 40 seconds after WM_CLOSE' }
+    if ($MoveMouse) {
+      # Send real relative input from the title bar into the Flutter view.
+      for ($i = 0; $i -lt 120 -and -not $process.HasExited; $i++) {
+        [CloseCheck]::mouse_event(1, -3, 6, 0, [UIntPtr]::Zero)
+        Start-Sleep -Milliseconds 12
+      }
+    }
+    $timeout = if ($MoveMouse) { 40000 } else { 5000 }
+    if (-not $process.WaitForExit($timeout)) { throw "Still running $timeout ms after WM_CLOSE" }
     if ($process.ExitCode -ne 0) {
       throw ('Exited after WM_CLOSE with code 0x{0:X8}' -f $process.ExitCode)
     }
-    Write-Host "$scenario closed cleanly"
+    Write-Host "$scenario closed cleanly $($timer.ElapsedMilliseconds) ms after WM_CLOSE"
   } catch {
     Show-ApplicationError $since
     throw "$scenario failed. $_"
@@ -107,9 +130,10 @@ try {
   New-ItemProperty $ifeo GlobalFlag -Value 0x02000000 -PropertyType DWord -Force | Out-Null
   New-ItemProperty $ifeo PageHeapFlags -Value 3 -PropertyType DWord -Force | Out-Null
 
-  foreach ($round in 1..2) {
-    Test-WindowClose "empty-$round" @()
-    Test-WindowClose "pdf-$round" @("`"$pdf`"")
+  Test-WindowClose 'empty-idle' @()
+  Test-WindowClose 'pdf-idle' @("`"$pdf`"")
+  foreach ($round in 1..3) {
+    Test-WindowClose "pdf-mouse-$round" @("`"$pdf`"") -MoveMouse
   }
 } finally {
   Remove-ItemProperty $ifeo -Name GlobalFlag, PageHeapFlags -ErrorAction Continue

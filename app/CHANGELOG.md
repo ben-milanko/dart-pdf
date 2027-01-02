@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Fix a Windows crash when moving the mouse over a closing window and a delay when closing without further input.
 - Open PNG and JPEG pictures as new PDFs, or drop them onto thumbnails to insert pages.
 - After saving on iOS, remove unchanged scanner pictures for the pages in the saved PDF.
 - Limit zoomed scrolling and scrollbar thumbs to the displayed pages, including short sheets and mixed page sizes.
