@@ -4,7 +4,7 @@
 
 - Limit zoomed scrolling and scrollbar thumbs to the displayed pages, including short sheets and mixed page sizes.
 - Keep **Add page** and the last thumbnails above the system navigation area, and count the bottom inset once under the phone toolbar.
-- If you place `PdfThumbnailView` or `PdfThumbnailSidebar` above your own bottom bar in a plain `Column`, wrap it in `MediaQuery.removePadding`. `Scaffold.bottomNavigationBar` already does this.
+- If a custom bottom bar already handles the system inset in a `Column`, wrap `PdfThumbnailView` or `PdfThumbnailSidebar` in `MediaQuery.removePadding` with `removeBottom: true` to avoid extra space. A standard `Scaffold` with a `bottomNavigationBar` removes this padding from its body automatically.
 - Render detailed pages faster and reuse page drawing commands when zooming in.
 - Reduce redraws when moving the pointer and build annotation sidebar rows as they come into view.
 - Add optional `measure` and `geometryChanges` arguments to `PdfScrollbar` for custom scroll measurements. Update custom implementations of `PdfScrollbar`. See the [16.9.0 migration guide](https://github.com/ben-milanko/dart-pdf/blob/main/doc/MIGRATING-16.9.0.md).

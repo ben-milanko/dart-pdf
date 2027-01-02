@@ -1,3 +1,3 @@
 DartPDF 16.9.0
 
-Ouvrez des images PNG et JPEG. Chaque image s’ouvre dans un nouveau PDF et l’original reste intact. Après un zoom, le défilement s’arrête au bord de la page. Sur téléphone, le bouton « Ajouter une page » ne chevauche plus les boutons du système. L’espace superflu sous la barre d’outils a disparu. Les documents s’ouvrent plus vite et les pages détaillées s’affichent plus rapidement.
+Ouvrez des images PNG et JPEG. Chaque image s’ouvre dans un nouveau PDF et l’original reste intact. Après un zoom, le défilement s’arrête au bord de la page. Sur téléphone, le bouton « Ajouter une page » ne chevauche plus les boutons du système. L’espace superflu sous la barre d’outils a disparu. Les documents s’ouvrent plus vite et les pages détaillées s’affichent plus rapidement. Nous avons corrigé un autre plantage possible à la fermeture d’une fenêtre.
