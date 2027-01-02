@@ -36,6 +36,11 @@ The no-index controller accessors use page zero.
 Commands and the toolbar follow the viewer's current page. Gestures resolve
 the page under the pointer, including when a tool stays armed after undo.
 
+The side-dock test caught the scale label widening the Measure strip to
+170.25 px. Capture the dock orientation while building the strip, before
+the page listener runs and the temporary dock has been restored. The side
+strip keeps its icon and shows the current page’s scale in the tooltip.
+
 ## Review captures
 
 The same second drawing after calibrating the first to 1:100, using the

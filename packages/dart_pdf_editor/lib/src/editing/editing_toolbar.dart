@@ -4009,14 +4009,18 @@ class _PdfEditingToolbarState extends State<PdfEditingToolbar> {
 
   /// The measure scale chip - its ratio label, opening the calibration
   /// dialog on tap.
-  Widget _scaleChip(BuildContext context) => ListenableBuilder(
-        listenable: viewerController,
-        builder: (context, _) => _pageScaleChip(context),
-      );
+  Widget _scaleChip(BuildContext context) {
+    // The strip axis is restored before the page listener builds.
+    final side = _sideStrip;
+    return ListenableBuilder(
+      listenable: viewerController,
+      builder: (context, _) => _pageScaleChip(context, side: side),
+    );
+  }
 
-  Widget _pageScaleChip(BuildContext context) {
+  Widget _pageScaleChip(BuildContext context, {required bool side}) {
     final l10n = pdfL10n(context);
-    if (_sideStrip) {
+    if (side) {
       return IconButton(
         key: const ValueKey('pdf-measure-scale'),
         icon: const PdfIcon(Icons.square_foot),
