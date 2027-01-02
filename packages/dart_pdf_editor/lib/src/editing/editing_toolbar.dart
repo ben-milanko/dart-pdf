@@ -4383,8 +4383,7 @@ class _PdfEditingToolbarState extends State<PdfEditingToolbar> {
         color: scheme.surface,
         border: Border(top: BorderSide(color: scheme.outlineVariant)),
       ),
-      padding: const EdgeInsets.fromLTRB(8, 6, 8, 6) +
-          EdgeInsets.only(bottom: MediaQuery.of(context).padding.bottom),
+      padding: const EdgeInsets.fromLTRB(8, 6, 8, 6),
       child: SafeArea(
         top: false,
         child: Row(children: [
