@@ -149,6 +149,11 @@ class PdfPageText {
   final String text;
   final List<PdfExtractedRun> runs;
 
+  static final Expando<String> _lowerTextCache =
+      Expando<String>('PdfPageText.lowerText');
+
+  String get _lowerText => _lowerTextCache[this] ??= text.toLowerCase();
+
   /// Finds non-overlapping occurrences of [query].
   ///
   /// With [wholeWord] only matches whose surrounding characters are not
@@ -183,7 +188,7 @@ class PdfPageText {
     }
     query = query.replaceAll(_bidiFormattingControls, '');
     if (query.isEmpty) return const [];
-    final haystack = caseSensitive ? text : text.toLowerCase();
+    final haystack = caseSensitive ? text : _lowerText;
     final needle = caseSensitive ? query : query.toLowerCase();
     var from = 0;
     while (true) {
@@ -1140,28 +1145,66 @@ class PdfTextReflower {
     // Each band keeps a running centre sum and its font sizes in ascending
     // order, so the two per-candidate questions below - "what is the median
     // font size including this piece?" and "where is this band centred?" -
-    // are answered without building or sorting a list. Previously both were
-    // recomputed from scratch for every (piece, candidate) pair, which made
-    // this O(pieces x bands x bandSize) with an allocation and a sort inside
-    // the innermost loop.
+    // are answered without building or sorting a list.
     //
-    // The scan itself still walks bands in creation order and takes the FIRST
-    // match, which is load-bearing: band centres are running means, so an
-    // earlier band can drift back within tolerance of a later piece. Taking
-    // the most recent band instead - tempting, since pieces arrive sorted by
-    // descending centreY - is not equivalent.
+    // Pieces arrive sorted by descending centreY, so a band's mean centreY is
+    // monotonically non-increasing and never exceeds any earlier piece. Once
+    // `candidate.center - piece.centerY` exceeds the band's maximum possible
+    // tolerance across all remaining font sizes (`suffixMaxFont[i]`), that
+    // band can never match this or any later piece and is retired from the
+    // active scan while remaining in `bands`. Scanning `active` in creation
+    // order and taking the first match produces the exact same band
+    // assignments without the O(N²) full band scan.
+    final pieceCount = pieces.length;
+    final suffixMaxFont = Float64List(pieceCount);
+    var runningMaxFont = 0.0;
+    for (var i = pieceCount - 1; i >= 0; i--) {
+      final f = pieces[i].fontSize;
+      if (f > runningMaxFont) runningMaxFont = f;
+      suffixMaxFont[i] = runningMaxFont;
+    }
+
     final bands = <_LineBand>[];
-    for (final piece in pieces) {
+    final active = <_LineBand>[];
+    for (var i = 0; i < pieceCount; i++) {
+      final piece = pieces[i];
+      final y = piece.centerY;
+      final maxFutureFont = suffixMaxFont[i];
       _LineBand? band;
-      for (final candidate in bands) {
-        final tolerance = math.max(
-            2.0, 0.55 * _medianWith(candidate.fontSizes, piece.fontSize));
-        if ((piece.centerY - candidate.center).abs() <= tolerance) {
-          band = candidate;
-          break;
+      var write = 0;
+      final activeCount = active.length;
+      var j = 0;
+      for (; j < activeCount; j++) {
+        final candidate = active[j];
+        final maxTol = candidate.maxTolerance(maxFutureFont);
+        if (candidate.center - y > maxTol + 1e-9) {
+          // Permanently above all remaining pieces: retire from active scan.
+          continue;
+        }
+        active[write++] = candidate;
+        final diff = (y - candidate.center).abs();
+        if (diff <= maxTol) {
+          final tolerance = math.max(
+              2.0, 0.55 * _medianWith(candidate.fontSizes, piece.fontSize));
+          if (diff <= tolerance) {
+            band = candidate;
+            j++;
+            break;
+          }
         }
       }
-      (band ?? (bands..add(_LineBand())).last).add(piece);
+      if (write < j) {
+        for (; j < activeCount; j++) {
+          active[write++] = active[j];
+        }
+        active.length = write;
+      }
+      if (band == null) {
+        band = _LineBand();
+        bands.add(band);
+        active.add(band);
+      }
+      band.add(piece);
     }
 
     final out = <PdfReflowLine>[];
@@ -1236,14 +1279,16 @@ class PdfTextReflower {
   }
 
   static List<PdfReflowLine> _orderLines(List<PdfReflowLine> lines) {
-    final pageBounds = _union(lines.map((line) => line.bounds));
-    final candidates = lines
-        .where((line) => line.bounds.width < pageBounds.width * 0.72)
-        .toList();
-    if (candidates.length < 4) return _topDown(lines);
+    final topDown = _topDown(lines);
+    final pageBounds = _union(topDown.map((line) => line.bounds));
+    final candidates = [
+      for (final line in topDown)
+        if (line.bounds.width < pageBounds.width * 0.72) line,
+    ];
+    if (candidates.length < 4) return topDown;
 
     final columns = <_Column>[];
-    for (final line in _topDown(candidates)) {
+    for (final line in candidates) {
       _Column? best;
       var bestOverlap = 0.0;
       for (final column in columns) {
@@ -1262,18 +1307,21 @@ class PdfTextReflower {
       }
     }
     columns.removeWhere((column) => column.lines.length < 2);
-    if (columns.length < 2) return _topDown(lines);
+    if (columns.length < 2) return topDown;
     columns.sort((a, b) => a.bounds.left.compareTo(b.bounds.left));
 
     final ordered = <PdfReflowLine>[];
     final assigned = <PdfReflowLine>{};
     final spanning = <PdfReflowLine>[];
-    for (final line in _topDown(lines)) {
-      final hits = columns
-          .where((column) =>
-              _horizontalOverlap(line.bounds, column.bounds) >
-              math.min(line.bounds.width, column.bounds.width) * 0.2)
-          .length;
+    for (final line in topDown) {
+      var hits = 0;
+      for (final column in columns) {
+        if (_horizontalOverlap(line.bounds, column.bounds) >
+            math.min(line.bounds.width, column.bounds.width) * 0.2) {
+          hits++;
+          if (hits > 1) break;
+        }
+      }
       if (hits > 1 || line.bounds.width >= pageBounds.width * 0.72) {
         spanning.add(line);
         assigned.add(line);
@@ -1286,7 +1334,9 @@ class PdfTextReflower {
           spanning[spanIndex].bounds.bottom >= column.bounds.top) {
         ordered.add(spanning[spanIndex++]);
       }
-      for (final line in _topDown(column.lines)) {
+      // `column.lines` were added in `topDown` order, so they are already
+      // sorted top-down.
+      for (final line in column.lines) {
         if (assigned.add(line)) ordered.add(line);
       }
     }
@@ -1294,11 +1344,9 @@ class PdfTextReflower {
       ordered.add(spanning[spanIndex++]);
     }
 
-    final leftovers = [
-      for (final line in _topDown(lines))
-        if (assigned.add(line)) line,
-    ];
-    ordered.addAll(leftovers);
+    for (final line in topDown) {
+      if (assigned.add(line)) ordered.add(line);
+    }
     return ordered;
   }
 
@@ -1347,23 +1395,44 @@ class PdfTextReflower {
 
   static PdfReflowBlock _blockFrom(List<PdfReflowLine> lines) {
     final buffer = StringBuffer();
+    var started = false;
+    var pendingHyphen = false;
     for (final line in lines) {
-      if (buffer.isEmpty) {
-        buffer.write(line.text);
+      final text = line.text;
+      if (!started) {
+        if (text.isEmpty) continue;
+        started = true;
+        if (text.codeUnitAt(text.length - 1) == 0x2D /* - */) {
+          if (text.length > 1) buffer.write(text.substring(0, text.length - 1));
+          pendingHyphen = true;
+        } else {
+          buffer.write(text);
+        }
         continue;
       }
-      final soFar = buffer.toString();
-      if (soFar.endsWith('-') && line.text.isNotEmpty) {
-        buffer
-          ..clear()
-          ..write(soFar.substring(0, soFar.length - 1))
-          ..write(line.text);
+      if (pendingHyphen && text.isNotEmpty) {
+        pendingHyphen = false;
+        if (text.codeUnitAt(text.length - 1) == 0x2D) {
+          if (text.length > 1) buffer.write(text.substring(0, text.length - 1));
+          pendingHyphen = true;
+        } else {
+          buffer.write(text);
+        }
       } else {
-        buffer
-          ..write(' ')
-          ..write(line.text);
+        if (pendingHyphen) {
+          buffer.writeCharCode(0x2D);
+          pendingHyphen = false;
+        }
+        buffer.writeCharCode(0x20);
+        if (text.isNotEmpty && text.codeUnitAt(text.length - 1) == 0x2D) {
+          if (text.length > 1) buffer.write(text.substring(0, text.length - 1));
+          pendingHyphen = true;
+        } else {
+          buffer.write(text);
+        }
       }
     }
+    if (pendingHyphen) buffer.writeCharCode(0x2D);
     return PdfReflowBlock(
       text: _normalizeSpaces(buffer.toString()),
       bounds: _union(lines.map((line) => line.bounds)),
@@ -1706,6 +1775,23 @@ class _LineBand {
   double _sumCenterY = 0;
 
   double get center => _sumCenterY / pieces.length;
+
+  /// Upper bound on `max(2.0, 0.55 * _medianWith(fontSizes, x))` for any
+  /// future piece with `x <= maxFutureFont`.
+  double maxTolerance(double maxFutureFont) {
+    final n = fontSizes.length;
+    final double maxMedian;
+    if (n == 1) {
+      maxMedian = (fontSizes[0] + maxFutureFont) * 0.5;
+    } else if (n.isEven) {
+      maxMedian = fontSizes[n >> 1];
+    } else {
+      final mid = n >> 1;
+      maxMedian = (fontSizes[mid] + fontSizes[mid + 1]) * 0.5;
+    }
+    final t = 0.55 * maxMedian;
+    return t > 2.0 ? t : 2.0;
+  }
 
   void add(_LinePiece piece) {
     pieces.add(piece);

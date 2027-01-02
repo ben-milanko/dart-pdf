@@ -1,5 +1,3 @@
-DartPDF 16.8.0
+DartPDF 16.9.0
 
-Bir çizimin iki sürümünü hizalayıp değişiklikleri tek tek inceleyin. Yeni listede işaretlemeleri sıralayın, filtreleyin ve dışa aktarın. Çubukları kenara sürükleyin, sağ tıklayıp özelleştirin ve yeni simgelerin vurgu rengini seçin. DartPDF’yi zaten kullanıyorsanız bu sürümü açtığınızda yeni sabitlenmiş çubuklar ile eski yüzen çubuklar arasında seçim yapın. Bunu Ayarlar bölümünden değiştirebilirsiniz. Telefonda tüm araç grupları tek ızgarada. Komut paleti temel düzenleme işlemlerini içerir. Ayrıntılı çizimler hızlandı, ince çizgiler yakınlaştırmada orantılı kalıyor. Pencere kapatılırken oluşan çökme giderildi.
-
-Bir çökmeden sonra DartPDF kısa bir raporun tamamını size gösterebilir ve yalnızca onay verirseniz gönderir.
+PNG ve JPEG resimlerini açabilirsiniz. Her resim yeni bir PDF olarak açılır ve aslı değişmez. Sayfayı yakınlaştırdığınızda artık sayfanın çevresindeki boş alana kaydıramazsınız. Bir belgeyi tarayıp PDF’yi kaydettiğinizde artık DartPDF klasöründe resimlerin kopyaları kalmıyor. iPhone’da araç çubuğunun altındaki fazladan boşluk kaldırıldı. Belgeler daha hızlı açılıyor ve ayrıntılı sayfalar daha hızlı görüntüleniyor.

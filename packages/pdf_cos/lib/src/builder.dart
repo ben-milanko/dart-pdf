@@ -75,13 +75,14 @@ class CosDocumentBuilder {
     final out = BytesBuilder(copy: false);
     _writeHeader(out, version);
 
-    final serializer =
-        CosSerializer(out, preserveRealPrecision: preserveRealPrecision);
-    final offsets = <int>[];
+    final serializer = CosSerializer(out,
+        preserveRealPrecision: preserveRealPrecision, buffered: true);
+    final offsets = List<int>.filled(_objects.length, 0);
     for (var i = 0; i < _objects.length; i++) {
-      offsets.add(out.length);
+      offsets[i] = serializer.length;
       serializer.writeIndirectObject(CosIndirectObject(i + 1, 0, _objects[i]));
     }
+    serializer.flush();
 
     final tail = CosXrefTableWriter(out);
     final xrefOffset = out.length;
@@ -173,8 +174,8 @@ class CosDocumentBuilder {
     // Object streams need a 1.5-era header even if the caller asked lower.
     final out = BytesBuilder(copy: false);
     _writeHeader(out, _atLeast15(version));
-    final serializer =
-        CosSerializer(out, preserveRealPrecision: preserveRealPrecision);
+    final serializer = CosSerializer(out,
+        preserveRealPrecision: preserveRealPrecision, buffered: true);
 
     final n = _objects.length;
     final offsets = <int, int>{}; // type-1: object number -> byte offset
@@ -195,15 +196,16 @@ class CosDocumentBuilder {
           packable.sublist(start, math.min(start + perStream, packable.length));
       final streamNumber = nextNumber++;
 
-      final bodies = BytesBuilder();
-      final bodySerializer =
-          CosSerializer(bodies, preserveRealPrecision: preserveRealPrecision);
-      final bodyOffsets = <int>[];
-      for (final number in members) {
-        bodyOffsets.add(bodies.length);
-        bodySerializer.writeObject(_objects[number - 1]);
-        bodies.addByte(0x0A); // whitespace separator between bodies
+      final bodies = BytesBuilder(copy: false);
+      final bodySerializer = CosSerializer(bodies,
+          preserveRealPrecision: preserveRealPrecision, buffered: true);
+      final bodyOffsets = List<int>.filled(members.length, 0);
+      for (var j = 0; j < members.length; j++) {
+        bodyOffsets[j] = bodySerializer.length;
+        bodySerializer.writeObject(_objects[members[j] - 1]);
+        bodySerializer.writeByte(0x0A); // whitespace separator between bodies
       }
+      bodySerializer.flush();
       final headerText = StringBuffer();
       for (var j = 0; j < members.length; j++) {
         headerText.write('${members[j]} ${bodyOffsets[j]} ');
@@ -219,7 +221,7 @@ class CosDocumentBuilder {
       for (var j = 0; j < members.length; j++) {
         compressed[members[j]] = [streamNumber, j];
       }
-      offsets[streamNumber] = out.length;
+      offsets[streamNumber] = serializer.length;
       serializer.writeIndirectObject(CosIndirectObject(
         streamNumber,
         0,
@@ -239,7 +241,7 @@ class CosDocumentBuilder {
     // Stream objects stay uncompressed and top-level.
     for (var i = 0; i < n; i++) {
       if (_objects[i] is CosStream) {
-        offsets[i + 1] = out.length;
+        offsets[i + 1] = serializer.length;
         serializer
             .writeIndirectObject(CosIndirectObject(i + 1, 0, _objects[i]));
       }
@@ -248,7 +250,7 @@ class CosDocumentBuilder {
     // The cross-reference stream lists itself, so it takes the next number
     // and its own offset is known before it is written.
     final xrefNumber = nextNumber++;
-    final xrefOffset = out.length;
+    final xrefOffset = serializer.length;
     offsets[xrefNumber] = xrefOffset;
     final size = nextNumber; // one past the highest number (object 0..xref)
 
@@ -258,7 +260,7 @@ class CosDocumentBuilder {
       xrefOffset: xrefOffset,
       root: root,
       info: info,
-      byteLength: out.length,
+      byteLength: serializer.length,
     );
     final rawXref = Uint8List(size * 7);
     var xPos = 0;
@@ -316,6 +318,7 @@ class CosDocumentBuilder {
       ),
     ));
 
+    serializer.flush();
     _writeText(out, 'startxref\n$xrefOffset\n%%EOF\n');
     return out.takeBytes();
   }

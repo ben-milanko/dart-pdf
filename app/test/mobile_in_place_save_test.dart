@@ -8,6 +8,7 @@ import 'package:dart_pdf_editor/dart_pdf_editor.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:image/image.dart' as img;
 import 'package:material_ui/material_ui.dart';
 import 'package:pdf_test_fixtures/pdf_test_fixtures.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -137,6 +138,39 @@ void main() {
       });
     }
   }
+
+  mobileTest('a writable picture skips range reads and Save shares a PDF',
+      (tester) async {
+    final calls = <String>[];
+    final data = img.encodePng(img.Image(width: 64, height: 32));
+    tester.binding.defaultBinaryMessenger
+        .setMockMethodCallHandler(mobileFileChannel, (call) async {
+      calls.add(call.method);
+      if (call.method == 'pickDocuments') {
+        return [
+          {
+            'name': 'Plan.PNG',
+            'token': 'picture',
+            'writable': true,
+            'seekable': true
+          }
+        ];
+      }
+      if (call.method == 'readUri') return data;
+      return null;
+    });
+    final controller = await openPicked(tester);
+    expect(controller.document.page(0).cropBox.width, 64);
+    controller.addBookmark('Entry');
+    await tester.pump();
+    await settle(tester,
+        () async => tester.tap(find.byKey(const ValueKey('pdf-shell-save'))));
+    expect(shares, ['Plan.pdf']);
+    expect(calls, contains('readUri'));
+    expect(calls, isNot(contains('readRange')));
+    expect(calls, isNot(contains('probeSeekable')));
+    expect(calls, isNot(contains('writeUri')));
+  });
 
   for (final seekable in [true, false]) {
     final how = seekable ? 'progressive' : 'whole-read';

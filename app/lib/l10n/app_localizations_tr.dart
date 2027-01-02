@@ -438,10 +438,52 @@ class AppLocalizationsTr extends AppLocalizations {
   String get editorDownload => 'İndir';
 
   @override
-  String get editorDropToOpen => 'Açmak için PDF bırakın';
+  String editorAddDroppedFileTitle(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Bırakılan dosyaları ekle',
+      one: 'Bırakılan dosyayı ekle',
+    );
+    return '$_temp0';
+  }
 
   @override
-  String get editorDropToOpenOrInsert => 'Açmak veya eklemek için PDF bırakın';
+  String editorAddDroppedFileMessage(int count, String title) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          'Bu $count dosya yeni sekmelerde açılsın mı, yoksa “$title” belgesine eklensin mi?',
+      one:
+          'Bu dosya yeni bir sekmede açılsın mı, yoksa “$title” belgesine eklensin mi?',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String incomingMixedOpen(int count) {
+    return '$count dosya aç';
+  }
+
+  @override
+  String incomingMixedCombine(int count) {
+    return '$count dosyayı birleştir';
+  }
+
+  @override
+  String get fileTypePdfsAndPictures => 'PDF’ler ve resimler';
+
+  @override
+  String get editorPictureUnreadable =>
+      'DartPDF bu resmi okuyamadı. Resim bozuk olabilir.';
+
+  @override
+  String get editorDropToOpen => 'Açmak için PDF veya resim bırakın';
+
+  @override
+  String get editorDropToOpenOrInsert =>
+      'Açmak veya eklemek için PDF veya resim bırakın';
 
   @override
   String get editorInsertPages => 'Sayfaları ekle';

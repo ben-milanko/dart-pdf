@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.14.4
+
+- Fill zoomed views faster by skipping offscreen drawing commands and rendering up to four tiles per repaint once the scene is ready.
+
 ## 0.14.3
 
 - Add an example.

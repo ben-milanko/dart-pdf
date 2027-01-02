@@ -290,7 +290,19 @@ class DartPdfWindowCloseScope extends InheritedWidget {
       !identical(coordinator, oldWidget.coordinator);
 }
 
-/// Removes a secondary window from the registry exactly once as it closes.
+@visibleForTesting
+WindowControllerDelegate createWindowDelegateForTest({
+  required DartPdfWindowCloseCoordinator closeCoordinator,
+  required VoidCallback onUnregister,
+  required VoidCallback onDestroyed,
+}) =>
+    _RegisteredWindowDelegate(
+      closeCoordinator: closeCoordinator,
+      onUnregister: onUnregister,
+      onDestroyed: onDestroyed,
+    );
+
+/// Removes a registered window from the registry exactly once as it closes.
 ///
 /// The close-request path unregisters before destroying the controller, as the
 /// 3.47 API contract requests. [onWindowDestroyed] is a fallback for a window
@@ -316,13 +328,28 @@ class _RegisteredWindowDelegate with WindowControllerDelegate {
   }
 
   Future<void> requestClose(WindowController controller) async {
-    if (_closePending || _destroyed) return;
+    if (_closePending || _destroyed || _unregistered) return;
     _closePending = true;
-    final allowed = await closeCoordinator.requestClose();
-    _closePending = false;
-    if (!allowed || _destroyed) return;
-    _unregister();
-    controller.destroy();
+    // WM_CLOSE need not flush microtasks. Schedule the handshake itself so
+    // even an idle window can close without another input event.
+    try {
+      await Future<void>(() async {
+        if (_destroyed) return;
+        final allowed = await closeCoordinator.requestClose();
+        if (!allowed || _destroyed) return;
+
+        // A dialog click can resume this await inside Flutter's pointer
+        // dispatch. On merged threads the engine still uses the view after
+        // Dart returns, so destroy it only from a fresh event-loop turn.
+        await Future<void>(() {
+          if (_destroyed) return;
+          _unregister();
+          controller.destroy();
+        });
+      });
+    } finally {
+      _closePending = false;
+    }
   }
 
   @override

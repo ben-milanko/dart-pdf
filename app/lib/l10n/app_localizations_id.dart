@@ -440,11 +440,51 @@ class AppLocalizationsId extends AppLocalizations {
   String get editorDownload => 'Unduh';
 
   @override
-  String get editorDropToOpen => 'Jatuhkan PDF untuk membuka';
+  String editorAddDroppedFileTitle(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Tambahkan file yang dilepas',
+      one: 'Tambahkan file yang dilepas',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String editorAddDroppedFileMessage(int count, String title) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          'Buka $count file ini di tab baru masing-masing atau sisipkan ke “$title”?',
+      one: 'Buka file ini di tab baru atau sisipkan ke “$title”?',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String incomingMixedOpen(int count) {
+    return 'Buka $count file';
+  }
+
+  @override
+  String incomingMixedCombine(int count) {
+    return 'Gabungkan $count file';
+  }
+
+  @override
+  String get fileTypePdfsAndPictures => 'PDF dan gambar';
+
+  @override
+  String get editorPictureUnreadable =>
+      'DartPDF tidak dapat membaca gambar ini. Gambar mungkin rusak.';
+
+  @override
+  String get editorDropToOpen => 'Letakkan PDF atau gambar untuk membukanya';
 
   @override
   String get editorDropToOpenOrInsert =>
-      'Jatuhkan PDF untuk membuka atau menyisipkan';
+      'Letakkan PDF atau gambar untuk membuka atau menyisipkannya';
 
   @override
   String get editorInsertPages => 'Sisipkan halaman';

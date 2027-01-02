@@ -26,9 +26,12 @@ class CosParser {
   static const int maxNestingDepth = 500;
 
   int _depth = 0;
-  // Fixed 4-slot ring buffer for token lookahead (eliminates List.removeAt(0)
-  // shifts on every parsed object and integer).
-  final List<CosToken?> _ring = List<CosToken?>.filled(4, null);
+  // Fixed 4-slot ring of reusable token buffers for lookahead and consumption
+  // (eliminates per-token CosToken allocations while keeping up to 4 recent
+  // tokens simultaneously readable).
+  final List<CosTokenBuffer> _ring = List<CosTokenBuffer>.generate(
+      4, (_) => CosTokenBuffer(),
+      growable: false);
   int _ringHead = 0;
   int _ringCount = 0;
 
@@ -42,26 +45,24 @@ class CosParser {
 
   CosToken peekToken([int n = 0]) {
     while (_ringCount <= n) {
-      _ring[(_ringHead + _ringCount) & 3] = _lexer.nextToken();
+      _lexer.nextToken(_ring[(_ringHead + _ringCount) & 3]);
       _ringCount++;
     }
-    return _ring[(_ringHead + n) & 3]!;
+    return _ring[(_ringHead + n) & 3];
   }
 
   CosToken nextToken() {
+    final slot = _ring[_ringHead];
+    _ringHead = (_ringHead + 1) & 3;
     if (_ringCount > 0) {
-      final token = _ring[_ringHead]!;
-      _ring[_ringHead] = null;
-      _ringHead = (_ringHead + 1) & 3;
       _ringCount--;
-      return token;
+      return slot;
     }
-    return _lexer.nextToken();
+    return _lexer.nextToken(slot);
   }
 
   /// Discards lookahead and continues lexing from [position].
   void seek(int position) {
-    _ring[0] = _ring[1] = _ring[2] = _ring[3] = null;
     _ringHead = 0;
     _ringCount = 0;
     _lexer.position = position;
@@ -96,27 +97,24 @@ class CosParser {
           nextToken(); // R
           return CosReference(number, generation);
         }
-        nextToken();
-        return _intObject(t.intValue);
+        return _intObject(nextToken().intValue);
       case CosTokenType.real:
-        nextToken();
-        return CosReal(t.realValue);
+        return CosReal(nextToken().realValue);
       case CosTokenType.string:
-        nextToken();
-        return CosString(t.bytesValue);
+        return CosString(nextToken().bytesValue);
       case CosTokenType.hexString:
-        nextToken();
-        return CosString(t.bytesValue, isHex: true);
+        return CosString(nextToken().bytesValue, isHex: true);
       case CosTokenType.name:
-        nextToken();
-        return CosName(t.textValue);
+        return CosName(nextToken().textValue);
       case CosTokenType.arrayOpen:
         return _nested(t, _parseArray);
       case CosTokenType.dictOpen:
         return _nested(t, _parseDictionaryOrStream);
       case CosTokenType.keyword:
+        final keyword = t.textValue;
+        final offset = t.offset;
         nextToken();
-        switch (t.textValue) {
+        switch (keyword) {
           case 'true':
             return const CosBoolean(true);
           case 'false':
@@ -124,8 +122,7 @@ class CosParser {
           case 'null':
             return CosNull.instance;
         }
-        throw CosParseException(
-            'unexpected keyword "${t.textValue}"', t.offset);
+        throw CosParseException('unexpected keyword "$keyword"', offset);
       case CosTokenType.eof:
         throw CosParseException('unexpected end of input', t.offset);
       case CosTokenType.arrayClose:
@@ -193,8 +190,9 @@ class CosParser {
         throw CosParseException(
             'expected name as dictionary key, found $t', t.offset);
       }
+      final key = t.textValue;
       nextToken();
-      dict[t.textValue] = parseObject();
+      dict[key] = parseObject();
     }
     if (peekToken().isKeyword('stream')) {
       return _parseStream(dict);

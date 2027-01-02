@@ -1,0 +1,3 @@
+DartPDF 16.9.0
+
+Öffnen Sie PNG- und JPEG-Bilder. Jedes Bild öffnet sich als neues PDF. Das Original bleibt unverändert. Beim Vergrößern können Sie nicht mehr in den leeren Bereich um die Seite scrollen. Auf dem Smartphone verdecken die Systemtasten „Seite hinzufügen“ nicht mehr. Der zusätzliche Abstand unter der Symbolleiste entfällt. Dokumente öffnen sich schneller und detailreiche Seiten werden schneller angezeigt. Ein weiterer möglicher Absturz beim Schließen eines Fensters wurde behoben.

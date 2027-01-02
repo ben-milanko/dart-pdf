@@ -54,13 +54,52 @@ void main() {
       }
     });
 
+    test('matches token parsing across classic table mutations', () {
+      final pdf = buildClassicPdf();
+      final table =
+          String.fromCharCodes(pdf, CosXrefReader(pdf).findStartXref());
+      final end = table.indexOf('trailer');
+
+      void compare(String input) {
+        final bytes = ascii(input);
+        final expected = _readTable(() => _tokenTable(CosParser(bytes)));
+        final actual = _readTable(() => CosXrefReader(bytes).parseSection(0));
+        expect(actual, expected, reason: input);
+      }
+
+      compare(table);
+      for (var i = 'xref'.length; i < end; i++) {
+        compare(table.substring(0, i));
+        compare(table.replaceRange(i, i + 1, ''));
+        for (final insert in [
+          ' ',
+          '\t',
+          '\r\n',
+          '% comment\n',
+          '+',
+          '-',
+          '.',
+          '0',
+          'n',
+          'f'
+        ]) {
+          compare(table.replaceRange(i, i, insert));
+        }
+      }
+      for (final count in ['0', '5', '7', '-1', '6.0', '+006']) {
+        compare(table.replaceFirst('0 6', '0 $count'));
+      }
+      compare(table.replaceAll(' n \n', 'n '));
+      compare(table.replaceFirst('trailer', '1 1\n0 0f\ntrailer'));
+      compare(table.replaceFirst('trailer', 'trailer []'));
+    });
+
     test('rejects an offset outside the file', () {
       final bytes = buildClassicPdf();
       final reader = CosXrefReader(bytes);
       expect(() => reader.parseSection(bytes.length + 10),
           throwsA(isA<CosParseException>()));
-      expect(
-          () => reader.parseSection(-1), throwsA(isA<CosParseException>()));
+      expect(() => reader.parseSection(-1), throwsA(isA<CosParseException>()));
     });
   });
 
@@ -222,7 +261,8 @@ void main() {
       for (final offset in offsets) {
         tail.write('${offset.toString().padLeft(10, '0')} 00000 n \n');
       }
-      tail.write('trailer\n<< /Size 6 /Root 1 0 R /XRefStm $xrefStmOffset >>\n');
+      tail.write(
+          'trailer\n<< /Size 6 /Root 1 0 R /XRefStm $xrefStmOffset >>\n');
       builder.add(ascii(tail.toString()));
 
       final xref = CosXrefReader(builder.takeBytes()).walkFrom(tableOffset);
@@ -279,4 +319,42 @@ void main() {
       expect(xref.entries[1]!.type, CosXrefEntryType.inUse);
     });
   });
+}
+
+// Reference grammar using only the general COS parser.
+CosXrefSection _tokenTable(CosParser parser) {
+  parser.expectKeyword('xref');
+  final entries = <int, CosXrefEntry>{};
+  while (parser.peekToken().type == CosTokenType.integer) {
+    final start = parser.expectInteger();
+    final count = parser.expectInteger();
+    for (var i = 0; i < count; i++) {
+      final offset = parser.expectInteger();
+      final generation = parser.expectInteger();
+      final flag = parser.nextToken();
+      final entry = switch ((flag.type, flag.value)) {
+        (CosTokenType.keyword, 'n') => CosXrefEntry.inUse(offset, generation),
+        (CosTokenType.keyword, 'f') => const CosXrefEntry.free(),
+        _ => throw CosParseException('invalid flag'),
+      };
+      entries[start + i] ??= entry;
+    }
+  }
+  parser.expectKeyword('trailer');
+  final trailer = parser.parseObject();
+  if (trailer is! CosDictionary) throw CosParseException('invalid trailer');
+  return CosXrefSection(entries, trailer);
+}
+
+List<Object>? _readTable(CosXrefSection Function() read) {
+  try {
+    final section = read();
+    return [
+      for (final e in section.entries.entries)
+        (e.key, e.value.type, e.value.offset, e.value.generation),
+      CosSerializer.serialize(section.trailer),
+    ];
+  } on CosParseException {
+    return null;
+  }
 }

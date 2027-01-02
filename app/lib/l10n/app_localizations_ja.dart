@@ -426,10 +426,49 @@ class AppLocalizationsJa extends AppLocalizations {
   String get editorDownload => 'ダウンロード';
 
   @override
-  String get editorDropToOpen => 'PDF をドロップして開く';
+  String editorAddDroppedFileTitle(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'ドロップしたファイルを追加',
+      one: 'ドロップしたファイルを追加',
+    );
+    return '$_temp0';
+  }
 
   @override
-  String get editorDropToOpenOrInsert => 'PDF をドロップして開くか挿入';
+  String editorAddDroppedFileMessage(int count, String title) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'これら $count 個のファイルをそれぞれ新しいタブで開きますか、それとも「$title」に挿入しますか？',
+      one: 'このファイルを新しいタブで開きますか、それとも「$title」に挿入しますか？',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String incomingMixedOpen(int count) {
+    return '$count 個のファイルを開く';
+  }
+
+  @override
+  String incomingMixedCombine(int count) {
+    return '$count 個のファイルを結合';
+  }
+
+  @override
+  String get fileTypePdfsAndPictures => 'PDF と画像';
+
+  @override
+  String get editorPictureUnreadable =>
+      'DartPDF でこの画像を読み込めませんでした。画像が破損している可能性があります。';
+
+  @override
+  String get editorDropToOpen => 'PDF または画像をドロップして開く';
+
+  @override
+  String get editorDropToOpenOrInsert => 'PDF または画像をドロップして開くか挿入';
 
   @override
   String get editorInsertPages => 'ページを挿入';

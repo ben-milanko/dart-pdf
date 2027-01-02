@@ -37,6 +37,7 @@ import 'file_io.dart';
 import 'image_clipboard.dart';
 import 'image_export.dart';
 import 'image_source_picker.dart';
+import 'image_open.dart';
 import 'incoming_file.dart';
 import 'keyless_identity_cache.dart';
 import 'keyless_signing.dart';
@@ -838,7 +839,7 @@ class _EditorScreenState extends State<EditorScreen>
     final combine = widget.launchArgs.contains('--combine');
     _openIncomingBatch([
       for (final arg in widget.launchArgs)
-        if (arg.toLowerCase().endsWith('.pdf'))
+        if (arg.toLowerCase().endsWith('.pdf') || isPictureName(arg))
           IncomingFile(
             name: arg.split(RegExp(r'[/\\]')).last,
             path: arg,
@@ -974,7 +975,8 @@ class _EditorScreenState extends State<EditorScreen>
       widget.initialDocument != null ||
       widget.initialHandoff != null ||
       (!kIsWeb &&
-          widget.launchArgs.any((a) => a.toLowerCase().endsWith('.pdf')));
+          widget.launchArgs.any(
+              (a) => a.toLowerCase().endsWith('.pdf') || isPictureName(a)));
 
   /// Re-opens the file-backed documents that were open when the app last closed.
   /// Runs once at startup, then enables session persistence so this run's open
@@ -1280,6 +1282,7 @@ class _EditorScreenState extends State<EditorScreen>
       switch (error) {
         PlatformException(code: 'no_space') => l10n.editorOpenNoSpace,
         PlatformException(code: 'read_failed') => l10n.editorOpenUnreadable,
+        _ when isPictureName(title) => l10n.editorPictureUnreadable,
         _ => openErrorSummary(error),
       },
     );
@@ -1439,12 +1442,13 @@ class _EditorScreenState extends State<EditorScreen>
       String? cachePath,
       bool restored = false}) {
     WindowsActivityJournal.record(WindowsActivity.openDocument);
+    final picture = isPictureName(title);
     final tab = DocumentTab.loading(
         title: title,
-        originPath: originPath,
-        originBookmark: originBookmark,
-        originToken: originToken,
-        originUri: originUri,
+        originPath: picture ? null : originPath,
+        originBookmark: picture ? null : originBookmark,
+        originToken: picture ? null : originToken,
+        originUri: picture ? null : originUri,
         cachePath: cachePath);
     _addTab(tab, restored: restored);
     return tab;
@@ -1485,15 +1489,24 @@ class _EditorScreenState extends State<EditorScreen>
             '(defer=$defer, path=${originPath ?? "-"})');
     try {
       var bytes = await bytesFuture;
-      // An XDP package opens as the PDF it embeds with its form data filled
-      // in. The result is a new document - saving must not write a PDF over
-      // the .xdp - so it keeps no origin and takes a .pdf title.
-      if (pdfFromXdpPackage(bytes) case final pdf?) {
-        bytes = pdf;
-        title = pdfTitleForXdp(title);
+      // Imported documents never inherit the source's Save destination,
+      // including the mobile grant normally copied by _replaceLoadingTab.
+      final picture = isPicture(bytes);
+      if (picture) {
+        loading.originPath = null;
+        loading.originBookmark = null;
+        loading.originUri = null;
+        loading.originToken = null;
+      }
+      final imported =
+          picture ? await pictureToPdf(bytes) : pdfFromXdpPackage(bytes);
+      if (imported != null) {
+        bytes = imported;
+        title = pdfTitleForImport(title);
         originPath = null;
         originBookmark = null;
         loading.originUri = null;
+        loading.originToken = null;
       }
       AppDevTools.instance
           .addLog('open-trace: "$title" bytes ready — ${bytes.length} B; '
@@ -1507,7 +1520,7 @@ class _EditorScreenState extends State<EditorScreen>
       // A batch open ([defer]) parses only the tab the user lands on; the
       // rest stay unparsed until first activated (see _materializeDeferred),
       // so opening many large files no longer stalls on every one at once.
-      final tab = defer
+      final tab = defer && !picture
           ? DocumentTab.deferred(
               title: title,
               bytes: bytes,
@@ -1518,6 +1531,7 @@ class _EditorScreenState extends State<EditorScreen>
               title: title,
               bytes: bytes,
               preferences: _prefs,
+              initiallyDirty: picture,
               originPath: originPath,
               originBookmark: originBookmark,
             );
@@ -1982,6 +1996,11 @@ class _EditorScreenState extends State<EditorScreen>
     try {
       final whole = bytes ??
           await _readOriginFully(path: path, bookmark: bookmark, token: token);
+      if (isPicture(whole)) {
+        await _openLoadedBytes(Future.value(whole),
+            title: title, into: loading, onOpenFailed: onOpenFailed);
+        return;
+      }
       await WidgetsBinding.instance.endOfFrame;
       if (!mounted) return;
       final built = DocumentTab.document(
@@ -2036,7 +2055,8 @@ class _EditorScreenState extends State<EditorScreen>
       }
     }
     try {
-      final files = await pickOpenableFiles(l10n.fileTypePdf, l10n.fileTypeXdp);
+      final files = await pickOpenableFiles(
+          l10n.fileTypePdfsAndPictures, l10n.fileTypeXdp);
       if (files.isEmpty || !mounted) return;
       // Opening a batch: defer parsing every file but the one that ends up
       // active, so the picker doesn't freeze while it opens all of them.
@@ -2073,6 +2093,7 @@ class _EditorScreenState extends State<EditorScreen>
     // package is never a PDF to range-read: it converts whole.
     if (!defer &&
         progressiveOpenSupported(path) &&
+        !isPictureName(file.name) &&
         !file.name.toLowerCase().endsWith('.xdp')) {
       await _openProgressive(
           title: file.name, path: path!, bookmark: bookmark, into: loading);
@@ -2150,7 +2171,9 @@ class _EditorScreenState extends State<EditorScreen>
       if (!_tabs.contains(loading)) continue;
       // Save writes straight back into a file the provider lets us write
       // (#1304); the tab its bytes become inherits this from the placeholder.
-      if (pick.writable && supportsMobileInPlaceSave) {
+      if (pick.writable &&
+          supportsMobileInPlaceSave &&
+          !isPictureName(pick.name)) {
         loading.originUri = pick.token;
       }
       await _openMobileReference(pick, loading,
@@ -2169,6 +2192,13 @@ class _EditorScreenState extends State<EditorScreen>
     bool defer = false,
     bool Function(Object error)? onOpenFailed,
   }) async {
+    if (isPictureName(pick.name)) {
+      return _openLoadedBytes(readMobileUri(pick.token),
+          title: pick.name,
+          defer: defer,
+          into: loading,
+          onOpenFailed: onOpenFailed);
+    }
     // The probe can take as long as the whole download, so it runs here,
     // behind the placeholder, not in the picker reply. A batch never opens
     // progressively, so it doesn't need to know.
@@ -2293,7 +2323,7 @@ class _EditorScreenState extends State<EditorScreen>
   /// returns, so callers just stop. Full platform diagnostics stay in DevTools;
   /// the transient user message never exposes exception types or native error
   /// plumbing.
-  Future<Uint8List?> _runScan() async {
+  Future<ScannedDocument?> _runScan() async {
     final scan = _documentScanner;
     if (scan == null || _scanInFlight) return null;
     _scanInFlight = true;
@@ -2314,14 +2344,15 @@ class _EditorScreenState extends State<EditorScreen>
   /// the captured pages as a new tab. The scanner returns the pages as a PDF;
   /// a cancelled scan is a silent no-op, a failed one toasts.
   Future<void> _newDocumentFromScan() async {
-    final bytes = await _runScan();
-    if (!mounted || bytes == null) return;
+    final scan = await _runScan();
+    if (!mounted || scan == null) return;
     final tab = DocumentTab.document(
       title: _nextScanTitle(),
-      bytes: bytes,
+      bytes: scan.bytes,
       preferences: _prefs,
       initiallyDirty: true,
     );
+    tab.pendingScans.attach(tab.session!, scan);
     _readOnly = false;
     _addTab(tab);
   }
@@ -2331,11 +2362,14 @@ class _EditorScreenState extends State<EditorScreen>
   Future<void> _insertScan(DocumentTab tab) async {
     final session = tab.session;
     if (session == null) return;
-    final bytes = await _runScan();
-    if (!mounted || bytes == null) return;
+    final scan = await _runScan();
+    if (!mounted || scan == null) return;
     final insertedAt = (tab.viewer?.currentPage ?? 0) + 1;
     try {
-      session.insertPagesFromBytes(bytes, at: insertedAt);
+      final start = session.bytes.length;
+      session.insertPagesFromBytes(scan.bytes, at: insertedAt);
+      tab.pendingScans
+          .attach(session, scan, first: insertedAt, insertStart: start);
     } catch (e) {
       AppDevTools.instance
           .addLog('scan insert failed: $e', level: DevLogLevel.error);
@@ -2391,7 +2425,9 @@ class _EditorScreenState extends State<EditorScreen>
     }
     // An OS-handed file with a real path opens progressively; one delivered as
     // raw bytes (web handle) is already fully in memory.
-    if (file.bytes == null && progressiveOpenSupported(file.path)) {
+    if (file.bytes == null &&
+        !isPictureName(file.name) &&
+        progressiveOpenSupported(file.path)) {
       await _openProgressive(
           title: file.name, path: file.path!, bookmark: file.bookmark);
       return;
@@ -2438,6 +2474,15 @@ class _EditorScreenState extends State<EditorScreen>
     }
   }
 
+  Future<Uint8List> _readIncomingForMerge(IncomingFile file) async {
+    final bytes = file.bytes ??
+        await (isPictureName(file.name) && file.token != null
+            ? readMobileUri(file.token!)
+            : _readOriginFully(
+                path: file.path, bookmark: file.bookmark, token: file.token));
+    return isPicture(bytes) ? await pictureToPdf(bytes) : bytes;
+  }
+
   /// Combines [files], in order, into one new unsaved document. Its first
   /// Save asks where to write it, so none of the sources is overwritten.
   Future<void> _combineIncoming(List<IncomingFile> files) async {
@@ -2449,11 +2494,7 @@ class _EditorScreenState extends State<EditorScreen>
     final loading = _openLoading(title);
     try {
       final merged = await combinePdfs(await Future.wait([
-        for (final file in files)
-          file.bytes != null
-              ? Future<Uint8List>.value(file.bytes!)
-              : _readOriginFully(
-                  path: file.path, bookmark: file.bookmark, token: file.token),
+        for (final file in files) _readIncomingForMerge(file),
       ]));
       if (!mounted) return;
       final tab = DocumentTab.document(
@@ -2473,17 +2514,19 @@ class _EditorScreenState extends State<EditorScreen>
     }
   }
 
-  /// Handles PDFs dropped onto the window (desktop and web). Non-PDFs are
-  /// ignored. A drop onto the page thumbnails (the strip or the full-area
+  /// Handles PDFs and pictures dropped onto the window (desktop and web).
+  /// A drop onto the page thumbnails (the strip or the full-area
   /// grid) inserts the pages at the marked position - the drop point picked
   /// the answer, so there's nothing to ask. Anywhere else, with an editable
-  /// document already open, the drop offers a choice - open each PDF in its
+  /// document already open, the drop offers a choice - open each file in its
   /// own tab, or append their pages to the current document; with nothing
-  /// open (or in read-only mode) each PDF just opens in its own tab.
+  /// open (or in read-only mode) each file just opens in its own tab.
   Future<void> _onFilesDropped(DropDoneDetails details) async {
     final pdfs = [
       for (final item in details.files)
-        if (item.name.toLowerCase().endsWith('.pdf')) item,
+        if (item.name.toLowerCase().endsWith('.pdf') ||
+            isPictureName(item.name))
+          item,
     ];
     // Read the drop slot before clearing the drag: the panels answer from
     // their live geometry, which the clear repaints away.
@@ -2503,12 +2546,13 @@ class _EditorScreenState extends State<EditorScreen>
         await _insertDropped(pdfs, session, tab!.title, at: at);
         return;
       }
-      final action = await _promptDropAction(pdfs.length, tab!.title);
+      final action = await _promptDropAction(pdfs, tab!.title);
       if (action == null || !mounted) return; // cancelled / disposed
       if (action == _DropAction.insert) {
         // the drop picked the files; the insert dialog picks where and how
         final files = await _readInsertFiles([
-          for (final item in pdfs) (name: item.name, read: item.readAsBytes),
+          for (final item in pdfs)
+            (name: item.name, read: () => _readDropped(item)),
         ]);
         if (!mounted) return;
         if (files.isEmpty) {
@@ -2601,6 +2645,7 @@ class _EditorScreenState extends State<EditorScreen>
       final bookmark = await securityBookmarkForPath(path);
       if (!defer &&
           progressiveOpenSupported(path) &&
+          !isPictureName(item.name) &&
           !item.name.toLowerCase().endsWith('.xdp')) {
         await _openProgressive(
             title: item.name, path: path!, bookmark: bookmark, into: loading);
@@ -2615,6 +2660,11 @@ class _EditorScreenState extends State<EditorScreen>
         );
       }
     }
+  }
+
+  Future<Uint8List> _readDropped(DropItem item) async {
+    final bytes = await item.readAsBytes();
+    return isPicture(bytes) ? await pictureToPdf(bytes) : bytes;
   }
 
   /// Inserts the pages of each dropped PDF into the active document's edit
@@ -2632,7 +2682,7 @@ class _EditorScreenState extends State<EditorScreen>
     final failed = <String>[];
     for (final item in pdfs) {
       try {
-        final bytes = await item.readAsBytes();
+        final bytes = await _readDropped(item);
         final before = session.document.pageCount;
         session.insertPagesFromBytes(bytes, at: next);
         if (next != null) next += session.document.pageCount - before;
@@ -2724,13 +2774,19 @@ class _EditorScreenState extends State<EditorScreen>
   /// Asks whether dropped PDFs (with a document already open) should open in
   /// new tabs or have their pages inserted into the current document. Returns
   /// null when cancelled.
-  Future<_DropAction?> _promptDropAction(int count, String title) {
+  Future<_DropAction?> _promptDropAction(List<DropItem> items, String title) {
+    final count = items.length;
+    final pictures = items.any((item) => isPictureName(item.name));
     return showPdfDialog<_DropAction>(
       context: context,
       builder: (context) => AlertDialog(
         key: const ValueKey('drop-action-dialog'),
-        title: Text(appL10n(context).editorAddDroppedTitle(count)),
-        content: Text(appL10n(context).editorAddDroppedMessage(count, title)),
+        title: Text(pictures
+            ? appL10n(context).editorAddDroppedFileTitle(count)
+            : appL10n(context).editorAddDroppedTitle(count)),
+        content: Text(pictures
+            ? appL10n(context).editorAddDroppedFileMessage(count, title)
+            : appL10n(context).editorAddDroppedMessage(count, title)),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(context).pop(),
@@ -3430,6 +3486,7 @@ class _EditorScreenState extends State<EditorScreen>
       // the file on disk may carry the page colour; the session never does,
       // so the next save bakes over the same base again
       final savedLength = session.bytes.length;
+      final cleanup = tab.pendingScans.forSave(session);
       final bytes =
           _withBakedPageColor(session.bytes, source: session.document);
       final saveToPath = widget.saveDocumentToPath ?? saveBytesToPath;
@@ -3467,6 +3524,7 @@ class _EditorScreenState extends State<EditorScreen>
         if (!mounted || !_tabs.contains(tab)) return false;
       }
       if (result.succeeded) {
+        if (result.storedAsFile && cleanup != null) unawaited(cleanup());
         final path = result.path;
         final existingBookmark =
             path != null && path == tab.originPath ? tab.originBookmark : null;

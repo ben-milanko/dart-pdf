@@ -1119,6 +1119,36 @@ class _PdfAnnotationSidebarState extends State<PdfAnnotationSidebar> {
     );
   }
 
+  Widget _buildRowGroup(
+    BuildContext context,
+    int pageIndex,
+    _AnnotationSidebarRow row,
+    List<(int, int)> ordered,
+  ) {
+    final annotation = row.annotation;
+    final tile =
+        _tile(context, pageIndex, row.slot, annotation, row.thread, ordered);
+    // a signed signature field shows its validation status inline
+    final signature = _signatureFor(annotation);
+    final signatureWidgets = signature != null
+        ? _signatureSection(context, signature)
+        : const <Widget>[];
+    // a markup annotation hosts a comment thread
+    final threadWidgets = annotation.behavior.selectable
+        ? _threadSection(context, pageIndex, annotation, row.thread)
+        : const <Widget>[];
+    if (signatureWidgets.isEmpty && threadWidgets.isEmpty) return tile;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        tile,
+        ...signatureWidgets,
+        ...threadWidgets,
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return PdfSidebarPanelFrame(
@@ -1215,26 +1245,12 @@ class _PdfAnnotationSidebarState extends State<PdfAnnotationSidebar> {
             final slivers = <Widget>[];
             for (final section in sections) {
               final collapsed = _collapsedPages.contains(section.page);
-              final tiles = <Widget>[];
               if (!collapsed) {
                 for (final row in section.rows) {
                   final annotation = row.annotation;
                   if (annotation.behavior.selectable &&
                       widget.controller.isAnnotationEditable(annotation)) {
                     ordered.add((section.page, row.slot));
-                  }
-                  tiles.add(_tile(context, section.page, row.slot, annotation,
-                      row.thread, ordered));
-                  // a signed signature field shows its validation status
-                  // inline
-                  final signature = _signatureFor(annotation);
-                  if (signature != null) {
-                    tiles.addAll(_signatureSection(context, signature));
-                  }
-                  // a markup annotation hosts a comment thread
-                  if (annotation.behavior.selectable) {
-                    tiles.addAll(_threadSection(
-                        context, section.page, annotation, row.thread));
                   }
                 }
               }
@@ -1261,8 +1277,18 @@ class _PdfAnnotationSidebarState extends State<PdfAnnotationSidebar> {
                             : pdfL10n(context).bookmarkCollapse,
                       ),
                     ),
-                    if (tiles.isNotEmpty)
-                      SliverList(delegate: SliverChildListDelegate(tiles)),
+                    if (!collapsed && section.rows.isNotEmpty)
+                      SliverList(
+                        delegate: SliverChildBuilderDelegate(
+                          (context, index) => _buildRowGroup(
+                            context,
+                            section.page,
+                            section.rows[index],
+                            ordered,
+                          ),
+                          childCount: section.rows.length,
+                        ),
+                      ),
                   ]),
                 ),
               );

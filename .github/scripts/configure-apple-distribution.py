@@ -33,13 +33,21 @@ def configure_macos_export(uuid, team, bundle):
 
     source = Path(os.environ.get("STOREFLIGHT_CONFIG", "storeflight.yaml")).resolve()
     original = source.read_text()
-    anchor = "build:\n  provider: flutter\n  options:\n    macos:\n"
-    if original.count(anchor) != 1 or "export_options_plist:" in original:
+    # Comments may sit between the provider and its options.
+    anchors = list(
+        re.finditer(
+            r"^build:\n  provider: flutter\n(?: *#.*\n)*  options:\n(?: *#.*\n)*    macos:\n",
+            original,
+            re.MULTILINE,
+        )
+    )
+    if len(anchors) != 1 or "export_options_plist:" in original:
         raise ValueError("Unexpected Storeflight macOS export configuration")
-    updated = original.replace(
-        anchor,
-        anchor + f"      export_options_plist: {json.dumps(str(options))}\n",
-        1,
+    end = anchors[0].end()
+    updated = (
+        original[:end]
+        + f"      export_options_plist: {json.dumps(str(options))}\n"
+        + original[end:]
     )
     # Keep relative paths and every release policy unchanged. The supported
     # export-options setting is the only change in this runner-local copy.

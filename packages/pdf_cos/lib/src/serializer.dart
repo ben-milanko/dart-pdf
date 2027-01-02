@@ -61,6 +61,9 @@ class CosSerializer {
     return out.takeBytes();
   }
 
+  /// Total bytes written to the sink plus bytes currently staged in the buffer.
+  int get length => _out.length + _pos;
+
   /// Hands everything staged so far to the sink.
   void flush() => _flush();
 

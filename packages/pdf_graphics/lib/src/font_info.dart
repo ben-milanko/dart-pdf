@@ -195,6 +195,9 @@ class PdfFontInfo {
     var isVertical = false;
     var dw2 = const <double>[880, -1000];
     final w2 = <int, List<double>>{};
+    final differenceNames = isCid
+        ? const <int, String>{}
+        : _parseDifferences(cos, font['Encoding']);
     List<double>? type3Matrix;
     var type3Procs = const <int, CosStream>{};
     CosDictionary? type3Resources;
@@ -208,7 +211,7 @@ class PdfFontInfo {
         ];
         if (type3Matrix[0] != 0) widthScale = type3Matrix[0].abs();
       }
-      type3Procs = _loadType3Procs(cos, font);
+      type3Procs = _loadType3Procs(cos, font, differenceNames);
       final resources = cos.resolve(font['Resources']);
       if (resources is CosDictionary) type3Resources = resources;
     }
@@ -224,7 +227,6 @@ class PdfFontInfo {
     var declaresNoWidths = false;
     CjkCmap? cjkCmap;
     var encodingNames = const <int, String>{};
-    var differenceNames = const <int, String>{};
 
     if (isCid) {
       // Writing mode: a `…-V` predefined CMap name or an embedded CMap stream
@@ -282,8 +284,8 @@ class PdfFontInfo {
         }
       }
     } else {
-      encodingNames = _simpleEncoding(cos, font['Encoding'], baseFont);
-      differenceNames = _parseDifferences(cos, font['Encoding']);
+      encodingNames =
+          _simpleEncoding(cos, font['Encoding'], baseFont, differenceNames);
       final firstCharObj = cos.resolve(font['FirstChar']);
       final firstChar = firstCharObj is CosInteger ? firstCharObj.value : 0;
       final w = cos.resolve(font['Widths']);
@@ -330,7 +332,7 @@ class PdfFontInfo {
 
     Map<int, int>? cffCodeToGid;
     if (cff != null && !isCid) {
-      cffCodeToGid = _buildCffEncoding(cos, font, cff);
+      cffCodeToGid = _buildCffEncoding(cos, font, cff, differenceNames);
     }
 
     return PdfFontInfo._(
@@ -396,7 +398,10 @@ class PdfFontInfo {
   }
 
   static Map<int, String> _simpleEncoding(
-      CosDocument cos, CosObject? encodingObject, String? baseFont) {
+      CosDocument cos,
+      CosObject? encodingObject,
+      String? baseFont,
+      Map<int, String> differenceNames) {
     final encoding = cos.resolve(encodingObject);
     final result = <int, String>{};
 
@@ -432,7 +437,7 @@ class PdfFontInfo {
       fillStandard();
     }
 
-    _parseDifferences(cos, encodingObject).forEach((code, name) {
+    differenceNames.forEach((code, name) {
       result[code] = name;
     });
     return result;
@@ -450,11 +455,11 @@ class PdfFontInfo {
 
   /// Maps character codes to /CharProcs streams via /Encoding /Differences.
   static Map<int, CosStream> _loadType3Procs(
-      CosDocument cos, CosDictionary font) {
+      CosDocument cos, CosDictionary font, Map<int, String> differenceNames) {
     final procsDict = cos.resolve(font['CharProcs']);
     if (procsDict is! CosDictionary) return const {};
     final result = <int, CosStream>{};
-    _parseDifferences(cos, font['Encoding']).forEach((code, name) {
+    differenceNames.forEach((code, name) {
       final proc = cos.resolve(procsDict[name]);
       if (proc is CosStream) result[code] = proc;
     });
@@ -484,8 +489,8 @@ class PdfFontInfo {
   /// When the PDF declares its own /Encoding, codes map by glyph name
   /// (base encoding + /Differences) through the CFF charset - the font's
   /// built-in encoding does not apply (§9.6.6.2).
-  static Map<int, int>? _buildCffEncoding(
-      CosDocument cos, CosDictionary font, CffFont cff) {
+  static Map<int, int>? _buildCffEncoding(CosDocument cos, CosDictionary font,
+      CffFont cff, Map<int, String> differenceNames) {
     final encoding = cos.resolve(font['Encoding']);
     if (encoding is! CosName && encoding is! CosDictionary) return null;
 
@@ -496,7 +501,7 @@ class PdfFontInfo {
       final gid = cff.gidForName(name);
       if (gid != 0) result[code] = gid;
     }
-    _parseDifferences(cos, font['Encoding']).forEach((code, name) {
+    differenceNames.forEach((code, name) {
       final gid = cff.gidForName(name);
       if (gid != 0) result[code] = gid;
     });
@@ -564,9 +569,11 @@ class PdfFontInfo {
   }
 
   static const _cacheLimit = 256;
+  static const _maxCidOutlineCache = 4096;
   static const _missingOutline = PdfPath(<PdfPathSegment>[]);
 
   List<PdfPath?>? _outlineCache;
+  Map<int, PdfPath>? _cidOutlineCache;
   Map<int, double>? _cidWidthCache;
   Map<int, String>? _cidCharCache;
   late final bool _isSymbolFace = _isSymbol(baseFont);
@@ -574,7 +581,7 @@ class PdfFontInfo {
 
   /// Real outline for one character code, in em units, or null.
   PdfPath? outlineFor(int code) {
-    if (!isCid && code >= 0 && code < _cacheLimit) {
+    if (code >= 0 && code < _cacheLimit) {
       final cache = _outlineCache ??= List<PdfPath?>.filled(_cacheLimit, null);
       final hit = cache[code];
       if (hit != null) {
@@ -584,7 +591,16 @@ class PdfFontInfo {
       cache[code] = computed ?? _missingOutline;
       return computed;
     }
-    return _computeOutlineFor(code);
+    final map = _cidOutlineCache ??= <int, PdfPath>{};
+    final hit = map[code];
+    if (hit != null) {
+      return identical(hit, _missingOutline) ? null : hit;
+    }
+    final computed = _computeOutlineFor(code);
+    if (map.length < _maxCidOutlineCache) {
+      map[code] = computed ?? _missingOutline;
+    }
+    return computed;
   }
 
   PdfPath? _computeOutlineFor(int code) {

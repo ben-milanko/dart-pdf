@@ -109,6 +109,12 @@ capture() {
   proc="$(target_proc "$target")"
   out="$OUT_ROOT/$target"
   log "[$target] driving $shot_platform on '$device_id' → doc/screenshots/$target/$shot_dir/"
+  if [[ "$target" == app && "$shot_platform" == macos && "${SHOT_MAC_SURFACE:-0}" == 1 ]]; then
+    ( cd "$dir" &&
+      "${FLUTTER_CMD[@]}" build macos --debug --no-pub -t "$entry" &&
+      "${DART_CMD[@]}" tool/capture_macos_screenshots.dart "$out/$shot_dir" )
+    return
+  fi
   # Path unique to this build, so the macOS crop targets our running instance
   # by pid even if an installed copy of the same-named app is also open.
   local app_hint="$dir/build/macos/Build/Products"
@@ -169,6 +175,9 @@ compose() {
   local raw="$OUT_ROOT/$target/$platform"
   [[ -d "$raw" ]] || { warn "no raw shots at $raw; skipping compose"; return 0; }
   read -r orient w h <<<"$(platform_geom "$platform")"
+  # The app's Mac captures are 2x (capture_macos_screenshots.dart), so frame
+  # them on the Mac App Store's largest canvas. The example's stay at 1x.
+  [[ "$target" == app && "$platform" == macos ]] && { w=2880; h=1800; }
   local locale
   for locale in ${LOCALES:-en}; do
     local out="$MKT_ROOT/$target/$platform"

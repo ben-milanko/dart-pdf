@@ -165,7 +165,12 @@ class _TilePagePainter extends CustomPainter {
     required this.filterQuality,
   }) : super(
             // tick as sharper tiles land, and repaint on debug-border toggles
-            repaint: Listenable.merge([store, pdfDebugPaintDetailBounds]));
+            repaint: _repaintFor(store));
+
+  static final _repaintListenables = Expando<Listenable>('tileLayerRepaint');
+  static Listenable _repaintFor(PdfTileStore store) =>
+      _repaintListenables[store] ??=
+          Listenable.merge([store, pdfDebugPaintDetailBounds]);
 
   final PdfTileStore store;
   final PdfTilePageIdentity identity;

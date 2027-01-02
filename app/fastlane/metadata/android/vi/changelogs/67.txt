@@ -1,0 +1,3 @@
+DartPDF 16.9.0
+
+Mở ảnh PNG và JPEG. Mỗi ảnh mở thành một tệp PDF mới và ảnh gốc vẫn giữ nguyên. Khi phóng to, bạn không còn cuộn được vào khoảng trống quanh trang. Trên điện thoại, nút “Thêm trang” không còn chồng lên các nút hệ thống. Khoảng trống thừa dưới thanh công cụ cũng đã được bỏ đi. Tài liệu mở nhanh hơn và các trang có nhiều chi tiết cũng hiển thị nhanh hơn. Đã sửa thêm một lỗi có thể khiến ứng dụng đột ngột đóng khi bạn đóng cửa sổ.
