@@ -17,6 +17,17 @@ const _pdfScaleUnits = ['ft', 'in', 'yd', 'mi', 'm', 'cm', 'mm', 'km'];
 /// make sense.
 const _pdfPageUnits = ['in', 'cm', 'mm'];
 
+Widget _scaleTitle(BuildContext context, String title, int? pageIndex) =>
+    Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(title),
+          if (pageIndex != null)
+            Text(pdfL10n(context).propPageNumber(pageIndex + 1),
+                style: Theme.of(context).textTheme.bodyMedium),
+        ]);
+
 /// Asks the user for a drawing scale (`1 in on the page = N unit in the
 /// world`) and returns the calibrated [PdfMeasurementScale], or null when
 /// dismissed. [initial] pre-fills the fields. When [onCalibrate] is given,
@@ -25,13 +36,18 @@ const _pdfPageUnits = ['in', 'cm', 'mm'];
 /// flow) instead of returning a typed ratio.
 Future<PdfMeasurementScale?> showPdfScaleDialog(
   BuildContext context, {
+  int? pageIndex,
+  ValueChanged<bool>? onScopeChanged,
   PdfMeasurementScale? initial,
   VoidCallback? onCalibrate,
 }) =>
     pdfPresentDialog<PdfMeasurementScale>(
       context,
-      builder: (context) =>
-          PdfScaleDialog(initial: initial, onCalibrate: onCalibrate),
+      builder: (context) => PdfScaleDialog(
+          pageIndex: pageIndex,
+          onScopeChanged: onScopeChanged,
+          initial: initial,
+          onCalibrate: onCalibrate),
     );
 
 /// The scale-calibration dialog shown by [showPdfScaleDialog]. The user
@@ -40,7 +56,17 @@ Future<PdfMeasurementScale?> showPdfScaleDialog(
 /// "Calibrate" (when [onCalibrate] is set) to measure a known length on
 /// the page instead.
 class PdfScaleDialog extends StatefulWidget {
-  const PdfScaleDialog({super.key, this.initial, this.onCalibrate});
+  const PdfScaleDialog(
+      {super.key,
+      this.initial,
+      this.onCalibrate,
+      this.pageIndex,
+      this.onScopeChanged});
+
+  /// When supplied, show the scope picker. Each dialog starts on this page.
+  final ValueChanged<bool>? onScopeChanged;
+
+  final int? pageIndex;
 
   final PdfMeasurementScale? initial;
 
@@ -56,6 +82,7 @@ class _PdfScaleDialogState extends State<PdfScaleDialog> {
   late final TextEditingController _value;
   late String _unit;
   late String _pageUnit;
+  bool _allUnscaled = false;
 
   @override
   void initState() {
@@ -107,46 +134,68 @@ class _PdfScaleDialogState extends State<PdfScaleDialog> {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
-      title: Text(pdfL10n(context).measSetScale),
-      content: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          const Text('1  '),
-          PdfDropdown<String>(
-            key: const ValueKey('pdf-scale-page-unit'),
-            value: _pageUnit,
-            onChanged: (value) => setState(() => _pageUnit = value),
-            items: [
-              for (final unit in _pdfPageUnits)
-                PdfDropdownItem(value: unit, label: unit),
-            ],
-          ),
-          const Text('  =  '),
-          SizedBox(
-            width: 80,
-            child: TextField(
-              key: const ValueKey('pdf-scale-value'),
-              controller: _value,
-              autofocus: true,
-              keyboardType:
-                  const TextInputType.numberWithOptions(decimal: true),
-              textAlign: TextAlign.end,
-              onSubmitted: (_) => _submit(),
-              contextMenuBuilder: pdfTextContextMenu,
+      title:
+          _scaleTitle(context, pdfL10n(context).measSetScale, widget.pageIndex),
+      content: Column(mainAxisSize: MainAxisSize.min, children: [
+        Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Text('1'),
+            const SizedBox(width: 6),
+            PdfDropdown<String>(
+              key: const ValueKey('pdf-scale-page-unit'),
+              value: _pageUnit,
+              onChanged: (value) => setState(() => _pageUnit = value),
+              items: [
+                for (final unit in _pdfPageUnits)
+                  PdfDropdownItem(value: unit, label: unit),
+              ],
             ),
-          ),
-          const SizedBox(width: 8),
-          PdfDropdown<String>(
-            key: const ValueKey('pdf-scale-unit'),
-            value: _unit,
-            onChanged: (value) => setState(() => _unit = value),
+            const Padding(
+                padding: EdgeInsets.symmetric(horizontal: 8), child: Text('=')),
+            Flexible(
+                child: SizedBox(
+              width: 80,
+              child: TextField(
+                key: const ValueKey('pdf-scale-value'),
+                controller: _value,
+                autofocus: true,
+                keyboardType:
+                    const TextInputType.numberWithOptions(decimal: true),
+                textAlign: TextAlign.end,
+                onSubmitted: (_) => _submit(),
+                contextMenuBuilder: pdfTextContextMenu,
+              ),
+            )),
+            const SizedBox(width: 8),
+            PdfDropdown<String>(
+              key: const ValueKey('pdf-scale-unit'),
+              value: _unit,
+              onChanged: (value) => setState(() => _unit = value),
+              items: [
+                for (final unit in _pdfScaleUnits)
+                  PdfDropdownItem(value: unit, label: unit),
+              ],
+            ),
+          ],
+        ),
+        if (widget.onScopeChanged != null)
+          PdfDropdown<bool>(
+            key: const ValueKey('pdf-scale-scope'),
+            isExpanded: true,
+            value: _allUnscaled,
             items: [
-              for (final unit in _pdfScaleUnits)
-                PdfDropdownItem(value: unit, label: unit),
+              PdfDropdownItem(
+                  value: false, label: pdfL10n(context).measThisPage),
+              PdfDropdownItem(
+                  value: true, label: pdfL10n(context).measAllUnscaled),
             ],
+            onChanged: (value) {
+              setState(() => _allUnscaled = value);
+              widget.onScopeChanged!(value);
+            },
           ),
-        ],
-      ),
+      ]),
       actions: [
         if (widget.onCalibrate != null)
           TextButton(
@@ -179,12 +228,16 @@ class _PdfScaleDialogState extends State<PdfScaleDialog> {
 /// [initialUnit] pre-selects the unit (defaults to the device region's).
 Future<(double, String)?> showPdfCalibrationLengthDialog(
   BuildContext context, {
+  int? pageIndex,
+  bool allUnscaled = false,
   String? initialUnit,
 }) =>
     pdfPresentDialog<(double, String)>(
       context,
-      builder: (context) =>
-          _PdfCalibrationLengthDialog(initialUnit: initialUnit),
+      builder: (context) => _PdfCalibrationLengthDialog(
+          pageIndex: pageIndex,
+          allUnscaled: allUnscaled,
+          initialUnit: initialUnit),
     );
 
 /// Asks for the extrusion depth of a volume measurement, in the scale's
@@ -273,7 +326,12 @@ class _PdfDepthDialogState extends State<_PdfDepthDialog> {
 }
 
 class _PdfCalibrationLengthDialog extends StatefulWidget {
-  const _PdfCalibrationLengthDialog({this.initialUnit});
+  const _PdfCalibrationLengthDialog(
+      {this.initialUnit, this.pageIndex, required this.allUnscaled});
+
+  final bool allUnscaled;
+
+  final int? pageIndex;
 
   final String? initialUnit;
 
@@ -314,11 +372,13 @@ class _PdfCalibrationLengthDialogState
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
-      title: Text(pdfL10n(context).measCalibrateScale),
+      title: _scaleTitle(
+          context, pdfL10n(context).measCalibrateScale, widget.pageIndex),
       content: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          if (widget.allUnscaled) Text(pdfL10n(context).measAllUnscaled),
           Text(pdfL10n(context).measLineRepresents),
           const SizedBox(height: 12),
           Row(

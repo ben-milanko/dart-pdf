@@ -1929,19 +1929,19 @@ class PdfEditingPreferences extends ChangeNotifier
     notifyListeners();
   }
 
-  /// Local calibration for a signed page. Only the signature digest and
+  /// Local calibration for a protected page. Only the document identifier and
   /// page reference enter the key. Wait for [ready] before restoring.
-  PdfMeasurementScale? signedPageScale(String key) {
+  PdfMeasurementScale? localPageScale(String key) {
     final value =
-        _signedScales[key] ?? _store?.getString('${_prefix}scale.$key');
+        _localScales[key] ?? _store?.getString('${_prefix}scale.$key');
     return value == null ? null : PdfMeasurementScale.decode(value);
   }
 
-  final _signedScales = <String, String>{};
+  final _localScales = <String, String>{};
 
-  void setSignedPageScale(String key, PdfMeasurementScale? value) {
+  void setLocalPageScale(String key, PdfMeasurementScale? value) {
     final encoded = value?.encode() ?? '';
-    _signedScales[key] = encoded;
+    _localScales[key] = encoded;
     unawaited(ready.then((_) {
       final store = _store;
       if (store == null) return;

@@ -162,6 +162,8 @@
   "measKindVolume": "ปริมาตร",
   "measLineRepresents": "เส้นที่คุณวาดแทน:",
   "measMeasure": "วัด",
+  "measThisPage": "หน้านี้",
+  "measAllUnscaled": "ทุกหน้าที่ยังไม่มีมาตราส่วน",
   "measSetScale": "ตั้งมาตราส่วนการวัด",
   "measSetScaleButton": "ตั้งมาตราส่วน",
   "measVolumeDepth": "ความลึกของปริมาตร",

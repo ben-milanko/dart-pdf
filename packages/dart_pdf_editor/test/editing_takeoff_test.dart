@@ -130,6 +130,7 @@ void main() {
           PdfEditTool.measureDistance);
       await tester.pumpAndSettle();
       expect(find.byType(PdfScaleDialog), findsOneWidget);
+      expect(find.text('Page 3'), findsOneWidget);
       await tester.tap(find.byKey(const ValueKey('pdf-scale-apply')));
       await tester.pumpAndSettle();
       await done;
@@ -138,10 +139,9 @@ void main() {
       expect(editing.measurementScaleFor(1)!.unitLabel, 'm');
     });
 
-    test('persistScaleToDocument round-trips through a reopen', () {
+    test('a page scale round-trips through a reopen', () {
       final editing = scaled();
       addTearDown(editing.dispose);
-      editing.persistScaleToDocument();
       final bytes = editing.bytes;
 
       // a fresh session with no preference adopts the document's scale.

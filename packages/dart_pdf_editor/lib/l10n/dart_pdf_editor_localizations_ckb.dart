@@ -443,6 +443,12 @@ class DartPdfEditorLocalizationsCkb extends DartPdfEditorLocalizations {
   String get measMeasure => 'پێوانەکردن';
 
   @override
+  String get measThisPage => 'ئەم پەڕەیە';
+
+  @override
+  String get measAllUnscaled => 'هەموو پەڕە بێ پێوەرەکان';
+
+  @override
   String get measSetScale => 'دیاریکردنی پێوەری پێوانەکردن';
 
   @override

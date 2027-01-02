@@ -162,6 +162,8 @@
   "measKindVolume": "Volume",
   "measLineRepresents": "De lijn die u tekende vertegenwoordigt:",
   "measMeasure": "Meten",
+  "measThisPage": "Deze pagina",
+  "measAllUnscaled": "Alle pagina’s zonder schaal",
   "measSetScale": "Meetschaal instellen",
   "measSetScaleButton": "Schaal instellen",
   "measVolumeDepth": "Volumediepte",

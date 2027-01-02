@@ -204,7 +204,10 @@ class PdfEditorPresenter {
   Future<PdfMeasurementScale?> measurementScale(
           BuildContext context, PdfMeasurementScaleRequest request) =>
       showPdfScaleDialog(context,
-          initial: request.initial, onCalibrate: request.onCalibrate);
+          onScopeChanged: request.onScopeChanged,
+          pageIndex: request.pageIndex,
+          initial: request.initial,
+          onCalibrate: request.onCalibrate);
 
   /// Asks for a number a measurement tool needs to finish: the real length
   /// of a calibration segment, or a volume's depth. Default:
@@ -214,7 +217,9 @@ class PdfEditorPresenter {
     switch (request.kind) {
       case PdfMeasurementInputKind.calibrationLength:
         final result = await showPdfCalibrationLengthDialog(context,
-            initialUnit: request.unit);
+            initialUnit: request.unit,
+            pageIndex: request.pageIndex,
+            allUnscaled: request.allUnscaled);
         if (result == null) return null;
         return PdfMeasurementInput(result.$1, unit: result.$2);
       case PdfMeasurementInputKind.depth:
@@ -840,9 +845,16 @@ class PdfFormChoiceRequest {
 @immutable
 class PdfMeasurementScaleRequest {
   /// Asks for a scale, pre-filled from [initial].
-  const PdfMeasurementScaleRequest({this.initial, this.onCalibrate});
+  const PdfMeasurementScaleRequest(
+      {this.initial, this.onCalibrate, this.pageIndex, this.onScopeChanged});
 
-  /// The scale in use, if any.
+  /// Present a scope picker when set. True targets only unscaled pages.
+  final ValueChanged<bool>? onScopeChanged;
+
+  /// Zero-based page being calibrated.
+  final int? pageIndex;
+
+  /// This page’s scale or the last confirmed suggestion.
   final PdfMeasurementScale? initial;
 
   /// Offered as "Calibrate": the presenter dismisses its prompt (resolving
@@ -864,7 +876,17 @@ enum PdfMeasurementInputKind {
 @immutable
 class PdfMeasurementInputRequest {
   /// Asks for the [kind] of number.
-  const PdfMeasurementInputRequest({required this.kind, this.unit});
+  const PdfMeasurementInputRequest(
+      {required this.kind,
+      this.unit,
+      this.pageIndex,
+      this.allUnscaled = false});
+
+  /// Whether the reference line will calibrate all unscaled pages.
+  final bool allUnscaled;
+
+  /// Zero-based page being calibrated, when applicable.
+  final int? pageIndex;
 
   /// Which number.
   final PdfMeasurementInputKind kind;

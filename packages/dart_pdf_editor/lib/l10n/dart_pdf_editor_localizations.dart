@@ -880,6 +880,18 @@ abstract class DartPdfEditorLocalizations {
   /// **'Measure'**
   String get measMeasure;
 
+  /// Scale dialog scope that changes just the current page.
+  ///
+  /// In en, this message translates to:
+  /// **'This page'**
+  String get measThisPage;
+
+  /// Scale dialog scope that skips pages with existing scales.
+  ///
+  /// In en, this message translates to:
+  /// **'All pages without a scale'**
+  String get measAllUnscaled;
+
   /// Title of the dialog that sets the drawing measurement scale.
   ///
   /// In en, this message translates to:

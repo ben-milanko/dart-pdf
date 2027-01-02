@@ -2543,6 +2543,7 @@ class PdfEditingController extends ChangeNotifier {
     // is only valid while the eraser stays the toggled-on partner
     if (next.tool != PdfEditTool.eraser) _eraserToggledOn = false;
     _rememberToolLeft(next.tool);
+    if (next.tool != PdfEditTool.calibrate) _calibrateAllUnscaled = false;
     _mode = next;
     if (next is PdfHandMode || next.armsSelect) _navigationMode = next;
     if (next.tool != PdfEditTool.select) _selected.clear();
@@ -4013,8 +4014,8 @@ class PdfEditingController extends ChangeNotifier {
   bool get hasMeasurementScale => measurementScale != null;
 
   /// The first page's calibration. Setting it is an undoable PDF edit on
-  /// unsigned documents. Multi-page hosts should use [measurementScaleFor]
-  /// and [setMeasurementScale] with the target page.
+  /// unsigned documents that allow modification. Multi-page hosts should
+  /// use [measurementScaleFor] and [setMeasurementScale] with the target page.
   PdfMeasurementScale? get measurementScale => measurementScaleFor(0);
 
   set measurementScale(PdfMeasurementScale? value) =>
@@ -4022,14 +4023,27 @@ class PdfEditingController extends ChangeNotifier {
 
   // A signature identifies the drawing across later incremental saves. Keep
   // calibration out of the PDF entirely, even for certification signatures.
-  String? _signatureKey;
-  String get _scaleKey => _signatureKey ??= _signedScaleKey();
+  String? _localScaleKey;
+  String get _scaleKey => _localScaleKey ??= _resolveScaleKey();
 
-  String _signedScaleKey() {
+  String _resolveScaleKey() {
     final signed = signatures;
-    if (signed.isEmpty) return '';
-    final contents = signed.first.contents;
-    return base64UrlEncode(Sha256.of(contents.isEmpty ? bytes : contents));
+    if (signed.isNotEmpty) {
+      final contents = signed.first.contents;
+      return base64UrlEncode(Sha256.of(contents.isEmpty ? bytes : contents));
+    }
+    final cos = _document.cos;
+    if (cos.isEncrypted) {
+      // A viewport changes the page dictionary. Annotation permission
+      // alone does not grant the general modification bit (/P bit 4).
+      final encryption = cos.resolve(cos.trailer['Encrypt']);
+      final flags =
+          encryption is CosDictionary ? cos.resolve(encryption['P']) : null;
+      if (flags is! CosInteger || (flags.value & 8) == 0) {
+        return 'restricted.${base64UrlEncode(pdfPermanentDocumentId(_document))}';
+      }
+    }
+    return '';
   }
 
   String _pageScaleKey(int index) =>
@@ -4045,48 +4059,60 @@ class PdfEditingController extends ChangeNotifier {
   PdfMeasure? _measureFor(int index) {
     if (index < 0 || index >= _document.pageCount) return null;
     if (_scaleKey.isNotEmpty) {
-      final local = preferences.signedPageScale(_pageScaleKey(index));
+      final local = preferences.localPageScale(_pageScaleKey(index));
       if (local != null) return local.toMeasure();
     }
     return _page(index).measure;
   }
 
-  /// Calibrates a uniform drawing together. In a mixed drawing only the
-  /// target page changes, including when it has no viewport yet.
-  void setMeasurementScale(int pageIndex, PdfMeasurementScale? scale) {
-    if (pageIndex < 0 || pageIndex >= _document.pageCount) return;
-    final current = measurementScaleFor(pageIndex);
-    if (scale == current) return;
-    // Warm the page list with one tree walk. Looking up each page on a
-    // cold document can otherwise rescan a flat /Kids array per index.
-    final pages = _document.pages;
-    final uniform = Iterable<int>.generate(pages.length)
-        .every((i) => measurementScaleFor(i) == current);
-    _writeScale(scale, uniform ? null : pageIndex);
-    if (scale != null) preferences.measurementScale = scale;
+  bool _calibrateAllUnscaled = false;
+
+  /// Scope of the current reference-line gesture. Leaving the tool resets it.
+  bool get calibrateAllUnscaled => _calibrateAllUnscaled;
+
+  void beginCalibration({bool allUnscaled = false}) {
+    _calibrateAllUnscaled = allUnscaled;
+    tool = PdfEditTool.calibrate;
   }
 
-  void _writeScale(PdfMeasurementScale? scale, int? pageIndex) {
-    final pages = pageIndex == null
-        ? Iterable<int>.generate(_document.pageCount)
-        : [pageIndex];
+  /// Calibrates [pageIndex], or only pages without a scale when [allUnscaled]
+  /// is true. Signed and modification-restricted PDFs keep local overrides.
+  void setMeasurementScale(int pageIndex, PdfMeasurementScale? scale,
+      {bool allUnscaled = false}) {
+    RangeError.checkValidIndex(
+        pageIndex, _document, 'pageIndex', _document.pageCount);
+    final List<int> targets;
+    if (allUnscaled) {
+      if (scale == null) return;
+      // One tree walk primes page lookup for both the scan and the edit.
+      final pages = _document.pages;
+      targets = [
+        for (var i = 0; i < pages.length; i++)
+          if (_measureFor(i) == null) i
+      ];
+      if (targets.isEmpty) return;
+    } else {
+      if (scale == measurementScaleFor(pageIndex)) return;
+      targets = [pageIndex];
+    }
     if (_scaleKey.isNotEmpty) {
-      for (final i in pages) {
-        preferences.setSignedPageScale(_pageScaleKey(i), scale);
+      for (final i in targets) {
+        preferences.setLocalPageScale(_pageScaleKey(i), scale);
       }
       notifyListeners();
-      return;
-    }
-    final measure = scale?.toMeasure();
-    apply((editor) {
-      for (final i in pages) {
-        if (measure == null) {
-          editor.clearPageMeasurementScale(i);
-        } else {
-          editor.setPageMeasurementScale(i, measure);
+    } else {
+      final measure = scale?.toMeasure();
+      apply((editor) {
+        for (final i in targets) {
+          if (measure == null) {
+            editor.clearPageMeasurementScale(i);
+          } else {
+            editor.setPageMeasurementScale(i, measure);
+          }
         }
-      }
-    }, pages: const []);
+      }, pages: const []);
+    }
+    if (scale != null) preferences.measurementScale = scale;
   }
 
   /// Calibrates the drawing from a reference segment between
@@ -4098,6 +4124,7 @@ class PdfEditingController extends ChangeNotifier {
     double realLength,
     String unitLabel, {
     int pageIndex = 0,
+    bool allUnscaled = false,
     String pageUnitLabel = 'in',
     String? areaUnitLabel,
     int precision = 100,
@@ -4115,7 +4142,8 @@ class PdfEditingController extends ChangeNotifier {
           pageUnitLabel: pageUnitLabel,
           areaUnitLabel: areaUnitLabel,
           precision: precision,
-        ));
+        ),
+        allUnscaled: allUnscaled);
   }
 
   /// The live distance readout for a segment from [start] to [end]
@@ -4264,15 +4292,11 @@ class PdfEditingController extends ChangeNotifier {
   /// walk), so callers refresh it whenever the controller notifies.
   PdfTakeoffSummary get takeoffSummary => PdfTakeoffSummary.of(_document);
 
-  /// Scales are already saved with edits. Retained for hosts explicitly
-  /// copying the first page's calibration to a particular page.
-  void persistScaleToDocument({int? pageIndex}) {
-    if (pageIndex == null) return;
-    final scale = measurementScale;
-    if (scale != null && measurementScaleFor(pageIndex) == null) {
-      _writeScale(scale, pageIndex);
-    }
-  }
+  /// Calibration now persists at the point of editing. Kept for hosts
+  /// that explicitly requested persistence after setting the scale.
+  @Deprecated(
+      'Scales persist automatically. Use setMeasurementScale for a page.')
+  void persistScaleToDocument({int? pageIndex}) {}
 
   /// Page scales are adopted on demand. Reports whether page one has one.
   bool adoptDocumentScale() => hasMeasurementScale;
@@ -11343,7 +11367,7 @@ class PdfEditingController extends ChangeNotifier {
   (int page, int id)? _selectedElement;
 
   void _invalidateElements() {
-    _signatureKey = null;
+    _localScaleKey = null;
     _elements.clear();
     _pageCache.clear();
     _annotationGroupCache.clear();

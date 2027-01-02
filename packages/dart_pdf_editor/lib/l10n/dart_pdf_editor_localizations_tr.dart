@@ -441,6 +441,12 @@ class DartPdfEditorLocalizationsTr extends DartPdfEditorLocalizations {
   String get measMeasure => 'Ölç';
 
   @override
+  String get measThisPage => 'Bu sayfa';
+
+  @override
+  String get measAllUnscaled => 'Ölçeği olmayan tüm sayfalar';
+
+  @override
   String get measSetScale => 'Ölçüm ölçeğini ayarla';
 
   @override

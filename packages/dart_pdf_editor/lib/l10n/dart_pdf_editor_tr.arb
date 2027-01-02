@@ -162,6 +162,8 @@
   "measKindVolume": "Hacim",
   "measLineRepresents": "Çizdiğiniz çizgi şunu temsil ediyor:",
   "measMeasure": "Ölç",
+  "measThisPage": "Bu sayfa",
+  "measAllUnscaled": "Ölçeği olmayan tüm sayfalar",
   "measSetScale": "Ölçüm ölçeğini ayarla",
   "measSetScaleButton": "Ölçeği ayarla",
   "measVolumeDepth": "Hacim derinliği",

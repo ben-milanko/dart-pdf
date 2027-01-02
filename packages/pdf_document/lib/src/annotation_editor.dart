@@ -1506,9 +1506,8 @@ extension PdfAnnotationEditing on PdfEditor {
   /// drawing scale travels *with the document* - surviving a reopen and
   /// portable across devices - rather than living only in an app-side
   /// preference. A single viewport covering the page crop box carries the
-  /// /Measure; an existing measurement viewport is replaced. Also adopts
-  /// [measure] as the editor's default for subsequent [addMeasurement]
-  /// calls. Returns the page's resolved scale.
+  /// /Measure. Replaces only our own calibration, retaining the drawing's
+  /// other viewports. Does not change the default for other pages.
   PdfMeasure setPageMeasurementScale(int pageIndex, PdfMeasure measure) {
     final page = document.page(pageIndex);
     final box = page.cropBox;
@@ -1521,11 +1520,11 @@ extension PdfAnnotationEditing on PdfEditor {
         CosReal(box.top),
       ]),
       'Name': CosString.fromText('Measurement'),
+      'DartPdfCalibration': const CosBoolean(true),
       'Measure': measure.toCosDictionary(),
     });
     _replaceMeasurementViewport(page, viewport);
     _markVisual([pageIndex]);
-    _defaultMeasure = measure;
     return measure;
   }
 
@@ -1540,8 +1539,10 @@ extension PdfAnnotationEditing on PdfEditor {
     if (existing is CosArray) {
       for (final item in existing.items) {
         final vp = document.cos.resolve(item);
-        // drop any prior measurement viewport; keep unrelated ones.
-        if (vp is CosDictionary && vp['Measure'] != null) continue;
+        if (vp is CosDictionary &&
+            vp['DartPdfCalibration'] == const CosBoolean(true)) {
+          continue;
+        }
         kept.add(item);
       }
     }
@@ -1566,7 +1567,7 @@ extension PdfAnnotationEditing on PdfEditor {
   /// `Σ segments × scaleFactor`, area = `shoelace × scaleFactor²`, volume =
   /// `area × depth`, angle/slope in degrees, arc length along the circle
   /// through the three points, net area = outer − holes) is formatted
-  /// through [measure] (or the document default set by [setMeasurementScale]),
+  /// through [measure], the page scale or the [setMeasurementScale] default,
   /// stamped into /Contents, and drawn as a caption at the geometry's
   /// anchor. [depth] feeds a volume, [holes] cut a net-area polygon,
   /// [label] buckets the running total. [valueText] is a value the user
@@ -1596,7 +1597,7 @@ extension PdfAnnotationEditing on PdfEditor {
     String? author,
     String? name,
   }) {
-    final m = measure ?? _defaultMeasure;
+    final m = measure ?? document.page(pageIndex).measure ?? _defaultMeasure;
     // a count marker has no caption to carry a written value
     final written = valueText == null ||
             valueText.trim().isEmpty ||

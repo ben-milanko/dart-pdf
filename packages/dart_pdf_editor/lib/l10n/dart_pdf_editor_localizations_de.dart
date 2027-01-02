@@ -442,6 +442,12 @@ class DartPdfEditorLocalizationsDe extends DartPdfEditorLocalizations {
   String get measMeasure => 'Messen';
 
   @override
+  String get measThisPage => 'Diese Seite';
+
+  @override
+  String get measAllUnscaled => 'Alle Seiten ohne Maßstab';
+
+  @override
   String get measSetScale => 'Messmaßstab festlegen';
 
   @override

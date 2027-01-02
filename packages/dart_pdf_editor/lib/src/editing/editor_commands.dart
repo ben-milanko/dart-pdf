@@ -10,7 +10,6 @@ import '../pdf_viewer.dart';
 import 'editing_color_pick.dart';
 import 'editing_color_processing.dart';
 import 'editing_controller.dart';
-import 'editing_measure.dart';
 import 'editing_preferences.dart';
 import 'editing_signature.dart';
 import 'editing_stamps.dart';
@@ -556,9 +555,34 @@ class PdfEditorCommands extends ChangeNotifier {
   Future<void> setMeasurementScale(BuildContext context) async {
     final editing = _controller;
     final page = viewerController.currentPage;
-    final scale = await _promptMeasurementScale(context);
+    var allUnscaled = false;
+    final presenter = PdfEditorPresenter.of(context);
+    final scale = await presenter.measurementScale(
+      context,
+      PdfMeasurementScaleRequest(
+        pageIndex: page,
+        onScopeChanged: editing.document.pageCount > 1
+            ? (value) => allUnscaled = value
+            : null,
+        initial: editing.measurementScaleFor(page) ??
+            editing.preferences.measurementScale,
+        onCalibrate: () {
+          if (!identical(editing, _controller)) return;
+          editing.beginCalibration(allUnscaled: allUnscaled);
+          if (!context.mounted) return;
+          presenter.notice(
+            context,
+            PdfEditorNotice(
+              pdfL10n(context).tbCalibrateScaleHint,
+              replaceCurrent: false,
+              placement: PdfNoticePlacement.attached,
+            ),
+          );
+        },
+      ),
+    );
     if (scale != null && identical(editing, _controller)) {
-      editing.setMeasurementScale(page, scale);
+      editing.setMeasurementScale(page, scale, allUnscaled: allUnscaled);
     }
   }
 
@@ -899,32 +923,6 @@ class PdfEditorCommands extends ChangeNotifier {
   //
   // Every prompt and notice the commands raise goes through the nearest
   // [PdfEditorPresenter] (see [PdfEditorScope]).
-
-  Future<PdfMeasurementScale?> _promptMeasurementScale(BuildContext context) {
-    final editing = _controller;
-    final presenter = PdfEditorPresenter.of(context);
-    return presenter.measurementScale(
-      context,
-      PdfMeasurementScaleRequest(
-        initial:
-            _controller.measurementScaleFor(viewerController.currentPage) ??
-                _controller.preferences.measurementScale,
-        onCalibrate: () {
-          if (!identical(editing, _controller)) return;
-          editing.tool = PdfEditTool.calibrate;
-          if (!context.mounted) return;
-          presenter.notice(
-            context,
-            PdfEditorNotice(
-              pdfL10n(context).tbCalibrateScaleHint,
-              replaceCurrent: false,
-              placement: PdfNoticePlacement.attached,
-            ),
-          );
-        },
-      ),
-    );
-  }
 
   Future<PdfInkSignature?> _promptSignature(BuildContext context) =>
       PdfEditorPresenter.of(context).signature(

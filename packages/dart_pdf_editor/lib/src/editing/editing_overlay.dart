@@ -4282,12 +4282,23 @@ class _EditingPageOverlayState extends State<EditingPageOverlay>
   Future<void> _askPageScale() async {
     final editing = _controller;
     final page = widget.pageIndex;
+    var allUnscaled = false;
     final scale = await PdfEditorPresenter.of(context).measurementScale(
       context,
-      PdfMeasurementScaleRequest(initial: editing.preferences.measurementScale),
+      PdfMeasurementScaleRequest(
+          pageIndex: page,
+          onCalibrate: () {
+            if (mounted && identical(editing, _controller)) {
+              editing.beginCalibration(allUnscaled: allUnscaled);
+            }
+          },
+          onScopeChanged: editing.document.pageCount > 1
+              ? (value) => allUnscaled = value
+              : null,
+          initial: editing.preferences.measurementScale),
     );
     if (mounted && identical(editing, _controller) && scale != null) {
-      editing.setMeasurementScale(page, scale);
+      editing.setMeasurementScale(page, scale, allUnscaled: allUnscaled);
     }
   }
 
@@ -5116,6 +5127,7 @@ class _EditingPageOverlayState extends State<EditingPageOverlay>
   Future<void> _commitCalibration(Offset start, Offset end) async {
     final editing = _controller;
     final page = widget.pageIndex;
+    final allUnscaled = editing.calibrateAllUnscaled;
     final existing = editing.measurementScaleFor(page);
     final a = _geometry.toPagePoint(start);
     final b = _geometry.toPagePoint(end);
@@ -5123,6 +5135,8 @@ class _EditingPageOverlayState extends State<EditingPageOverlay>
       context,
       PdfMeasurementInputRequest(
         kind: PdfMeasurementInputKind.calibrationLength,
+        allUnscaled: allUnscaled,
+        pageIndex: page,
         unit: existing?.unitLabel,
       ),
     );
@@ -5137,6 +5151,7 @@ class _EditingPageOverlayState extends State<EditingPageOverlay>
       length,
       unit,
       pageIndex: page,
+      allUnscaled: allUnscaled,
       pageUnitLabel: existing?.pageUnitLabel ?? pdfDefaultPageUnit(),
     );
     _controller.tool = PdfEditTool.select;

@@ -245,6 +245,7 @@ void main() {
           kind: PointerDeviceKind.mouse);
       await tester.pumpAndSettle();
       expect(find.byType(PdfScaleDialog), findsOneWidget);
+      expect(find.byKey(const ValueKey('pdf-scale-scope')), findsNothing);
       await tester.enterText(
           find.byKey(const ValueKey('pdf-scale-value')), '2');
       await tester.tap(find.byKey(const ValueKey('pdf-scale-apply')));

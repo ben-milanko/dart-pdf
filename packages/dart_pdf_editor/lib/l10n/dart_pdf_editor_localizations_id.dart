@@ -442,6 +442,12 @@ class DartPdfEditorLocalizationsId extends DartPdfEditorLocalizations {
   String get measMeasure => 'Ukur';
 
   @override
+  String get measThisPage => 'Halaman ini';
+
+  @override
+  String get measAllUnscaled => 'Semua halaman tanpa skala';
+
+  @override
   String get measSetScale => 'Atur skala pengukuran';
 
   @override

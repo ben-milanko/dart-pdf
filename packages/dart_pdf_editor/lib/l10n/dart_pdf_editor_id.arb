@@ -162,6 +162,8 @@
   "measKindVolume": "Volume",
   "measLineRepresents": "Garis yang Anda gambar mewakili:",
   "measMeasure": "Ukur",
+  "measThisPage": "Halaman ini",
+  "measAllUnscaled": "Semua halaman tanpa skala",
   "measSetScale": "Atur skala pengukuran",
   "measSetScaleButton": "Atur skala",
   "measVolumeDepth": "Kedalaman volume",

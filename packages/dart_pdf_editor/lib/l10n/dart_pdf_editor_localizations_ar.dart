@@ -450,6 +450,12 @@ class DartPdfEditorLocalizationsAr extends DartPdfEditorLocalizations {
   String get measMeasure => 'قياس';
 
   @override
+  String get measThisPage => 'هذه الصفحة';
+
+  @override
+  String get measAllUnscaled => 'كل الصفحات التي بلا مقياس';
+
+  @override
   String get measSetScale => 'تعيين مقياس القياس';
 
   @override

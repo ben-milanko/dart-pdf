@@ -162,6 +162,8 @@
   "measKindVolume": "体積",
   "measLineRepresents": "描いた線が表す長さ:",
   "measMeasure": "計測",
+  "measThisPage": "このページ",
+  "measAllUnscaled": "縮尺未設定の全ページ",
   "measSetScale": "計測スケールを設定",
   "measSetScaleButton": "スケールを設定",
   "measVolumeDepth": "体積の深さ",

@@ -142,7 +142,7 @@ class PdfPage {
           ];
   }
 
-  /// The page's measurement scale, read from its first /VP viewport's
+  /// The page's measurement scale, read from its first rectilinear /VP viewport's
   /// /Measure dictionary (§12.9). This is the document-borne, portable
   /// drawing scale - written by `PdfEditor.setPageMeasurementScale` - so a
   /// reopened or shared file keeps its calibration without relying on an
@@ -154,7 +154,7 @@ class PdfPage {
       final viewport = document.cos.resolve(item);
       if (viewport is! CosDictionary) continue;
       final m = PdfMeasure.fromDict(document, viewport['Measure']);
-      if (m != null) return m;
+      if (m != null && m.subtype == 'RL') return m;
     }
     return null;
   }

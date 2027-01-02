@@ -440,6 +440,12 @@ class DartPdfEditorLocalizationsZh extends DartPdfEditorLocalizations {
   String get measMeasure => '测量';
 
   @override
+  String get measThisPage => '本页';
+
+  @override
+  String get measAllUnscaled => '所有未设置比例的页面';
+
+  @override
   String get measSetScale => '设置测量比例';
 
   @override
@@ -3419,6 +3425,12 @@ class DartPdfEditorLocalizationsZhHant extends DartPdfEditorLocalizationsZh {
 
   @override
   String get measMeasure => '測量';
+
+  @override
+  String get measThisPage => '本頁';
+
+  @override
+  String get measAllUnscaled => '所有未設定比例的頁面';
 
   @override
   String get measSetScale => '設定測量比例';
