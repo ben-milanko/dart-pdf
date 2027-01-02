@@ -419,12 +419,22 @@ class _WindowShellSelectorState extends State<_WindowShellSelector> {
   Widget build(BuildContext context) => widget.builder(context);
 }
 
+final Map<(Brightness, Color?, TargetPlatform), ThemeData> _editorThemeCache =
+    {};
+
 /// Keep the vector library in the deferred editor loading unit.
-ThemeData editorTheme(Brightness brightness, {Color? accent}) =>
-    appTheme(brightness,
-        accent: accent,
-        selectedIcon: const PdfIcon(Icons.check),
-        actionIcons: ActionIconThemeData(
-          backButtonIconBuilder: (_) => const PdfIcon(Icons.arrow_back),
-          closeButtonIconBuilder: (_) => const PdfIcon(Icons.close),
-        ));
+ThemeData editorTheme(Brightness brightness, {Color? accent}) {
+  final key = (brightness, accent, defaultTargetPlatform);
+  final cached = _editorThemeCache[key];
+  if (cached != null) return cached;
+  if (_editorThemeCache.length >= 8) {
+    _editorThemeCache.remove(_editorThemeCache.keys.first);
+  }
+  return _editorThemeCache[key] = appTheme(brightness,
+      accent: accent,
+      selectedIcon: const PdfIcon(Icons.check),
+      actionIcons: ActionIconThemeData(
+        backButtonIconBuilder: (_) => const PdfIcon(Icons.arrow_back),
+        closeButtonIconBuilder: (_) => const PdfIcon(Icons.close),
+      ));
+}

@@ -3,6 +3,7 @@ import 'package:dart_pdf_tabs/dart_pdf_tabs.dart';
 import 'package:flutter/foundation.dart';
 
 import 'form_secrets.dart';
+import 'scanned_document.dart';
 import 'unsaved_changes.dart';
 import 'signature_trust.dart';
 
@@ -66,6 +67,8 @@ class DocumentHandoff {
 /// while the full bytes stream in, an [error] placeholder, or a two-file
 /// [comparison].
 class DocumentTab implements DocumentTabEntry {
+  late final pendingScans = PendingScans();
+
   /// Whether a new document opens in Hand mode rather than Select mode.
   ///
   /// On a phone or tablet (Android/iOS, native or mobile web) a finger on

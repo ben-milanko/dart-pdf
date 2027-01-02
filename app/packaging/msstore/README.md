@@ -149,6 +149,10 @@ path in its error.
 
 ## Per-release flow
 
+Do not run Submit Windows Store draft while a Storeflight run with
+`microsoft_store` is active. The draft workflow checks for overlapping jobs
+at startup, but the workflows use separate concurrency groups.
+
 1. Stage `dartpdf-windows-store.msixupload` once through Storeflight or the
    manual fallback. Keep the pending submission ID. The package may be absent
    from Partner Center. **Do not edit the API draft there.** Microsoft
@@ -156,20 +160,46 @@ path in its error.
 2. Run [Submit Windows Store draft](../../../.github/workflows/submit-windows-store-draft.yml)
    on protected `main`. Use the same `version` (X.Y.Z from the app pubspec) and
    `submission_id` throughout. Start with `check` and leave `confirm` blank.
-   Review the package rows, listing languages and other changed fields in
-   the summary. Investigate unexpected changes before proceeding.
-3. Run `save-notes` with `confirm` set to
+   Review the package rows, listing languages, image counts by type and
+   status, and other changed fields. The read-only ZIP check compares its
+   entries with the package and all pending image paths across languages
+   and platform overrides. An unreadable or mismatched ZIP is reported in
+   the summary even when the check job succeeds.
+3. Run `save-title` with `confirm` set to
+   `DARTPDF:<version>.0:<submission_id>:save-title`. Staging can replace the
+   English Store title with the short app name, so this restores the
+   `productName` from [the listing](listing/en-US.json).
+4. Run `save-notes` with `confirm` set to
    `DARTPDF:<version>.0:<submission_id>:save-notes`. This saves the English
    What's New text and reads back the draft to verify the change.
-   To apply the reviewed English description diff too, run `save-description`
+5. To apply the reviewed English description diff, run `save-description`
    with `DARTPDF:<version>.0:<submission_id>:save-description`. Otherwise skip it.
-4. Run `check` again. Verify the same package replacement and matching notes.
-5. Run `submit` with `DARTPDF:<version>.0:<submission_id>:submit`. Review
+6. Optionally run `save-pictures` with
+   `DARTPDF:<version>.0:<submission_id>:save-pictures`. This replaces only
+   English desktop screenshots, in filename order, from
+   [the Windows PNGs](../../../doc/marketing/app/windows) on protected
+   `main`. Supply 1–10 [desktop screenshots](https://learn.microsoft.com/windows/apps/publish/publish-your-app/msix/screenshots-and-images)
+   up to 50 MB each. The workflow accepts 1366 × 768 through 3840 × 2160
+   or portrait equivalents.
+
+   The workflow needs read and write access to the draft blob. It stops
+   before writing if the ZIP cannot be read or verified (1 GiB limit on
+   both archive and expanded data). It keeps the package at the ZIP root,
+   adds images under `en-us/`, and verifies SHA-256 hashes after upload
+   before saving the listing. If the listing PUT fails, the package is
+   still present. Run `check`, then retry `save-pictures` with the same
+   files and draft. Matching extra pictures are reused, even if `check`
+   reports a mismatch because the listing still lacks them.
+7. Run `check` again. Verify the package replacement, matching title and notes, and
+   expected image counts. When any image is pending upload, `submit`
+   requires a readable ZIP matching the draft. Package-only submissions
+   continue to work without blob read access.
+8. Run `submit` with `DARTPDF:<version>.0:<submission_id>:submit`. Review
    the reported status and any errors. If the result is unclear, check the
    [submission status](https://learn.microsoft.com/en-us/windows/uwp/monetize/get-status-for-an-app-submission)
    before considering another attempt. Verify the notes after publication.
 
-Never rerun the upload to change notes. It can replace the draft.
+Never rerun Storeflight to change the listing. It can replace the draft.
 
 ## Gotchas
 

@@ -937,6 +937,7 @@ void _workerMain(_WorkerInit init) {
       // everything cleared here decodes again to the same bytes. Cleared in
       // place, so the cache's hit/miss counters carry on across a trim.
       imageCache.clear();
+      binCommands.clearSeeded();
       document?.cos.trimDecodedStreamCache();
       return;
     }
@@ -1170,6 +1171,7 @@ void _workerMain(_WorkerInit init) {
               imageCache,
               suspendedRecord,
               textCache,
+              binCommands,
               pageIndex,
               annotations,
               imagePixelRatio,
@@ -1231,6 +1233,7 @@ Future<Uint8List?> _recordPageAsync(
     PdfImageDecodeCache imageCache,
     _SuspendedRecordCache suspended,
     PdfWorkerTextCache textCache,
+    _BinCommandCache binCommands,
     int pageIndex,
     PdfAnnotationLayerSpec annotations,
     double? imagePixelRatio,
@@ -1252,6 +1255,7 @@ Future<Uint8List?> _recordPageAsync(
         imageCache,
         suspended,
         textCache,
+        binCommands,
         pageIndex,
         annotations,
         imagePixelRatio,
@@ -1278,7 +1282,14 @@ Future<Uint8List?> _recordPageAsync(
     if (token.cancelled) throw const PdfCancelledException();
     textCache.record(pageIndex, writer.takeTextCommands());
     annotations.drawOn(interpreter, page);
-    return writer.finish();
+    final streamed = writer.finish();
+    binCommands.seedWireBuffer(
+      pageIndex,
+      annotations,
+      streamed,
+      writer.imageRequests,
+    );
+    return streamed;
   }
   // A bounded prefix: its command limit counts recorded commands before scope
   // compaction, so it keeps the recorder.
@@ -1338,6 +1349,7 @@ Future<Uint8List?> _recordResumablePage(
     PdfImageDecodeCache imageCache,
     _SuspendedRecordCache suspended,
     PdfWorkerTextCache textCache,
+    _BinCommandCache binCommands,
     int pageIndex,
     PdfAnnotationLayerSpec annotations,
     double? imagePixelRatio,
@@ -1439,8 +1451,8 @@ Future<Uint8List?> _recordResumablePage(
   if (token.cancelled) throw const PdfCancelledException();
   final writer = entry.writer;
   if (writer != null) {
-    return _finishStreamedRecord(document, imageCache, textCache, entry, writer,
-        annotations, imagePixelRatio, imageDecodeRegion,
+    return _finishStreamedRecord(document, imageCache, textCache, binCommands,
+        entry, writer, annotations, imagePixelRatio, imageDecodeRegion,
         decodeImages: decodeImages, onPartial: onPartial);
   }
   final recorder = entry.recorder!;
@@ -1452,6 +1464,7 @@ Future<Uint8List?> _recordResumablePage(
   // layer without issuing a second `decodeImages: false` record. Intermediate
   // prefixes above remain useful on dense pages; this final prefix closes the
   // painter-order gap between the last doubling boundary and end-of-page.
+  Uint8List? seededVector;
   if (decodeImages && onPartial != null && recorder.imageRequests.isNotEmpty) {
     final vector = serializeCommands(recorder.commands,
         cos: document.cos,
@@ -1462,14 +1475,17 @@ Future<Uint8List?> _recordResumablePage(
         imageDecodeRegion: imageDecodeRegion,
         imagePlaceholders: true,
         compactStateScopes: true);
-    if (vector != null) onPartial(vector);
+    if (vector != null) {
+      seededVector = vector;
+      onPartial(vector);
+    }
   }
   // The final serialize honours the record's own decodeImages: a decoding record
   // decodes and embeds pixels; a non-decoding (vector-first) record ships image
   // placeholders. This matches the one-shot path's output byte-for-byte, so
   // routing a streaming vector-first record through here does not change what a
   // non-streaming one produced.
-  return serializeCommands(recorder.commands,
+  final finalBuffer = serializeCommands(recorder.commands,
       cos: document.cos,
       decodeImages: decodeImages,
       maxImagePixelRatio: imagePixelRatio,
@@ -1481,6 +1497,19 @@ Future<Uint8List?> _recordResumablePage(
       imageDecodeFilter: decodeImages ? _decodeImageInBackgroundIsolate : null,
       commandLimit: commandLimit,
       compactStateScopes: true);
+  if (commandLimit == null) {
+    final wireSeed = seededVector ??
+        (!decodeImages || recorder.imageRequests.isEmpty ? finalBuffer : null);
+    if (wireSeed != null) {
+      binCommands.seedWireBuffer(
+        pageIndex,
+        annotations,
+        wireSeed,
+        recorder.imageRequests,
+      );
+    }
+  }
+  return finalBuffer;
 }
 
 /// Decoded content size at and above which a decoding record of a page that
@@ -1657,6 +1686,7 @@ Uint8List? _finishStreamedRecord(
     PdfDocument document,
     PdfImageDecodeCache imageCache,
     PdfWorkerTextCache textCache,
+    _BinCommandCache binCommands,
     _SuspendedRecord entry,
     PdfStreamingCommandWriter writer,
     PdfAnnotationLayerSpec annotations,
@@ -1667,13 +1697,29 @@ Uint8List? _finishStreamedRecord(
   textCache.record(entry.pageIndex, writer.takeTextCommands());
   annotations.drawOn(entry.interpreter, entry.page);
   final streamed = writer.finish();
-  if (!decodeImages || writer.imageRequests.isEmpty) return streamed;
+  if (!decodeImages || writer.imageRequests.isEmpty) {
+    binCommands.seedWireBuffer(
+      entry.pageIndex,
+      annotations,
+      streamed,
+      writer.imageRequests,
+    );
+    return streamed;
+  }
   onPartial?.call(streamed);
   // The wire transcript with the worker document's own image streams back
   // in; scope compaction is idempotent over it.
-  final source = compactTranscriptSourceCommands(
-      deserializeCommands(streamed), writer.imageRequests);
+  final wireCommands =
+      List<PdfRenderCommand>.unmodifiable(deserializeCommands(streamed));
+  final source =
+      compactTranscriptSourceCommands(wireCommands, writer.imageRequests);
   if (source == null) return null;
+  binCommands.seedMaterialized(
+    entry.pageIndex,
+    annotations,
+    source,
+    wireCommands,
+  );
   return serializeCommands(source,
       cos: document.cos,
       decodeImages: true,
@@ -1968,21 +2014,73 @@ class _BinCommandCache {
 
   final PdfWorkerTextCache textCache;
   final _entries = <(int, PdfAnnotationLayerSpec), _BinCommandEntry>{};
+  final _seeded = <(int, PdfAnnotationLayerSpec), _SeededBinRecord>{};
   static const int _capacity = 2;
   static const int _maxRetainedCommands = 250000;
+  static const int _maxSeededBytes = 16 << 20;
 
   int get _retainedCommandWeight => _entries.values.fold(
         0,
         (total, entry) => total + entry.retainedCommandWeight,
       );
 
+  /// Records a completed full-page wire buffer (`decodeImages: false` / image
+  /// placeholders) for lazy materialization if a zoom/detail/region-index
+  /// request arrives for this page, avoiding a second PDF interpretation.
+  void seedWireBuffer(
+    int pageIndex,
+    PdfAnnotationLayerSpec annotations,
+    Uint8List wireBuffer,
+    List<PdfImageRequest> imageRequests,
+  ) {
+    if (wireBuffer.length > _maxSeededBytes) return;
+    final key = (pageIndex, annotations);
+    if (_entries.containsKey(key)) return;
+    _seeded.remove(key);
+    _seeded[key] = _SeededBinRecord(
+      wireBuffer,
+      imageRequests.isEmpty
+          ? const []
+          : List<PdfImageRequest>.unmodifiable(imageRequests),
+    );
+    while (_seeded.length > _capacity) {
+      _seeded.remove(_seeded.keys.first);
+    }
+  }
+
+  /// Stores an already-materialized (source, wire) pair without re-deserializing.
+  void seedMaterialized(
+    int pageIndex,
+    PdfAnnotationLayerSpec annotations,
+    List<PdfRenderCommand> sourceCommands,
+    List<PdfRenderCommand> wireCommands,
+  ) {
+    final key = (pageIndex, annotations);
+    _seeded.remove(key);
+    _entries.remove(key);
+    _entries[key] = _BinCommandEntry(sourceCommands, wireCommands);
+    _trimEntries();
+  }
+
+  void clearSeeded() => _seeded.clear();
+
   /// Drops the cached commands for [pages] (or every page when null) after a
   /// revision update, so a later bin re-records them from the new document.
   void evictPages(Set<int>? pages) {
     if (pages == null) {
       _entries.clear();
+      _seeded.clear();
     } else {
       _entries.removeWhere((key, _) => pages.contains(key.$1));
+      _seeded.removeWhere((key, _) => pages.contains(key.$1));
+    }
+  }
+
+  void _trimEntries() {
+    while (_entries.length > 1 &&
+        (_entries.length > _capacity ||
+            _retainedCommandWeight > _maxRetainedCommands)) {
+      _entries.remove(_entries.keys.first);
     }
   }
 
@@ -2025,6 +2123,22 @@ class _BinCommandCache {
       _entries[key] = hit; // re-insert: most-recently used
       return hit;
     }
+    final seeded = _seeded.remove(key);
+    if (seeded != null) {
+      final wireCommands = List<PdfRenderCommand>.unmodifiable(
+        deserializeCommands(seeded.wireBuffer),
+      );
+      final sourceCommands = compactTranscriptSourceCommands(
+        wireCommands,
+        seeded.imageRequests,
+      );
+      if (sourceCommands != null) {
+        final entry = _BinCommandEntry(sourceCommands, wireCommands);
+        _entries[key] = entry;
+        _trimEntries();
+        return entry;
+      }
+    }
     if (pageIndex < 0 || pageIndex >= document.pageCount) return null;
     final page = document.page(pageIndex);
     final recorder = RecordingPdfDevice();
@@ -2057,13 +2171,15 @@ class _BinCommandCache {
       wireCommands,
     );
     _entries[key] = entry;
-    while (_entries.length > 1 &&
-        (_entries.length > _capacity ||
-            _retainedCommandWeight > _maxRetainedCommands)) {
-      _entries.remove(_entries.keys.first);
-    }
+    _trimEntries();
     return entry;
   }
+}
+
+class _SeededBinRecord {
+  const _SeededBinRecord(this.wireBuffer, this.imageRequests);
+  final Uint8List wireBuffer;
+  final List<PdfImageRequest> imageRequests;
 }
 
 class _BinCommandEntry {

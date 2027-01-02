@@ -440,11 +440,52 @@ class AppLocalizationsNl extends AppLocalizations {
   String get editorDownload => 'Downloaden';
 
   @override
-  String get editorDropToOpen => 'Zet PDF neer om te openen';
+  String editorAddDroppedFileTitle(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Neergezette bestanden toevoegen',
+      one: 'Neergezet bestand toevoegen',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String editorAddDroppedFileMessage(int count, String title) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          'Deze $count bestanden openen in nieuwe tabbladen of invoegen in ‘$title’?',
+      one: 'Dit bestand openen in een nieuw tabblad of invoegen in ‘$title’?',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String incomingMixedOpen(int count) {
+    return '$count bestanden openen';
+  }
+
+  @override
+  String incomingMixedCombine(int count) {
+    return '$count bestanden samenvoegen';
+  }
+
+  @override
+  String get fileTypePdfsAndPictures => 'Pdf’s en afbeeldingen';
+
+  @override
+  String get editorPictureUnreadable =>
+      'DartPDF kon deze afbeelding niet lezen. Mogelijk is deze beschadigd.';
+
+  @override
+  String get editorDropToOpen =>
+      'Sleep een pdf of afbeelding hierheen om te openen';
 
   @override
   String get editorDropToOpenOrInsert =>
-      'Zet PDF neer om te openen of in te voegen';
+      'Sleep een pdf of afbeelding hierheen om te openen of in te voegen';
 
   @override
   String get editorInsertPages => 'Pagina\'s invoegen';

@@ -775,16 +775,52 @@ abstract class AppLocalizations {
   /// **'Download'**
   String get editorDownload;
 
-  /// Drop-zone hint when a dropped PDF can only be opened in a new tab.
+  /// Title for a drop that includes a picture.
   ///
   /// In en, this message translates to:
-  /// **'Drop PDF to open'**
+  /// **'{count, plural, =1{Add dropped file} other{Add dropped files}}'**
+  String editorAddDroppedFileTitle(int count);
+
+  /// Choose whether to open files or insert them into the named document.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Open this file in a new tab, or insert it into \"{title}\"?} other{Open these {count} files in new tabs, or insert them into \"{title}\"?}}'**
+  String editorAddDroppedFileMessage(int count, String title);
+
+  /// Open a batch containing pictures.
+  ///
+  /// In en, this message translates to:
+  /// **'Open {count} files'**
+  String incomingMixedOpen(int count);
+
+  /// Combine a batch containing pictures.
+  ///
+  /// In en, this message translates to:
+  /// **'Combine {count} files'**
+  String incomingMixedCombine(int count);
+
+  /// Open dialog filter for PDFs and pictures.
+  ///
+  /// In en, this message translates to:
+  /// **'PDFs and pictures'**
+  String get fileTypePdfsAndPictures;
+
+  /// Error detail for a picture that cannot be read.
+  ///
+  /// In en, this message translates to:
+  /// **'DartPDF couldn\'t read this picture. It may be damaged.'**
+  String get editorPictureUnreadable;
+
+  /// Drop-zone hint when a dropped PDF or picture can only be opened in a new tab.
+  ///
+  /// In en, this message translates to:
+  /// **'Drop a PDF or picture to open'**
   String get editorDropToOpen;
 
-  /// Drop-zone hint when a dropped PDF can be opened or inserted into the current document.
+  /// Drop-zone hint when a dropped PDF or picture can be opened or inserted into the current document.
   ///
   /// In en, this message translates to:
-  /// **'Drop PDF to open or insert'**
+  /// **'Drop a PDF or picture to open or insert'**
   String get editorDropToOpenOrInsert;
 
   /// Dialog action to insert dropped PDFs' pages into the current document.

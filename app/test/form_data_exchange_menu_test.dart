@@ -186,8 +186,8 @@ void main() {
     });
 
     test('titles the result as a PDF', () {
-      expect(pdfTitleForXdp('Claim form.xdp'), 'Claim form.pdf');
-      expect(pdfTitleForXdp('noext'), 'noext.pdf');
+      expect(pdfTitleForImport('Claim form.xdp'), 'Claim form.pdf');
+      expect(pdfTitleForImport('noext'), 'noext.pdf');
     });
   });
 }

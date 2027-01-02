@@ -1,5 +1,9 @@
 # Changelog
 
+## 16.9.0
+
+- Align with the DartPDF 16.9.0 SDK release.
+
 ## 16.8.0
 
 - Align with the DartPDF 16.8.0 SDK release.

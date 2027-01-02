@@ -1,0 +1,3 @@
+DartPDF 16.9.0
+
+Buka gambar PNG dan JPEG. Setiap gambar terbuka sebagai PDF baru tanpa mengubah gambar asli. Saat memperbesar halaman, Anda tidak bisa lagi menggulir ke area kosong di sekelilingnya. Di ponsel, tombol “Tambah halaman” tidak lagi bertumpuk dengan tombol sistem. Ruang berlebih di bawah toolbar juga sudah dihapus. Dokumen terbuka lebih cepat dan halaman dengan banyak detail tampil lebih cepat. Satu lagi penyebab aplikasi tertutup tiba-tiba saat menutup jendela telah diperbaiki.

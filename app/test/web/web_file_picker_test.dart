@@ -4,6 +4,7 @@ library;
 import 'dart:js_interop';
 import 'dart:typed_data';
 
+import 'package:dart_pdf_editor_app/file_io.dart';
 import 'package:dart_pdf_editor_app/web_file_picker.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:web/web.dart' as web;
@@ -15,6 +16,24 @@ web.File _file(String name, List<int> bytes, {String type = ''}) => web.File(
     );
 
 void main() {
+  test('only Open offers pictures alongside PDFs', () async {
+    final picked = pickOpenableFiles('PDFs and pictures', 'XDP');
+    final input =
+        web.document.querySelector('input[type=file]') as web.HTMLInputElement;
+    expect(
+        input.accept.split(','),
+        containsAll(
+            ['.pdf', '.png', '.jpg', '.jpeg', 'image/png', 'image/jpeg']));
+    final transfer = web.DataTransfer();
+    transfer.items.add(_file('a.pdf', [1]));
+    transfer.items.add(_file('b.png', [2], type: 'image/png'));
+    input.files = transfer.files;
+    input.dispatchEvent(web.Event('change'));
+    final files = await picked;
+    expect(files.map((f) => f.name), ['a.pdf', 'b.png']);
+    expect(await files.last.readAsBytes(), [2]);
+  });
+
   test('a picked file reports its metadata and reads its bytes on demand',
       () async {
     final file = PickedWebFile(_file('cloud.pdf', [1, 2, 3, 4, 5]),
@@ -38,6 +57,7 @@ void main() {
     final input =
         web.document.querySelector('input[type=file]') as web.HTMLInputElement;
     final transfer = web.DataTransfer();
+    expect(input.accept, '.pdf,application/pdf');
     transfer.items.add(_file('a.pdf', [7]));
     transfer.items.add(_file('b.pdf', [8, 9]));
     input.files = transfer.files;

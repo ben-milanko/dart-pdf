@@ -4185,37 +4185,316 @@ List<_GpuUnit> _selectGpuUnits(List<_GpuUnit> units, PdfMatrix pageToRaster,
     Rect rasterRegion, double pixelRatio) {
   final inverse = pageToRaster.inverted();
   if (inverse == null) return const [];
-  final points = <(double, double)>[
-    (rasterRegion.left, rasterRegion.top),
-    (rasterRegion.right, rasterRegion.top),
-    (rasterRegion.right, rasterRegion.bottom),
-    (rasterRegion.left, rasterRegion.bottom),
-  ];
-  var left = double.infinity, bottom = double.infinity;
-  var right = double.negativeInfinity, top = double.negativeInfinity;
-  for (final (x, y) in points) {
-    final px = inverse.transformX(x, y), py = inverse.transformY(x, y);
-    if (px < left) left = px;
-    if (px > right) right = px;
-    if (py < bottom) bottom = py;
-    if (py > top) top = py;
-  }
-  final page = PdfRect(left, bottom, right, top);
+  final x0 = rasterRegion.left, y0 = rasterRegion.top;
+  final x1 = rasterRegion.right, y1 = rasterRegion.bottom;
+  final px0 = inverse.transformX(x0, y0), py0 = inverse.transformY(x0, y0);
+  final px1 = inverse.transformX(x1, y0), py1 = inverse.transformY(x1, y0);
+  final px2 = inverse.transformX(x1, y1), py2 = inverse.transformY(x1, y1);
+  final px3 = inverse.transformX(x0, y1), py3 = inverse.transformY(x0, y1);
+  var left = px0, right = px0;
+  if (px1 < left) left = px1;
+  if (px1 > right) right = px1;
+  if (px2 < left) left = px2;
+  if (px2 > right) right = px2;
+  if (px3 < left) left = px3;
+  if (px3 > right) right = px3;
+  var bottom = py0, top = py0;
+  if (py1 < bottom) bottom = py1;
+  if (py1 > top) top = py1;
+  if (py2 < bottom) bottom = py2;
+  if (py2 > top) top = py2;
+  if (py3 < bottom) bottom = py3;
+  if (py3 > top) top = py3;
   final scale = _pageDeviceScale(pageToRaster, pixelRatio);
   // Unit bounds already carry a 2pt safety pad. At very low LoD a one-pixel
   // hairline can be wider than that in page space, so expand its query bounds
   // by the remainder. This keeps a line just outside a tile from being
   // incorrectly culled when its device footprint still reaches the tile.
   final hairlinePadding = math.max(0.0, 0.5 / scale - 2);
-  return [
-    for (final unit in units)
-      if (_pdfIntersects(
-          unit.hairline && hairlinePadding > 0
-              ? _inflatePdf(unit.bounds, hairlinePadding)
-              : unit.bounds,
-          page))
-        unit
-  ];
+  final out = <_GpuUnit>[];
+  for (var i = 0; i < units.length; i++) {
+    final unit = units[i];
+    final b = unit.bounds;
+    final pad = unit.hairline ? hairlinePadding : 0.0;
+    if (b.left - pad < right &&
+        b.right + pad > left &&
+        b.bottom - pad < top &&
+        b.top + pad > bottom) {
+      out.add(unit);
+    }
+  }
+  return out;
+}
+
+/// Uniform CSR spatial grid over compiled GPU paint units so zoomed tile
+/// rasters select only units near the visible tile in O(cells + visible)
+/// instead of scanning every unit in the scene on every tile.
+class _GpuUnitSpatialIndex {
+  _GpuUnitSpatialIndex._({
+    required this.minX,
+    required this.minY,
+    required this.maxX,
+    required this.maxY,
+    required this.invCellW,
+    required this.invCellH,
+    required this.bounds,
+    required this.hairline,
+    required this.hasHairline,
+    required this.cellOffsets,
+    required this.cellUnits,
+    required this.broadUnits,
+  }) : _marks = Uint32List(hairline.length);
+
+  static const int _minUnits = 256;
+  static const int _cols = 32;
+  static const int _rows = 32;
+  static const int _cellCount = _cols * _rows;
+  static const int _maxCellsPerUnit = 16;
+
+  final double minX, minY, maxX, maxY, invCellW, invCellH;
+  final Float64List bounds;
+  final Uint8List hairline;
+  final bool hasHairline;
+  final Int32List cellOffsets;
+  final Int32List cellUnits;
+  final Int32List broadUnits;
+  final Uint32List _marks;
+  int _stamp = 0;
+
+  static _GpuUnitSpatialIndex? build(List<_GpuUnit> units) {
+    final n = units.length;
+    if (n < _minUnits) return null;
+    final bounds = Float64List(n * 4);
+    final hairline = Uint8List(n);
+    var hasHairline = false;
+    var minX = double.infinity, minY = double.infinity;
+    var maxX = double.negativeInfinity, maxY = double.negativeInfinity;
+    for (var i = 0; i < n; i++) {
+      final u = units[i];
+      final b = u.bounds;
+      final o = i * 4;
+      bounds[o] = b.left;
+      bounds[o + 1] = b.bottom;
+      bounds[o + 2] = b.right;
+      bounds[o + 3] = b.top;
+      if (u.hairline) {
+        hairline[i] = 1;
+        hasHairline = true;
+      }
+      if (b.left.isFinite &&
+          b.bottom.isFinite &&
+          b.right.isFinite &&
+          b.top.isFinite) {
+        if (b.left < minX) minX = b.left;
+        if (b.bottom < minY) minY = b.bottom;
+        if (b.right > maxX) maxX = b.right;
+        if (b.top > maxY) maxY = b.top;
+      }
+    }
+    if (!minX.isFinite ||
+        !minY.isFinite ||
+        !maxX.isFinite ||
+        !maxY.isFinite ||
+        maxX <= minX ||
+        maxY <= minY) {
+      return null;
+    }
+    final invCellW = _cols / (maxX - minX);
+    final invCellH = _rows / (maxY - minY);
+    final counts = Int32List(_cellCount);
+    final broad = <int>[];
+    final unitC0 = Int32List(n);
+    final unitC1 = Int32List(n);
+    final unitR0 = Int32List(n);
+    final unitR1 = Int32List(n);
+    var totalEntries = 0;
+    for (var i = 0; i < n; i++) {
+      final o = i * 4;
+      final l = bounds[o],
+          b = bounds[o + 1],
+          r = bounds[o + 2],
+          t = bounds[o + 3];
+      if (!l.isFinite || !b.isFinite || !r.isFinite || !t.isFinite) {
+        unitC0[i] = -1;
+        broad.add(i);
+        continue;
+      }
+      final c0 = ((l - minX) * invCellW).floor().clamp(0, _cols - 1);
+      final c1 = ((r - minX) * invCellW).floor().clamp(0, _cols - 1);
+      final r0 = ((b - minY) * invCellH).floor().clamp(0, _rows - 1);
+      final r1 = ((t - minY) * invCellH).floor().clamp(0, _rows - 1);
+      final span = (c1 - c0 + 1) * (r1 - r0 + 1);
+      if (span > _maxCellsPerUnit) {
+        unitC0[i] = -1;
+        broad.add(i);
+        continue;
+      }
+      unitC0[i] = c0;
+      unitC1[i] = c1;
+      unitR0[i] = r0;
+      unitR1[i] = r1;
+      totalEntries += span;
+      for (var row = r0; row <= r1; row++) {
+        final rowBase = row * _cols;
+        for (var col = c0; col <= c1; col++) {
+          counts[rowBase + col]++;
+        }
+      }
+    }
+    final cellOffsets = Int32List(_cellCount + 1);
+    var offset = 0;
+    for (var c = 0; c < _cellCount; c++) {
+      cellOffsets[c] = offset;
+      offset += counts[c];
+    }
+    cellOffsets[_cellCount] = offset;
+    final cellUnits = Int32List(totalEntries);
+    final writePos = Int32List.fromList(cellOffsets);
+    for (var i = 0; i < n; i++) {
+      final c0 = unitC0[i];
+      if (c0 < 0) continue;
+      final c1 = unitC1[i], r0 = unitR0[i], r1 = unitR1[i];
+      for (var row = r0; row <= r1; row++) {
+        final rowBase = row * _cols;
+        for (var col = c0; col <= c1; col++) {
+          final cell = rowBase + col;
+          cellUnits[writePos[cell]++] = i;
+        }
+      }
+    }
+    return _GpuUnitSpatialIndex._(
+      minX: minX,
+      minY: minY,
+      maxX: maxX,
+      maxY: maxY,
+      invCellW: invCellW,
+      invCellH: invCellH,
+      bounds: bounds,
+      hairline: hairline,
+      hasHairline: hasHairline,
+      cellOffsets: cellOffsets,
+      cellUnits: cellUnits,
+      broadUnits: Int32List.fromList(broad),
+    );
+  }
+
+  List<_GpuUnit> select(
+    List<_GpuUnit> units,
+    PdfMatrix pageToRaster,
+    PdfMatrix inverse,
+    Rect rasterRegion,
+    double pixelRatio,
+  ) {
+    final x0 = rasterRegion.left, y0 = rasterRegion.top;
+    final x1 = rasterRegion.right, y1 = rasterRegion.bottom;
+    final px0 = inverse.transformX(x0, y0), py0 = inverse.transformY(x0, y0);
+    final px1 = inverse.transformX(x1, y0), py1 = inverse.transformY(x1, y0);
+    final px2 = inverse.transformX(x1, y1), py2 = inverse.transformY(x1, y1);
+    final px3 = inverse.transformX(x0, y1), py3 = inverse.transformY(x0, y1);
+    var left = px0, right = px0;
+    if (px1 < left) left = px1;
+    if (px1 > right) right = px1;
+    if (px2 < left) left = px2;
+    if (px2 > right) right = px2;
+    if (px3 < left) left = px3;
+    if (px3 > right) right = px3;
+    var bottom = py0, top = py0;
+    if (py1 < bottom) bottom = py1;
+    if (py1 > top) top = py1;
+    if (py2 < bottom) bottom = py2;
+    if (py2 > top) top = py2;
+    if (py3 < bottom) bottom = py3;
+    if (py3 > top) top = py3;
+
+    final scale = _pageDeviceScale(pageToRaster, pixelRatio);
+    final hairlinePadding = math.max(0.0, 0.5 / scale - 2);
+    final qPad = hasHairline ? hairlinePadding : 0.0;
+    final qLeft = left - qPad;
+    final qBottom = bottom - qPad;
+    final qRight = right + qPad;
+    final qTop = top + qPad;
+
+    final outsideGrid =
+        qRight <= minX || qLeft >= maxX || qTop <= minY || qBottom >= maxY;
+    final c0 = outsideGrid
+        ? 0
+        : ((qLeft - minX) * invCellW).floor().clamp(0, _cols - 1);
+    final c1 = outsideGrid
+        ? -1
+        : ((qRight - minX) * invCellW).floor().clamp(0, _cols - 1);
+    final r0 = outsideGrid
+        ? 0
+        : ((qBottom - minY) * invCellH).floor().clamp(0, _rows - 1);
+    final r1 = outsideGrid
+        ? -1
+        : ((qTop - minY) * invCellH).floor().clamp(0, _rows - 1);
+
+    // Full-page or large-viewport rasters hit most cells anyway; scan flat
+    // bounds directly to skip dedup marks and sorting.
+    if (!outsideGrid && (c1 - c0 + 1) * (r1 - r0 + 1) > (_cellCount >> 1)) {
+      final out = <_GpuUnit>[];
+      final n = units.length;
+      for (var i = 0; i < n; i++) {
+        final o = i * 4;
+        final pad = hairline[i] != 0 ? hairlinePadding : 0.0;
+        if (bounds[o] - pad < right &&
+            bounds[o + 2] + pad > left &&
+            bounds[o + 1] - pad < top &&
+            bounds[o + 3] + pad > bottom) {
+          out.add(units[i]);
+        }
+      }
+      return out;
+    }
+
+    var stamp = ++_stamp;
+    if (stamp >= 0xFFFFFFFF) {
+      _marks.fillRange(0, _marks.length, 0);
+      stamp = _stamp = 1;
+    }
+    final indices = <int>[];
+    for (var b = 0; b < broadUnits.length; b++) {
+      final i = broadUnits[b];
+      _marks[i] = stamp;
+      final o = i * 4;
+      final pad = hairline[i] != 0 ? hairlinePadding : 0.0;
+      if (bounds[o] - pad < right &&
+          bounds[o + 2] + pad > left &&
+          bounds[o + 1] - pad < top &&
+          bounds[o + 3] + pad > bottom) {
+        indices.add(i);
+      }
+    }
+    if (!outsideGrid) {
+      for (var row = r0; row <= r1; row++) {
+        final rowBase = row * _cols;
+        for (var col = c0; col <= c1; col++) {
+          final cell = rowBase + col;
+          final start = cellOffsets[cell];
+          final end = cellOffsets[cell + 1];
+          for (var k = start; k < end; k++) {
+            final i = cellUnits[k];
+            if (_marks[i] == stamp) continue;
+            _marks[i] = stamp;
+            final o = i * 4;
+            final pad = hairline[i] != 0 ? hairlinePadding : 0.0;
+            if (bounds[o] - pad < right &&
+                bounds[o + 2] + pad > left &&
+                bounds[o + 1] - pad < top &&
+                bounds[o + 3] + pad > bottom) {
+              indices.add(i);
+            }
+          }
+        }
+      }
+    }
+    if (indices.length > 1) indices.sort();
+    return List<_GpuUnit>.generate(
+      indices.length,
+      (k) => units[indices[k]],
+      growable: false,
+    );
+  }
 }
 
 double _pageDeviceScale(PdfMatrix pageToRaster, double pixelRatio) {
@@ -4328,12 +4607,6 @@ Rect _rasterAlignedRegion(
   );
   return Rect.fromLTRB(left, top, right, bottom);
 }
-
-bool _pdfIntersects(PdfRect a, PdfRect b) =>
-    a.left < b.right &&
-    a.right > b.left &&
-    a.bottom < b.top &&
-    a.top > b.bottom;
 
 bool _pdfTouches(PdfRect a, PdfRect b) =>
     a.left <= b.right &&
@@ -4617,10 +4890,11 @@ class _FlutterGpuTileSession
   @override
   bool get batchAdjacentTiles => false;
 
-  // Keep the base/coarse tile visible and issue one new texture per repaint.
-  // Completion ticks the store, naturally advancing the center-out queue.
+  // Keep the base/coarse tile visible while the scene is still compiling by
+  // issuing one texture per repaint; once compiled, pipeline up to four
+  // retained-buffer GPU tiles per repaint to fill zoomed viewports faster.
   @override
-  int get maxNewTilesPerPaint => 1;
+  int get maxNewTilesPerPaint => _ready == null ? 1 : 4;
   final gpu.GpuContext context;
   final Future<_GpuPipelines> pipelines;
   final List<_GpuUnit> units;
@@ -4733,41 +5007,38 @@ class _FlutterGpuTileSession
       final gpuPipelines = await pipelines;
       if (_disposed) throw StateError('flutter_gpu tile session disposed');
       final issue = Stopwatch()..start();
-      final selected = _selectGpuUnits(
-        compiled.units,
-        compiled.pageToRaster,
-        region,
-        pixelRatio,
-      );
-      final coverageQuantum =
-          msaa && context.doesSupportOffscreenMSAA ? 0.25 : 1.0;
-      final deviceScale = _pageDeviceScale(compiled.pageToRaster, pixelRatio);
-      var undersampledUnits = 0;
-      double? narrowest;
-      for (final unit in selected) {
-        final width = unit.minimumPositiveStrokeWidth;
-        if (width != null &&
-            width * deviceScale < coverageQuantum &&
-            compiled.draws[unit.commandIndex] is! _AnalyticStrokeDraw) {
-          undersampledUnits++;
-          if (narrowest == null || width < narrowest) narrowest = width;
+      final selected = compiled.selectUnits(region, pixelRatio);
+      if (compiled.hasNonAnalyticPositiveStroke) {
+        final coverageQuantum =
+            msaa && context.doesSupportOffscreenMSAA ? 0.25 : 1.0;
+        final deviceScale = _pageDeviceScale(compiled.pageToRaster, pixelRatio);
+        var undersampledUnits = 0;
+        double? narrowest;
+        for (final unit in selected) {
+          final width = unit.minimumPositiveStrokeWidth;
+          if (width != null &&
+              width * deviceScale < coverageQuantum &&
+              compiled.draws[unit.commandIndex] is! _AnalyticStrokeDraw) {
+            undersampledUnits++;
+            if (narrowest == null || width < narrowest) narrowest = width;
+          }
         }
-      }
-      // Four-sample MSAA can represent coverage only in quarter-pixel
-      // increments. Isolated thinner strokes stay within the established
-      // Canvas parity tolerance, but dense CAD drawings accumulate hundreds
-      // of missed strokes into material blank regions. Retire the accelerated
-      // session before issuing a knowingly incomplete tile; the viewer serves
-      // this request and all later LoDs from its exact Canvas fallback session.
-      if (undersampledUnits >= 128) {
-        final resolvedWidth = narrowest! * deviceScale;
-        stats.subpixelStrokeFallbacks++;
-        throw StateError(
-          '$undersampledUnits paint units contain positive-width strokes that '
-          'resolve as narrowly as ${resolvedWidth.toStringAsFixed(3)} device '
-          'pixels, below the ${coverageQuantum.toStringAsFixed(2)} '
-          'flutter_gpu coverage quantum',
-        );
+        // Four-sample MSAA can represent coverage only in quarter-pixel
+        // increments. Isolated thinner strokes stay within the established
+        // Canvas parity tolerance, but dense CAD drawings accumulate hundreds
+        // of missed strokes into material blank regions. Retire the accelerated
+        // session before issuing a knowingly incomplete tile; the viewer serves
+        // this request and all later LoDs from its exact Canvas fallback session.
+        if (undersampledUnits >= 128) {
+          final resolvedWidth = narrowest! * deviceScale;
+          stats.subpixelStrokeFallbacks++;
+          throw StateError(
+            '$undersampledUnits paint units contain positive-width strokes that '
+            'resolve as narrowly as ${resolvedWidth.toStringAsFixed(3)} device '
+            'pixels, below the ${coverageQuantum.toStringAsFixed(2)} '
+            'flutter_gpu coverage quantum',
+          );
+        }
       }
       stats.selectedCommands += selected.length;
       final image = compiled.render(
@@ -4840,7 +5111,10 @@ class _CompiledScene {
     required this.geometryLeases,
     required this.transientPool,
     required this.attachmentPool,
-  });
+    required this.hasAdvancedBlend,
+    required this.hasNonAnalyticPositiveStroke,
+    required _GpuUnitSpatialIndex? spatialIndex,
+  }) : _spatialIndex = spatialIndex;
 
   static Future<_CompiledScene> build(
       PdfRetainedScene scene,
@@ -5119,6 +5393,21 @@ class _CompiledScene {
       }
       final paper = _paperDraw(geometry, scene, pageToRaster);
       geometry.finalize();
+      var hasAdvancedBlend = false;
+      var hasNonAnalyticPositiveStroke = false;
+      for (final unit in compiledUnits) {
+        if (!hasAdvancedBlend &&
+            !FlutterGpuTileRasterBackend._isFixedFunctionBlendMode(
+                unit.blendMode)) {
+          hasAdvancedBlend = true;
+        }
+        if (!hasNonAnalyticPositiveStroke &&
+            unit.minimumPositiveStrokeWidth != null &&
+            draws[unit.commandIndex] is! _AnalyticStrokeDraw) {
+          hasNonAnalyticPositiveStroke = true;
+        }
+        if (hasAdvancedBlend && hasNonAnalyticPositiveStroke) break;
+      }
       final result = _CompiledScene(
         context: context,
         pageToRaster: pageToRaster,
@@ -5134,6 +5423,9 @@ class _CompiledScene {
         geometryLeases: geometry.leases,
         transientPool: transientPool,
         attachmentPool: attachmentPool,
+        hasAdvancedBlend: hasAdvancedBlend,
+        hasNonAnalyticPositiveStroke: hasNonAnalyticPositiveStroke,
+        spatialIndex: _GpuUnitSpatialIndex.build(compiledUnits),
       );
       stats
         ..scenesCompiled += 1
@@ -5176,6 +5468,10 @@ class _CompiledScene {
   final List<_GpuGeometryResource> geometryLeases;
   final _GpuTransientPool transientPool;
   final _GpuAttachmentPool attachmentPool;
+  final bool hasAdvancedBlend;
+  final bool hasNonAnalyticPositiveStroke;
+  final _GpuUnitSpatialIndex? _spatialIndex;
+  late final PdfMatrix? _inversePageToRaster = pageToRaster.inverted();
   bool _disposed = false;
   bool _texturesReleased = false;
   bool _geometryReleased = false;
@@ -5271,6 +5567,17 @@ class _CompiledScene {
     _settleIdleWaiters();
   }
 
+  List<_GpuUnit> selectUnits(Rect rasterRegion, double pixelRatio) {
+    final inverse = _inversePageToRaster;
+    if (inverse == null) return const [];
+    final spatial = _spatialIndex;
+    if (spatial != null) {
+      return spatial.select(
+          units, pageToRaster, inverse, rasterRegion, pixelRatio);
+    }
+    return _selectGpuUnits(units, pageToRaster, rasterRegion, pixelRatio);
+  }
+
   ui.Image render(
     List<_GpuUnit> selected, {
     required Rect region,
@@ -5295,9 +5602,10 @@ class _CompiledScene {
       attachmentPool,
     );
     try {
-      if (selected.any((unit) =>
-          !FlutterGpuTileRasterBackend._isFixedFunctionBlendMode(
-              unit.blendMode))) {
+      if (hasAdvancedBlend &&
+          selected.any((unit) =>
+              !FlutterGpuTileRasterBackend._isFixedFunctionBlendMode(
+                  unit.blendMode))) {
         return _renderAdvanced(
           selected,
           region: region,

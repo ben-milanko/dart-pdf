@@ -1,5 +1,3 @@
-DartPDF 16.8.0
+DartPDF 16.9.0
 
-Lijn twee versies van een tekening uit en doorloop de wijzigingen. Sorteer, filter en exporteer markeringen in de nieuwe lijst. Sleep werkbalken naar een rand, pas ze aan met de rechtermuisknop en kies een accentkleur voor de nieuwe pictogrammen. Gebruik je DartPDF al? Kies bij het openen van deze versie tussen de nieuwe vaste werkbalken en de oude zwevende werkbalken. Je kunt dit wijzigen in Instellingen. Op je telefoon staan alle groepen in één raster. Het opdrachtenpalet bevat de gangbare bewerkingen. Gedetailleerde tekeningen verschijnen sneller en dunne lijnen schalen mee. Een crash bij het sluiten van een venster is verholpen.
-
-Na een crash kan DartPDF je een kort verslag volledig laten zien en het alleen met jouw toestemming versturen.
+Open PNG- en JPEG-afbeeldingen. Elke afbeelding opent als een nieuwe pdf en het origineel blijft ongewijzigd. Na het inzoomen kun je niet meer naar de lege ruimte rond de pagina scrollen. Als je een document scant en de pdf opslaat, blijven er geen kopieën van de afbeeldingen meer achter in de map DartPDF. Op de iPhone is de extra ruimte onder de werkbalk weg. Documenten openen sneller en pagina’s met veel details verschijnen sneller.

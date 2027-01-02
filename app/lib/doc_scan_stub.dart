@@ -1,4 +1,4 @@
-import 'dart:typed_data';
+import 'scanned_document.dart';
 
 /// The web build (and any platform without `dart:io`) has no device document
 /// scanner, so the "Scan to new document" / "Insert scan" menu entries are
@@ -6,4 +6,4 @@ import 'dart:typed_data';
 bool get documentScanSupported => false;
 
 /// No scanner on this platform - always null.
-Future<Uint8List?> scanDocumentToPdf() async => null;
+Future<ScannedDocument?> scanDocumentToPdf() async => null;

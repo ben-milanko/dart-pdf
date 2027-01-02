@@ -1,3 +1,7 @@
+## 0.14.2
+
+- Fix a crash when closing a Windows app with the printing plugin registered.
+
 ## 0.14.1
 
 - Use `PdfIcon` for print preview controls so they match the editor.

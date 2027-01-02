@@ -1,59 +1,59 @@
 {
-  "captured_at": "2026-12-22T20:43:09.2978689Z",
-  "platform": "windows",
+  "captured_at": "2026-12-31T06:14:36.1400127Z",
   "screenshots": [
     {
-      "sha256": "9aacb70a7e82041e4d26f4639c56fff20be30bb399754a2dddd98727be0f0f5f",
+      "sha256": "a7aa63f413caec9a4287cacb773ad1b957b4663b9e3b3b25547040834d818d62",
       "file": "01-free.png",
-      "width": 2016,
-      "height": 1458
+      "height": 2080,
+      "width": 2880
     },
     {
-      "sha256": "c6a13f042aa138bc4bbe73a8f2de43b9e0daf7e9a1d4f8075eed9b2502fff68a",
+      "sha256": "2dd0e347d082ac8d8c2adddd9f075163053e712f7fdad2bb1995abb8c5d1b049",
       "file": "02-private.png",
-      "width": 2016,
-      "height": 1458
+      "height": 2080,
+      "width": 2880
     },
     {
-      "sha256": "ce5942482aada6fd499133cc7e6ea0bc64b05a9d34cb9d2a979931502b274259",
+      "sha256": "c6792afa08a249e4c5bfc099cadc6483f41a541045db83325fc7ff8ff984be1d",
       "file": "03-sign.png",
-      "width": 2016,
-      "height": 1458
+      "height": 2080,
+      "width": 2880
     },
     {
-      "sha256": "98313c793c6410cac51dc4cc53f85f8a721a9856570cbe17737ecd53a4d8486e",
+      "sha256": "2617bb3f08f31520a4952295ca5c6d0403633cf6ece90d3a131881f214253fc4",
       "file": "04-fill.png",
-      "width": 2016,
-      "height": 1458
+      "height": 2080,
+      "width": 2880
     },
     {
-      "sha256": "867db8f4ab266020c5a7d96eba8aa94d4007a71ad2f906bc225fc6cfe47e078b",
+      "sha256": "8912b79529244cf0148e76cd112d254cd77053c8885486d59d35a6cd79343893",
       "file": "05-redact.png",
-      "width": 2016,
-      "height": 1458
+      "height": 2080,
+      "width": 2880
     },
     {
-      "sha256": "5f420e347981c82d5097b288c65d9a03ce6d7a0a8ce6d70a8bd6921ca16b6e15",
+      "sha256": "fcf3546fd679bc5f92e4b2e5042d0f36a8d31db9580b18a79a3fce8f0cf5f7fd",
       "file": "06-merge.png",
-      "width": 2016,
-      "height": 1458
+      "height": 2080,
+      "width": 2880
     },
     {
-      "sha256": "30a7b47a4798405e9e50fe2d80cfa953f9465acc5f5fb634ce1e0cd414d0e70c",
+      "sha256": "9f4ece798a4738c8f48bf46c4493bf33cf2b9218832b93cefebd74d628655892",
       "file": "07-markup.png",
-      "width": 2016,
-      "height": 1458
+      "height": 2080,
+      "width": 2880
     },
     {
-      "sha256": "8e0af57aa1e0f9ff242a7c488263bb8eb16defc745e51e250600c60808250696",
+      "sha256": "efdf33a93a9fd6107552383f19985114d48c9a644252fa08fb8ef1b2db2ceddd",
       "file": "08-dark.png",
-      "width": 2016,
-      "height": 1458
+      "height": 2080,
+      "width": 2880
     }
   ],
-  "workflow_run": "https://github.com/ben-milanko/dart-pdf/actions/runs/51163714899",
-  "app_version": "version: 16.6.0+63",
-  "source_sha": "2903e7ceb41ab85a8e36d2b8d4828ec772a60f7e",
-  "harness_sha": "2903e7ceb41ab85a8e36d2b8d4828ec772a60f7e",
+  "platform": "windows",
+  "app_version": "version: 16.7.1+65",
+  "harness_sha": "c6df9980ee02dcb04ef9ce71fd38bf5e6f363d1d",
+  "workflow_run": "https://github.com/ben-milanko/dart-pdf/actions/runs/52913302886",
+  "source_sha": "c6df9980ee02dcb04ef9ce71fd38bf5e6f363d1d",
   "capture": "running Windows app render surface via RenderRepaintBoundary.toImage at 2x"
 }

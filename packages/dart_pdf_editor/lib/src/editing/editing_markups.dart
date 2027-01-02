@@ -115,8 +115,15 @@ class _PdfMarkupsPanelState extends State<PdfMarkupsPanel> {
   /// The row the keyboard is on. Kept apart from the selection because a
   /// locked markup can be opened but not selected.
   PdfMarkup? _cursor;
+  List<PdfMarkup>? _lastMarkups;
+  bool _lastReading = false;
   List<(int, int)> _lastSelection = const [];
   int? _revision;
+  PdfMarkupColumn? _lastSortColumn;
+  bool? _lastSortAscending;
+  Set<PdfMarkupColumn> _lastHiddenColumns = const {};
+  double? _lastPanelWidth;
+  double? _lastPanelHeight;
   bool _exporting = false;
   double _rowExtent = 34;
   double _headerExtent = 0;
@@ -133,8 +140,16 @@ class _PdfMarkupsPanelState extends State<PdfMarkupsPanel> {
   void _attach() {
     _source = PdfMarkupListSource(_controller)..addListener(_onRows);
     _controller.addListener(_onController);
+    _lastMarkups = _source.markups;
+    _lastReading = _source.isReading;
     _revision = _controller.revisionId;
-    _lastSelection = _controller.selectedAnnotationSlots;
+    _lastSelection = List.of(_controller.selectedAnnotationSlots);
+    final sort = _preferences.markupsSort;
+    _lastSortColumn = sort.column;
+    _lastSortAscending = sort.ascending;
+    _lastHiddenColumns = Set.of(_preferences.hiddenMarkupColumns);
+    _lastPanelWidth = _preferences.markupsPanelWidth;
+    _lastPanelHeight = _preferences.markupsPanelHeight;
     _visible = null;
     _facets = null;
     if (_lastSelection.isNotEmpty) _revealSelection();
@@ -169,35 +184,63 @@ class _PdfMarkupsPanelState extends State<PdfMarkupsPanel> {
 
   void _onRows() {
     if (!mounted) return;
+    final markupsChanged = !identical(_source.markups, _lastMarkups);
+    final readingChanged = _source.isReading != _lastReading;
+    if (!markupsChanged && !readingChanged) return;
     setState(() {
-      _visible = null;
-      _facets = null;
-      final cursor = _cursor;
-      if (cursor != null && !_source.isReading) {
-        // slots shift under an edit; objects and names do not
-        _cursor = _source.markups
-            .where((m) =>
-                m.pageIndex == cursor.pageIndex &&
-                ((m.objectNumber != null &&
-                        m.objectNumber == cursor.objectNumber) ||
-                    (m.name != null && m.name == cursor.name)))
-            .firstOrNull;
+      _lastReading = _source.isReading;
+      if (markupsChanged) {
+        _lastMarkups = _source.markups;
+        _visible = null;
+        _facets = null;
+        final cursor = _cursor;
+        if (cursor != null && !_source.isReading) {
+          // slots shift under an edit; objects and names do not
+          _cursor = _source.markups
+              .where((m) =>
+                  m.pageIndex == cursor.pageIndex &&
+                  ((m.objectNumber != null &&
+                          m.objectNumber == cursor.objectNumber) ||
+                      (m.name != null && m.name == cursor.name)))
+              .firstOrNull;
+        }
       }
     });
   }
 
   void _onController() {
     if (!mounted) return;
+    var changed = false;
     if (_controller.revisionId != _revision) {
       _revision = _controller.revisionId;
       _selector.anchor = null;
+      changed = true;
     }
     final selection = _controller.selectedAnnotationSlots;
     if (!listEquals(selection, _lastSelection)) {
-      _lastSelection = selection;
+      _lastSelection = List.of(selection);
+      changed = true;
       if (selection.isNotEmpty) _revealSelection();
     }
-    setState(() {});
+    final sort = _preferences.markupsSort;
+    if (sort.column != _lastSortColumn ||
+        sort.ascending != _lastSortAscending) {
+      _lastSortColumn = sort.column;
+      _lastSortAscending = sort.ascending;
+      changed = true;
+    }
+    final hiddenColumns = _preferences.hiddenMarkupColumns;
+    if (!setEquals(hiddenColumns, _lastHiddenColumns)) {
+      _lastHiddenColumns = Set.of(hiddenColumns);
+      changed = true;
+    }
+    if (_preferences.markupsPanelWidth != _lastPanelWidth ||
+        _preferences.markupsPanelHeight != _lastPanelHeight) {
+      _lastPanelWidth = _preferences.markupsPanelWidth;
+      _lastPanelHeight = _preferences.markupsPanelHeight;
+      changed = true;
+    }
+    if (changed) setState(() {});
   }
 
   /// Puts the cursor on the selected markup's row and brings it into view

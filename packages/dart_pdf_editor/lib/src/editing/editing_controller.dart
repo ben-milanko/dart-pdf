@@ -6741,6 +6741,53 @@ class PdfEditingController extends ChangeNotifier {
   static bool _isThreadContent(PdfAnnotation annotation) =>
       annotation.isReply || annotation.isStateAnnotation;
 
+  static bool _rectContainsPadded(
+      PdfRect rect, double x, double y, double pad) {
+    final minX = rect.left < rect.right ? rect.left : rect.right;
+    final maxX = rect.left < rect.right ? rect.right : rect.left;
+    final minY = rect.bottom < rect.top ? rect.bottom : rect.top;
+    final maxY = rect.bottom < rect.top ? rect.top : rect.bottom;
+    return x >= minX - pad &&
+        x <= maxX + pad &&
+        y >= minY - pad &&
+        y <= maxY + pad;
+  }
+
+  /// Conservative O(1) expansion beyond `/Rect` for subtypes whose stroke,
+  /// line-ending, cloud scallop, or callout geometry can legally hit slightly
+  /// outside `/Rect`.
+  static double _hitRectPad(PdfAnnotation annotation) {
+    switch (annotation.subtype) {
+      case 'Highlight' || 'Underline' || 'StrikeOut' || 'Squiggly':
+        return 2.0;
+      case 'PolyLine':
+        final width = annotation.borderWidth ?? 1;
+        return _strokeHitTolerance + width / 2 + math.max(10.0, width * 5);
+      case 'Polygon':
+        final width = annotation.borderWidth ?? 1;
+        final reach = _strokeHitTolerance + width / 2;
+        return annotation.hasCloudyBorder
+            ? reach +
+                math.max(width * 4.0, 12.0 * annotation.cloudBorderScale) * 1.15
+            : reach;
+      case 'FreeText' when annotation.isCallout:
+        final width =
+            annotation.calloutLeaderStyle?.width ?? annotation.borderWidth ?? 1;
+        final reach = _strokeHitTolerance + width / 2;
+        var pad = reach + math.max(10.0, width * 5);
+        if (annotation.calloutRegion case final region?
+            when region.shape == PdfCalloutRegionShape.cloud) {
+          pad = math.max(
+            pad,
+            reach + math.max(width * 4.0, 12.0 * region.cloudScale) * 1.15,
+          );
+        }
+        return pad;
+      default:
+        return 0.0;
+    }
+  }
+
   /// The topmost selectable annotation under ([x], [y]) on [pageIndex],
   /// with its /Annots slot - the select tool's hit test (later entries
   /// draw on top, so they win). Subtypes hidden by
@@ -6753,6 +6800,14 @@ class PdfEditingController extends ChangeNotifier {
     final annotations = _page(pageIndex).annotations;
     for (var i = annotations.length - 1; i >= 0; i--) {
       final annotation = annotations[i];
+      // O(1) /Rect pre-reject before resolving behavior/quads/stroke geometry.
+      final rect = annotation.rect;
+      if (!_rectContainsPadded(rect, x, y, 0.0)) {
+        final pad = _hitRectPad(annotation);
+        if (pad == 0.0 || !_rectContainsPadded(rect, x, y, pad)) {
+          continue;
+        }
+      }
       // replies and review-state records share their root's /Rect but are
       // never painted: a click on a note must select the note, not the
       // invisible reply stacked over it
@@ -6785,7 +6840,7 @@ class PdfEditingController extends ChangeNotifier {
         if (hit) return (i, annotation);
         continue;
       }
-      if (annotation.rect.contains(x, y)) return (i, annotation);
+      if (rect.contains(x, y)) return (i, annotation);
     }
     for (final slot in _selected.reversed) {
       if (slot.$1 != pageIndex) continue;

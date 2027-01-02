@@ -1,5 +1,4 @@
 import 'dart:math' as math;
-import 'dart:typed_data';
 
 import 'package:pdf_document/pdf_document.dart';
 
@@ -241,11 +240,28 @@ PdfRect? pdfPathInscribedQuad(PdfPath path) {
 }
 
 final class _PendingClip {
-  const _PendingClip(this.scopeDepth, this.path, this.rule, this.inscribed);
+  const _PendingClip(
+    this.scopeDepth,
+    this.path,
+    this.rule,
+    this.effLeft,
+    this.effBottom,
+    this.effRight,
+    this.effTop,
+    this.coversAll,
+  );
   final int scopeDepth;
   final PdfPath path;
   final PdfFillRule rule;
-  final PdfRect inscribed;
+
+  /// Cumulative effective intersection of all pending clips up to and
+  /// including this one, with edges at or beyond `cropBox` clamped to
+  /// ±infinity.
+  final double effLeft;
+  final double effBottom;
+  final double effRight;
+  final double effTop;
+  final bool coversAll;
 }
 
 /// Streaming [PdfDevice] wrapper that elides provably redundant quadrilateral
@@ -292,24 +308,48 @@ class ClipCompactingPdfDevice implements PdfDevice {
   /// are redundant for pixels inside the page.
   final PdfRect? cropBox;
 
-  /// Per open `save()` scope: 1 once `target.save()` has been emitted.
-  Uint8List _emittedSave = Uint8List(16);
+  /// Total open `save()` scopes, and how many bottom-most scopes have already
+  /// been emitted to [target]. Because saves always flush outermost-first,
+  /// scopes `[0, _firstUnemittedSave)` are emitted and
+  /// `[_firstUnemittedSave, _depth)` are pending.
   int _depth = 0;
+  int _firstUnemittedSave = 0;
 
   /// Deferred convex-quad clips in encounter order, each tagged with the
-  /// scope depth (`_depth`) at which it was pushed.
+  /// scope depth (`_depth`) at which it was pushed and the cumulative
+  /// effective intersection box at that point.
   List<_PendingClip> _pendingClips = [];
+  double _effLeft = double.negativeInfinity;
+  double _effBottom = double.negativeInfinity;
+  double _effRight = double.infinity;
+  double _effTop = double.infinity;
+  bool _effCoversAll = true;
 
   /// Stack of enclosing scope depths for active `beginGroup` layers, so
   /// `endGroup` drops only clips pushed inside that group.
   List<int> _groupEntryDepths = [];
 
+  void _syncEffectiveClip() {
+    if (_pendingClips.isEmpty) {
+      _effLeft = double.negativeInfinity;
+      _effBottom = double.negativeInfinity;
+      _effRight = double.infinity;
+      _effTop = double.infinity;
+      _effCoversAll = true;
+    } else {
+      final last = _pendingClips.last;
+      _effLeft = last.effLeft;
+      _effBottom = last.effBottom;
+      _effRight = last.effRight;
+      _effTop = last.effTop;
+      _effCoversAll = last.coversAll;
+    }
+  }
+
   void _flushSavesOnly() {
-    for (var d = 0; d < _depth; d++) {
-      if (_emittedSave[d] == 0) {
-        _emittedSave[d] = 1;
-        target.save();
-      }
+    while (_firstUnemittedSave < _depth) {
+      _firstUnemittedSave++;
+      target.save();
     }
   }
 
@@ -328,8 +368,8 @@ class ClipCompactingPdfDevice implements PdfDevice {
       target.clipPath(clip.path, clip.rule);
     }
     for (var d = 1; d <= _depth; d++) {
-      if (_emittedSave[d - 1] == 0) {
-        _emittedSave[d - 1] = 1;
+      if (d - 1 >= _firstUnemittedSave) {
+        _firstUnemittedSave = d;
         target.save();
       }
       while (
@@ -339,6 +379,11 @@ class ClipCompactingPdfDevice implements PdfDevice {
       }
     }
     _pendingClips.clear();
+    _effLeft = double.negativeInfinity;
+    _effBottom = double.negativeInfinity;
+    _effRight = double.infinity;
+    _effTop = double.infinity;
+    _effCoversAll = true;
   }
 
   void _ensureClipsForBounds(
@@ -348,59 +393,63 @@ class ClipCompactingPdfDevice implements PdfDevice {
       _flushAll();
       return;
     }
-    final crop = cropBox;
-    for (var i = 0; i < _pendingClips.length; i++) {
-      final r = _pendingClips[i].inscribed;
-      final leftOk = minX > r.left || (crop != null && r.left <= crop.left);
-      final bottomOk =
-          minY > r.bottom || (crop != null && r.bottom <= crop.bottom);
-      final rightOk = maxX < r.right || (crop != null && r.right >= crop.right);
-      final topOk = maxY < r.top || (crop != null && r.top >= crop.top);
-      if (!leftOk || !bottomOk || !rightOk || !topOk) {
-        _flushAll();
-        return;
-      }
+    if (_effCoversAll) return;
+    if (!(minX > _effLeft &&
+        minY > _effBottom &&
+        maxX < _effRight &&
+        maxY < _effTop)) {
+      _flushAll();
     }
   }
 
   void _ensureClipsForPath(PdfPath path, double pad) {
-    if (_pendingClips.isEmpty) return;
-    var minX = double.infinity;
-    var minY = double.infinity;
-    var maxX = double.negativeInfinity;
-    var maxY = double.negativeInfinity;
+    if (_pendingClips.isEmpty || _effCoversAll) return;
+    final effL = _effLeft;
+    final effB = _effBottom;
+    final effR = _effRight;
+    final effT = _effTop;
     final cursor = path.cursor();
     while (cursor.moveNext()) {
       switch (cursor.verb) {
         case PdfPathVerb.moveTo || PdfPathVerb.lineTo:
           final x = cursor.x1;
           final y = cursor.y1;
-          if (x < minX) minX = x;
-          if (x > maxX) maxX = x;
-          if (y < minY) minY = y;
-          if (y > maxY) maxY = y;
+          if (!(x - pad > effL &&
+              x + pad < effR &&
+              y - pad > effB &&
+              y + pad < effT)) {
+            _flushAll();
+            return;
+          }
         case PdfPathVerb.cubicTo:
           final x1 = cursor.x1, y1 = cursor.y1;
+          if (!(x1 - pad > effL &&
+              x1 + pad < effR &&
+              y1 - pad > effB &&
+              y1 + pad < effT)) {
+            _flushAll();
+            return;
+          }
           final x2 = cursor.x2, y2 = cursor.y2;
+          if (!(x2 - pad > effL &&
+              x2 + pad < effR &&
+              y2 - pad > effB &&
+              y2 + pad < effT)) {
+            _flushAll();
+            return;
+          }
           final x3 = cursor.x3, y3 = cursor.y3;
-          if (x1 < minX) minX = x1;
-          if (x1 > maxX) maxX = x1;
-          if (x2 < minX) minX = x2;
-          if (x2 > maxX) maxX = x2;
-          if (x3 < minX) minX = x3;
-          if (x3 > maxX) maxX = x3;
-          if (y1 < minY) minY = y1;
-          if (y1 > maxY) maxY = y1;
-          if (y2 < minY) minY = y2;
-          if (y2 > maxY) maxY = y2;
-          if (y3 < minY) minY = y3;
-          if (y3 > maxY) maxY = y3;
+          if (!(x3 - pad > effL &&
+              x3 + pad < effR &&
+              y3 - pad > effB &&
+              y3 + pad < effT)) {
+            _flushAll();
+            return;
+          }
         case PdfPathVerb.close:
           break;
       }
     }
-    if (maxX < minX) return; // empty path paints nothing
-    _ensureClipsForBounds(minX - pad, minY - pad, maxX + pad, maxY + pad);
   }
 
   static PdfRect? _cachedPathBounds(PdfPath path) {
@@ -449,7 +498,7 @@ class ClipCompactingPdfDevice implements PdfDevice {
   }
 
   void _ensureClipsForText(PdfTextRun run) {
-    if (_pendingClips.isEmpty || run.invisible) return;
+    if (_pendingClips.isEmpty || _effCoversAll || run.invisible) return;
     final t = run.transform;
     var minX = double.infinity;
     var minY = double.infinity;
@@ -513,7 +562,7 @@ class ClipCompactingPdfDevice implements PdfDevice {
   }
 
   void _ensureClipsForImage(PdfImageRequest request) {
-    if (_pendingClips.isEmpty) return;
+    if (_pendingClips.isEmpty || _effCoversAll) return;
     final t = request.transform;
     final x0 = t.transformX(0, 0), y0 = t.transformY(0, 0);
     final x1 = t.transformX(1, 0), y1 = t.transformY(1, 0);
@@ -533,10 +582,7 @@ class ClipCompactingPdfDevice implements PdfDevice {
 
   @override
   void save() {
-    if (_depth == _emittedSave.length) {
-      _emittedSave = Uint8List(_depth * 2)..setRange(0, _depth, _emittedSave);
-    }
-    _emittedSave[_depth++] = 0;
+    _depth++;
   }
 
   @override
@@ -547,12 +593,16 @@ class ClipCompactingPdfDevice implements PdfDevice {
       return;
     }
     final poppingDepth = _depth;
+    var popped = false;
     while (_pendingClips.isNotEmpty &&
         _pendingClips.last.scopeDepth >= poppingDepth) {
       _pendingClips.removeLast();
+      popped = true;
     }
+    if (popped) _syncEffectiveClip();
     _depth--;
-    if (_emittedSave[_depth] == 1) {
+    if (_depth < _firstUnemittedSave) {
+      _firstUnemittedSave = _depth;
       target.restore();
     }
   }
@@ -565,7 +615,37 @@ class ClipCompactingPdfDevice implements PdfDevice {
       target.clipPath(path, rule);
       return;
     }
-    _pendingClips.add(_PendingClip(_depth, path, rule, inscribed));
+    final crop = cropBox;
+    final cL = (crop != null && inscribed.left <= crop.left)
+        ? double.negativeInfinity
+        : inscribed.left;
+    final cB = (crop != null && inscribed.bottom <= crop.bottom)
+        ? double.negativeInfinity
+        : inscribed.bottom;
+    final cR = (crop != null && inscribed.right >= crop.right)
+        ? double.infinity
+        : inscribed.right;
+    final cT = (crop != null && inscribed.top >= crop.top)
+        ? double.infinity
+        : inscribed.top;
+    if (cL > _effLeft) _effLeft = cL;
+    if (cB > _effBottom) _effBottom = cB;
+    if (cR < _effRight) _effRight = cR;
+    if (cT < _effTop) _effTop = cT;
+    _effCoversAll = _effLeft == double.negativeInfinity &&
+        _effBottom == double.negativeInfinity &&
+        _effRight == double.infinity &&
+        _effTop == double.infinity;
+    _pendingClips.add(_PendingClip(
+      _depth,
+      path,
+      rule,
+      _effLeft,
+      _effBottom,
+      _effRight,
+      _effTop,
+      _effCoversAll,
+    ));
   }
 
   @override
@@ -634,10 +714,13 @@ class ClipCompactingPdfDevice implements PdfDevice {
   void endGroup() {
     final entryDepth =
         _groupEntryDepths.isEmpty ? 0 : _groupEntryDepths.removeLast();
+    var popped = false;
     while (_pendingClips.isNotEmpty &&
         _pendingClips.last.scopeDepth >= entryDepth) {
       _pendingClips.removeLast();
+      popped = true;
     }
+    if (popped) _syncEffectiveClip();
     target.endGroup();
   }
 
@@ -665,20 +748,35 @@ class ClipCompactingPdfDevice implements PdfDevice {
       transferOffset: transferOffset,
       drawMask: () {
         // Mask painting runs in its own isolated scope stack on this device.
-        final savedEmitted = _emittedSave;
         final savedDepth = _depth;
+        final savedFirstUnemitted = _firstUnemittedSave;
         final savedPending = _pendingClips;
+        final savedEffL = _effLeft;
+        final savedEffB = _effBottom;
+        final savedEffR = _effRight;
+        final savedEffT = _effTop;
+        final savedEffCoversAll = _effCoversAll;
         final savedGroups = _groupEntryDepths;
-        _emittedSave = Uint8List(16);
         _depth = 0;
+        _firstUnemittedSave = 0;
         _pendingClips = [];
+        _effLeft = double.negativeInfinity;
+        _effBottom = double.negativeInfinity;
+        _effRight = double.infinity;
+        _effTop = double.infinity;
+        _effCoversAll = true;
         _groupEntryDepths = [];
         try {
           drawMask();
         } finally {
-          _emittedSave = savedEmitted;
           _depth = savedDepth;
+          _firstUnemittedSave = savedFirstUnemitted;
           _pendingClips = savedPending;
+          _effLeft = savedEffL;
+          _effBottom = savedEffB;
+          _effRight = savedEffR;
+          _effTop = savedEffT;
+          _effCoversAll = savedEffCoversAll;
           _groupEntryDepths = savedGroups;
         }
       },

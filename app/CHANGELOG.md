@@ -1,5 +1,14 @@
 # Changelog
 
+## 16.9.0+67
+
+- Fix a Windows crash when moving the mouse over a closing window and a delay when closing without further input.
+- Open PNG and JPEG pictures as new PDFs, or drop them onto thumbnails to insert pages.
+- After saving on iOS, remove unchanged scanner pictures for the pages in the saved PDF.
+- Limit zoomed scrolling and scrollbar thumbs to the displayed pages, including short sheets and mixed page sizes.
+- On phones, keep **Add page** and the last thumbnails above the system navigation area, and remove the extra space under the toolbar.
+- Open documents faster and draw detailed pages faster.
+
 ## 16.1.0+54
 
 - Save edits back to the original PDF on Android and iOS when the file provider supports writing.

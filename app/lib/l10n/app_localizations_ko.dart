@@ -425,10 +425,49 @@ class AppLocalizationsKo extends AppLocalizations {
   String get editorDownload => '다운로드';
 
   @override
-  String get editorDropToOpen => 'PDF를 드롭하여 열기';
+  String editorAddDroppedFileTitle(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '놓은 파일 추가',
+      one: '놓은 파일 추가',
+    );
+    return '$_temp0';
+  }
 
   @override
-  String get editorDropToOpenOrInsert => 'PDF를 드롭하여 열거나 삽입';
+  String editorAddDroppedFileMessage(int count, String title) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '파일 $count개를 각각 새 탭에서 열까요, 아니면 ‘$title’에 삽입할까요?',
+      one: '이 파일을 새 탭에서 열까요, 아니면 ‘$title’에 삽입할까요?',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String incomingMixedOpen(int count) {
+    return '파일 $count개 열기';
+  }
+
+  @override
+  String incomingMixedCombine(int count) {
+    return '파일 $count개 결합';
+  }
+
+  @override
+  String get fileTypePdfsAndPictures => 'PDF 및 이미지';
+
+  @override
+  String get editorPictureUnreadable =>
+      'DartPDF에서 이 이미지를 읽을 수 없습니다. 이미지가 손상되었을 수 있습니다.';
+
+  @override
+  String get editorDropToOpen => 'PDF 또는 이미지를 놓아 열기';
+
+  @override
+  String get editorDropToOpenOrInsert => 'PDF 또는 이미지를 놓아 열거나 삽입하기';
 
   @override
   String get editorInsertPages => '페이지 삽입';

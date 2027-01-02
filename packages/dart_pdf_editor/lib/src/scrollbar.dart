@@ -30,6 +30,8 @@ class PdfScrollbar extends StatefulWidget {
     this.scroll,
     this.transform,
     this.minOverflow = 0,
+    this.measure,
+    this.geometryChanges,
     this.viewExtent,
     this.onScrollBy,
     this.thumbKey,
@@ -59,6 +61,13 @@ class PdfScrollbar extends StatefulWidget {
   /// pads its bottom by the page spacing, so a fully visible document
   /// still has that much nominal slack - no bar for just a margin).
   final double minOverflow;
+
+  /// Exact list-space (offset, content length, visible length) when the
+  /// transformed child occupies only part of the scrollable's viewport.
+  final (double, double, double)? Function()? measure;
+
+  /// Additional notifications when the measured content changes.
+  final Listenable? geometryChanges;
 
   /// Horizontal only: the viewer's full width - the laid-out content
   /// width in list space (the bar's own track is inset for the corner,
@@ -103,13 +112,15 @@ class _PdfScrollbarState extends State<PdfScrollbar> {
   @override
   void didUpdateWidget(covariant PdfScrollbar oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (!identical(oldWidget.scroll, widget.scroll) ||
+    if (!identical(oldWidget.geometryChanges, widget.geometryChanges) ||
+        !identical(oldWidget.scroll, widget.scroll) ||
         !identical(oldWidget.transform, widget.transform)) {
       _mergedAnimation = _buildMergedAnimation();
     }
   }
 
   Listenable _buildMergedAnimation() => Listenable.merge([
+        if (widget.geometryChanges != null) widget.geometryChanges!,
         if (widget.scroll != null) widget.scroll!,
         if (widget.transform != null) widget.transform!,
       ]);
@@ -130,7 +141,8 @@ class _PdfScrollbarState extends State<PdfScrollbar> {
 
   /// (laid-out extent, visible extent) along the axis, in list-space
   /// pixels, or null while there are no metrics yet.
-  (double, double)? _extents() {
+  (double, double, double)? _extents() {
+    if (widget.measure case final measure?) return measure();
     if (_scrollDriven) {
       final scroll = widget.scroll!;
       // exactly one: a host swapping its list's slot in the tree leaves
@@ -139,12 +151,12 @@ class _PdfScrollbarState extends State<PdfScrollbar> {
       final position = scroll.position;
       if (!position.hasContentDimensions) return null;
       final total = position.maxScrollExtent + position.viewportDimension;
-      return (total, position.viewportDimension / _scale);
+      return (_offset(), total, position.viewportDimension / _scale);
     }
     // the cross axis always lays out at the viewer's cross extent;
     // overflow exists only inside the zoom window
     final total = widget.viewExtent!;
-    return (total, total / _scale);
+    return (_offset(), total, total / _scale);
   }
 
   /// The visible window's leading edge in list space: the viewport
@@ -173,12 +185,12 @@ class _PdfScrollbarState extends State<PdfScrollbar> {
     if (trackExtent <= 0) return null;
     final extents = _extents();
     if (extents == null) return null;
-    final (total, visible) = extents;
+    final (offset, total, visible) = extents;
     if (total <= visible + widget.minOverflow + 0.5) return null;
     final thumbExtent = (trackExtent * visible / total)
         .clamp(math.min(_minThumb, trackExtent), trackExtent)
         .toDouble();
-    final fraction = (_offset() / (total - visible)).clamp(0.0, 1.0);
+    final fraction = (offset / (total - visible)).clamp(0.0, 1.0);
     return (fraction * (trackExtent - thumbExtent), thumbExtent);
   }
 
@@ -186,7 +198,7 @@ class _PdfScrollbarState extends State<PdfScrollbar> {
   double _listPixelsPerTrackPixel(double trackExtent, double thumbExtent) {
     final extents = _extents();
     if (extents == null) return 0;
-    final (total, visible) = extents;
+    final (_, total, visible) = extents;
     final track = trackExtent - thumbExtent;
     return track <= 0 ? 0 : (total - visible) / track;
   }

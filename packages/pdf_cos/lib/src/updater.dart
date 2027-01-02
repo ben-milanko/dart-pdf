@@ -121,12 +121,12 @@ class CosIncrementalUpdater {
     // exactly as it did when the whole file was in the builder.
     final shift = document.headerOffset - base;
     final offsets = <int, int>{};
-    final serializer = CosSerializer(out);
+    final serializer = CosSerializer(out, buffered: true);
 
     final handler = document.encryption;
     final changedNumbers = _changed.keys.toList()..sort();
     for (final number in changedNumbers) {
-      offsets[number] = out.length - shift;
+      offsets[number] = serializer.length - shift;
       var object = _changed[number]!;
       if (handler != null && number != document.encryptObjectNumber) {
         final tEncrypt = PdfPerf.begin();
@@ -145,11 +145,13 @@ class CosIncrementalUpdater {
 
     // a file whose newest xref is a stream must be updated with a stream;
     // a classic-table file is updated with a classic table (§7.5.8.4)
-    final xrefOffset = out.length - shift;
+    final xrefOffset = serializer.length - shift;
     final tail = CosXrefTableWriter(out);
     if (document.trailer.typeName == 'XRef') {
       _writeXrefStream(serializer, offsets, xrefOffset);
+      serializer.flush();
     } else {
+      serializer.flush();
       tail
         ..writeTable(offsets, _generationOf)
         ..writeTrailer(_buildTrailer());

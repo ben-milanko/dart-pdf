@@ -4723,26 +4723,42 @@ class _PdfPageViewState extends State<PdfPageView>
     // [retainedCoversRegion], in which case this replay IS the final patch and no
     // worker pass was started to replace it.
     if (retainedCoversRegion) {
-      final cachedPicture = await _picture;
+      final acceleratedSession =
+          widget.tileRasterBackend is PdfCanvasTileRasterBackend
+              ? null
+              : _tileRasterSessionFor(heldScene);
+      final useAccelerated = acceleratedSession is _FallbackTileRasterSession &&
+          acceleratedSession.isPrimaryActive;
+      final cachedPicture = useAccelerated ? null : await _picture;
       if (!_acceptsForegroundDetail(generation)) {
         _noteDetail('superseded', _detailRejection(generation));
         return false;
       }
-      final useCachedPicture = cachedPicture != null &&
-          !heldScene.devicePixelRatioChangesAppearance(
-              _pictureDevicePixelRatioOf(cachedPicture), ratio);
+      final useSceneRegion = useAccelerated ||
+          cachedPicture == null ||
+          heldScene.devicePixelRatioChangesAppearance(
+              _pictureDevicePixelRatioOf(cachedPicture), ratio) ||
+          (heldScene.commands.length >= 256 &&
+              fraction.width * fraction.height < 0.65 &&
+              heldScene.supportsRegionRaster);
       final retainedImage = await PdfRasterProbe.measure(
-        useCachedPicture ? 'detail-cached-picture' : 'detail-retained',
+        useSceneRegion ? 'detail-retained' : 'detail-cached-picture',
         page: widget.previewIndex,
         ratio: ratio,
         region: (width: region.width, height: region.height),
         rasterize: () => _workerRasterOr(
           region,
           ratio,
-          () => useCachedPicture
-              ? PdfPageRenderer.rasterizeRegion(
-                  _drawable(cachedPicture), region, ratio)
-              : heldScene.rasterizeRegion(region, pixelRatio: ratio),
+          () => useAccelerated
+              ? acceleratedSession.rasterizeRegion(
+                  region,
+                  pixelRatio: ratio,
+                  tracePage: widget.previewIndex,
+                )
+              : useSceneRegion
+                  ? heldScene.rasterizeRegion(region, pixelRatio: ratio)
+                  : PdfPageRenderer.rasterizeRegion(
+                      _drawable(cachedPicture), region, ratio),
           superseded: () => !_acceptsForegroundDetail(generation),
         ),
       );
@@ -5853,6 +5869,7 @@ class _PdfPageViewState extends State<PdfPageView>
     final maxInFlightTiles =
         maxNewTiles == null ? 8 : math.max(2, maxNewTiles * 2);
     final fallbackOcclusion = _fallbackOcclusionFraction(store, desired);
+    final rasterize = _tileRasterizerFor(scene, tileDetailScene);
     return Positioned.fill(
       key: foreground ? const ValueKey('pdf-page-sharp-tile-foreground') : null,
       child: PdfTileLayer(
@@ -5864,11 +5881,7 @@ class _PdfPageViewState extends State<PdfPageView>
         // Images come from the region-scoped detail scene wherever it reaches
         // (that is the only thing the base scene cannot supply at this zoom);
         // everything else replays identically from either.
-        rasterize: (region, ratio) => _rasterizeTile(
-          _tileDetailCovers(region, ratio) ? _tileDetailScene ?? scene : scene,
-          region,
-          ratio,
-        ),
+        rasterize: rasterize,
         persistence: _tilePersistence,
         canRasterize: _tileRegionRasterizable,
         batchRasters: scheduling?.batchAdjacentTiles,
@@ -6113,6 +6126,31 @@ class _PdfPageViewState extends State<PdfPageView>
     }
     if (identical(page, widget.page)) _workerRasterDeclined = true;
     return local();
+  }
+
+  /// Memoized tile rasterizer callback so unrelated page rebuilds keep the
+  /// same closure identity and avoid unconditional [_TilePagePainter] repaints.
+  PdfTileRasterizer? _tileRasterizer;
+  PdfRetainedScene? _tileRasterizerScene;
+  PdfRetainedScene? _tileRasterizerDetailScene;
+
+  PdfTileRasterizer _tileRasterizerFor(
+    PdfRetainedScene scene,
+    PdfRetainedScene? tileDetailScene,
+  ) {
+    final cached = _tileRasterizer;
+    if (cached != null &&
+        identical(_tileRasterizerScene, scene) &&
+        identical(_tileRasterizerDetailScene, tileDetailScene)) {
+      return cached;
+    }
+    _tileRasterizerScene = scene;
+    _tileRasterizerDetailScene = tileDetailScene;
+    return _tileRasterizer = (region, ratio) => _rasterizeTile(
+          _tileDetailCovers(region, ratio) ? tileDetailScene ?? scene : scene,
+          region,
+          ratio,
+        );
   }
 
   Future<ui.Image> _rasterizeTile(
@@ -7057,6 +7095,8 @@ class _FallbackTileRasterSession
   final void Function(Object error) onFallback;
   bool _primaryEnabled = true;
   bool _primaryDisposed = false;
+
+  bool get isPrimaryActive => _primaryEnabled;
 
   @override
   PdfRetainedScene get scene => fallback.scene;
