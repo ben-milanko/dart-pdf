@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- After saving on iOS, remove unchanged scanner pictures for the pages in the saved PDF.
 - Limit zoomed scrolling and scrollbar thumbs to the displayed pages, including short sheets and mixed page sizes.
 
 ## 16.1.0+54

@@ -2293,7 +2293,7 @@ class _EditorScreenState extends State<EditorScreen>
   /// returns, so callers just stop. Full platform diagnostics stay in DevTools;
   /// the transient user message never exposes exception types or native error
   /// plumbing.
-  Future<Uint8List?> _runScan() async {
+  Future<ScannedDocument?> _runScan() async {
     final scan = _documentScanner;
     if (scan == null || _scanInFlight) return null;
     _scanInFlight = true;
@@ -2314,14 +2314,15 @@ class _EditorScreenState extends State<EditorScreen>
   /// the captured pages as a new tab. The scanner returns the pages as a PDF;
   /// a cancelled scan is a silent no-op, a failed one toasts.
   Future<void> _newDocumentFromScan() async {
-    final bytes = await _runScan();
-    if (!mounted || bytes == null) return;
+    final scan = await _runScan();
+    if (!mounted || scan == null) return;
     final tab = DocumentTab.document(
       title: _nextScanTitle(),
-      bytes: bytes,
+      bytes: scan.bytes,
       preferences: _prefs,
       initiallyDirty: true,
     );
+    tab.pendingScans.attach(tab.session!, scan);
     _readOnly = false;
     _addTab(tab);
   }
@@ -2331,11 +2332,14 @@ class _EditorScreenState extends State<EditorScreen>
   Future<void> _insertScan(DocumentTab tab) async {
     final session = tab.session;
     if (session == null) return;
-    final bytes = await _runScan();
-    if (!mounted || bytes == null) return;
+    final scan = await _runScan();
+    if (!mounted || scan == null) return;
     final insertedAt = (tab.viewer?.currentPage ?? 0) + 1;
     try {
-      session.insertPagesFromBytes(bytes, at: insertedAt);
+      final start = session.bytes.length;
+      session.insertPagesFromBytes(scan.bytes, at: insertedAt);
+      tab.pendingScans
+          .attach(session, scan, first: insertedAt, insertStart: start);
     } catch (e) {
       AppDevTools.instance
           .addLog('scan insert failed: $e', level: DevLogLevel.error);
@@ -3430,6 +3434,7 @@ class _EditorScreenState extends State<EditorScreen>
       // the file on disk may carry the page colour; the session never does,
       // so the next save bakes over the same base again
       final savedLength = session.bytes.length;
+      final cleanup = tab.pendingScans.forSave(session);
       final bytes =
           _withBakedPageColor(session.bytes, source: session.document);
       final saveToPath = widget.saveDocumentToPath ?? saveBytesToPath;
@@ -3467,6 +3472,7 @@ class _EditorScreenState extends State<EditorScreen>
         if (!mounted || !_tabs.contains(tab)) return false;
       }
       if (result.succeeded) {
+        if (result.storedAsFile && cleanup != null) unawaited(cleanup());
         final path = result.path;
         final existingBookmark =
             path != null && path == tab.originPath ? tab.originBookmark : null;

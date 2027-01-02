@@ -34,7 +34,8 @@ void main() {
   tearDown(() => prefs.dispose());
 
   // A scanner that hands back a two-page PDF, standing in for a capture.
-  Future<Uint8List?> fakeScan() async => buildMultiPagePdf(2);
+  Future<ScannedDocument?> fakeScan() async =>
+      ScannedDocument(buildMultiPagePdf(2));
 
   Future<void> pump(
     WidgetTester tester, {
@@ -123,7 +124,7 @@ void main() {
         prefs: prefs,
         documentScanner: () async {
           scanned++;
-          return buildMultiPagePdf(2);
+          return ScannedDocument(buildMultiPagePdf(2));
         },
         initialDocument: (bytes: buildClassicPdf(), title: 'Scan.pdf'),
       ),
@@ -210,7 +211,7 @@ void main() {
     // The platform scanner runs one session at a time and answers a second
     // request with an error instead of a camera, so the app must not make one.
     var scanned = 0;
-    final gate = Completer<Uint8List?>();
+    final gate = Completer<ScannedDocument?>();
     await tester.pumpWidget(MaterialApp(
       home: EditorScreen(
         prefs: prefs,

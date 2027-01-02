@@ -13,3 +13,17 @@ animated zoom and restored viewports that bypass pointer handlers.
 A 200 × 600 viewport at twice fit previously reported 300 list pixels of
 travel for one letter sheet. The regression also checks the first real
 overflow, a restored viewport and a narrow filtered sheet in horizontal mode.
+
+## iOS scan pictures
+
+The document camera returns one timestamped PNG path per page in Documents.
+Keep cleanup callbacks on the tab and bind them to page references after
+insertion. Check the inserted revision as well, since an undo followed by a
+different insertion can reuse object numbers. Resolve eligible pages before
+opening the save sheet and run callbacks only on acknowledged Save or Save
+As. Require a file write or a completed iOS Save to Files activity
+(`com.apple.DocumentManagerUICore.SaveToFiles`). Other shares leave the
+pictures pending for a later file save.
+
+Each callback checks the direct parent, plugin filename, non-link file type,
+length and modification time. There is no directory scan or persistent queue.
