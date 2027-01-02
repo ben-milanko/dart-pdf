@@ -4,9 +4,7 @@
 
 - Parse objects and cross-reference tables faster and speed up full and incremental saves.
 - Add `PdfMatrix.preConcatValues` to compose transforms without an intermediate matrix and `CosSerializer.length` to count written and buffered bytes. Update custom implementations of both classes. See the [16.9.0 migration guide](https://github.com/ben-milanko/dart-pdf/blob/main/doc/MIGRATING-16.9.0.md).
-## Unreleased
-
-- Preserve the incremental save chain when a classic xref entry omits the space before its flag.
+- `CosParser` now reuses the tokens it returns. If you keep a token while reading more than three others, copy its values first.
 
 ## 16.8.0
 
