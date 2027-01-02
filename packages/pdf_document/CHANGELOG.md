@@ -2,6 +2,8 @@
 
 ## 16.9.0
 
+- `PdfEditor.addMeasurement` now uses the page scale before the editor default. `setPageMeasurementScale` preserves other viewports and no longer sets the default for other pages. Use `clearPageMeasurementScale` to remove a DartPDF calibration.
+- Use `pdfPageMeasureForEditing` to detect conflicting scales and `PdfTakeoffGroup.measure` to format group totals. See the [migration guide](https://github.com/ben-milanko/dart-pdf/blob/main/doc/MIGRATING-16.9.0.md#drawing-scales).
 - Speed up `PdfPageElements.of` on detailed drawings by computing path bounds as each point is read.
 
 ## 16.8.0

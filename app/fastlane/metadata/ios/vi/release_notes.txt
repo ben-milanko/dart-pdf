@@ -1,3 +1,3 @@
 DartPDF 16.9.0
 
-Mở ảnh PNG và JPEG. Mỗi ảnh mở thành một tệp PDF mới và ảnh gốc vẫn giữ nguyên. Khi phóng to, bạn không còn cuộn được vào khoảng trống quanh trang. Khi bạn quét tài liệu rồi lưu tệp PDF, thư mục DartPDF không còn giữ lại bản sao của các ảnh. Trên iPhone, khoảng trống thừa dưới thanh công cụ đã được bỏ đi. Tài liệu mở nhanh hơn và các trang có nhiều chi tiết cũng hiển thị nhanh hơn.
+Mở ảnh PNG và JPEG. Mỗi ảnh mở thành một tệp PDF mới và ảnh gốc vẫn giữ nguyên. Khi phóng to, bạn không còn cuộn được vào khoảng trống quanh trang. Giờ đây mỗi trang lưu tỷ lệ đo riêng, nên khi bạn đo trên bản vẽ thứ hai, ứng dụng không còn dùng tỷ lệ của bản vẽ đầu tiên. Bạn cũng có thể đặt cùng một tỷ lệ cho mọi trang chưa có tỷ lệ. Khi bạn quét tài liệu rồi lưu tệp PDF, thư mục DartPDF không còn giữ lại bản sao của các ảnh. Trên iPhone, khoảng trống thừa dưới thanh công cụ đã được bỏ đi. Tài liệu mở nhanh hơn và các trang có nhiều chi tiết cũng hiển thị nhanh hơn.

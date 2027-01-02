@@ -1,3 +1,3 @@
 DartPDF 16.9.0
 
-Abre imágenes PNG y JPEG. Cada una se abre como un PDF nuevo y la original queda intacta. Al ampliar la página, ya no puedes desplazarte al espacio en blanco que la rodea. En el móvil, el botón «Añadir página» ya no se superpone a los botones del sistema y se ha eliminado el espacio sobrante bajo la barra de herramientas. Los documentos se abren más rápido y las páginas con muchos detalles se muestran antes. Corregimos otro fallo que podía cerrar la app al cerrar una ventana.
+Abre imágenes PNG y JPEG como nuevos PDF. Los originales no cambian. Cada página conserva su escala de medición. Al ampliar, ya no puedes pasar del borde de la página. En el móvil, el botón «Añadir página» ya no se superpone a los botones del sistema y se ha eliminado el espacio sobrante bajo la barra de herramientas. Los documentos se abren más rápido y las páginas con muchos detalles se muestran antes. Corregimos otro fallo que podía cerrar la app al cerrar una ventana.

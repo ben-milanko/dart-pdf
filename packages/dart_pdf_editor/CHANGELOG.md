@@ -2,6 +2,8 @@
 
 ## 16.9.0
 
+- Set a drawing scale for one page or all pages without a scale. Use `measurementScaleFor` and `setMeasurementScale` for a specific page. The preference now only suggests a value. Remove calls to the deprecated `persistScaleToDocument`.
+- Show length and area totals separately by unit in `PdfTakeoffPanel`. Custom localizations need `measThisPage` and `measAllUnscaled`. See the [migration guide](https://github.com/ben-milanko/dart-pdf/blob/main/doc/MIGRATING-16.9.0.md#drawing-scales).
 - Limit zoomed scrolling and scrollbar thumbs to the displayed pages, including short sheets and mixed page sizes.
 - Keep **Add page** and the last thumbnails above the system navigation area, and count the bottom inset once under the phone toolbar.
 - If a custom bottom bar already handles the system inset in a `Column`, wrap `PdfThumbnailView` or `PdfThumbnailSidebar` in `MediaQuery.removePadding` with `removeBottom: true` to avoid extra space. A standard `Scaffold` with a `bottomNavigationBar` removes this padding from its body automatically.

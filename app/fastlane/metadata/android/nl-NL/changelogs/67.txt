@@ -1,3 +1,3 @@
 DartPDF 16.9.0
 
-Open PNG- en JPEG-afbeeldingen. Elke afbeelding opent als een nieuwe pdf en het origineel blijft ongewijzigd. Na het inzoomen kun je niet meer naar de lege ruimte rond de pagina scrollen. Op telefoons overlapt de knop ‘Pagina toevoegen’ de systeemknoppen niet meer. De extra ruimte onder de werkbalk is weg. Documenten openen sneller en pagina’s met veel details verschijnen sneller. We hebben nog een crash verholpen die kon optreden bij het sluiten van een venster.
+Open PNG- en JPEG-afbeeldingen als nieuwe pdf’s. De originelen blijven intact. Elke pagina behoudt haar eigen meetschaal. Na inzoomen stopt het scrollen bij de paginarand. Op telefoons overlapt de knop ‘Pagina toevoegen’ de systeemknoppen niet meer. De extra ruimte onder de werkbalk is weg. Documenten openen sneller en pagina’s met veel details verschijnen sneller. We hebben nog een crash verholpen die kon optreden bij het sluiten van een venster.
