@@ -140,15 +140,16 @@ can [block API updates and certification](https://learn.microsoft.com/en-us/wind
 
 Run [Submit Windows Store draft](../.github/workflows/submit-windows-store-draft.yml)
 on protected `main` with the app version and staged submission ID. Run
-`check`, review the packages and other changed fields, and require
-`en-us title matches True`. The MSIX package name must match the reserved
-English product name. Stop on a mismatch. Run `save-notes` if needed.
+`check` and review the packages and other changed fields. Expect the reserved
+English title. The draft can show `DartPDF` until Microsoft processes the new
+package. In that case, `submit` checks the reserved name in the staged package.
+Stop on any other title. Run `save-notes` if needed.
 Review the English description diff. Run `save-description` only if this release
 should replace the live copy. A description mismatch does not block submission.
 Run `check` again and confirm the English notes match before running `submit`.
 Each write requires `DARTPDF:<version>.0:<submission_id>:<action>`.
 See the [per-release steps](packaging/msstore/README.md#per-release-flow).
-After publication, verify the same submission and its notes. Package-only
+After publication, verify the submission, public name and notes. Package-only
 and beta releases must not overwrite the public listing.
 
 ## Nightly desktop builds

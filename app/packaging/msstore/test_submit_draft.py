@@ -398,6 +398,94 @@ class DraftTests(unittest.TestCase):
         self.mutate = lambda: api.english(self.draft).update(title='private-title')
         self.assertIn('Saved title did not match.', self.dispatch('save-title', success=False))
 
+    def staged_package(self, *, name=None, tile='DartPDF', version=None, preamble='',
+                       manifests=1, extra=None):
+        xml = f"""{preamble}<Package xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10"
+            xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10">
+          <Identity Version="{version or self.version + '.0'}"/>
+          <Properties><DisplayName>{name or self.title}</DisplayName></Properties>
+          <Applications><Application><uap:VisualElements DisplayName="{tile}"/>
+          </Application></Applications>
+        </Package>"""
+        package = io.BytesIO()
+        with zipfile.ZipFile(package, 'w', zipfile.ZIP_DEFLATED) as msix:
+            msix.writestr('app.exe', b'app')
+            for _ in range(manifests):
+                msix.writestr('AppxManifest.xml', xml)
+        upload = {'app.msix': package.getvalue(), 'app.appxsym': b'symbols'}
+        return {api.UPLOAD: bundle(upload | (extra or {}))}
+
+    def test_submit_short_title_with_reserved_package_name(self):
+        api.english(self.draft)['title'] = 'DartPDF'
+        self.blob.data = bundle(self.staged_package())
+        self.dispatch('submit')
+        self.assertEqual(self.blob.calls, ['GET'])
+        self.assertEqual([m for m, _ in self.calls], ['GET'] * 3 + ['POST', 'GET'])
+
+    def test_submit_full_title_without_blob_access(self):
+        self.blob.denied = True
+        self.dispatch('submit')
+        self.assertFalse(self.blob.calls)
+        self.assertEqual([m for m, _ in self.calls].count('POST'), 1)
+
+    def assert_submit_refused(self):
+        text = self.dispatch('submit', success=False)
+        self.assertTrue(all(method == 'GET' for method, _ in self.calls))
+        self.assertTrue(all(method == 'GET' for method in self.blob.calls))
+        return text
+
+    def test_submit_other_title_even_with_reserved_package_name(self):
+        self.blob.data = bundle(self.staged_package())
+        for title in ('private-title', 'DartPDF ', 'dartpdf'):
+            api.english(self.draft)['title'] = title
+            self.assert_submit_refused()
+        self.assertFalse(self.blob.calls)
+
+    def test_submit_short_title_requires_verified_manifest(self):
+        api.english(self.draft)['title'] = 'DartPDF'
+        for changes in (dict(name='private-title'), dict(tile=self.title), dict(version='0.0.0.0'),
+                        dict(manifests=0), dict(extra={'other.msix': b'other'}),
+                        dict(extra={'unexpected': b'extra'}), dict(preamble='<!DOCTYPE Package>'),
+                        dict(preamble='<!DOCTYPE Package [<!ENTITY x "private-body">]>'),
+                        dict(preamble=' ' * api.MANIFEST_LIMIT)):
+            with self.subTest(changes=list(changes)):
+                self.blob.data = bundle(self.staged_package(**changes))
+                self.assertIn('Cannot verify the staged package', self.assert_submit_refused())
+
+    def test_submit_short_title_rejects_duplicate_manifest(self):
+        api.english(self.draft)['title'] = 'DartPDF'
+        with self.assertWarns(UserWarning):
+            self.blob.data = bundle(self.staged_package(manifests=2))
+        self.assert_submit_refused()
+
+    def test_submit_short_title_requires_readable_matching_zip(self):
+        api.english(self.draft)['title'] = 'DartPDF'
+        package = self.staged_package()
+        self.blob.data = bundle(package)
+        self.blob.denied = True
+        self.assertIn('Cannot verify the staged ZIP', self.assert_submit_refused())
+        self.blob.denied = False
+        self.blob.data = bundle(package | {'extra': b'extra'})
+        self.assert_submit_refused()
+        api.english(self.draft)['images'] = [
+            dict(imageType='Logo', fileStatus='PendingUpload', fileName='logo.png')]
+        self.blob.data = bundle(package)
+        self.assert_submit_refused()
+        self.blob.data = bundle(package | {'logo.png': b'logo'})
+        self.blob.calls.clear()
+        self.dispatch('submit')
+        self.assertEqual(self.blob.calls, ['GET'])
+
+    def test_check_reports_staged_package_name(self):
+        api.english(self.draft)['title'] = 'DartPDF'
+        self.blob.data = bundle(self.staged_package())
+        self.assertIn('Staged package name matches True', self.dispatch())
+        self.blob.data = bundle(self.staged_package(name='private-title'))
+        self.assertIn('Staged package name matches False', self.dispatch())
+        self.blob.denied = True
+        self.assertIn('Staged package name matches False', self.dispatch())
+        self.assertEqual(self.blob.calls, ['GET'] * 3)
+
     def test_submit_requires_saved_title(self):
         api.english(self.draft)['title'] = 'private-title'
         text = self.dispatch('submit', success=False)
