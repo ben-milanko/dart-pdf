@@ -11,25 +11,22 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - { tag: app-v16.8.0, heap: full, mouse: 'true', rounds: 12 }
-          - { tag: app-v16.8.0, heap: full, mouse: 'false', rounds: 12 }
-          - { tag: app-v16.8.0, heap: normal, mouse: 'true', rounds: 20 }
-          - { tag: app-v16.8.0, heap: segment, mouse: 'true', rounds: 20 }
-          - { tag: app-v16.6.0, heap: normal, mouse: 'true', rounds: 20 }
-          - { tag: app-v16.6.0, heap: segment, mouse: 'true', rounds: 20 }
-    name: ${{ matrix.tag }} ${{ matrix.heap }} mouse=${{ matrix.mouse }}
+        idle: ['true', 'false']
     steps:
       - uses: actions/checkout@v7
         with:
-          sparse-checkout: .github/scripts
-      - name: Get the published build
-        shell: bash
+          sparse-checkout: |
+            app/tool
+            test_corpora/pdfjs
+      - shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release download ${{ matrix.tag }} -R "$GITHUB_REPOSITORY" -p dartpdf-windows-x64.zip
-          mkdir app && cd app && 7z x -y ../dartpdf-windows-x64.zip > /dev/null && find . -name '*.exe'
-      - name: Open and close
+          gh release download app-v16.8.0 -R "$GITHUB_REPOSITORY" -p dartpdf-windows-x64.zip
+          mkdir pub && cd pub && 7z x -y ../dartpdf-windows-x64.zip > /dev/null
+          [ "${{ matrix.idle }}" = true ] || sed -i "/Test-WindowClose '.*-idle'/d" ../app/tool/windows_close_check.ps1
+      - name: New check against the published 16.8.0 (must fail)
         shell: pwsh
-        run: ./.github/scripts/close-with-mouse.ps1 -Root app -Heap ${{ matrix.heap }} -Mouse ${{ matrix.mouse }} -Rounds ${{ matrix.rounds }}
+        run: |
+          $d = (Get-ChildItem pub -Recurse -Filter dart_pdf_editor_app.exe | Select-Object -First 1).DirectoryName
+          ./app/tool/windows_close_check.ps1 -App $d
