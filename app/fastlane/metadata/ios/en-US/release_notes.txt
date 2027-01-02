@@ -1,3 +1,3 @@
 DartPDF 16.9.0
 
-Open PNG and JPEG pictures. Each one opens as a new PDF, and the original picture stays as it is. Zooming in no longer lets you scroll into blank space around a page. Scanning a document no longer leaves copies of its pictures in the DartPDF folder once you save the PDF. On iPhone, the extra space under the toolbar is gone. Documents open faster, and detailed pages draw faster.
+Open PNG and JPEG pictures. Each one opens as a new PDF, and the original picture stays as it is. Zooming in no longer lets you scroll into blank space around a page. Each page now keeps its own drawing scale, so measuring in a second drawing no longer uses the first one's scale. You can also set one scale for every page that has none. Scanning a document no longer leaves copies of its pictures in the DartPDF folder once you save the PDF. On iPhone, the extra space under the toolbar is gone. Documents open faster, and detailed pages draw faster.
