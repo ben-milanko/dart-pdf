@@ -1,5 +1,9 @@
 # Changelog
 
+## 16.9.0
+
+- Speed up `PdfPageElements.of` on detailed drawings by computing path bounds as each point is read.
+
 ## 16.8.0
 
 - Align with the DartPDF 16.8.0 SDK release.

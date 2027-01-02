@@ -1,8 +1,11 @@
 # Changelog
 
-## Unreleased
+## 16.9.0
 
 - Limit zoomed scrolling and scrollbar thumbs to the displayed pages, including short sheets and mixed page sizes.
+- Render detailed pages faster and reuse page drawing commands when zooming in.
+- Reduce redraws when moving the pointer and build annotation sidebar rows as they come into view.
+- Add optional `measure` and `geometryChanges` arguments to `PdfScrollbar` for custom scroll measurements. Update custom implementations of `PdfScrollbar`. See the [16.9.0 migration guide](https://github.com/ben-milanko/dart-pdf/blob/main/doc/MIGRATING-16.9.0.md).
 
 ## 16.8.0
 

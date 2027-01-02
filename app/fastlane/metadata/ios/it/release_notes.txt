@@ -1,5 +1,3 @@
-DartPDF 16.8.0
+DartPDF 16.9.0
 
-Allinea due versioni di un disegno e scorri le modifiche. Ordina, filtra ed esporta i markup dal nuovo elenco. Trascina le barre ai bordi, personalizzale con un clic destro e scegli il colore di risalto delle nuove icone. Se usi già DartPDF, quando apri questa versione scegli tra le nuove barre fisse e le vecchie barre mobili. Puoi cambiare questa scelta in Impostazioni. Sul telefono tutti i gruppi sono in una griglia. La tavolozza include i comandi di modifica comuni. I disegni dettagliati appaiono prima e le linee sottili mantengono lo spessore con lo zoom. Risolto un arresto anomalo alla chiusura di una finestra.
-
-Dopo un arresto anomalo, DartPDF può mostrarti per intero un breve resoconto e lo invia solo se lo decidi tu.
+Apri immagini PNG e JPEG. Ogni immagine si apre come nuovo PDF e l’originale resta intatto. Quando ingrandisci una pagina, lo scorrimento si ferma ai bordi. Quando scansioni un documento e salvi il PDF, nella cartella DartPDF non restano più copie delle immagini. Su iPhone abbiamo eliminato lo spazio in eccesso sotto la barra degli strumenti. I documenti si aprono più velocemente e le pagine ricche di dettagli appaiono prima.

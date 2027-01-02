@@ -1,5 +1,10 @@
 # Changelog
 
+## 16.9.0
+
+- Parse objects and cross-reference tables faster and speed up full and incremental saves.
+- Add `PdfMatrix.preConcatValues` to compose transforms without an intermediate matrix and `CosSerializer.length` to count written and buffered bytes. Update custom implementations of both classes. See the [16.9.0 migration guide](https://github.com/ben-milanko/dart-pdf/blob/main/doc/MIGRATING-16.9.0.md).
+
 ## 16.8.0
 
 - Update custom implementations of `CcittDecoder`, `CosDocument` and `CosSerializer` for new instance members. See the [16.8.0 migration guide](https://github.com/ben-milanko/dart-pdf/blob/main/doc/MIGRATING-16.8.0.md).

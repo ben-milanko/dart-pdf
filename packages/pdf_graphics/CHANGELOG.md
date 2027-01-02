@@ -1,5 +1,10 @@
 # Changelog
 
+## 16.9.0
+
+- Interpret pages faster and use less memory for large forms and repeated graphics.
+- Speed up text extraction and repeated case-insensitive searches.
+
 ## 16.8.0
 
 - Accept `pause` in overrides of `PdfInterpreter.drawPageOperationsAsync` and add `contains` to custom implementations of `PdfImageDecodeCache`. See the [16.8.0 migration guide](https://github.com/ben-milanko/dart-pdf/blob/main/doc/MIGRATING-16.8.0.md).

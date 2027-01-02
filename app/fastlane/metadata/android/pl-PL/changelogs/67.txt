@@ -1,0 +1,3 @@
+DartPDF 16.9.0
+
+Otwieraj obrazy PNG i JPEG. Każdy obraz otwiera się jako nowy plik PDF, a oryginał pozostaje bez zmian. Po powiększeniu strony nie można już przewijać widoku na pusty obszar wokół niej. Na telefonach przycisk „Dodaj stronę” nie nachodzi już na przyciski systemowe. Zniknęło też zbędne miejsce pod paskiem narzędzi. Dokumenty otwierają się szybciej, a strony z dużą liczbą szczegółów szybciej się wyświetlają.

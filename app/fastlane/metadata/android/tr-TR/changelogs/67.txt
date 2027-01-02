@@ -1,0 +1,3 @@
+DartPDF 16.9.0
+
+PNG ve JPEG resimlerini açabilirsiniz. Her resim yeni bir PDF olarak açılır ve aslı değişmez. Sayfayı yakınlaştırdığınızda artık sayfanın çevresindeki boş alana kaydıramazsınız. Telefonlarda “Sayfa ekle” düğmesi artık sistem düğmeleriyle çakışmıyor. Araç çubuğunun altındaki fazladan boşluk da kaldırıldı. Belgeler daha hızlı açılıyor ve ayrıntılı sayfalar daha hızlı görüntüleniyor.
