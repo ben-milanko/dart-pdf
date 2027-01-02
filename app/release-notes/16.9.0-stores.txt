@@ -1,0 +1,3 @@
+DartPDF 16.9.0
+
+Open PNG and JPEG pictures. Each one opens as a new PDF, and the original picture stays as it is. Zooming in no longer lets you scroll into blank space around a page. On phones, the Add page button stays clear of the system buttons, and the extra space under the toolbar is gone. Documents open faster, and detailed pages draw faster. Fixed another crash that could happen when closing a window.

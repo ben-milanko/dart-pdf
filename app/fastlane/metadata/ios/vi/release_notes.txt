@@ -1,5 +1,3 @@
-DartPDF 16.8.0
+DartPDF 16.9.0
 
-Căn khớp hai phiên bản của một bản vẽ, xem nội dung nào được thêm, xóa hoặc thay đổi và duyệt qua từng thay đổi. Danh sách đánh dấu mới cho phép bạn sắp xếp, lọc và xuất mọi đánh dấu. Kéo thanh công cụ ra mép, nhấp chuột phải để tùy chỉnh và chọn màu nhấn cho biểu tượng mới. Nếu bạn đã dùng DartPDF, khi mở phiên bản này, hãy chọn giữa các thanh công cụ cố định mới và các thanh công cụ nổi trước đây. Bạn có thể thay đổi lựa chọn này trong Cài đặt. Trên điện thoại, mọi nhóm công cụ ở cùng một lưới. Bảng lệnh có các lệnh sửa thông dụng. Bản vẽ chi tiết hiện nhanh hơn, nét mảnh giữ đúng tỷ lệ khi thu phóng. Đã sửa lỗi ứng dụng thoát khi đóng cửa sổ.
-
-Sau khi gặp sự cố, DartPDF có thể hiển thị toàn bộ nội dung của một báo cáo ngắn và chỉ gửi khi bạn đồng ý.
+Mở ảnh PNG và JPEG. Mỗi ảnh mở thành một tệp PDF mới và ảnh gốc vẫn giữ nguyên. Khi phóng to, bạn không còn cuộn được vào khoảng trống quanh trang. Khi bạn quét tài liệu rồi lưu tệp PDF, thư mục DartPDF không còn giữ lại bản sao của các ảnh. Trên iPhone, khoảng trống thừa dưới thanh công cụ đã được bỏ đi. Tài liệu mở nhanh hơn và các trang có nhiều chi tiết cũng hiển thị nhanh hơn.

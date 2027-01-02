@@ -1,5 +1,3 @@
-DartPDF 16.8.0
+DartPDF 16.9.0
 
-Dopasuj dwie wersje rysunku i przejrzyj kolejno zmiany. Nowa lista znaczników pozwala je sortować, filtrować i eksportować. Przeciągaj paski do krawędzi, dostosuj je prawym przyciskiem myszy i wybierz kolor akcentu nowych ikon. Jeśli już korzystasz z DartPDF, przy otwieraniu tej wersji wybierz nowe stałe paski narzędzi lub dotychczasowe pływające paski narzędzi. Możesz to zmienić w sekcji Ustawienia. Na telefonie wszystkie grupy narzędzi są w jednej siatce. Paleta poleceń obejmuje typowe funkcje edycji. Szczegółowe rysunki wyświetlają się szybciej, a cienkie linie skalują się przy zbliżeniu. Usunięto awarię przy zamykaniu okna.
-
-Po awarii DartPDF może wyświetlić cały krótki raport i wyśle go tylko za Twoją zgodą.
+Otwieraj obrazy PNG i JPEG. Każdy obraz otwiera się jako nowy plik PDF, a oryginał pozostaje bez zmian. Po powiększeniu strony nie można już przewijać widoku na pusty obszar wokół niej. Po zeskanowaniu dokumentu i zapisaniu pliku PDF w folderze DartPDF nie zostają już kopie obrazów. Na iPhonie zniknęło zbędne miejsce pod paskiem narzędzi. Dokumenty otwierają się szybciej, a strony z dużą liczbą szczegółów szybciej się wyświetlają.
