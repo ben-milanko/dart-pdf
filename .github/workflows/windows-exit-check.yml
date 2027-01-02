@@ -1,21 +1,35 @@
-name: Windows open and close check
-
-# Diagnostic: checks the pinned Microsoft Store CLI starts and has the options
-# the release scripts pass. It signs in to nothing and uploads nothing.
+name: Windows exit check (diagnostic)
 on:
   push:
     branches: [claude/windows-exit-check]
-
 permissions:
   contents: read
-
 jobs:
-  cli:
+  close:
     runs-on: windows-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { tag: app-v16.8.0, heap: full, mouse: 'true', rounds: 12 }
+          - { tag: app-v16.8.0, heap: full, mouse: 'false', rounds: 12 }
+          - { tag: app-v16.8.0, heap: normal, mouse: 'true', rounds: 20 }
+          - { tag: app-v16.8.0, heap: segment, mouse: 'true', rounds: 20 }
+          - { tag: app-v16.6.0, heap: normal, mouse: 'true', rounds: 20 }
+          - { tag: app-v16.6.0, heap: segment, mouse: 'true', rounds: 20 }
+    name: ${{ matrix.tag }} ${{ matrix.heap }} mouse=${{ matrix.mouse }}
     steps:
-      - uses: microsoft/microsoft-store-apppublisher@v1.4
+      - uses: actions/checkout@v7
         with:
-          version: v0.4.5
-      - shell: bash
-        run: msstore --version
+          sparse-checkout: .github/scripts
+      - name: Get the published build
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download ${{ matrix.tag }} -R "$GITHUB_REPOSITORY" -p dartpdf-windows-x64.zip
+          mkdir app && cd app && 7z x -y ../dartpdf-windows-x64.zip > /dev/null && find . -name '*.exe'
+      - name: Open and close
+        shell: pwsh
+        run: ./.github/scripts/close-with-mouse.ps1 -Root app -Heap ${{ matrix.heap }} -Mouse ${{ matrix.mouse }} -Rounds ${{ matrix.rounds }}
