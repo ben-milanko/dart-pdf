@@ -1,5 +1,50 @@
 part of 'editor.dart';
 
+/// A page-wide scale for authoring annotations. Unlike [PdfPage.measure],
+/// this never treats the first detail on a mixed-scale sheet as the plan.
+/// A user's explicit page calibration takes precedence in any array order.
+PdfMeasure? pdfPageMeasureForEditing(PdfPage page) {
+  final cos = page.document.cos;
+  final viewports = cos.resolve(page.dict['VP']);
+  if (viewports is! CosArray) return null;
+  PdfMeasure? first;
+  var conflict = false;
+  for (final item in viewports.items) {
+    final viewport = cos.resolve(item);
+    if (viewport is! CosDictionary) continue;
+    final m = PdfMeasure.fromDict(page.document, viewport['Measure']);
+    if (m == null || m.subtype != 'RL') continue;
+    if (cos.resolve(viewport['DartPdfCalibration']) == const CosBoolean(true)) {
+      return m;
+    }
+    if (first == null) {
+      first = m;
+      continue;
+    }
+    // Compare the actual conversions, independent of display precision
+    // and how the author worded the ratio label.
+    if (!_sameUnits(first.x, m.x) ||
+        !_sameUnits(first.y ?? first.x, m.y ?? m.x) ||
+        !_sameUnits(first.distance, m.distance) ||
+        !_sameUnits(first.area, m.area) ||
+        !_sameUnits(first.volume ?? const [], m.volume ?? const [])) {
+      conflict = true;
+    }
+  }
+  return conflict ? null : first;
+}
+
+bool _sameUnits(List<PdfNumberFormat> a, List<PdfNumberFormat> b) {
+  if (identical(a, b)) return true;
+  if (a.length != b.length) return false;
+  for (var i = 0; i < a.length; i++) {
+    if (a[i].unit != b[i].unit || a[i].conversion != b[i].conversion) {
+      return false;
+    }
+  }
+  return true;
+}
+
 /// The drawn width of an ink segment at normalized [pressure] (0–1) for a
 /// base [strokeWidth]: 0.4× when barely touching up to 1.6× at full
 /// pressure, the base width at 0.5. Shared by [PdfAnnotationEditing.addInk]
@@ -1597,7 +1642,9 @@ extension PdfAnnotationEditing on PdfEditor {
     String? author,
     String? name,
   }) {
-    final m = measure ?? document.page(pageIndex).measure ?? _defaultMeasure;
+    final m = measure ??
+        pdfPageMeasureForEditing(document.page(pageIndex)) ??
+        _defaultMeasure;
     // a count marker has no caption to carry a written value
     final written = valueText == null ||
             valueText.trim().isEmpty ||

@@ -358,6 +358,37 @@ void main() {
       expect(reopened.page(1).measure, isNull);
     });
 
+    test('editor checks conversions and honours a later explicit calibration',
+        () {
+      final source = PdfDocument.open(buildClassicPdf());
+      final page = source.page(0);
+      final first = ftScale().toCosDictionary();
+      final other = ftScale().toCosDictionary();
+      final entries = CosArray([
+        CosDictionary({'Measure': first}),
+        CosDictionary({'Measure': other}),
+      ]);
+      page.dict['VP'] = entries;
+      other['R'] = CosString.fromText('Equivalent drawing scale');
+      expect(
+          pdfPageMeasureForEditing(page)!.scaleFactor, ftScale().scaleFactor);
+      other['Y'] = CosArray(
+          [const PdfNumberFormat(unit: 'ft', conversion: 2).toCosDictionary()]);
+      expect(pdfPageMeasureForEditing(page), isNull);
+      final editor = PdfEditor(source);
+      expect(
+          () => editor.addMeasurement(
+              0, PdfMeasurementKind.distance, const [(0, 0), (72, 0)]),
+          throwsStateError);
+      entries.items.add(CosDictionary({
+        'DartPdfCalibration': const CosBoolean(true),
+        'Measure': PdfMeasure.scale(unitsPerPoint: 3, unitLabel: 'ft')
+            .toCosDictionary()
+      }));
+      expect(pdfPageMeasureForEditing(page)!.scaleFactor, 3);
+      expect(page.measure!.scaleFactor, ftScale().scaleFactor);
+    });
+
     test('recalibration preserves regional, geographic and plain viewports',
         () {
       final source = PdfDocument.open(buildClassicPdf());
@@ -373,7 +404,9 @@ void main() {
         CosDictionary({'Name': CosString.fromText('Notes')}),
       ]);
       source.page(0).dict['VP'] = original;
-      expect(source.page(0).measure!.formatDistance(72), '20 ft');
+      expect(source.page(0).measure!.subtype, 'GEO');
+      expect(pdfPageMeasureForEditing(source.page(0))!.formatDistance(72),
+          '20 ft');
       final editor = PdfEditor(source);
       editor.setPageMeasurementScale(0, ftScale());
       editor.setPageMeasurementScale(
@@ -389,7 +422,8 @@ void main() {
       final clear = PdfEditor(reopened)..clearPageMeasurementScale(0);
       final restored = PdfDocument.open(clear.save());
       expect((restored.page(0).dict['VP'] as CosArray).length, 3);
-      expect(restored.page(0).measure!.formatDistance(72), '20 ft');
+      expect(pdfPageMeasureForEditing(restored.page(0))!.formatDistance(72),
+          '20 ft');
     });
 
     test('a second call replaces the measurement viewport, not appends', () {

@@ -4058,12 +4058,13 @@ class PdfEditingController extends ChangeNotifier {
 
   PdfMeasure? _measureFor(int index) {
     if (index < 0 || index >= _document.pageCount) return null;
-    if (_scaleKey.isNotEmpty) {
-      final local = preferences.localPageScale(_pageScaleKey(index));
-      if (local != null) return local.toMeasure();
-    }
-    return _page(index).measure;
+    return _localPageScale(index)?.toMeasure() ??
+        pdfPageMeasureForEditing(_page(index));
   }
+
+  PdfMeasurementScale? _localPageScale(int index) => _scaleKey.isEmpty
+      ? null
+      : preferences.localPageScale(_pageScaleKey(index));
 
   bool _calibrateAllUnscaled = false;
 
@@ -4088,7 +4089,9 @@ class PdfEditingController extends ChangeNotifier {
       final pages = _document.pages;
       targets = [
         for (var i = 0; i < pages.length; i++)
-          if (_measureFor(i) == null) i
+          // A sheet with conflicting scales requires an explicit choice.
+          // Only fill pages that have no embedded or local scale at all.
+          if (pages[i].measure == null && _localPageScale(i) == null) i
       ];
       if (targets.isEmpty) return;
     } else {

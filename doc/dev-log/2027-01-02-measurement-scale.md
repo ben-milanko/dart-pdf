@@ -4,7 +4,14 @@ Two controllers shared preferences. Calibrating a 72-point line to 100 inches
 in one made the other report 100 inches before it had a scale. The only
 callers of the viewport adoption and persistence helpers were in a test.
 
-The controller reads the target page's rectilinear /VP /Measure on demand.
+A sheet can contain a plan and details at different scales. PdfPage.measure
+keeps returning the first viewport measure for existing readers. For edits,
+pdfPageMeasureForEditing uses an explicit DartPDF calibration first. Otherwise
+the rectilinear viewports must agree on units and conversion factors. A
+conflict prompts for a page scale and excludes the sheet from bulk calibration.
+Per-viewport scales are not yet applied separately according to where the
+measurement is drawn.
+
 “This page” is the default. “All pages without a scale” collects unscaled
 pages before editing, then applies the calibration in one revision. The
 same choice follows a reference-line gesture until the user leaves the tool.
