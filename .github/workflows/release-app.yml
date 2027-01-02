@@ -1,17 +1,21 @@
 name: Release app
-
-# Builds installable artifacts for the standalone DartPDF app on every
-# `app-v*` tag (and on demand) and attaches them to a draft GitHub Release.
-# Store upload and code signing stay manual - see app/RELEASING.md.
-
 on:
-  push:
-    tags: ['app-v*']
   workflow_dispatch:
     inputs:
       version:
-        description: 'Version name, e.g. 0.1.0'
-        required: false
+        description: 'Exact app version (X.Y.Z)'
+        type: string
+        required: true
+      level:
+        description: 'Check packages, stage a draft, or publish and start Flatpak'
+        type: choice
+        required: true
+        default: check
+        options: [check, draft, publish]
+
+concurrency:
+  group: release-app-${{ github.repository }}
+  cancel-in-progress: false
 
 permissions:
   contents: read
@@ -23,177 +27,36 @@ env:
 
 jobs:
   setup:
+    if: github.event_name == 'workflow_dispatch' && github.repository_id == '1264447327' && github.ref == 'refs/heads/main' && github.ref_protected
+    # GitHub only lists drafts for callers with push access.
+    permissions:
+      contents: write
     runs-on: ubuntu-latest
     outputs:
       version: ${{ steps.v.outputs.version }}
+      linux: ${{ steps.v.outputs.linux }}
+      macos: ${{ steps.v.outputs.macos }}
+      windows: ${{ steps.v.outputs.windows }}
       build_number: ${{ steps.v.outputs.build_number }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
       - id: v
-        run: |
-          REF="${GITHUB_REF_NAME}"
-          if [[ "$REF" == app-v* ]]; then
-            V="${REF#app-v}"
-          else
-            V="${{ github.event.inputs.version }}"
-          fi
-          full_version="$(ruby -ryaml -e 'puts YAML.load_file("app/pubspec.yaml").fetch("version")')"
-          source_version="${full_version%%+*}"
-          build_number="${full_version#*+}"
-          if [[ -n "$V" && "$V" != "$source_version" ]]; then
-            echo "::error::Release version $V does not match app/pubspec.yaml $source_version"
-            exit 1
-          fi
-          [[ "$build_number" =~ ^[0-9]+$ ]] || { echo "Invalid app build number" >&2; exit 1; }
-          echo "version=$source_version" >> "$GITHUB_OUTPUT"
-          echo "build_number=$build_number" >> "$GITHUB_OUTPUT"
-
-  android:
-    needs: setup
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          persist-credentials: false
-      - uses: actions/setup-java@v6
-        with:
-          distribution: temurin
-          java-version: '21'
-      - uses: subosito/flutter-action@v2
-        with:
-          flutter-version: ${{ env.FLUTTER_VERSION }}
-          channel: stable
-          cache: true
-      - run: flutter pub get
-      - name: Patch hosted Android plugin compatibility
-        run: |
-          set -euo pipefail
-
-          patch_gradle() {
-            local gradle_file="$1"
-            local namespace="${2:-}"
-            if [[ -z "$gradle_file" ]]; then
-              echo "No matching hosted Android Gradle file found; skipping patch."
-              return 0
-            fi
-
-            python3 - "$gradle_file" "$namespace" <<'PY'
-          import re
-          import sys
-          from pathlib import Path
-
-          path = Path(sys.argv[1])
-          namespace = sys.argv[2]
-          text = path.read_text()
-          text = re.sub(r'compileSdkVersion\s+\d+', 'compileSdkVersion 36', text)
-          if namespace and 'namespace ' not in text:
-              text = text.replace('android {\n', f'android {{\n    namespace "{namespace}"\n', 1)
-          path.write_text(text)
-          PY
-          }
-
-          # Patch EVERY match, not just the first: `-print -quit` can return a
-          # plugin's example/android/build.gradle instead of its own (find's
-          # order is filesystem-dependent), which leaves the real plugin
-          # unpatched and fails :onnxruntime:checkReleaseAarMetadata.
-          while IFS= read -r f; do patch_gradle "$f"; done < <(find "$HOME/.pub-cache" -path '*/onnxruntime-*/android/build.gradle')
-          while IFS= read -r f; do patch_gradle "$f" dev.irondash.engine_context; done < <(find "$HOME/.pub-cache" -path '*/irondash_engine_context-*/android/build.gradle')
-          super_native_gradle="$(find "$HOME/.pub-cache" -path '*/super_native_extensions-*/android/build.gradle' -print -quit)"
-          while IFS= read -r f; do patch_gradle "$f" com.superlist.super_native_extensions; done < <(find "$HOME/.pub-cache" -path '*/super_native_extensions-*/android/build.gradle')
-
-          if [[ -n "$super_native_gradle" ]]; then
-            cargokit_gradle="$(dirname "$super_native_gradle")/../cargokit/gradle/plugin.gradle"
-          else
-            cargokit_gradle=""
-          fi
-
-          if [[ -n "$cargokit_gradle" && -f "$cargokit_gradle" ]]; then
-            python3 - "$cargokit_gradle" <<'PY'
-          import sys
-          from pathlib import Path
-
-          path = Path(sys.argv[1])
-          text = path.read_text()
-          text = text.replace('for (project in projects) {', 'for (project in projects.values()) {')
-          text = text.replace('project.value.getPlugins()', 'project.getPlugins()')
-          text = text.replace(
-              'return _findFlutterPlugin(project.value.childProjects);',
-              '''def found = _findFlutterPlugin(project.childProjects);
-                      if (found != null) {
-                          return found;
-                      }''',
-          )
-          if 'projects.values()' not in text or 'project.value.getPlugins()' in text:
-              raise SystemExit("CargoKit plugin patch target not found")
-          path.write_text(text)
-          PY
-          else
-            echo "No CargoKit Gradle plugin found; skipping patch."
-          fi
-      - name: Build APK + AAB
         env:
-          CRASH_NOTES_URL: ${{ vars.CRASH_NOTES_URL }}
-        working-directory: app
-        run: |
-          flutter build apk --release ${CRASH_NOTES_URL:+"--dart-define=CRASH_NOTES_URL=$CRASH_NOTES_URL"} \
-            --build-name=${{ needs.setup.outputs.version }} --build-number=${{ needs.setup.outputs.build_number }}
-          flutter build appbundle --release ${CRASH_NOTES_URL:+"--dart-define=CRASH_NOTES_URL=$CRASH_NOTES_URL"} \
-            --build-name=${{ needs.setup.outputs.version }} --build-number=${{ needs.setup.outputs.build_number }}
-      - name: Verify scanner survives release shrinking
-        run: python3 tool/check_android_scanner.py app/build/app/outputs/flutter-apk/app-release.apk
-      - uses: actions/upload-artifact@v7
-        with:
-          name: android
-          path: |
-            app/build/app/outputs/flutter-apk/app-release.apk
-            app/build/app/outputs/bundle/release/app-release.aab
-
-  web:
-    needs: setup
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          persist-credentials: false
-      - uses: subosito/flutter-action@v2
-        with:
-          flutter-version: ${{ env.FLUTTER_VERSION }}
-          channel: stable
-          cache: true
-      - run: flutter pub get
-      - name: Build web
-        env:
-          CRASH_NOTES_URL: ${{ vars.CRASH_NOTES_URL }}
-        working-directory: app
-        run: |
-          dart run dart_pdf_editor:build_web_worker \
-            --out ../packages/dart_pdf_editor_assets/assets/web/pdf_render_worker.dart.js
-          flutter build web --release ${CRASH_NOTES_URL:+"--dart-define=CRASH_NOTES_URL=$CRASH_NOTES_URL"}
-      - name: Cache-bust web build
-        working-directory: app
-        run: bash ../tool/web_cache_bust.sh build/web
-      # The browser OCR loads its PP-OCR models from the app's own origin
-      # (GitHub release downloads send no CORS headers); SHA-256-checked.
-      - name: Add the OCR models
-        working-directory: app
-        run: bash ../tool/fetch_ocr_models.sh build/web
-      - name: Zip
-        working-directory: app
-        run: (cd build/web && zip -r ../../dartpdf-web.zip .)
-      - uses: actions/upload-artifact@v7
-        with:
-          name: web
-          path: app/dartpdf-web.zip
+          VERSION: ${{ inputs.version }}
+          LEVEL: ${{ inputs.level }}
+          GH_TOKEN: ${{ inputs.level != 'check' && github.token || '' }}
+        run: python3 tool/storeflight/desktop_release.py plan
 
   linux:
+    if: needs.setup.outputs.linux == 'true'
     needs: setup
     # Build against the oldest supported libc, not the moving latest runner.
     # A 24.04 build required GLIBC_2.38 and could not launch on Ubuntu 22.04.
     runs-on: ubuntu-22.04
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
       - run: >-
@@ -253,18 +116,29 @@ jobs:
           ../tool/smoke_test_linux_gui.sh \
             --cmd "./dartpdf-linux-x86_64.AppImage --appimage-extract-and-run" \
             --timeout 15
-      - uses: actions/upload-artifact@v7
+      - name: Verify AppStream version in both distributions
+        working-directory: app
+        env:
+          VERSION: ${{ needs.setup.outputs.version }}
+        run: |
+          tar xOf dartpdf-linux-x64.tar.gz ./share/metainfo/dev.milanko.dartpdf.metainfo.xml > "$RUNNER_TEMP/tar.xml"
+          ./dartpdf-linux-x86_64.AppImage --appimage-extract usr/share/metainfo/dev.milanko.dartpdf.appdata.xml
+          cd ..
+          python3 tool/storeflight/desktop_release.py linux "$RUNNER_TEMP/tar.xml" app/squashfs-root/usr/share/metainfo/dev.milanko.dartpdf.appdata.xml
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
-          name: linux
+          if-no-files-found: error
+          name: desktop-linux
           path: |
             app/dartpdf-linux-x64.tar.gz
             app/dartpdf-linux-x86_64.AppImage
 
   windows:
+    if: needs.setup.outputs.windows == 'true'
     needs: setup
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
       - uses: subosito/flutter-action@v2
@@ -324,6 +198,9 @@ jobs:
           Unicode true
           Name "DartPDF"
           OutFile "dartpdf-windows-portable.exe"
+          VIProductVersion "${{ needs.setup.outputs.version }}.0"
+          VIAddVersionKey "ProductVersion" "${{ needs.setup.outputs.version }}"
+          VIAddVersionKey "FileVersion" "${{ needs.setup.outputs.version }}"
           SilentInstall silent
           RequestExecutionLevel user
           Section
@@ -349,15 +226,31 @@ jobs:
             -BundlePath build/windows/x64/runner/Release `
             -Version "${{ needs.setup.outputs.version }}" `
             -OutputPath dartpdf-windows-installer.exe
-      - uses: actions/upload-artifact@v7
+      - name: Verify both NSIS resources and the packaged Windows runner
+        working-directory: app
+        shell: pwsh
+        env:
+          VERSION: ${{ needs.setup.outputs.version }}
+          BUILD: ${{ needs.setup.outputs.build_number }}
+        run: |
+          foreach ($kind in 'installer', 'portable') {
+            $file = Get-Item "dartpdf-windows-$kind.exe"
+            if ($file.VersionInfo.ProductVersion -cne $env:VERSION) { throw "Wrong $kind version" }
+          }
+          Expand-Archive dartpdf-windows-x64.zip -DestinationPath "$env:RUNNER_TEMP/portable"
+          $runner = Get-Item "$env:RUNNER_TEMP/portable/dart_pdf_editor_app.exe"
+          if ($runner.VersionInfo.ProductVersion -cne "$env:VERSION+$env:BUILD") { throw 'Wrong zip version' }
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
-          name: windows
+          if-no-files-found: error
+          name: desktop-windows
           path: |
             app/dartpdf-windows-x64.zip
             app/dartpdf-windows-portable.exe
             app/dartpdf-windows-installer.exe
 
   macos_cli:
+    if: needs.setup.outputs.macos == 'true'
     name: Build macOS CLI (${{ matrix.arch }})
     needs: setup
     strategy:
@@ -370,7 +263,7 @@ jobs:
             arch: x64
     runs-on: ${{ matrix.runner }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
       - uses: subosito/flutter-action@v2
@@ -386,16 +279,18 @@ jobs:
             --target-os macos \
             --target-arch ${{ matrix.arch }}
           file app/build/dartpdf-cli/dartpdf-${{ matrix.arch }}
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
+          if-no-files-found: error
           name: macos-cli-${{ matrix.arch }}
           path: app/build/dartpdf-cli/dartpdf-${{ matrix.arch }}
 
   macos:
+    if: needs.setup.outputs.macos == 'true'
     needs: [setup, macos_cli]
     runs-on: macos-15
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
       - uses: subosito/flutter-action@v2
@@ -406,10 +301,7 @@ jobs:
       - run: flutter pub get
       - name: Neutralize code signing for the unsigned CI build (runner-only)
         working-directory: app
-        # The committed pbxproj carries Automatic signing + the RES team so the
-        # local App Store archive can distribution-sign. CI has no Apple account
-        # and only produces an ad-hoc DMG, so patch the runner's copy back to
-        # ad-hoc (matching how the Android job patches hosted plugins on-runner).
+        # The direct download uses ad-hoc signing. Leave the App Store project intact.
         run: |
           sed -i '' \
             -e 's/"Apple Development"/"-"/g' \
@@ -421,7 +313,7 @@ jobs:
           CRASH_NOTES_URL: ${{ vars.CRASH_NOTES_URL }}
         working-directory: app
         run: flutter build macos --release ${CRASH_NOTES_URL:+"--dart-define=CRASH_NOTES_URL=$CRASH_NOTES_URL"} --build-name=${{ needs.setup.outputs.version }} --build-number=${{ needs.setup.outputs.build_number }} --dart-define=PDF_BUILD_COMMIT=${{ github.sha }}
-      - uses: actions/download-artifact@v8
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
           pattern: macos-cli-*
           path: app/build/dartpdf-cli-slices
@@ -472,97 +364,88 @@ jobs:
           hdiutil create -volname "DartPDF" \
             -srcfolder build/dmg-root \
             -ov -format UDZO dartpdf-macos.dmg
-      - uses: actions/upload-artifact@v7
+      - name: Verify version and build in the packaged DMG
+        working-directory: app
+        env:
+          VERSION: ${{ needs.setup.outputs.version }}
+          BUILD: ${{ needs.setup.outputs.build_number }}
+        run: |
+          mount="$RUNNER_TEMP/dmg"
+          hdiutil attach -readonly -nobrowse -mountpoint "$mount" dartpdf-macos.dmg
+          trap 'hdiutil detach "$mount"' EXIT
+          plist="$mount/DartPDF.app/Contents/Info.plist"
+          test "$(plutil -extract CFBundleShortVersionString raw "$plist")" = "$VERSION"
+          test "$(plutil -extract CFBundleVersion raw "$plist")" = "$BUILD"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
-          name: macos
+          if-no-files-found: error
+          name: desktop-macos
           path: app/dartpdf-macos.dmg
 
-  ios:
-    needs: setup
-    runs-on: macos-latest
+  tag:
+    needs: [setup, linux, windows, macos]
+    if: >-
+      !cancelled() && needs.setup.result == 'success' &&
+      (inputs.level == 'draft' || inputs.level == 'publish') &&
+      (needs.linux.result == 'success' || needs.setup.outputs.linux == 'false') &&
+      (needs.windows.result == 'success' || needs.setup.outputs.windows == 'false') &&
+      (needs.macos.result == 'success' || needs.setup.outputs.macos == 'false')
+    runs-on: ubuntu-24.04
+    permissions: {}
     steps:
-      - uses: actions/checkout@v7
-        with:
-          persist-credentials: false
-      - uses: subosito/flutter-action@v2
-        with:
-          flutter-version: ${{ env.FLUTTER_VERSION }}
-          channel: stable
-          cache: true
-      - run: flutter pub get
-      - name: Build iOS (unsigned)
+      # This job must never check out or execute repository code.
+      - name: Create or verify the protected tag
         env:
-          CRASH_NOTES_URL: ${{ vars.CRASH_NOTES_URL }}
-        working-directory: app
-        run: flutter build ios --release ${CRASH_NOTES_URL:+"--dart-define=CRASH_NOTES_URL=$CRASH_NOTES_URL"} --no-codesign --build-name=${{ needs.setup.outputs.version }} --build-number=${{ needs.setup.outputs.build_number }}
-      - name: Zip unsigned .app
-        working-directory: app
-        run: ditto -c -k --keepParent "build/ios/iphoneos/Runner.app" dartpdf-ios-unsigned.zip
-      - uses: actions/upload-artifact@v7
-        with:
-          name: ios
-          path: app/dartpdf-ios-unsigned.zip
+          GH_TOKEN: ${{ secrets.PUB_RELEASE_TAG_TOKEN }}
+          VERSION: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          tag="tags/app-v$VERSION"
+          api="repos/$GITHUB_REPOSITORY/git"
+          refs="$(gh api "$api/matching-refs/$tag")"
+          if ! jq -e --arg ref "refs/$tag" 'any(.[]; .ref == $ref)' <<< "$refs" >/dev/null; then
+            gh api "$api/refs" -f ref="refs/$tag" -f sha="$GITHUB_SHA" --silent
+          fi
+          gh api "$api/ref/$tag" | jq -e --arg sha "$GITHUB_SHA" '.object.type == "commit" and .object.sha == $sha'
 
   release:
-    needs: [setup, linux]
-    runs-on: ubuntu-latest
-    if: startsWith(github.ref, 'refs/tags/app-v')
+    needs: [setup, tag]
+    if: "!cancelled() && needs.tag.result == 'success'"
+    runs-on: ubuntu-24.04
     permissions:
       contents: write
-    env:
-      GH_TOKEN: ${{ github.token }}
-      RELEASE_TAG: ${{ github.ref_name }}
     steps:
-      - uses: actions/download-artifact@v8
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
+          persist-credentials: false
+      - run: mkdir artifacts
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        if: needs.setup.outputs.linux == 'true' || needs.setup.outputs.windows == 'true' || needs.setup.outputs.macos == 'true'
+        with:
+          pattern: desktop-*
           path: artifacts
-      # Storeflight owns this release: it pushes the tag, writes the notes, and
-      # attaches every platform it can build. Linux is the one it cannot - a
-      # release artifact there is a single path, and Linux ships two
-      # user-facing files - so this job contributes those and nothing else.
-      # Uploading the rest would duplicate assets under a second set of names.
-      #
-      # Waiting rather than creating matters: publishing the tag is what starts
-      # this workflow, so it can arrive before Storeflight has made the
-      # release. Creating one here would race it for ownership of the same tag.
-      - name: Wait for the Storeflight release to exist
-        run: |
-          set -euo pipefail
-          for attempt in $(seq 1 60); do
-            if gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-              echo "Release $RELEASE_TAG is present after ${attempt} attempt(s)."
-              exit 0
-            fi
-            sleep 30
-          done
-          echo "::error::No release for $RELEASE_TAG after 30 minutes." \
-            "Storeflight creates it during deliver.github_release; if that" \
-            "lane did not run, publish the Linux assets with a manual" \
-            "dispatch once it has."
-          exit 1
-      - name: Attach only missing Linux artifacts
-        run: |
-          set -euo pipefail
-          for file in artifacts/linux/dartpdf-linux-x64.tar.gz artifacts/linux/dartpdf-linux-x86_64.AppImage; do
-            name="${file##*/}"
-            assets="$(gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --json assets)"
-            matches="$(jq -r --arg name "$name" '[.assets[] | select(.name == $name)] | length' <<< "$assets")"
-            if [[ "$matches" == 0 ]]; then
-              gh release upload "$RELEASE_TAG" "$file" --repo "$GITHUB_REPOSITORY"
-            elif [[ "$matches" == 1 ]] && jq -e --arg name "$name" \
-                'any(.assets[]; .name == $name and .state == "uploaded" and .size > 0)' \
-                <<< "$assets" >/dev/null; then
-              echo "Preserving the existing $name release asset."
-            else
-              echo "::error::Unexpected existing asset state for $name; refusing to replace it."
-              exit 1
-            fi
-          done
-      - name: Verify the Flatpak publisher can find its input
-        # publish-flatpak.yml downloads exactly this asset by name and checks
-        # its digest, so a rename here breaks Flatpak a step later.
-        run: |
-          set -euo pipefail
-          gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" \
-            --json assets --jq '.assets[].name' \
-            | grep -qx 'dartpdf-linux-x64.tar.gz'
+          merge-multiple: true
+      - name: Verify or upload missing assets, then apply the requested level
+        env:
+          VERSION: ${{ inputs.version }}
+          LEVEL: ${{ inputs.level }}
+          GH_TOKEN: ${{ github.token }}
+        run: python3 tool/storeflight/desktop_release.py release
+
+  flatpak:
+    needs: release
+    if: "!cancelled() && needs.release.result == 'success' && inputs.level == 'publish'"
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      actions: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - name: Dispatch Flatpak once the release is public
+        env:
+          VERSION: ${{ inputs.version }}
+          GH_TOKEN: ${{ github.token }}
+        run: python3 tool/storeflight/desktop_release.py flatpak

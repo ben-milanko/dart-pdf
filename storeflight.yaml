@@ -217,10 +217,9 @@ profiles:
           - workflow
           - run
           - publish-flatpak.yml
-          # gh workflow run needs a named ref: the API rejects a raw sha with
-          # "No ref found". The release tag points at the release commit.
+          # The publisher accepts only main and checks the exact version.
           - --ref
-          - "app-v{version}"
+          - main
           - -f
           - version={version}
         idempotency_check: >-

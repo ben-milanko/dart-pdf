@@ -3,7 +3,7 @@
   Builds the Microsoft Store MSIX for DartPDF.
 
 .DESCRIPTION
-  Runs `flutter build windows --release` and then `dart run msix:create --store`
+  Runs `flutter build windows --release` and then `msix:build` and `msix:pack`
   over its output. Most settings come from `msix_config` in app/pubspec.yaml;
   the three Partner Center identity values are supplied here from the
   environment so no placeholder identity is checked in.
@@ -118,19 +118,24 @@ try {
   # msix 3.18 copies matching VC runtime DLLs via copyVCLibsFiles.
   New-Item -ItemType Directory -Force -Path $OutputDir | Out-Null
 
-  & dart run msix:create `
-    --store `
-    --version $msixVersion `
-    --identity-name $identityName `
-    --publisher $publisher `
-    --publisher-display-name $publisherDisplayName `
-    --output-path $OutputDir
-  if ($LASTEXITCODE -ne 0) { throw "msix:create failed ($LASTEXITCODE)" }
+  . "$PSScriptRoot/manifest.ps1"
+  $msixArgs = @(
+    '--store', '--version', $msixVersion, '--identity-name', $identityName,
+    '--publisher', $publisher, '--publisher-display-name', $publisherDisplayName,
+    '--output-path', $OutputDir
+  )
+  & dart run msix:build @msixArgs
+  if ($LASTEXITCODE -ne 0) { throw "msix:build failed ($LASTEXITCODE)" }
+  Set-StoreProductName (Join-Path $buildDir 'runner/Release/AppxManifest.xml')
+  & dart run msix:pack @msixArgs
+  if ($LASTEXITCODE -ne 0) { throw "msix:pack failed ($LASTEXITCODE)" }
 } finally {
   Pop-Location
 }
 
 $msix = Get-Item -LiteralPath (Join-Path $OutputDir 'dartpdf-windows-store.msix')
+
+Assert-StoreProductName $msix.FullName
 
 # An unsigned package is the expected shape for a Store submission. Catch the
 # opposite mistake - a signed one, which the Store rejects - before upload.

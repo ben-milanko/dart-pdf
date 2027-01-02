@@ -171,6 +171,11 @@ class DraftTests(unittest.TestCase):
             self.assertIn(expected, text)
         self.assertEqual([m for m, _ in self.calls], ['GET'] * 3)
 
+    def test_check_detects_package_name_instead_of_reserved_title(self):
+        api.english(self.draft)['title'] = 'DartPDF'
+        self.assertIn('en-us title matches False', self.dispatch())
+        self.assertEqual([m for m, _ in self.calls], ['GET'] * 3)
+
     def test_wrong_version_id_and_confirmation(self):
         self.dispatch(VERSION='invalid', success=False)
         self.assertFalse(self.calls)
