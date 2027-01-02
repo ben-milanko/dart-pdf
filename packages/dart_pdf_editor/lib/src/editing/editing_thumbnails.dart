@@ -25,6 +25,7 @@ import '../renderer.dart';
 import '../scrollbar.dart';
 import 'editing_controller.dart';
 import 'editing_panel.dart';
+import 'panel_edges.dart';
 import 'editing_preferences.dart';
 import 'editing_thumbnail_drop.dart';
 import 'editing_thumbnail_menu.dart';
@@ -900,6 +901,10 @@ class _PdfThumbnailSidebarState extends State<PdfThumbnailSidebar> {
 
   @override
   Widget build(BuildContext context) {
+    return _ThumbnailSafeArea(child: _panel());
+  }
+
+  Widget _panel() {
     return PdfSidebarPanelFrame(
       width: widget.width,
       minWidth: widget.minWidth,
@@ -2680,7 +2685,10 @@ class _PdfThumbnailViewState extends State<PdfThumbnailView>
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) =>
+      _ThumbnailSafeArea(child: _grid(context));
+
+  Widget _grid(BuildContext context) {
     final controller = widget.controller;
     final tileWidth = _tileWidth;
     // persist thumbnails to disk (bound to this document) so a re-opened grid
@@ -2952,6 +2960,29 @@ class _PdfThumbnailViewState extends State<PdfThumbnailView>
         ),
       );
     });
+  }
+}
+
+// Keep the scroll viewport, scrollbar and optional footer together inside
+// the exposed edges. The panel surface continues under system navigation.
+class _ThumbnailSafeArea extends StatelessWidget {
+  const _ThumbnailSafeArea({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final edges = PdfPanelEdges.of(context);
+    return ColoredBox(
+      color: Theme.of(context).colorScheme.surfaceContainerLow,
+      child: SafeArea(
+        top: false,
+        left: edges.left,
+        right: edges.right,
+        bottom: edges.bottom,
+        child: child,
+      ),
+    );
   }
 }
 

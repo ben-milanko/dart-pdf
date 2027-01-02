@@ -12,6 +12,7 @@ import 'design/material_presenter.dart' show PdfCheckedPopupMenuItem;
 import 'design/pdf_icon.dart';
 import 'editing/editing_controller.dart';
 import 'editing/editing_panel.dart';
+import 'editing/panel_edges.dart';
 import 'editing/editor_panel.dart';
 import 'editing/editing_preferences.dart';
 import 'editing/editing_tool_catalog.dart' show PdfToolGroup, pdfToolGroups;
@@ -255,22 +256,48 @@ class _PdfShellPanelLayoutState extends State<PdfShellPanelLayout> {
           ),
       ],
     );
+    // A sibling below a panel does not consume its MediaQuery padding.
+    // Resolve this inside the toolbar frame, which may itself own an edge.
+    final rtl = Directionality.of(context) == TextDirection.rtl;
+    Iterable<Widget> panels(List<Widget> children, PdfPanelDock edge) sync* {
+      for (final (index, panel) in children.indexed) {
+        final first = index == 0;
+        final last = index == children.length - 1;
+        final leading = edge == PdfPanelDock.left && first;
+        final trailing = edge == PdfPanelDock.right && last;
+        yield PdfPanelEdges.exclude(
+          // Keep the panel's identity in the row when a sibling closes.
+          // A GlobalKey must stay on the panel itself.
+          key: panel.key == null ? null : ValueKey(panel.key),
+          bottom: widget.dockedToolbar != null ||
+              switch (edge) {
+                PdfPanelDock.top => true,
+                PdfPanelDock.bottom => !last,
+                _ => widget.bottomPanels.isNotEmpty,
+              },
+          left: edge.isHorizontal && !(rtl ? trailing : leading),
+          right: edge.isHorizontal && !(rtl ? leading : trailing),
+          child: panel,
+        );
+      }
+    }
+
     final row = Row(children: [
-      ...widget.leadingPanels,
+      ...panels(widget.leadingPanels, PdfPanelDock.left),
       Expanded(
         key: const ValueKey('pdf-shell-viewer'),
         // On a foldable held half open the page sits in one pane rather
         // than bending over the crease; the floating toolbar goes with it.
         child: PdfFoldAvoid(child: viewer),
       ),
-      ...widget.trailingPanels,
+      ...panels(widget.trailingPanels, PdfPanelDock.right),
     ]);
     final Widget docked = KeyedSubtree(
       key: _contentKey,
       child: Column(children: [
-        ...widget.topPanels,
+        ...panels(widget.topPanels, PdfPanelDock.top),
         Expanded(child: row),
-        ...widget.bottomPanels,
+        ...panels(widget.bottomPanels, PdfPanelDock.bottom),
       ]),
     );
     final stacked = widget.toolbarFrame?.call(docked) ?? docked;
@@ -945,7 +972,12 @@ class _PdfShellBottomSheetAreaState extends State<_PdfShellBottomSheetArea> {
                 child: Column(
                   mainAxisSize: MainAxisSize.max,
                   children: [
-                    for (final sheet in widget.sheets) Flexible(child: sheet),
+                    for (final (index, sheet) in widget.sheets.indexed)
+                      Flexible(
+                          child: PdfPanelEdges.exclude(
+                        bottom: index < widget.sheets.length - 1,
+                        child: sheet,
+                      )),
                   ],
                 ),
               ),
