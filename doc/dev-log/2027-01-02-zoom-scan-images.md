@@ -27,3 +27,19 @@ pictures pending for a later file save.
 
 Each callback checks the direct parent, plugin filename, non-link file type,
 length and modification time. There is no directory scan or persistent queue.
+
+## Pictures as documents
+
+The Open filters include PNG and JPEG on desktop, web and mobile. A known
+picture name takes the whole-file route. The byte signature selects conversion
+for picks, incoming files and drops. The camera orientation helper runs before
+sizing the PDF page. Use one point per pixel and scale both dimensions down
+together when the longer edge exceeds 842 points. Native conversion runs on
+a worker isolate.
+
+The result starts as an unsaved PDF. Clear the original path, bookmark and
+mobile grants before replacing the loading tab so the first Save asks for a
+destination. Tests edit and save an imported PNG and compare the original
+bytes, exercise an EXIF quarter-turn, and insert a picture at a thumbnail.
+The separate PDF-only dialogs retain their filters. The Open filter, drop prompts and
+picture errors are translated in every app locale.

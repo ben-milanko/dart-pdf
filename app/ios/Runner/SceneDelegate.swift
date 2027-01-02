@@ -238,9 +238,9 @@ class SceneDelegate: FlutterSceneDelegate {
     }
     let picker: UIDocumentPickerViewController
     if #available(iOS 14.0, *) {
-      picker = UIDocumentPickerViewController(forOpeningContentTypes: [.pdf])
+      picker = UIDocumentPickerViewController(forOpeningContentTypes: [.pdf, .png, .jpeg])
     } else {
-      picker = UIDocumentPickerViewController(documentTypes: ["com.adobe.pdf"], in: .open)
+      picker = UIDocumentPickerViewController(documentTypes: ["com.adobe.pdf", "public.png", "public.jpeg"], in: .open)
     }
     picker.allowsMultipleSelection = true
     picker.delegate = self

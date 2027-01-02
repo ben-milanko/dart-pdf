@@ -434,10 +434,50 @@ class AppLocalizationsTh extends AppLocalizations {
   String get editorDownload => 'ดาวน์โหลด';
 
   @override
-  String get editorDropToOpen => 'วาง PDF เพื่อเปิด';
+  String editorAddDroppedFileTitle(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'เพิ่มไฟล์ที่วาง',
+      one: 'เพิ่มไฟล์ที่วาง',
+    );
+    return '$_temp0';
+  }
 
   @override
-  String get editorDropToOpenOrInsert => 'วาง PDF เพื่อเปิดหรือแทรก';
+  String editorAddDroppedFileMessage(int count, String title) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'เปิดไฟล์ $count ไฟล์นี้ในแท็บใหม่แยกกันหรือแทรกลงใน “$title”',
+      one: 'เปิดไฟล์นี้ในแท็บใหม่หรือแทรกลงใน “$title”',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String incomingMixedOpen(int count) {
+    return 'เปิด $count ไฟล์';
+  }
+
+  @override
+  String incomingMixedCombine(int count) {
+    return 'รวม $count ไฟล์';
+  }
+
+  @override
+  String get fileTypePdfsAndPictures => 'ไฟล์ PDF และรูปภาพ';
+
+  @override
+  String get editorPictureUnreadable =>
+      'DartPDF อ่านรูปภาพนี้ไม่ได้ รูปภาพอาจเสียหาย';
+
+  @override
+  String get editorDropToOpen => 'วางไฟล์ PDF หรือรูปภาพเพื่อเปิด';
+
+  @override
+  String get editorDropToOpenOrInsert =>
+      'วางไฟล์ PDF หรือรูปภาพเพื่อเปิดหรือแทรก';
 
   @override
   String get editorInsertPages => 'แทรกหน้า';

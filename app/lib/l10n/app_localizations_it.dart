@@ -440,11 +440,51 @@ class AppLocalizationsIt extends AppLocalizations {
   String get editorDownload => 'Scarica';
 
   @override
-  String get editorDropToOpen => 'Rilascia il PDF per aprirlo';
+  String editorAddDroppedFileTitle(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Aggiungi i file rilasciati',
+      one: 'Aggiungi il file rilasciato',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String editorAddDroppedFileMessage(int count, String title) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          'Aprire questi $count file in nuove schede o inserirli in «$title»?',
+      one: 'Aprire questo file in una nuova scheda o inserirlo in «$title»?',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String incomingMixedOpen(int count) {
+    return 'Apri $count file';
+  }
+
+  @override
+  String incomingMixedCombine(int count) {
+    return 'Combina $count file';
+  }
+
+  @override
+  String get fileTypePdfsAndPictures => 'PDF e immagini';
+
+  @override
+  String get editorPictureUnreadable =>
+      'DartPDF non è riuscito a leggere questa immagine. Potrebbe essere danneggiata.';
+
+  @override
+  String get editorDropToOpen => 'Rilascia un PDF o un’immagine per aprirlo';
 
   @override
   String get editorDropToOpenOrInsert =>
-      'Rilascia il PDF per aprirlo o inserirlo';
+      'Rilascia un PDF o un’immagine per aprirlo o inserirlo';
 
   @override
   String get editorInsertPages => 'Inserisci pagine';

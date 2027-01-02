@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:pdf_document/pdf_document.dart';
 
+import 'image_open.dart';
 import 'incoming_file.dart';
 import 'l10n/app_l10n.dart';
 
@@ -32,9 +33,13 @@ Future<({IncomingFilesAction action, List<IncomingFile> files})?>
             Navigator.of(context).pop((action: action, files: order));
         return AlertDialog(
           key: const ValueKey('incoming-files-dialog'),
-          title: Text(combineOnly
-              ? l10n.incomingFilesCombineTitle(order.length)
-              : l10n.incomingFilesTitle(order.length)),
+          title: Text(order.any((item) => isPictureName(item.name))
+              ? (combineOnly
+                  ? l10n.incomingMixedCombine(order.length)
+                  : l10n.incomingMixedOpen(order.length))
+              : combineOnly
+                  ? l10n.incomingFilesCombineTitle(order.length)
+                  : l10n.incomingFilesTitle(order.length)),
           content: SizedBox(
             width: 400,
             child: Column(
@@ -57,7 +62,9 @@ Future<({IncomingFilesAction action, List<IncomingFile> files})?>
                     itemBuilder: (context, index) => ListTile(
                       key: ObjectKey(order[index]),
                       dense: true,
-                      leading: const PdfIcon(Icons.picture_as_pdf_outlined),
+                      leading: PdfIcon(isPictureName(order[index].name)
+                          ? Icons.image_outlined
+                          : Icons.picture_as_pdf_outlined),
                       title: Text(
                         order[index].name,
                         maxLines: 1,

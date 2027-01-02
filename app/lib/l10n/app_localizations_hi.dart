@@ -436,10 +436,50 @@ class AppLocalizationsHi extends AppLocalizations {
   String get editorDownload => 'डाउनलोड करें';
 
   @override
-  String get editorDropToOpen => 'खोलने के लिए PDF छोड़ें';
+  String editorAddDroppedFileTitle(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'छोड़ी गई फ़ाइलें जोड़ें',
+      one: 'छोड़ी गई फ़ाइल जोड़ें',
+    );
+    return '$_temp0';
+  }
 
   @override
-  String get editorDropToOpenOrInsert => 'खोलने या डालने के लिए PDF छोड़ें';
+  String editorAddDroppedFileMessage(int count, String title) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'इन $count फ़ाइलों को नए टैब में खोलें या “$title” में जोड़ें?',
+      one: 'इस फ़ाइल को नए टैब में खोलें या “$title” में जोड़ें?',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String incomingMixedOpen(int count) {
+    return '$count फ़ाइलें खोलें';
+  }
+
+  @override
+  String incomingMixedCombine(int count) {
+    return '$count फ़ाइलें मिलाएँ';
+  }
+
+  @override
+  String get fileTypePdfsAndPictures => 'PDF और तस्वीरें';
+
+  @override
+  String get editorPictureUnreadable =>
+      'DartPDF इस तस्वीर को नहीं पढ़ सका। हो सकता है कि यह खराब हो गई हो।';
+
+  @override
+  String get editorDropToOpen => 'खोलने के लिए PDF या तस्वीर छोड़ें';
+
+  @override
+  String get editorDropToOpenOrInsert =>
+      'खोलने या जोड़ने के लिए PDF या तस्वीर छोड़ें';
 
   @override
   String get editorInsertPages => 'पृष्ठ डालें';

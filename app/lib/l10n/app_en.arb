@@ -576,13 +576,60 @@
   "@editorDownload": {
     "description": "Update banner action to download the newer release."
   },
-  "editorDropToOpen": "Drop PDF to open",
-  "@editorDropToOpen": {
-    "description": "Drop-zone hint when a dropped PDF can only be opened in a new tab."
+  "editorAddDroppedFileTitle": "{count, plural, =1{Add dropped file} other{Add dropped files}}",
+  "@editorAddDroppedFileTitle": {
+    "description": "Title for a drop that includes a picture.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
   },
-  "editorDropToOpenOrInsert": "Drop PDF to open or insert",
+  "editorAddDroppedFileMessage": "{count, plural, =1{Open this file in a new tab, or insert it into \"{title}\"?} other{Open these {count} files in new tabs, or insert them into \"{title}\"?}}",
+  "@editorAddDroppedFileMessage": {
+    "description": "Choose whether to open files or insert them into the named document.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "incomingMixedOpen": "Open {count} files",
+  "@incomingMixedOpen": {
+    "description": "Open a batch containing pictures.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "incomingMixedCombine": "Combine {count} files",
+  "@incomingMixedCombine": {
+    "description": "Combine a batch containing pictures.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "fileTypePdfsAndPictures": "PDFs and pictures",
+  "@fileTypePdfsAndPictures": {
+    "description": "Open dialog filter for PDFs and pictures."
+  },
+  "editorPictureUnreadable": "DartPDF couldn't read this picture. It may be damaged.",
+  "@editorPictureUnreadable": {
+    "description": "Error detail for a picture that cannot be read."
+  },
+  "editorDropToOpen": "Drop a PDF or picture to open",
+  "@editorDropToOpen": {
+    "description": "Drop-zone hint when a dropped PDF or picture can only be opened in a new tab."
+  },
+  "editorDropToOpenOrInsert": "Drop a PDF or picture to open or insert",
   "@editorDropToOpenOrInsert": {
-    "description": "Drop-zone hint when a dropped PDF can be opened or inserted into the current document."
+    "description": "Drop-zone hint when a dropped PDF or picture can be opened or inserted into the current document."
   },
   "editorInsertPages": "Insert pages",
   "@editorInsertPages": {

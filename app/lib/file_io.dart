@@ -90,12 +90,21 @@ XTypeGroup xdpTypeGroup(String label) => XTypeGroup(
       mimeTypes: const ['application/vnd.adobe.xdp+xml'],
     );
 
-/// The Open dialog's filters: PDFs, plus XDP packages where the picker
+/// The Open dialog accepts PDFs and pictures together, plus XDP where the picker
 /// filters by extension or MIME type. macOS/iOS filter by uniform type
 /// identifier and XDP has none, so there an XDP comes in through "Import
 /// form data" or a drop instead.
-List<XTypeGroup> openableTypeGroups(String pdfLabel, String xdpLabel) => [
-      pdfTypeGroup(pdfLabel),
+List<XTypeGroup> openableTypeGroups(String filterLabel, String xdpLabel) => [
+      XTypeGroup(
+        label: filterLabel,
+        extensions: const ['pdf', 'png', 'jpg', 'jpeg'],
+        mimeTypes: const ['application/pdf', 'image/png', 'image/jpeg'],
+        uniformTypeIdentifiers: const [
+          'com.adobe.pdf',
+          'public.png',
+          'public.jpeg'
+        ],
+      ),
       if (defaultTargetPlatform != TargetPlatform.macOS &&
           defaultTargetPlatform != TargetPlatform.iOS)
         xdpTypeGroup(xdpLabel),
@@ -342,13 +351,16 @@ Future<List<XFile>> pickPdfFiles(String pdfLabel) => kIsWeb
     ? pickPdfFilesWeb()
     : openFiles(acceptedTypeGroups: [pdfTypeGroup(pdfLabel)]);
 
-/// [pickPdfFiles] for the Open action: PDFs, plus XDP packages where the
+/// [pickPdfFiles] for the Open action: PDFs, pictures and XDP packages where the
 /// platform picker can offer them ([openableTypeGroups]). An XDP opens as the
 /// PDF it embeds, with its data filled in - see [pdfFromXdpPackage].
-Future<List<XFile>> pickOpenableFiles(String pdfLabel, String xdpLabel) =>
+Future<List<XFile>> pickOpenableFiles(String filterLabel, String xdpLabel) =>
     kIsWeb
-        ? pickPdfFilesWeb()
-        : openFiles(acceptedTypeGroups: openableTypeGroups(pdfLabel, xdpLabel));
+        ? pickInMemoryFilesWeb(
+            accept: '.pdf,application/pdf,.png,.jpg,.jpeg,image/png,image/jpeg',
+            fallbackMimeType: 'application/pdf')
+        : openFiles(
+            acceptedTypeGroups: openableTypeGroups(filterLabel, xdpLabel));
 
 /// When [bytes] are an XDP package, the PDF it embeds with the package's form
 /// data (and comments) applied - what opening the `.xdp` in Acrobat shows.
@@ -359,9 +371,9 @@ Uint8List? pdfFromXdpPackage(Uint8List bytes) {
   return PdfXdpPackage.parse(bytes).toPdf();
 }
 
-/// The tab title for a PDF opened out of an XDP package: `form.xdp` reads
+/// The tab title for a PDF imported from a picture or XDP package: `form.xdp` reads
 /// `form.pdf`, so a later Save As suggests a PDF name.
-String pdfTitleForXdp(String name) {
+String pdfTitleForImport(String name) {
   final dot = name.lastIndexOf('.');
   final stem = dot > 0 ? name.substring(0, dot) : name;
   return '$stem.pdf';

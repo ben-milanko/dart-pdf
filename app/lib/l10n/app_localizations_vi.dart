@@ -435,10 +435,50 @@ class AppLocalizationsVi extends AppLocalizations {
   String get editorDownload => 'Tải xuống';
 
   @override
-  String get editorDropToOpen => 'Thả PDF để mở';
+  String editorAddDroppedFileTitle(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Thêm các tệp đã thả',
+      one: 'Thêm tệp đã thả',
+    );
+    return '$_temp0';
+  }
 
   @override
-  String get editorDropToOpenOrInsert => 'Thả PDF để mở hoặc chèn';
+  String editorAddDroppedFileMessage(int count, String title) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Mở $count tệp này trong các thẻ mới hay chèn vào “$title”?',
+      one: 'Mở tệp này trong thẻ mới hay chèn vào “$title”?',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String incomingMixedOpen(int count) {
+    return 'Mở $count tệp';
+  }
+
+  @override
+  String incomingMixedCombine(int count) {
+    return 'Kết hợp $count tệp';
+  }
+
+  @override
+  String get fileTypePdfsAndPictures => 'Tệp PDF và hình ảnh';
+
+  @override
+  String get editorPictureUnreadable =>
+      'DartPDF không đọc được hình ảnh này. Hình ảnh có thể bị hỏng.';
+
+  @override
+  String get editorDropToOpen => 'Thả tệp PDF hoặc hình ảnh để mở';
+
+  @override
+  String get editorDropToOpenOrInsert =>
+      'Thả tệp PDF hoặc hình ảnh để mở hoặc chèn';
 
   @override
   String get editorInsertPages => 'Chèn trang';

@@ -422,10 +422,48 @@ class AppLocalizationsZh extends AppLocalizations {
   String get editorDownload => '下载';
 
   @override
-  String get editorDropToOpen => '拖放 PDF 以打开';
+  String editorAddDroppedFileTitle(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '添加拖放的文件',
+      one: '添加拖放的文件',
+    );
+    return '$_temp0';
+  }
 
   @override
-  String get editorDropToOpenOrInsert => '拖放 PDF 以打开或插入';
+  String editorAddDroppedFileMessage(int count, String title) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '在新标签页中分别打开这 $count 个文件，还是将它们插入“$title”？',
+      one: '在新标签页中打开此文件，还是将其插入“$title”？',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String incomingMixedOpen(int count) {
+    return '打开 $count 个文件';
+  }
+
+  @override
+  String incomingMixedCombine(int count) {
+    return '合并 $count 个文件';
+  }
+
+  @override
+  String get fileTypePdfsAndPictures => 'PDF 和图片';
+
+  @override
+  String get editorPictureUnreadable => 'DartPDF 无法读取此图片。图片可能已损坏。';
+
+  @override
+  String get editorDropToOpen => '拖放 PDF 或图片以打开';
+
+  @override
+  String get editorDropToOpenOrInsert => '拖放 PDF 或图片以打开或插入';
 
   @override
   String get editorInsertPages => '插入页面';
@@ -1886,10 +1924,48 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get editorDownload => '下載';
 
   @override
-  String get editorDropToOpen => '拖放 PDF 以開啟';
+  String editorAddDroppedFileTitle(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '新增拖放的檔案',
+      one: '新增拖放的檔案',
+    );
+    return '$_temp0';
+  }
 
   @override
-  String get editorDropToOpenOrInsert => '拖放 PDF 以開啟或插入';
+  String editorAddDroppedFileMessage(int count, String title) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '要在新分頁中分別開啟這 $count 個檔案，還是將它們插入「$title」？',
+      one: '要在新分頁中開啟此檔案，還是將它插入「$title」？',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String incomingMixedOpen(int count) {
+    return '開啟 $count 個檔案';
+  }
+
+  @override
+  String incomingMixedCombine(int count) {
+    return '合併 $count 個檔案';
+  }
+
+  @override
+  String get fileTypePdfsAndPictures => 'PDF 和圖片';
+
+  @override
+  String get editorPictureUnreadable => 'DartPDF 無法讀取此圖片。圖片可能已損毀。';
+
+  @override
+  String get editorDropToOpen => '拖放 PDF 或圖片以開啟';
+
+  @override
+  String get editorDropToOpenOrInsert => '拖放 PDF 或圖片以開啟或插入';
 
   @override
   String get editorInsertPages => '插入頁面';
