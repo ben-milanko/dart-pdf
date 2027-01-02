@@ -165,13 +165,11 @@ at startup, but the workflows use separate concurrency groups.
    entries with the package and all pending image paths across languages
    and platform overrides. An unreadable or mismatched ZIP is reported in
    the summary even when the check job succeeds.
-3. Require `en-us title matches True`. Microsoft
-   [selects the package name for a matching language](https://learn.microsoft.com/en-us/windows/apps/publish/publish-your-app/add-and-edit-store-listing-info#product-name).
-   The [package DisplayName](https://learn.microsoft.com/en-us/windows/msix/desktop/desktop-to-uwp-manual-conversion)
-   must use the reserved [productName](listing/en-US.json). The Start menu
-   uses the separate `uap:VisualElements` name. If the title differs, stop
-   and verify the package and reservation before certification. A listing
-   PUT alone cannot establish that the package uses the reserved name.
+3. Check the English title against the reserved [productName](listing/en-US.json).
+   Microsoft [takes the listing name from the package](https://learn.microsoft.com/en-us/windows/apps/publish/publish-your-app/add-and-edit-store-listing-info#product-name).
+   The draft can show `DartPDF` until Microsoft processes the new package.
+   In that case, `submit` checks the reserved name in the staged package,
+   the Start menu name (`DartPDF`), and the version. Stop on any other title.
 4. Run `save-notes` with `confirm` set to
    `DARTPDF:<version>.0:<submission_id>:save-notes`. This saves the English
    What's New text and reads back the draft to verify the change.
@@ -193,14 +191,14 @@ at startup, but the workflows use separate concurrency groups.
    still present. Run `check`, then retry `save-pictures` with the same
    files and draft. Matching extra pictures are reused, even if `check`
    reports a mismatch because the listing still lacks them.
-7. Run `check` again. Verify the package replacement, matching title and notes, and
-   expected image counts. When any image is pending upload, `submit`
-   requires a readable ZIP matching the draft. Package-only submissions
-   continue to work without blob read access.
+7. Run `check` again. Verify the package replacement, English notes and
+   image counts. If the draft shows `DartPDF`, require
+   `Staged package name matches True`. A short title or pending images
+   require a readable ZIP that matches the draft.
 8. Run `submit` with `DARTPDF:<version>.0:<submission_id>:submit`. Review
    the reported status and any errors. If the result is unclear, check the
    [submission status](https://learn.microsoft.com/en-us/windows/uwp/monetize/get-status-for-an-app-submission)
-   before considering another attempt. Verify the notes after publication.
+   before considering another attempt. After publication, verify the public name and notes.
 
 Never rerun Storeflight to change the listing. It can replace the draft.
 

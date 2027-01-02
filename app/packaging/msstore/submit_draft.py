@@ -8,6 +8,7 @@ import html
 import json
 import os
 import re
+import shutil
 import stat
 import struct
 import sys
@@ -16,6 +17,7 @@ import time
 from urllib.error import HTTPError, URLError
 from urllib.parse import quote, unquote
 import urllib.request
+import xml.etree.ElementTree as ET
 import zipfile
 import zlib
 
@@ -28,6 +30,12 @@ UPLOAD = 'dartpdf-windows-store.msixupload'
 PICTURES = APP.parent / 'doc/marketing/app/windows'
 BLOCK = 4 * 1024**2
 LIMIT = 1024**3
+MANIFEST_LIMIT = 1024**2
+SHORT_NAME = 'DartPDF'
+MANIFEST_NS = {
+    'm': 'http://schemas.microsoft.com/appx/manifest/foundation/windows10',
+    'u': 'http://schemas.microsoft.com/appx/manifest/uap/windows10',
+}
 LEGACY_MINIMUMS = ('minimumDirectXVersion', 'minimumSystemRam')
 
 
@@ -373,22 +381,30 @@ def upload(url, file, etag):
         pass
 
 
+def checked_entries(archive):
+    entries = archive.infolist()
+    require(sum(i.file_size for i in entries) <= LIMIT, 'Expanded ZIP exceeds the size limit.')
+    seen = set()
+    for item in entries:
+        name = item.filename
+        require(stat.S_IFMT(item.external_attr >> 16) in (0, stat.S_IFREG)
+                and item.compress_type in (zipfile.ZIP_STORED, zipfile.ZIP_DEFLATED)
+                and not item.flag_bits & 1 and name == item.orig_filename
+                and name.casefold() not in seen and '\\' not in name and ':' not in name
+                and not {'', '.', '..'}.intersection(name.split('/')),
+                'Unexpected ZIP entry.')
+        seen.add(name.casefold())
+    return entries
+
+
 def hashes(file):
     try:
         with zipfile.ZipFile(file) as archive:
-            entries = archive.infolist()
-            require(sum(i.file_size for i in entries) <= LIMIT, 'Expanded ZIP exceeds the size limit.')
             result = {}
-            for item in entries:
-                name = item.filename
-                require(stat.S_IFMT(item.external_attr >> 16) in (0, stat.S_IFREG)
-                        and item.compress_type in (zipfile.ZIP_STORED, zipfile.ZIP_DEFLATED)
-                        and item.file_size and name == item.orig_filename and name not in result
-                        and '\\' not in name and ':' not in name
-                        and not {'', '.', '..'}.intersection(name.split('/')),
-                        'Unexpected ZIP entry.')
+            for item in checked_entries(archive):
+                require(item.file_size, 'Unexpected ZIP entry.')
                 with archive.open(item) as source:
-                    result[name] = hashlib.file_digest(source, 'sha256').digest()
+                    result[item.filename] = hashlib.file_digest(source, 'sha256').digest()
             return result
     except Refused:
         raise
@@ -396,22 +412,69 @@ def hashes(file):
         raise Refused('Cannot verify staged ZIP integrity.') from None
 
 
-def inspect_zip(draft, report, *, checking=False):
+class ManifestBuilder(ET.TreeBuilder):
+    def doctype(self, name, pubid, system):
+        # Reject the declaration before the parser can expand custom entities.
+        raise Refused('Unexpected manifest DTD.')
+
+
+def unpack_archive(archive, name, target):
+    # Both nested archives can be large. Keep them seekable without buffering in RAM.
+    item = archive.getinfo(name)
+    require(0 < item.file_size <= LIMIT, 'Unexpected archive size.')
+    with archive.open(item) as source:
+        shutil.copyfileobj(source, target, BLOCK)
+    require(target.tell() == item.file_size, 'Incomplete archive.')
+
+
+def package_matches(file, title, version):
+    with tempfile.TemporaryFile() as upload_file, tempfile.TemporaryFile() as package_file:
+        with zipfile.ZipFile(file) as staged:
+            unpack_archive(staged, UPLOAD, upload_file)
+        with zipfile.ZipFile(upload_file) as upload:
+            names = {item.filename for item in checked_entries(upload)}
+            package, = [name for name in names if name.lower().endswith('.msix')]
+            require('/' not in package and names <= {package, package.rsplit('.', 1)[0] + '.appxsym'},
+                    'Unexpected package upload entries.')
+            unpack_archive(upload, package, package_file)
+        with zipfile.ZipFile(package_file) as msix:
+            checked_entries(msix)
+            manifest = msix.getinfo('AppxManifest.xml')
+            require(0 < manifest.file_size <= MANIFEST_LIMIT, 'Unexpected manifest size.')
+            xml = msix.read(manifest)
+
+    root = ET.fromstring(xml, parser=ET.XMLParser(target=ManifestBuilder()))
+    display, = root.findall('m:Properties/m:DisplayName', MANIFEST_NS)
+    tile, = root.findall('m:Applications/m:Application/u:VisualElements', MANIFEST_NS)
+    identity, = root.findall('m:Identity', MANIFEST_NS)
+    return (root.tag == '{' + MANIFEST_NS['m'] + '}Package'
+            and display.text == title and len(display) == 0
+            and tile.get('DisplayName') == SHORT_NAME and identity.get('Version') == version + '.0')
+
+
+def inspect_zip(draft, report, *, checking=False, title=None, version=None):
     report.phase = 'inspect staged ZIP'
-    readable = False
+    zip_error = 'Cannot verify the staged ZIP against the draft.'
+    package_error = 'Cannot verify the staged package name and version.'
+    readable = matches = name_matches = False
     try:
         with tempfile.TemporaryFile() as file:
             download(draft.get('fileUploadUrl'), file)
             readable = True
-            actual = hashes(file)
-            require(actual.keys() == {UPLOAD} | pending_images(draft),
-                    'ZIP entries differ from the package and pending images.')
-    except Refused as error:
+            matches = hashes(file).keys() == {UPLOAD} | pending_images(draft)
+            if matches and title is not None:
+                name_matches = package_matches(file, title, version)
+    except Exception:
+        # Never expose blob URLs, provider responses, archive paths or XML errors.
         if not checking:
-            raise
-        report('Staged ZIP readable', readable, 'matches draft', False, '-', str(error))
-    else:
-        report('Staged ZIP readable', True, 'matches draft', True)
+            raise Refused(package_error if matches else zip_error) from None
+        name_matches = False
+    report('Staged ZIP readable', readable, 'matches draft', matches)
+    if title is not None:
+        report('Staged package name matches', name_matches)
+    if not checking:
+        require(matches, zip_error)
+        require(title is None or name_matches, package_error)
 
 
 def image_key(image):
@@ -645,7 +708,7 @@ def run(version, sid, action, confirm, report):
         report('Listing images', str(sum(counts.values())))
         for (kind, status), count in sorted(counts.items()):
             report(kind, status, str(count))
-        inspect_zip(draft, report, checking=True)
+        inspect_zip(draft, report, checking=True, title=title, version=version)
     elif action in edits or action == 'save-pictures':
         validate_write(draft)
         body = deepcopy(draft)
@@ -678,9 +741,12 @@ def run(version, sid, action, confirm, report):
         validate(saved, sid, version)
         report(f'Saved {label} verified.')
     elif action == 'submit':
-        require(title_matches, 'Save and verify the English title before submission.')
+        require(title_matches or english(draft).get('title') == SHORT_NAME,
+                'Save and verify the English title before submission.')
         require(notes_match, 'Save and verify the English notes before submission.')
-        if pending_images(draft):
+        if not title_matches:
+            inspect_zip(draft, report, title=title, version=version)
+        elif pending_images(draft):
             inspect_zip(draft, report)
         commit(store, report)
 
