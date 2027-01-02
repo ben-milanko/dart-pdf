@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:dart_pdf_editor/dart_pdf_editor.dart';
+import 'package:pdf_document/pdf_document.dart' show PdfRect;
 import 'package:pdf_test_fixtures/pdf_test_fixtures.dart';
 
 // The public scroll-indicator API (issue #326): PdfScrollMetrics, the
@@ -37,6 +38,144 @@ void main() {
 
   ScrollPosition scrollPosition(WidgetTester tester) =>
       tester.state<ScrollableState>(find.byType(Scrollable).first).position;
+
+  for (final facing in [false, true]) {
+    testWidgets('cross pan survives moving to a narrow spread (facing $facing)',
+        (tester) async {
+      final count = facing ? 2 : 1;
+      final editor = PdfEditingController(buildMultiPagePdf(count));
+      addTearDown(editor.dispose);
+      editor.insertPagesFromBytes(buildMultiPagePdf(count, width: 240),
+          at: count);
+      final c = PdfViewerController();
+      await tester.pumpWidget(MaterialApp(
+          home: PdfViewer(
+              document: editor.document,
+              controller: c,
+              initialFit: PdfViewerFit.width,
+              pageLayout: facing
+                  ? const PdfPageLayout.facing()
+                  : const PdfPageLayout.verticalContinuous())));
+      await tester.pumpAndSettle();
+      c.setZoom(c.zoom * 2);
+      await tester.pumpAndSettle();
+      final m = tester
+          .widget<InteractiveViewer>(find.byType(InteractiveViewer))
+          .transformationController!;
+      m.value = m.value.clone()..storage[12] = -720;
+      await tester.pumpAndSettle();
+      final x = m.value.storage[12];
+      expect(x, lessThan(-600));
+      c.jumpToNormalized(1);
+      await tester.pumpAndSettle();
+      expect(c.currentPage, greaterThanOrEqualTo(count));
+      expect(m.value.storage[12], closeTo(x, .01));
+    });
+  }
+  testWidgets('short zoomed paper has no scroll until its own end overflows',
+      (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(200, 600);
+    addTearDown(tester.view.reset);
+    final c = await pumpViewer(tester, pages: 1);
+    final fit = c.zoom;
+    c.setZoom(fit * 2);
+    await tester.pumpAndSettle();
+    c.jumpToNormalized(1);
+    await tester.pumpAndSettle();
+    expect(c.scrollMetrics!.maxPixels, 0);
+    expect(c.scrollMetrics!.pixels, 0);
+    expect(find.byKey(stockThumb), findsNothing);
+    c.restoreViewport(const PdfViewport(page: 0, top: 0.95, zoom: 2));
+    await tester.pumpAndSettle();
+    expect(c.scrollMetrics!.pixels, 0);
+    c.setZoom(fit * 3);
+    await tester.pumpAndSettle();
+    c.jumpToNormalized(1);
+    await tester.pumpAndSettle();
+    expect(find.byKey(stockThumb), findsOneWidget);
+    final spacing =
+        tester.widget<PdfViewer>(find.byType(PdfViewer)).pageSpacing;
+    expect(c.scrollMetrics!.pixels,
+        closeTo(200 * 792 / 612 + spacing / 3 - 200, .01));
+  });
+
+  testWidgets(
+      'a filtered narrow page stays centred across horizontal scrolling',
+      (tester) async {
+    final c = PdfViewerController()..visiblePages = {1};
+    await tester.pumpWidget(MaterialApp(
+        home: PdfViewer(
+      document: PdfDocument.open(buildVariedHeightPdf(3)),
+      controller: c,
+      initialFit: PdfViewerFit.width,
+      pageLayout: const PdfPageLayout.horizontalContinuous(),
+    )));
+    await tester.pumpAndSettle();
+    final fit = c.zoom;
+    c.setZoom(fit * 2);
+    await tester.pumpAndSettle();
+    const thumb = ValueKey('pdf-hscrollbar-thumb');
+    expect(find.byKey(thumb), findsNothing);
+    expect(tester.getCenter(find.byType(PdfPageView)).dy, closeTo(300, .1));
+    c.setZoom(fit * 3);
+    await tester.pumpAndSettle();
+    expect(find.byKey(thumb), findsOneWidget);
+  });
+
+  testWidgets(
+      'a live pinch never lifts short paper or calls the custom indicator',
+      (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(200, 600);
+    addTearDown(tester.view.reset);
+    var builds = 0;
+    final c = await pumpViewer(tester, pages: 1, indicator: (_, __, ___) {
+      builds++;
+      return const SizedBox();
+    });
+    final fit = c.zoom;
+    final first = await tester.startGesture(const Offset(60, 120));
+    final second = await tester.startGesture(const Offset(140, 120));
+    await tester.pump();
+    for (var i = 0; i < 5; i++) {
+      await first.moveBy(const Offset(-7, -5));
+      await second.moveBy(const Offset(7, -5));
+      await tester.pump();
+      expect(tester.getTopLeft(find.byType(PdfPageView)).dy, closeTo(0, .01));
+    }
+    await first.up();
+    await second.up();
+    await tester.pumpAndSettle();
+    expect(c.zoom, greaterThan(fit));
+    expect(builds, 0);
+    expect(c.scrollMetrics!.pixels, 0);
+    expect(c.scrollMetrics!.hasOverflow, isFalse);
+  });
+
+  testWidgets('zoom can reach a selection extending below short paper',
+      (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(200, 600);
+    addTearDown(tester.view.reset);
+    final editor = PdfEditingController(buildMultiPagePdf(1));
+    addTearDown(editor.dispose);
+    editor.addRectangle(0, const PdfRect(50, -200, 150, 60));
+    editor.selectAnnotation(0, 0);
+    final c = PdfViewerController();
+    await tester.pumpWidget(MaterialApp(
+        home: PdfViewer(
+            editing: editor, controller: c, initialFit: PdfViewerFit.width)));
+    await tester.pumpAndSettle();
+    c.setZoom(c.zoom * 2);
+    await tester.pumpAndSettle();
+    c.jumpToNormalized(1);
+    await tester.pumpAndSettle();
+    expect(c.scrollMetrics!.pixels, greaterThan(20));
+    editor.clearAnnotationSelection();
+    await tester.pumpAndSettle();
+    expect(c.scrollMetrics!.pixels, 0);
+  });
 
   group('PdfScrollMetrics', () {
     test('value equality', () {

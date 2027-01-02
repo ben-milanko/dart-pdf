@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Limit zoomed scrolling and scrollbar thumbs to the displayed pages, including short sheets and mixed page sizes.
+
 ## 16.1.0+54
 
 - Save edits back to the original PDF on Android and iOS when the file provider supports writing.
