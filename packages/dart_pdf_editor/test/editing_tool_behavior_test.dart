@@ -30,8 +30,8 @@ void main() {
         };
 
     test('ink family (was _inkTool)', () {
-      expect(toolsWhere((b) => b.isInk),
-          {PdfEditTool.ink, PdfEditTool.highlight});
+      expect(
+          toolsWhere((b) => b.isInk), {PdfEditTool.ink, PdfEditTool.highlight});
     });
 
     test('draw tools drive the raw pointer (was _drawTool)', () {
@@ -75,11 +75,13 @@ void main() {
       expect(PdfEditToolBehavior.of(PdfEditTool.polygon).measureKind, isNull);
     });
 
-    test('fixed poly arity - only angle and arc auto-finish (was '
+    test(
+        'fixed poly arity - only angle and arc auto-finish (was '
         '_fixedPolyCount)', () {
       expect(toolsWhere((b) => b.fixedPolyCount != null),
           {PdfEditTool.measureAngle, PdfEditTool.measureArc});
-      expect(PdfEditToolBehavior.of(PdfEditTool.measureAngle).fixedPolyCount, 3);
+      expect(
+          PdfEditToolBehavior.of(PdfEditTool.measureAngle).fixedPolyCount, 3);
     });
   });
 
@@ -90,8 +92,7 @@ void main() {
           'freehandHighlight');
       expect(PdfEditToolBehavior.of(PdfEditTool.rectangle).styleScopeKey,
           'rectangle');
-      expect(
-          PdfEditToolBehavior.of(PdfEditTool.measureArc).styleScopeKey,
+      expect(PdfEditToolBehavior.of(PdfEditTool.measureArc).styleScopeKey,
           'measureArc');
       // a stamped signature is ink: it carries the tool's colour and pen
       expect(PdfEditToolBehavior.of(PdfEditTool.signature).styleScopeKey,
@@ -131,7 +132,8 @@ void main() {
         'strokeWidth': 12.0,
         'opacity': 0.45,
       });
-      expect(PdfEditToolBehavior.of(PdfEditTool.ink).styleScopeDefaults, isEmpty);
+      expect(
+          PdfEditToolBehavior.of(PdfEditTool.ink).styleScopeDefaults, isEmpty);
     });
 
     test('the controller reads the behaviour for toolUsesColor', () {
@@ -160,7 +162,8 @@ void main() {
           isTrue);
       expect(PdfEditToolBehavior.of(PdfEditTool.arrow).styleFields.lineEndings,
           isFalse);
-      expect(PdfEditToolBehavior.of(PdfEditTool.polygon).styleFields.lineEndings,
+      expect(
+          PdfEditToolBehavior.of(PdfEditTool.polygon).styleFields.lineEndings,
           isFalse);
     });
 
@@ -186,19 +189,20 @@ void main() {
   });
 
   group('measurement scale', () {
-    test('the controller forwards measurementScale to its preferences', () {
+    test('the controller updates the last-used suggestion', () {
       final editing = PdfEditingController(buildMultiPagePdf(1));
       addTearDown(editing.dispose);
 
-      // Reads through to preferences (unset by default).
       expect(editing.measurementScale, isNull);
       expect(editing.hasMeasurementScale, isFalse);
 
-      final scale = PdfMeasurementScale(unitsPerPoint: 20 / 72, unitLabel: 'ft');
+      final scale =
+          PdfMeasurementScale(unitsPerPoint: 20 / 72, unitLabel: 'ft');
       editing.measurementScale = scale;
 
       // Writes through, and the getter reflects it.
-      expect(editing.measurementScale, same(scale));
+      expect(editing.measurementScale!.unitsPerPoint,
+          closeTo(scale.unitsPerPoint, 5e-7));
       expect(editing.preferences.measurementScale, same(scale));
       expect(editing.hasMeasurementScale, isTrue);
     });
@@ -219,8 +223,8 @@ void main() {
         (PdfEditTool.cloudPolygon, 'Polygon'),
       ]) {
         final editing = controller();
-        final consumed = PdfEditToolBehavior.of(tool).commitShapeRect(
-            editing, 0, PdfRect(100, 100, 300, 260));
+        final consumed = PdfEditToolBehavior.of(tool)
+            .commitShapeRect(editing, 0, PdfRect(100, 100, 300, 260));
         expect(consumed, isTrue, reason: '$tool should consume the drag');
         expect(editing.document.page(0).annotations.single.subtype, subtype);
       }
@@ -256,7 +260,7 @@ void main() {
 
     test('a line-shaped measurement needs a scale and stamps a /Line', () {
       final editing = controller();
-      editing.preferences.measurementScale =
+      editing.measurementScale =
           PdfMeasurementScale(unitsPerPoint: 20 / 72, unitLabel: 'ft');
       final consumed = PdfEditToolBehavior.of(PdfEditTool.measureDistance)
           .commitLineDrag(editing, 0, (100, 100), (316, 100));
@@ -268,7 +272,7 @@ void main() {
 
     test('a poly-shaped measurement stamps a takeoff', () {
       final editing = controller();
-      editing.preferences.measurementScale =
+      editing.measurementScale =
           PdfMeasurementScale(unitsPerPoint: 20 / 72, unitLabel: 'ft');
       PdfEditToolBehavior.of(PdfEditTool.measurePerimeter)
           .commitPoly(editing, 0, const [(100, 100), (300, 100), (300, 260)]);
@@ -280,7 +284,7 @@ void main() {
     test('the volume tool declines the synchronous commit (it needs a depth)',
         () {
       final editing = controller();
-      editing.preferences.measurementScale =
+      editing.measurementScale =
           PdfMeasurementScale(unitsPerPoint: 20 / 72, unitLabel: 'ft');
       final consumed = PdfEditToolBehavior.of(PdfEditTool.measureVolume)
           .commitPoly(editing, 0, const [(100, 100), (300, 100), (300, 260)]);

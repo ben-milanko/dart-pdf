@@ -245,6 +245,14 @@ void main() {
         (tester) async {
       debugDefaultTargetPlatformOverride = TargetPlatform.linux;
       try {
+        // An upgraded installation may still have a global scale. It
+        // should prefill the dialog without arming the tool.
+        SharedPreferences.setMockInitialValues({
+          'dart_pdf_editor.editing.measurementScale': '{"u":1,"l":"ft"}',
+        });
+        prefs.dispose();
+        prefs = PdfEditingPreferences();
+        await prefs.ready;
         await pump(tester);
         final controller =
             tester.widget<PdfViewer>(find.byType(PdfViewer)).editing!;
@@ -263,6 +271,12 @@ void main() {
         // prerequisite runs instead of arming a measure tool with no scale.
         expect(find.byKey(const ValueKey('command-palette')), findsNothing);
         expect(find.byType(PdfScaleDialog), findsOneWidget);
+        expect(
+            tester
+                .widget<PdfScaleDialog>(find.byType(PdfScaleDialog))
+                .initial
+                ?.unitLabel,
+            'ft');
         expect(controller.tool, isNot(PdfEditTool.measureDistance));
 
         await tester.enterText(

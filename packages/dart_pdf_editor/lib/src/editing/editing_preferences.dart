@@ -1929,9 +1929,32 @@ class PdfEditingPreferences extends ChangeNotifier
     notifyListeners();
   }
 
-  /// The active measurement calibration the measure tools stamp onto new
-  /// annotations, or null until a scale is set. Persisted so a drawing's
-  /// scale survives reopening the file.
+  /// Local calibration for a signed page. Only the signature digest and
+  /// page reference enter the key. Wait for [ready] before restoring.
+  PdfMeasurementScale? signedPageScale(String key) {
+    final value =
+        _signedScales[key] ?? _store?.getString('${_prefix}scale.$key');
+    return value == null ? null : PdfMeasurementScale.decode(value);
+  }
+
+  final _signedScales = <String, String>{};
+
+  void setSignedPageScale(String key, PdfMeasurementScale? value) {
+    final encoded = value?.encode() ?? '';
+    _signedScales[key] = encoded;
+    unawaited(ready.then((_) {
+      final store = _store;
+      if (store == null) return;
+      if (value == null) {
+        unawaited(store.remove('${_prefix}scale.$key'));
+      } else {
+        unawaited(store.setString('${_prefix}scale.$key', encoded));
+      }
+    }));
+  }
+
+  /// Last confirmed dialog value, including settings from older versions.
+  /// Set the controller's measurementScale to calibrate a drawing.
   PdfMeasurementScale? get measurementScale => _measurementScale;
 
   set measurementScale(PdfMeasurementScale? value) {

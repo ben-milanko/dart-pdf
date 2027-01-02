@@ -195,7 +195,11 @@ class PdfTakeoffGroup {
     required this.label,
     required this.kind,
     required this.unit,
+    this.measure,
   });
+
+  /// The first computed caption supplies this group’s number format.
+  final PdfMeasure? measure;
 
   /// The group label (the annotations' /Takeoff /Label, or a default).
   final String label;
@@ -276,6 +280,7 @@ class PdfTakeoffSummary {
             label: label,
             kind: result.kind,
             unit: result.unit,
+            measure: result.isCustom ? null : annot.measure,
           );
         });
         group.total += result.value;

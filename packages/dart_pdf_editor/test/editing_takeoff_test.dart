@@ -10,7 +10,7 @@ void main() {
 
   PdfEditingController scaled() {
     final c = PdfEditingController(buildMultiPagePdf(1));
-    c.preferences.measurementScale = PdfMeasurementScale(
+    c.measurementScale = PdfMeasurementScale(
         unitsPerPoint: 20 / 72, unitLabel: 'ft', precision: 1);
     return c;
   }
@@ -89,6 +89,55 @@ void main() {
   });
 
   group('document-borne scale', () {
+    testWidgets(
+        'the toolbar follows the page and prompts only on an unscaled page',
+        (tester) async {
+      final source = PdfEditor(PdfDocument.open(buildMultiPagePdf(3)))
+        ..setPageMeasurementScale(
+            0, PdfMeasure.scale(unitsPerPoint: 1, unitLabel: 'ft'))
+        ..setPageMeasurementScale(
+            1, PdfMeasure.scale(unitsPerPoint: 2, unitLabel: 'm'));
+      final editing = PdfEditingController(source.save());
+      final viewer = PdfViewerController();
+      addTearDown(editing.dispose);
+      addTearDown(viewer.dispose);
+      await tester.pumpWidget(MaterialApp(
+          home: Scaffold(
+              body: Align(
+        child: PdfEditingToolbar(
+            controller: editing,
+            viewerController: viewer,
+            groups: const {PdfEditToolGroup.measure}),
+      ))));
+      await tester.tap(find.byKey(const ValueKey('pdf-group-measure')));
+      await tester.pumpAndSettle();
+      expect(find.text('1 in = 72 ft'), findsOneWidget);
+      viewer.reflowReportPage(1);
+      await tester.pumpAndSettle();
+      expect(find.text('1 in = 144 m'), findsOneWidget);
+      final distance = find.byKey(const ValueKey('pdf-tool-measureDistance'));
+      final commands = PdfEditorCommands.of(tester.element(distance));
+      editing.tool = PdfEditTool.select;
+      await commands.toggleTool(
+          tester.element(distance), PdfEditTool.measureDistance);
+      expect(editing.tool, PdfEditTool.measureDistance);
+      expect(editing.isModified, isFalse);
+      viewer.reflowReportPage(2);
+      editing.tool = PdfEditTool.select;
+      await tester.pumpAndSettle();
+      final done = commands.toggleTool(
+          tester.element(find.byType(PdfEditingToolbar)),
+          PdfEditTool.measureDistance);
+      await tester.pumpAndSettle();
+      expect(find.byType(PdfScaleDialog), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('pdf-scale-apply')));
+      await tester.pumpAndSettle();
+      await done;
+      expect(editing.measurementScaleFor(2), isNotNull);
+      expect(editing.measurementScaleFor(0)!.unitLabel, 'ft');
+      expect(editing.measurementScaleFor(1)!.unitLabel, 'm');
+    });
+
     test('persistScaleToDocument round-trips through a reopen', () {
       final editing = scaled();
       addTearDown(editing.dispose);
@@ -98,9 +147,9 @@ void main() {
       // a fresh session with no preference adopts the document's scale.
       final reopened = PdfEditingController(bytes);
       addTearDown(reopened.dispose);
-      expect(reopened.hasMeasurementScale, isFalse);
+      expect(reopened.hasMeasurementScale, isTrue);
       expect(reopened.adoptDocumentScale(), isTrue);
-      expect(reopened.preferences.measurementScale!.unitLabel, 'ft');
+      expect(reopened.measurementScale!.unitLabel, 'ft');
       expect(reopened.measuredDistance((100, 100), (316, 100)), '60 ft');
     });
   });

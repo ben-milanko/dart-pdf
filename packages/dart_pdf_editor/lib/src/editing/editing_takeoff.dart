@@ -33,9 +33,20 @@ class PdfTakeoffPanel extends StatelessWidget {
       builder: (context, _) {
         final summary = controller.takeoffSummary;
         final groups = summary.groups;
-        // format running totals through the active scale so they match the
-        // on-page captions (200 ft² not 200.00 ft²).
-        final measure = controller.preferences.measurementScale?.toMeasure();
+        // Each group already carries the unit of its measurements.
+        final lengths = <String, double>{};
+        final areas = <String, double>{};
+        for (final g in groups) {
+          final totals = switch (g.kind) {
+            PdfMeasurementKind.distance ||
+            PdfMeasurementKind.arc ||
+            PdfMeasurementKind.perimeter =>
+              lengths,
+            PdfMeasurementKind.area || PdfMeasurementKind.areaCutout => areas,
+            _ => null,
+          };
+          if (totals != null) totals[g.unit] = (totals[g.unit] ?? 0) + g.total;
+        }
         final theme = Theme.of(context);
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -77,7 +88,7 @@ class PdfTakeoffPanel extends StatelessWidget {
                       mainAxisAlignment: MainAxisAlignment.center,
                       crossAxisAlignment: CrossAxisAlignment.end,
                       children: [
-                        Text(g.formattedTotal(measure),
+                        Text(g.formattedTotal(g.measure),
                             style: theme.textTheme.titleSmall),
                         Text(pdfL10n(context).takeoffItemCount(g.count),
                             style: theme.textTheme.bodySmall),
@@ -98,14 +109,20 @@ class PdfTakeoffPanel extends StatelessWidget {
                       _Chip(
                           label: pdfL10n(context).takeoffCount,
                           value: '${summary.totalCount}'),
-                    if (summary.totalLength > 0)
-                      _Chip(
-                          label: pdfL10n(context).takeoffLength,
-                          value: summary.totalLength.toStringAsFixed(1)),
-                    if (summary.totalArea > 0)
-                      _Chip(
-                          label: pdfL10n(context).takeoffArea,
-                          value: summary.totalArea.toStringAsFixed(1)),
+                    for (final total in lengths.entries)
+                      if (total.value > 0)
+                        _Chip(
+                            label: pdfL10n(context).takeoffLength,
+                            value:
+                                '${total.value.toStringAsFixed(1)} ${total.key}'
+                                    .trim()),
+                    for (final total in areas.entries)
+                      if (total.value > 0)
+                        _Chip(
+                            label: pdfL10n(context).takeoffArea,
+                            value:
+                                '${total.value.toStringAsFixed(1)} ${total.key}'
+                                    .trim()),
                   ],
                 ),
               ),

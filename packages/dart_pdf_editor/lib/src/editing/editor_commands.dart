@@ -406,7 +406,7 @@ class PdfEditorCommands extends ChangeNotifier {
         PdfEditTool.measureSlope ||
         PdfEditTool.measureAngle ||
         PdfEditTool.measureArc =>
-          _controller.hasMeasurementScale,
+          _controller.measurementScaleFor(viewerController.currentPage) != null,
         PdfEditTool.signature => _controller.activeSavedSignature != null,
         PdfEditTool.calibrate => false,
         _ => true,
@@ -523,9 +523,15 @@ class PdfEditorCommands extends ChangeNotifier {
       _returnKeyboard();
       return;
     }
-    if (!_controller.hasMeasurementScale) {
+    final editing = _controller;
+    final page = viewerController.currentPage;
+    if (editing.measurementScaleFor(page) == null) {
       await setMeasurementScale(context);
-      if (!_controller.hasMeasurementScale) return;
+      if (!identical(editing, _controller) ||
+          page != viewerController.currentPage ||
+          editing.measurementScaleFor(page) == null) {
+        return;
+      }
     }
     toggleToolNow(tool);
   }
@@ -546,10 +552,14 @@ class PdfEditorCommands extends ChangeNotifier {
     }
   }
 
-  /// Asks for the measuring scale and stores it in the preferences.
+  /// Asks for the measuring scale on the current drawing.
   Future<void> setMeasurementScale(BuildContext context) async {
+    final editing = _controller;
+    final page = viewerController.currentPage;
     final scale = await _promptMeasurementScale(context);
-    if (scale != null) _controller.preferences.measurementScale = scale;
+    if (scale != null && identical(editing, _controller)) {
+      editing.setMeasurementScale(page, scale);
+    }
   }
 
   /// Asks for a drawn signature and saves it as the active one, styling the
@@ -891,13 +901,17 @@ class PdfEditorCommands extends ChangeNotifier {
   // [PdfEditorPresenter] (see [PdfEditorScope]).
 
   Future<PdfMeasurementScale?> _promptMeasurementScale(BuildContext context) {
+    final editing = _controller;
     final presenter = PdfEditorPresenter.of(context);
     return presenter.measurementScale(
       context,
       PdfMeasurementScaleRequest(
-        initial: _controller.preferences.measurementScale,
+        initial:
+            _controller.measurementScaleFor(viewerController.currentPage) ??
+                _controller.preferences.measurementScale,
         onCalibrate: () {
-          _controller.tool = PdfEditTool.calibrate;
+          if (!identical(editing, _controller)) return;
+          editing.tool = PdfEditTool.calibrate;
           if (!context.mounted) return;
           presenter.notice(
             context,

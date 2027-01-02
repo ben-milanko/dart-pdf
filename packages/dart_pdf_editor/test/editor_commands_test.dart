@@ -100,7 +100,7 @@ void main() {
       expect(editing.tool, isNull);
 
       // with one set, it comes back
-      editing.preferences.measurementScale =
+      editing.measurementScale =
           const PdfMeasurementScale(unitsPerPoint: 1, unitLabel: 'in');
       commands.openGroup(stockGroup('shapes'));
       commands.openGroup(stockGroup('measure'));

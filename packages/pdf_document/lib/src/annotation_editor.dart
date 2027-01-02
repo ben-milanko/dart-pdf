@@ -1523,6 +1523,18 @@ extension PdfAnnotationEditing on PdfEditor {
       'Name': CosString.fromText('Measurement'),
       'Measure': measure.toCosDictionary(),
     });
+    _replaceMeasurementViewport(page, viewport);
+    _markVisual([pageIndex]);
+    _defaultMeasure = measure;
+    return measure;
+  }
+
+  /// Removes the calibration while retaining unrelated viewports.
+  void clearPageMeasurementScale(int pageIndex) {
+    _replaceMeasurementViewport(document.page(pageIndex), null);
+  }
+
+  void _replaceMeasurementViewport(PdfPage page, CosDictionary? viewport) {
     final existing = document.cos.resolve(page.dict['VP']);
     final kept = <CosObject>[];
     if (existing is CosArray) {
@@ -1533,11 +1545,12 @@ extension PdfAnnotationEditing on PdfEditor {
         kept.add(item);
       }
     }
-    page.dict['VP'] = CosArray([viewport, ...kept]);
+    if (viewport == null && kept.isEmpty) {
+      page.dict.entries.remove('VP');
+    } else {
+      page.dict['VP'] = CosArray([if (viewport != null) viewport, ...kept]);
+    }
     _updater.markChanged(page.dict);
-    _markVisual([pageIndex]);
-    _defaultMeasure = measure;
-    return measure;
   }
 
   /// Adds a measurement annotation carrying a /Measure dictionary (§12.9)
