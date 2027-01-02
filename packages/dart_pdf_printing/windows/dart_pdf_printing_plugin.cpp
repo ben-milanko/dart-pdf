@@ -247,7 +247,8 @@ DartPdfPrintingPlugin::DartPdfPrintingPlugin(
     flutter::PluginRegistrarWindows* registrar)
     : registrar_(registrar) {}
 DartPdfPrintingPlugin::~DartPdfPrintingPlugin() {
-  channel_->SetMethodCallHandler(nullptr);
+  // Flutter detaches the messenger from the engine before destroying plugins.
+  // The registrar releases the handler during shutdown.
   native_printer_.Cancel();
 }
 
